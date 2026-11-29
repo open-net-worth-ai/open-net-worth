@@ -328,11 +328,13 @@ export function usePerformanceView(): PerformanceViewModel {
 export function fallbackPricedNote(rows: FallbackPriced[]): string | null {
   if (rows.length === 0) return null
   // One phrase per holding: a hand-priced holding bought twice has a cost span, then a manual one.
-  const byHolding = new Map<string, FallbackPriced[]>()
-  for (const r of rows)
-    byHolding.set(r.instrument_id, [...(byHolding.get(r.instrument_id) ?? []), r])
-  const parts = [...byHolding.values()].map((spans) => {
-    const label = spans[0].symbol || spans[0].name
+  const byHolding = new Map<string, { label: string; spans: FallbackPriced[] }>()
+  for (const r of rows) {
+    const held = byHolding.get(r.instrument_id)
+    if (held) held.spans.push(r)
+    else byHolding.set(r.instrument_id, { label: r.symbol || r.name, spans: [r] })
+  }
+  const parts = [...byHolding.values()].map(({ label, spans }) => {
     const how = spans.map((r) =>
       r.source === 'cost' ? `at what you paid from ${r.from} to ${r.to}` : 'at its manual price',
     )
