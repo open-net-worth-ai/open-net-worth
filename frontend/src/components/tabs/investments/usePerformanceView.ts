@@ -7,6 +7,7 @@ import { PROFILE_KEY } from '../../../hooks/serverState'
 import { fetchBenchmarkRoster, fetchReturnsWithRisk } from '../../../api/portfolio'
 import type {
   BenchmarkRosterItem,
+  FallbackPriced,
   PortfolioReturns,
   ReturnPeriod,
   ReturnSeriesPoint,
@@ -98,6 +99,8 @@ export interface PerformanceViewModel {
   // Clamped-window label
   windowLabel: string
   isClamped: boolean
+  /** Which holdings were valued at a manual mark or at cost on days with no price. */
+  fallbackNote: string | null
 
   // Risk metrics (null = not enough data)
   risk: PerfRiskMetrics | null
@@ -224,6 +227,7 @@ export function usePerformanceView(): PerformanceViewModel {
 
   const windowLabel = data?.label ?? ''
   const isClamped = windowLabel.startsWith('Since')
+  const fallbackNote = fallbackPricedNote(data?.data_quality.fallback_priced ?? [])
 
   // Return stat cards (matches prototype: TWR, MWR, Period gain)
   const returnCards: PerfStatCard[] = data
@@ -315,6 +319,26 @@ export function usePerformanceView(): PerformanceViewModel {
     benchSymbol,
     windowLabel,
     isClamped,
+    fallbackNote,
     risk,
   }
+}
+
+/** One sentence naming the holdings valued without a recorded price, or null. */
+export function fallbackPricedNote(rows: FallbackPriced[]): string | null {
+  if (rows.length === 0) return null
+  // One phrase per holding: a hand-priced holding bought twice has a cost span, then a manual one.
+  const byHolding = new Map<string, { label: string; spans: FallbackPriced[] }>()
+  for (const r of rows) {
+    const held = byHolding.get(r.instrument_id)
+    if (held) held.spans.push(r)
+    else byHolding.set(r.instrument_id, { label: r.symbol || r.name, spans: [r] })
+  }
+  const parts = [...byHolding.values()].map(({ label, spans }) => {
+    const how = spans.map((r) =>
+      r.source === 'cost' ? `at what you paid from ${r.from} to ${r.to}` : 'at its manual price',
+    )
+    return `${label} is valued ${how.join(', then ')}`
+  })
+  return `Some holdings have no price history for part of this range: ${parts.join('; ')}.`
 }
