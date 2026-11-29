@@ -212,3 +212,112 @@ def test_search_docs_strips_fence_forging_characters_from_hits(tmp_path, monkeyp
     assert "«" not in hit["snippet"] and "»" not in hit["snippet"]
     if hit["heading"]:
         assert "«" not in hit["heading"] and "»" not in hit["heading"]
+
+
+# ── per-turn search budget (issue #40) ──────────────────────────────────────────────
+
+
+def _count_searches(monkeypatch):
+    calls: list[str] = []
+    real = product_docs.search
+
+    def counting(query, **kw):
+        calls.append(query)
+        return real(query, **kw)
+
+    monkeypatch.setattr(product_docs, "search", counting)
+    return calls
+
+
+def _run_turn(coro_factory):
+    """Run one turn's tool calls the way ``assistant.run`` does: budget opened first."""
+
+    async def turn():
+        docs_tool.begin_turn()
+        return await coro_factory()
+
+    return asyncio.run(turn())
+
+
+def test_one_batch_fan_out_runs_at_most_the_budget(monkeypatch):
+    calls = _count_searches(monkeypatch)
+    queries = [f"envelope topic {i}" for i in range(42)]
+
+    async def fan_out():
+        tasks = [asyncio.create_task(execute_tool("search_docs", {"query": q})) for q in queries]
+        return await asyncio.gather(*tasks)
+
+    results = [json.loads(text) for text, _ in _run_turn(fan_out)]
+    assert len(calls) == docs_tool.SEARCH_BUDGET_PER_TURN
+    assert len(results) == 42  # every call still gets an answer
+    refused = [r for r in results if "budget" in (r.get("note") or "")]
+    assert len(refused) == 42 - docs_tool.SEARCH_BUDGET_PER_TURN
+    assert all(r["hits"] == [] for r in refused)
+
+
+def test_repeat_query_is_served_from_the_turn_cache(monkeypatch):
+    calls = _count_searches(monkeypatch)
+
+    async def repeats():
+        out = []
+        for q in ("Envelope", "envelope", "  ENVELOPE! "):
+            out.append(json.loads((await execute_tool("search_docs", {"query": q}))[0]))
+        return out
+
+    results = _run_turn(repeats)
+    assert len(calls) == 1
+    assert results[0] == results[1] == results[2]
+    assert results[0]["total"] == 2
+
+
+def test_generic_and_tiny_queries_never_search(monkeypatch):
+    calls = _count_searches(monkeypatch)
+    for q in ("a", "Feature", "ok", "help?"):
+        result, _ = call("search_docs", query=q)
+        assert result["hits"] == []
+        assert "generic" in result["note"]
+    assert calls == []
+
+
+def test_next_turn_gets_a_fresh_budget_and_read_doc_still_works(monkeypatch):
+    calls = _count_searches(monkeypatch)
+    n = docs_tool.SEARCH_BUDGET_PER_TURN
+
+    async def spend():
+        for i in range(n + 2):
+            await execute_tool("search_docs", {"query": f"envelope {i}"})
+        found = json.loads((await execute_tool("search_docs", {"query": "envelope"}))[0])
+        assert "budget" in found["note"]
+        await execute_tool("read_doc", {"doc_id": "features/budgeting"})
+
+    _run_turn(spend)
+    assert len(calls) == n
+
+    async def fresh():
+        return json.loads((await execute_tool("search_docs", {"query": "envelope"}))[0])
+
+    assert _run_turn(fresh)["total"] == 2
+    assert len(calls) == n + 1
+
+
+def test_two_concurrent_turns_do_not_share_a_budget(monkeypatch):
+    calls = _count_searches(monkeypatch)
+    n = docs_tool.SEARCH_BUDGET_PER_TURN
+
+    async def one_turn(tag):
+        docs_tool.begin_turn()
+        for i in range(n + 3):
+            await execute_tool("search_docs", {"query": f"envelope {tag} {i}"})
+
+    async def both():
+        await asyncio.gather(asyncio.create_task(one_turn("x")), asyncio.create_task(one_turn("y")))
+
+    asyncio.run(both())
+    assert len(calls) == 2 * n
+
+
+def test_no_turn_means_no_budget(monkeypatch):
+    calls = _count_searches(monkeypatch)
+    for i in range(docs_tool.SEARCH_BUDGET_PER_TURN + 3):
+        call("search_docs", query=f"envelope {i}")
+    assert len(calls) == docs_tool.SEARCH_BUDGET_PER_TURN + 3

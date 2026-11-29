@@ -20,6 +20,8 @@ smuggle control sequences into context, no matter what a docs PR contains.
 from __future__ import annotations
 
 import json
+import re
+from contextvars import ContextVar
 from typing import Optional
 
 from pydantic import Field
@@ -34,6 +36,46 @@ _MAX_READ_CHARS = 6000
 # Server-side ceiling on search_docs' limit — matches the min(max(1, ...)) clamp every
 # other paginated tool in this codebase applies (e.g. automations.py, email_ingest.py).
 _MAX_SEARCH_LIMIT = 50
+
+# Corpus searches one turn may run (issue #40: a "where is it" question fanned out into 42
+# parallel searches that swept the corpus with words like 'a' and 'feature'). A repeated query
+# is answered from the turn's own cache and costs nothing; past the budget the tool answers
+# with a note instead of hits, so the model is told the rule in context and keeps control.
+SEARCH_BUDGET_PER_TURN = 5
+# A one-word query from this list browses the corpus instead of asking it something.
+_GENERIC_QUERIES = frozenset(
+    {"a", "an", "the", "app", "doc", "docs", "feature", "features", "help", "page", "pages"}
+)
+_MIN_QUERY_CHARS = 3
+
+# A mutable box, not an int: tool calls in one round may dispatch as asyncio Tasks, and a Task
+# rebinding a ContextVar rebinds only its own copy, so an int would let every parallel call see
+# a fresh count. ``None`` = no turn (inbound MCP, a direct caller): no budget applies.
+_turn: ContextVar[Optional[dict]] = ContextVar("search_docs_turn", default=None)
+
+
+def begin_turn() -> None:
+    """Open a fresh search budget and repeat cache. Called once by ``assistant.run``."""
+    _turn.set({"used": 0, "cache": {}})
+
+
+def _normalize(query: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", query.casefold()).split())
+
+
+def _junk_note(norm: str) -> Optional[str]:
+    if len(norm.replace(" ", "")) < _MIN_QUERY_CHARS or norm in _GENERIC_QUERIES:
+        return (
+            "Query too generic to search. Ask with the specific words of the question, "
+            "e.g. 'where to see what Lucius remembers'."
+        )
+    return None
+
+
+_BUDGET_NOTE = (
+    f"Search budget for this turn used ({SEARCH_BUDGET_PER_TURN}). Read a page you already "
+    "found with read_doc, or answer from what you have."
+)
 
 
 class SearchDocsInput(ToolInput):
@@ -55,12 +97,12 @@ class SearchDocsInput(ToolInput):
     "search_docs",
     description=(
         "Search the product documentation corpus (docs/product/) by keyword. Returns ranked "
-        "hits with the doc_id, title, the specific section that matched, and a snippet "
-        "showing the match in context. Call this BEFORE guessing how a feature works or "
-        "improvising install/troubleshooting steps — the corpus is the source of truth for "
-        "what the app actually does, and citing a doc_id backs your answer with something "
-        "the user can go read. Follow up with read_doc(doc_id) or "
-        "read_doc(doc_id, section=<anchor>) to read the full page or just the matched section."
+        "hits with the doc_id, title, the section that matched and a snippet. Call this "
+        "BEFORE guessing how a feature works or improvising install/troubleshooting steps — "
+        "the corpus is the source of truth for what the app does, and a doc_id backs your "
+        "answer. Use one or two specific queries, then read_doc(doc_id) or "
+        "read_doc(doc_id, section=<anchor>) on the best hit and answer; never search generic "
+        f"words to browse. At most {SEARCH_BUDGET_PER_TURN} searches per turn."
     ),
     input_schema=schema_of(SearchDocsInput, tool_name="search_docs"),
 )
@@ -73,6 +115,21 @@ async def search_docs(input_data: dict):
     category = input_data.get("category") or None
     limit_raw = input_data.get("limit")
     limit = min(_MAX_SEARCH_LIMIT, max(1, int(limit_raw) if limit_raw else 5))
+
+    norm = _normalize(query)
+    junk = _junk_note(norm)
+    if junk:
+        return json.dumps({"hits": [], "showing": 0, "total": 0, "note": junk}), None
+    box = _turn.get()
+    key = f"{norm}|{category or ''}|{limit}"
+    if box is not None:
+        cached = box["cache"].get(key)
+        if cached is not None:
+            return cached, None
+        # Reserve BEFORE any await, so a parallel fan-out cannot all pass the check.
+        if box["used"] >= SEARCH_BUDGET_PER_TURN:
+            return json.dumps({"hits": [], "showing": 0, "total": 0, "note": _BUDGET_NOTE}), None
+        box["used"] += 1
 
     result = product_docs.search(query, category=category, limit=limit)
     hits = [
@@ -95,7 +152,10 @@ async def search_docs(input_data: dict):
         )
     elif result.total == 0:
         payload["note"] = "No matches — try different keywords or drop the category filter."
-    return json.dumps(payload, ensure_ascii=False), None
+    text = json.dumps(payload, ensure_ascii=False)
+    if box is not None:
+        box["cache"][key] = text
+    return text, None
 
 
 class ReadDocInput(ToolInput):
