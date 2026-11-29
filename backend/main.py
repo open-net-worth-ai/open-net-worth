@@ -488,14 +488,36 @@ async def lifespan(app: FastAPI):
     # Seed the built-in starter skills ONLY on a fresh instance (empty/absent
     # SKILLS_DIR) — so a user who deletes a starter doesn't get it resurrected on
     # the next boot (RFC P2-SK1 §2.2). seed_starters() itself is idempotent by id.
+    fresh_instance = False
     try:
         _skill_store = SkillStore()
         if not _skill_store.all():
+            fresh_instance = True
             inserted = _skill_store.seed_starters()
             if inserted:
                 _log.info("seeded %d starter skill(s)", inserted)
     except Exception:
         _log.exception("starter-skill seeding failed (non-fatal)")
+
+    # The same fresh instance starts with the Recommended Automations on, whatever connectors
+    # are set up. An install with any Automation already is not new; the demo seeds its own,
+    # and a QA scratch boot must not schedule model runs.
+    try:
+        from backend.core.config import get_settings
+        from backend.services.automations import defaults as default_automations
+
+        _boot_settings = get_settings()
+        if (
+            fresh_instance
+            and not _boot_settings.demo_mode
+            and not _boot_settings.onw_qa_mode
+            and default_automations.has_no_automations()
+        ):
+            seeded = default_automations.seed_default_automations()
+            if seeded:
+                _log.info("seeded default Automation(s): %s", ", ".join(seeded))
+    except Exception:
+        _log.exception("default Automation seeding failed (non-fatal)")
 
     # A starter the owner never edited still carries whatever body it was first seeded with;
     # replace a SUPERSEDED built-in body with the current one (edited copies are untouched).
