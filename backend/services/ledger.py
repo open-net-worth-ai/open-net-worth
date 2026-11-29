@@ -5065,15 +5065,16 @@ def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
     owned_asset_rows = OwnedAssetsStore().all()
     market_since = PriceHistoryStore().earliest_date()
 
-    # Lots carry their own purchase dates, with or without a ledger transaction (an import
-    # can write dated lots alone): the history starts at the older of the two (issue #231).
-    lot_start = ph.earliest_lot_date()
+    # A rows-path holding priced by hand counts at its mark from its first dated lot on
+    # (issue #231). The series itself still starts at the first transaction: a holding dated
+    # before any account was tracked would chart holdings-only months, then a jump when the
+    # accounts start (Proposed ADR 2026-11-29-net-worth-history-knows-what-it-tracked).
     position_starts = ph.position_start_dates(
         inception=min(candidate_dates)[:10] if candidate_dates else None
     )
 
-    # No transactions or dated lots yet but accounts exist → single current-snapshot point.
-    if not candidate_dates and not lot_start:
+    # No transactions yet but accounts exist → single current-snapshot point.
+    if not candidate_dates:
         as_of = today.isoformat()
         as_of_prices = PriceHistoryStore().as_of_maps([as_of])[as_of]
         tracked = bool(market_since and as_of >= market_since)
@@ -5109,8 +5110,7 @@ def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
         )
         return [{"date": as_of, "market_tracked": tracked, **bd}]
 
-    txn_oldest = min(candidate_dates)[:10] if candidate_dates else None
-    oldest = date.fromisoformat(min(d for d in (txn_oldest, lot_start) if d))
+    oldest = date.fromisoformat(min(candidate_dates)[:10])
     oldest_iso = oldest.isoformat()
     y, m = oldest.year, oldest.month
 
@@ -5134,10 +5134,7 @@ def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
     # ONE primitive call for all month-end dates — O(events + months), not O(months × events).
     # Pass inception explicitly: the primitive already knows the oldest account/txn date (oldest_iso)
     # and we avoid an unnecessary AccountStore/TransactionStore read inside portfolio_value_series.
-    # Undated (opening) lots stay pinned to the first transaction, as everywhere else.
-    pv = ph.portfolio_value_series(
-        oldest_iso, today.isoformat(), "monthly", inception=txn_oldest or oldest_iso
-    )
+    pv = ph.portfolio_value_series(oldest_iso, today.isoformat(), "monthly", inception=oldest_iso)
     overlays: dict[str, dict[str, float]] = {pt["date"]: pt["classes"] for pt in pv["series"]}
     # Whole-window flag from the primitive (it has no per-date currency breakdown to give a
     # tighter one) — same convention `returns.py`/`daily_total_value.py` already propagate.

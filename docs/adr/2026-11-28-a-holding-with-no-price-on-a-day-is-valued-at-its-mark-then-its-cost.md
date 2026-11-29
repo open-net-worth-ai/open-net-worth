@@ -57,9 +57,15 @@ Two guards make the 500 impossible regardless of data: a sub-period return below
 skipped like a zero base (a holding can lose at most everything; below that the series is
 missing something the flows paid for), and annualising a non-positive growth returns null.
 
-A history starts at `portfolio_history.history_start()`: the earlier of the first
-transaction and the oldest dated lot. Undated (opening) lots stay pinned to the first
-transaction, as before.
+Investment returns (Performance, per-holding returns) start at
+`portfolio_history.history_start()`: the earlier of the first transaction and the oldest
+dated lot, so lots imported with their real dates but no ledger transaction are no longer
+cut off. Undated (opening) lots stay pinned to the first transaction, as before. The **net
+worth history keeps starting at the first transaction**: extended to the oldest lot, a
+book whose accounts start later charted months of holdings alone and then a jump when the
+accounts appeared (demo-book reproduction, 2026-11-28). Why that jump exists at all — the
+series doesn't know when the app started knowing each thing — is the Proposed ADR
+`2026-11-29-net-worth-history-knows-what-it-tracked`.
 
 ## Alternatives rejected
 

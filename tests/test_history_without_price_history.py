@@ -275,3 +275,74 @@ def test_rows_path_holding_without_a_dated_lot_starts_at_the_first_transaction()
     row = _bond_row(position_id="pos-undated")
     assert ledger._rows_path_price(row, "2023-12-31", {}, starts) is None
     assert ledger._rows_path_price(row, "2024-01-31", {}, starts) == pytest.approx(99.63)
+
+
+# ── where each history starts, on a real book ─────────────────────────────────────
+
+
+@pytest.fixture
+def old_holding_book(db_isolated, monkeypatch):
+    """Accounts tracked from 2025-01-01; a holding bought 2023-06-15 with no transaction
+    (added with its date, like an import), priced from 2023-01-02."""
+    from backend.db.instrument_store import InstrumentStore
+    from backend.db.price_history_store import PriceHistoryStore
+    from backend.services import accounts as accounts_service
+    from backend.services import positions as positions_service
+
+    accounts_service.create_account(
+        {
+            "name": "ACME Checking",
+            "type": "cash",
+            "currency": "SGD",
+            "initial_balance": 5000,
+            "initial_balance_date": "2025-01-01",
+        }
+    )
+    broker = accounts_service.create_account(
+        {
+            "name": "ACME Broker",
+            "type": "investment",
+            "currency": "SGD",
+            "initial_balance": 0,
+            "initial_balance_date": "2025-01-01",
+        }
+    )["id"]
+    iid = InstrumentStore().create(
+        {
+            "symbol": "ACME",
+            "name": "ACME Corp",
+            "asset_class": "equity",
+            "price_source": "yahoo",
+            "price_source_id": "ACME.TEST",
+            "quote_currency": "SGD",
+        }
+    )["id"]
+    PriceHistoryStore().record_backfill_series(
+        "ACME.TEST", [{"date": "2023-01-02", "price": 10.0}, {"date": "2025-06-02", "price": 12.0}]
+    )
+    added = positions_service.apply_position_change(
+        {
+            "type": "add",
+            "instrument_id": iid,
+            "account_id": broker,
+            "quantity": 10.0,
+            "acquired_at": "2023-06-15",
+            "cost_basis": 9.0,
+            "cost_currency": "SGD",
+        }
+    )
+    assert not added.get("error"), added
+    return iid
+
+
+def test_performance_reaches_back_to_the_oldest_purchase(old_holding_book):
+    assert ph.history_start() == "2023-06-15"
+    out = r.portfolio_returns("ALL")
+    assert out["effective_start"] == "2023-06-15"
+
+
+def test_net_worth_history_still_starts_at_the_first_transaction(old_holding_book):
+    """Started at the oldest lot it charted the holding alone for months, then a jump when
+    the accounts began (demo-book reproduction, 2026-11-28)."""
+    history = ledger.net_worth_history()
+    assert history[0]["date"] >= "2025-01-01"
