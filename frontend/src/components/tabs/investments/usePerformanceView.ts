@@ -327,11 +327,16 @@ export function usePerformanceView(): PerformanceViewModel {
 /** One sentence naming the holdings valued without a recorded price, or null. */
 export function fallbackPricedNote(rows: FallbackPriced[]): string | null {
   if (rows.length === 0) return null
-  const parts = rows.map((r) => {
-    const label = r.symbol || r.name
-    return r.source === 'cost'
-      ? `${label} is valued at what you paid from ${r.from} to ${r.to}`
-      : `${label} is valued at its manual price`
+  // One phrase per holding: a hand-priced holding bought twice has a cost span, then a manual one.
+  const byHolding = new Map<string, FallbackPriced[]>()
+  for (const r of rows)
+    byHolding.set(r.instrument_id, [...(byHolding.get(r.instrument_id) ?? []), r])
+  const parts = [...byHolding.values()].map((spans) => {
+    const label = spans[0].symbol || spans[0].name
+    const how = spans.map((r) =>
+      r.source === 'cost' ? `at what you paid from ${r.from} to ${r.to}` : 'at its manual price',
+    )
+    return `${label} is valued ${how.join(', then ')}`
   })
   return `Some holdings have no price history for part of this range: ${parts.join('; ')}.`
 }

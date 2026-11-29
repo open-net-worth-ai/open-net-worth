@@ -266,8 +266,12 @@ def test_manual_mark_applies_from_the_last_purchase_so_buys_stay_neutral():
     assert by_day["2023-01-31"] == pytest.approx(1_000.0)  # cost
     assert by_day["2023-02-28"] == pytest.approx(1_000.0)
     assert by_day["2023-03-31"] == pytest.approx(3_000.0)  # 20 at the mark
-    sources = {f["source"] for f in out["data_quality"]["fallback_priced"]}
-    assert sources == {hm.SOURCE_COST}  # a span that used cost reports cost
+    # Two spans, never one: at cost before the last buy, at the mark from it on.
+    spans = [(f["source"], f["from"], f["to"]) for f in out["data_quality"]["fallback_priced"]]
+    assert spans == [
+        (hm.SOURCE_COST, "2023-01-31", "2023-02-28"),
+        (hm.SOURCE_MANUAL, "2023-03-31", "2023-04-30"),
+    ]
 
 
 def test_rows_path_holding_without_a_dated_lot_starts_at_the_first_transaction():

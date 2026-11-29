@@ -128,25 +128,25 @@ def last_acquired(entries: list[tuple[str, float, float, str]] | None) -> str | 
 
 
 class FallbackLog:
-    """Which instruments a series valued without a recorded price, and over which days."""
+    """Which instruments a series valued without a recorded price, how, and over which days:
+    one span per (instrument, source). A manually priced holding bought twice is at cost
+    before its last purchase and at its mark after — two spans, never one labelled cost."""
 
     def __init__(self) -> None:
-        self._spans: dict[str, dict] = {}
+        self._spans: dict[tuple[str, str], dict] = {}
 
     def note(self, iid: str, source: str, as_of: str) -> None:
-        span = self._spans.get(iid)
+        span = self._spans.get((iid, source))
         if span is None:
-            self._spans[iid] = {"source": source, "from": as_of, "to": as_of}
+            self._spans[(iid, source)] = {"source": source, "from": as_of, "to": as_of}
             return
         span["from"] = min(span["from"], as_of)
         span["to"] = max(span["to"], as_of)
-        if source == SOURCE_COST:
-            span["source"] = SOURCE_COST
 
     def entries(self, instruments: dict[str, dict]) -> list[dict]:
-        """``[{instrument_id, symbol, name, source, from, to}]``, by symbol."""
+        """``[{instrument_id, symbol, name, source, from, to}]``, by symbol, then date."""
         rows = []
-        for iid, span in self._spans.items():
+        for (iid, _source), span in self._spans.items():
             inst = instruments.get(iid) or {}
             rows.append(
                 {
@@ -156,4 +156,4 @@ class FallbackLog:
                     **span,
                 }
             )
-        return sorted(rows, key=lambda r: (r["symbol"], r["instrument_id"]))
+        return sorted(rows, key=lambda r: (r["symbol"], r["instrument_id"], r["from"]))
