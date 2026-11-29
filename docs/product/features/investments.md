@@ -194,6 +194,9 @@ The app records the trade and takes no view on how it's taxed.
 - **A fund with a short price history counts at cost before it.** If the price source only has
   prices from after you bought, the holding is valued at what you paid until its first price,
   and the note under the Performance chart says so. Its return over those days is 0%.
+- **A holding you price by hand moves to its manual price on your last purchase of it.** Until
+  that day it counts at what you paid; from then on at its manual price. So its whole gain shows
+  on the chart as one step on that day: the app keeps only today's manual price, not past ones.
 - **Bought shares already managed by lots or a grant?** Correct the lot (from the asset's
   **Position** tab) or the grant, not the holding's total.
 
