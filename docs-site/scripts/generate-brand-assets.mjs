@@ -17,9 +17,9 @@ if (!facetData || !square.includes(facetData)) throw new Error('The two exports 
 // Sub-0.01 precision is invisible at 1024 units and halves the inline copies.
 const trim = (d) => d.replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n) * 100) / 100))
 const swap = (svg) => svg.replaceAll('#000000', '@@').replaceAll('#ffffff', '#000000').replaceAll('@@', '#ffffff')
-// The owner's cuts are hairlines (~14 units of 768): under 1px at 20-32px, so a header mark or
-// favicon melts into grey, worst on phones. Small-size files widen every cut by BOLD units.
-const BOLD = 12 // bake-mark.py widens the stand-alone mark by the same amount
+// Every file draws the cuts at the app icon's own line weight (owner, 2026-11-30): a widened
+// mark read as a different logo beside the Dock icon. BOLD > 0 widens the cuts for small sizes.
+const BOLD = 0 // bake-mark.py uses the same value; 0 = the owner's own line weight everywhere (2026-11-30)
 const black = (svg) => svg.replaceAll('fill="#ffffff"', 'fill="#000000"')
 
 // The mark standing alone: the disc with the widened cuts already subtracted (bake-mark.py), so it

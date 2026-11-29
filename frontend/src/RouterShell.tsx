@@ -1299,7 +1299,7 @@ function RouterShellInner() {
         >
           <img
             className="sidebar-logo"
-            src={brand.logo_url || '/logo-mark.svg?v=facet-solid'}
+            src={brand.logo_url || '/logo-mark.svg?v=thin-line'}
             data-builtin-logo={!brand.logo_url || undefined}
             alt=""
             aria-hidden="true"

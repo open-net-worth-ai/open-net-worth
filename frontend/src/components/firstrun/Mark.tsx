@@ -8,7 +8,7 @@ export function FirstRunMark({ size = 'sm' }: FirstRunMarkProps) {
     <div className={`firstrun-mark${size === 'lg' ? ' firstrun-mark--lg' : ''}`}>
       <img
         className="firstrun-mark__icon"
-        src="/logo-mark.svg?v=facet-solid"
+        src="/logo-mark.svg?v=thin-line"
         width={px}
         height={px}
         data-builtin-logo

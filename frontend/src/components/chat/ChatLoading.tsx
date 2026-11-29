@@ -29,7 +29,7 @@ export function ChatLoading() {
     <div className="lx-side-empty lx-chat-loading" role="status" aria-live="polite">
       <img
         className="lx-chat-loading-mark"
-        src={brand.logo_url || '/logo-mark.svg?v=facet-solid'}
+        src={brand.logo_url || '/logo-mark.svg?v=thin-line'}
         data-builtin-logo={!brand.logo_url || undefined}
         alt=""
         width={44}
