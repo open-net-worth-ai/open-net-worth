@@ -265,3 +265,84 @@ def test_empty_message_ids_is_refused():
     assert change is None
     result = json.loads(out)
     assert result["ok"] is False
+
+
+# ── 7. Attachments are read as text (regression 2026-11-26) ──────────────────────────────
+
+
+def _multipart(message_id: str, attachments: list[tuple[str, str, bytes]]) -> bytes:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["From"] = "no-reply@airline.example"
+    msg["Subject"] = "Travel Reservation - ABC123"
+    msg["Date"] = "Sat, 07 Jun 2026 10:00:00 +0000"
+    msg["Message-ID"] = message_id
+    msg.set_content("Please find your itinerary and e-ticket attached.")
+    for filename, ctype, data in attachments:
+        maintype, subtype = ctype.split("/")
+        msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename)
+    return msg.as_bytes().replace(b"\n", b"\r\n").replace(b"\r\r\n", b"\r\n")
+
+
+def _pdf(text: str) -> bytes:
+    import fitz
+
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), text)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_a_pdf_attachment_is_read_as_text(monkeypatch, store):
+    """The e-ticket case: the body says "attached", the flight time is only in the PDF."""
+    mid = _seed_index("<ticket@x>")
+    raw = _multipart(
+        "<ticket@x>",
+        [
+            ("eticket.pdf", "application/pdf", _pdf("ACME 218 departs 18:00")),
+            ("logo.png", "image/png", b"\x89PNG\r\n\x1a\nnot really"),
+        ],
+    )
+    res, _ = _get(monkeypatch, store, [(1, raw)], input_data={"message_ids": [mid]})
+    msg = res["messages"][0]
+    assert msg["ok"] is True
+    assert "attached" in msg["body"]
+    files = {a["filename"]: a for a in msg["attachments"]}
+    assert "ACME 218 departs 18:00" in files["eticket.pdf"]["text"]
+    assert "text" not in files["logo.png"]
+    assert files["logo.png"]["note"]
+
+
+def test_a_message_without_attachments_has_no_attachments_key(monkeypatch, store):
+    mid = _seed_index("<plain@x>")
+    res, _ = _get(
+        monkeypatch, store, [(1, _raw("Plain", "<plain@x>"))], input_data={"message_ids": [mid]}
+    )
+    assert "attachments" not in res["messages"][0]
+
+
+def test_attachment_text_is_bounded_across_the_call(monkeypatch, store):
+    from backend.services import email_attachments
+
+    monkeypatch.setattr(email_attachments, "MAX_CHARS_PER_CALL", 50)
+    monkeypatch.setattr(email_attachments, "MAX_CHARS_PER_ATTACHMENT", 40)
+    mid = _seed_index("<big@x>")
+    raw = _multipart(
+        "<big@x>",
+        [("a.txt", "text/plain", b"A" * 100), ("b.txt", "text/plain", b"B" * 100)],
+    )
+    res, _ = _get(monkeypatch, store, [(1, raw)], input_data={"message_ids": [mid]})
+    a, b = res["messages"][0]["attachments"]
+    assert len(a["text"]) == 40 and a["truncated"] is True
+    assert len(b["text"]) == 10 and b["truncated"] is True
+
+
+def test_an_unreadable_attachment_never_fails_the_message(monkeypatch, store):
+    mid = _seed_index("<bad@x>")
+    raw = _multipart("<bad@x>", [("broken.pdf", "application/pdf", b"%PDF-1.4 garbage")])
+    res, _ = _get(monkeypatch, store, [(1, raw)], input_data={"message_ids": [mid]})
+    msg = res["messages"][0]
+    assert msg["ok"] is True
+    assert msg["attachments"][0]["note"]

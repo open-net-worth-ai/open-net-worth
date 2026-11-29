@@ -28,18 +28,24 @@ advanced past unprocessed mail lost it permanently.
 
 SEARCH FILTERS
 --------------
-``from_address`` / ``subject_contains`` / ``unseen_only`` / ``header`` map to the RFC 3501
-§6.4.4 SEARCH keys FROM / SUBJECT / UNSEEN / HEADER.  They are ADDITIONAL CRITERIA that AND
-onto the date window, not a replacement for it.
+``from_address`` / ``subject_contains`` / ``text_contains`` / ``unseen_only`` / ``header`` map
+to the RFC 3501 §6.4.4 SEARCH keys FROM / SUBJECT / TEXT / UNSEEN / HEADER.  They are
+ADDITIONAL CRITERIA that AND onto the date window, not a replacement for it. Results come
+newest first unless ``oldest_first``.
 
 Every filter value is free text arriving from the MODEL, which may have just read an
 attacker-controlled email — so all of them go through the single guard
 ``imap_client.build_search_filters`` → ``imap_quote_search_value``, which REFUSES (never
 strips) CR/LF/NUL and quotes as an IMAP quoted-string.  See that module for the full
 threat model; the short version is that ``imaplib`` concatenates arguments onto the wire
-RAW, so an unrefused newline is a second IMAP command. ``body``/``TEXT`` search is
-deliberately NOT offered: it is a server-side full-text scan that is brutally slow on a
-large mailbox, and the four header-level filters cover the real use case.
+RAW, so an unrefused newline is a second IMAP command. ``TEXT`` (body) search was once
+left out as too slow on a large mailbox (never measured); it is offered since 2026-11-28
+because the header filters did NOT cover the real use case — a flight booking titled "Your
+order" was invisible to every subject guess. Its cost is the server's: Gmail, Fastmail and
+iCloud answer it from a search index, while a server with no full-text index (a plain
+Dovecot) reads every message body in the folder. How much the mandatory date window
+saves that server is its own choice of search order, so a body search is offered, never
+the default.
 
 Spending-logging is no longer code here — it is a SEEDED, editable Agent + Skill +
 Automation (the ``email-transaction-logger`` built-ins) that USES ``email_search_messages`` +
@@ -170,7 +176,14 @@ class SearchMessagesInput(ToolInput):
     )
     limit: Optional[int] = Field(
         default=None,
-        description="Max messages to return, oldest first. Default 50; more=true when the window holds more.",
+        description="Max messages to return, newest first. Default 50; more=true when the window holds more.",
+    )
+    oldest_first: Optional[bool] = Field(
+        default=None,
+        description=(
+            "When true, return the window oldest first instead of newest first — for a run "
+            "that works through a window in arrival order."
+        ),
     )
     since: Optional[str] = Field(
         default=None,
@@ -208,6 +221,15 @@ class SearchMessagesInput(ToolInput):
             "match, CASE-INSENSITIVE. ASCII only, max 256 chars."
         ),
     )
+    text_contains: Optional[str] = Field(
+        default=None,
+        description=(
+            "FILTER: keep only messages whose headers OR BODY contain this text — SUBSTRING, "
+            "CASE-INSENSITIVE. Use it when the subject may not say what the email is about "
+            "(a booking titled 'Your order'): a flight number, a booking code, a place name, "
+            "a merchant. ASCII only, max 256 chars."
+        ),
+    )
     unseen_only: Optional[bool] = Field(
         default=None,
         description="FILTER: when true, keep only UNREAD messages. Never marks anything as read.",
@@ -224,11 +246,13 @@ class SearchMessagesInput(ToolInput):
 @tool(
     "email_search_messages",
     description=(
-        "Search the connected mailbox and return sender/subject/date for each match — NO "
-        "body text, so it is cheap even over a wide date window. Use this to find "
-        "candidates, then call email_get_messages with the message_id values you actually need "
-        "to read to fetch their full body. Pass a date window; nothing is remembered "
-        "between calls. Requires IMAP credentials (Connectors → Email)."
+        "Search the connected mailbox and return sender/subject/date for each match, newest "
+        "first — NO body text, so it is cheap even over a wide date window. Subjects are often "
+        "vague, so when looking for something specific, filter with text_contains (searches "
+        "the body too) or from_address rather than guessing subject words. Then call "
+        "email_get_messages with the message_id values you need to read in full. Pass a date "
+        "window; nothing is remembered between calls. Requires IMAP credentials "
+        "(Connectors → Email)."
     ),
     input_schema=schema_of(SearchMessagesInput, tool_name="email_search_messages"),
     # Read-SHAPED but writes: stashes a lightweight (body-less) provenance snapshot per
@@ -358,6 +382,7 @@ def _email_search_messages_sync(input_data: dict, should_stop=None):
         filter_criteria = imap_client.build_search_filters(
             from_address=_search_arg(input_data.get("from_address")),
             subject_contains=_search_arg(input_data.get("subject_contains")),
+            text_contains=_search_arg(input_data.get("text_contains")),
             unseen_only=bool(input_data.get("unseen_only")),
             header_field=_search_arg(header_raw.get("field")),
             header_value=_search_arg(header_raw.get("value")),
@@ -373,6 +398,7 @@ def _email_search_messages_sync(input_data: dict, should_stop=None):
             filter_criteria=filter_criteria,
             limit=limit,
             offset=offset,
+            newest_first=not bool(input_data.get("oldest_first")),
             should_stop=should_stop,
         )
     except Exception as exc:
@@ -457,7 +483,8 @@ class GetMessagesInput(ToolInput):
 @tool(
     "email_get_messages",
     description=(
-        "Read one or more emails IN FULL (sender, subject, date, body) by their "
+        "Read one or more emails IN FULL (sender, subject, date, body, and the text of any "
+        "PDF / CSV / TXT / Excel attachment, such as an e-ticket or a statement) by their "
         "message_id — the ids shown by email_search_messages. Batches in ONE mailbox "
         f"connection, up to {_MAX_GET_MESSAGES_BATCH} ids per call — pass every id you "
         "need in one call rather than calling this repeatedly. Requires IMAP credentials "
@@ -483,6 +510,23 @@ async def email_get_messages(input_data: dict):
     except asyncio.CancelledError:
         stop_flag["stop"] = True
         raise
+
+
+def _add_attachments(results_by_id: dict, with_files: list[tuple[str, list[dict]]]) -> None:
+    """Attach each message's readable attachments (text, bounded across the call) in place.
+    Best-effort: a reader failure leaves the body the model asked for intact."""
+    if not with_files:
+        return
+    from backend.services.email_attachments import read_attachments
+
+    try:
+        read = read_attachments([parts for _mid, parts in with_files])
+    except Exception:
+        logger.warning("email_get_messages: attachment read failed", exc_info=True)
+        return
+    for (mid, _parts), entries in zip(with_files, read):
+        if entries:
+            results_by_id[mid]["attachments"] = entries
 
 
 def _email_get_messages_sync(input_data: dict, should_stop=None):
@@ -566,6 +610,7 @@ def _email_get_messages_sync(input_data: dict, should_stop=None):
             return json.dumps({"ok": False, "error": text}), None
         store.record_status("ok")
 
+        with_files: list[tuple[str, list[dict]]] = []
         for r in fetch_result["results"]:
             mid = r["message_id"]
             if not r.get("found"):
@@ -624,6 +669,10 @@ def _email_get_messages_sync(input_data: dict, should_stop=None):
                 "date": r.get("date") or "",
                 "body": sanitize_untrusted(r.get("body_text") or ""),
             }
+            if r.get("attachments"):
+                with_files.append((mid, r["attachments"]))
+
+        _add_attachments(results_by_id, with_files)
 
     ordered = [results_by_id[mid] for mid in message_ids]
     return (

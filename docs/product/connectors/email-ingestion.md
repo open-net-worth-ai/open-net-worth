@@ -97,10 +97,16 @@ Lucius then reads only that folder.
 
 - **Reading never changes anything.** The mailbox is opened read-only: nothing is marked read,
   moved, flagged or deleted.
-- **It looks before it downloads.** A search fetches only sender, subject and date; Lucius then
-  opens just the messages that matter.
-- **Attachments are never opened**, only the text of the email, and a very long email is cut
-  short before it reaches the AI model.
+- **It looks before it downloads.** A search fetches only sender, subject and date, newest mail
+  first; Lucius then opens just the messages that matter. It can match words in the email's
+  body as well as its subject, so a booking titled "Your order" is still found by its flight
+  number or booking code.
+- **It reads the text of attachments** on the emails it opens: PDF (such as an e-ticket or a
+  statement), CSV, TXT and Excel files. Images, scanned PDFs and password-protected PDFs are
+  listed but not read. A very long email or attachment is cut short before it reaches the AI
+  model, and files over 10 MB are skipped. Each attachment is read in a separate, short-lived
+  process with a time and memory limit, so a broken or booby-trapped file from a stranger can't
+  stall or crash the app — Lucius just tells you it couldn't be read.
 - **Nothing runs in the background** unless you set up an Automation. Without one, your mail is
   only read when you ask.
 - **Sending only happens when you ask for it — but check your approval setting.** In a

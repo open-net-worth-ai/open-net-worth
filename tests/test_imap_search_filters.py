@@ -233,7 +233,7 @@ _INJECTIONS = {
 
 
 @pytest.mark.parametrize("name,payload", sorted(_INJECTIONS.items()))
-@pytest.mark.parametrize("field", ["from_address", "subject_contains"])
+@pytest.mark.parametrize("field", ["from_address", "subject_contains", "text_contains"])
 def test_injection_refused_in_simple_string_params(field, name, payload):
     """G1: CR/LF/NUL is REFUSED outright — not stripped, not escaped."""
     with pytest.raises(ValidationError) as exc:
@@ -377,6 +377,7 @@ def test_no_filters_builds_nothing():
 def test_each_filter_maps_to_its_rfc3501_key():
     assert build_search_filters(from_address="bank") == ["FROM", '"bank"']
     assert build_search_filters(subject_contains="receipt") == ["SUBJECT", '"receipt"']
+    assert build_search_filters(text_contains="ACME 123") == ["TEXT", '"ACME 123"']
     assert build_search_filters(unseen_only=True) == ["UNSEEN"]
     assert build_search_filters(header_field="List-Id", header_value="stmt") == [
         "HEADER",
