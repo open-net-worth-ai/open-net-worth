@@ -4109,6 +4109,10 @@ async def _run_turn(
 
     _screen_context.reset_fetch_budget()
     _screen_read.reset_read_budget()
+    # Fresh search_docs budget + repeat cache (issue #40: one turn fanned out 42 searches).
+    from backend.ai.tools import docs as _docs_tool
+
+    _docs_tool.begin_turn()
     # Open a fresh artifact scope for this turn: stamps create_artifact calls with the
     # owning session and enforces the per-turn artifact cap (services/artifacts.py).
     from backend.services import artifacts as _artifacts_service
