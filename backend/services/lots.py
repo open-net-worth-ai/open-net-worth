@@ -105,6 +105,10 @@ def _lot_rate(change: dict, cost_ccy: str, base: str, accounts, day: str) -> Opt
     market = _rate_between(cost_ccy, base, _load_rates())
     if change.get("fx_rate") is not None:
         return lot_fx.explicit_rate(change["fx_rate"], cost_ccy, base, market)
+    if (change.get("kind") or "buy") != "buy":
+        # Only a purchase is paid by a conversion: a vest, a reinvested dividend, an opening
+        # balance or shares moved in keep the market rate whatever cash moved that day.
+        return market
     return lot_fx.conversion_rate(accounts, day, cost_ccy, base) or market
 
 
@@ -1478,7 +1482,10 @@ def amend_rate(lot: dict, change: dict, cost_ccy: str, base: str) -> Optional[fl
         else _funding_account_from_txn(lot.get("txn_id"))
     )
     day = change.get("acquired_at") or lot.get("acquired_at") or user_today().isoformat()
-    return _lot_rate(change, cost_ccy, base, (funding, lot.get("account_id")), day)
+    kind = change.get("kind") or lot.get("kind") or "buy"
+    return _lot_rate(
+        {**change, "kind": kind}, cost_ccy, base, (funding, lot.get("account_id")), day
+    )
 
 
 def _amend_open_lot(lot: dict, change: dict) -> dict:

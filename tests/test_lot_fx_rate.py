@@ -187,3 +187,12 @@ def test_a_sold_lots_rate_moves_only_the_base_gain(book):
     assert after["realized_gain"] == before["realized_gain"]  # 80 GBP, unchanged
     # Basis in base fell by 40 × 10 × (1.70 − 1.60) = 40 SGD, so the base gain rose by 40.
     assert after["realized_gain_base"] == pytest.approx(before["realized_gain_base"] + 40.0)
+
+
+@pytest.mark.parametrize("kind", ["drp", "transfer_in", "opening"])
+def test_only_a_buy_takes_the_conversions_rate(book, kind):
+    _convert(book, 1200.0, 700.0)
+
+    lot = _buy(book, kind=kind)
+
+    assert lot["fx_rate"] == pytest.approx(1.70)
