@@ -65,6 +65,13 @@ currency, with the trade's beside it, for example *About 271.35 SGD (201.00 USD 
 will be deducted from Everyday Cash*. A new purchase is converted at today's rate. Correcting
 one keeps the rate it was first booked at, as long as it stays on the same account.
 
+What a lot cost in your base currency uses the **real** exchange rate when the ledger has it: if
+your broker converted base currency into the trade's currency on the same day, into the account
+that paid (for example EUR → GBP to buy a GBP-priced fund), the lot takes that conversion's rate
+instead of the day's market rate. Several conversions that day are pooled. If you know the rate
+from a statement, ask Lucius to set it on the lot ("that lot was paid at 1.19812 EUR per GBP");
+it shows the change, and any sale's gain in your base currency, before making it.
+
 The acquired date can't be in the future — a lot records shares you already hold. If you deduct
 the cost from an account and the purchase is dated before that account's starting balance, the
 form says its balance won't change: transactions before an account's starting balance are left

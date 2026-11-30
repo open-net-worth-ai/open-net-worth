@@ -33,7 +33,11 @@ from typing import Any, Callable, Optional
 
 from sqlalchemy import Connection
 
-from backend.core.errors import InsufficientLots, InvalidLotSelection  # noqa: F401 — re-exported
+from backend.core.errors import (  # noqa: F401 — re-exported
+    InsufficientLots,
+    InvalidLotSelection,
+    OpenNetWorthError,
+)
 from backend.core.fx import base_currency, to_base
 from backend.core.trade_text import trade_text
 from backend.core.user_time import user_today
@@ -48,8 +52,8 @@ from backend.db.tables import positions as positions_tbl
 from backend.db.tables import realized_events as realized_tbl
 from backend.db.tables import transactions as txns_tbl
 from backend.db.tables import txn_audit as txn_audit_tbl
+from backend.services import lot_fx, position_figures, transaction_links
 from backend.services import lot_math as _lot_math
-from backend.services import position_figures, transaction_links
 from backend.services.lot_math import (  # noqa: F401 — re-exported: callers are untouched
     _QTY_EPS,
     DEFAULT_TERM_THRESHOLD_DAYS,
@@ -93,6 +97,15 @@ def compute_disposal(
 
 def _rate_between(currency: str, base: str, rates: dict | None) -> Optional[float]:
     return _lot_math._rate_between(currency, base, rates, lambda: _load_rates())
+
+
+def _lot_rate(change: dict, cost_ccy: str, base: str, accounts, day: str) -> Optional[float]:
+    """The cost→base rate to stamp on a lot: an explicit ``fx_rate``, else the same-day
+    conversion that paid for it, else the rates table (``services/lot_fx.py``, issue #238)."""
+    market = _rate_between(cost_ccy, base, _load_rates())
+    if change.get("fx_rate") is not None:
+        return lot_fx.explicit_rate(change["fx_rate"], cost_ccy, base, market)
+    return lot_fx.conversion_rate(accounts, day, cost_ccy, base) or market
 
 
 def _fx_rate_only(currency: str, base: str, rates: dict | None) -> Optional[float]:
@@ -635,7 +648,17 @@ def _apply_acquire(change: dict) -> dict:
     # (same accepted semantics as the ledger's write-time base_amount stamp).
     base = base_currency().upper()
     cost_ccy = (change.get("cost_currency") or pos.get("cost_currency") or base).upper()
-    fx_rate = _rate_between(cost_ccy, base, _load_rates())
+    fx_rate = _lot_rate(
+        change,
+        cost_ccy,
+        base,
+        (
+            change.get("funding_account_id"),
+            _funding_account_from_txn(change.get("txn_id")),
+            pos.get("account_id"),
+        ),
+        change.get("acquired_at") or user_today().isoformat(),
+    )
     lot_data = {
         "position_id": pos["id"],
         "instrument_id": pos.get("instrument_id", ""),
@@ -1278,7 +1301,12 @@ def _apply_amend(change: dict) -> dict:
     future = _future_acquisition(change.get("acquired_at"))
     if future:
         return {"error": future}
+    stated_rate = change.get("fx_rate")
     change = _real_changes(lot, change)
+    if stated_rate is not None and any(k in change for k in ("unit_cost", "cost_currency")):
+        # The lot already holds this rate, but its cost is being restamped: the stated rate
+        # must survive the restamp, not be replaced by the market's.
+        change["fx_rate"] = stated_rate
     if _lot_is_partial(lot):
         return _amend_sold_lot(lot, change)
     return _amend_open_lot(lot, change)
@@ -1293,7 +1321,7 @@ def _lot_value(lot: dict, key: str):
 
 
 def _same_value(key: str, new, old) -> bool:
-    if key in ("quantity", "unit_cost", "fees"):
+    if key in ("quantity", "unit_cost", "fees", "fx_rate"):
         if key == "fees":
             new, old = new or 0, old or 0
         if new is None or old is None:
@@ -1325,7 +1353,7 @@ def _real_changes(lot: dict, change: dict) -> dict:
 # linked purchase transaction. Rewriting it on every edit (a note included) deleted and
 # re-booked the cash leg, dropping its category, cleared and reconciled state (2026-10-13).
 _CASH_KEYS = ("quantity", "unit_cost", "fees", "acquired_at", "cost_currency", "funding_account_id")
-_AMENDABLE_KEYS = (*_CASH_KEYS, "kind", "note")
+_AMENDABLE_KEYS = (*_CASH_KEYS, "kind", "note", "fx_rate")
 
 
 def _cash_changed(lot: dict, change: dict) -> bool:
@@ -1422,6 +1450,37 @@ def _rewrite_funding_debit(
     LotStore().touch(lot["id"], {"txn_id": cash_leg_id}, conn=conn)
 
 
+def restamps_rate(change: dict) -> bool:
+    """A real change to what the lot cost, or a stated rate, restamps its cost→base rate."""
+    return any(k in change for k in ("unit_cost", "cost_currency", "fx_rate"))
+
+
+def stated_rate_error(lot: dict, change: dict) -> Optional[str]:
+    """Why a correction's stated ``fx_rate`` would be refused — said before a card is staged."""
+    if change.get("fx_rate") is None:
+        return None
+    base = base_currency().upper()
+    cost_ccy = (change.get("cost_currency") or lot.get("cost_currency") or base).upper()
+    try:
+        lot_fx.explicit_rate(
+            change["fx_rate"], cost_ccy, base, _rate_between(cost_ccy, base, _load_rates())
+        )
+    except OpenNetWorthError as exc:
+        return exc.message or str(exc)
+    return None
+
+
+def amend_rate(lot: dict, change: dict, cost_ccy: str, base: str) -> Optional[float]:
+    """The rate a corrected lot is stamped with — the same authority as an acquire."""
+    funding = (
+        change["funding_account_id"]
+        if "funding_account_id" in change
+        else _funding_account_from_txn(lot.get("txn_id"))
+    )
+    day = change.get("acquired_at") or lot.get("acquired_at") or user_today().isoformat()
+    return _lot_rate(change, cost_ccy, base, (funding, lot.get("account_id")), day)
+
+
 def _amend_open_lot(lot: dict, change: dict) -> dict:
     lot, link_gone = _drop_gone_cash_link(lot)
     updates: dict = {"txn_id": None} if link_gone else {}
@@ -1434,10 +1493,10 @@ def _amend_open_lot(lot: dict, change: dict) -> dict:
     for key in ("unit_cost", "fees", "acquired_at", "kind", "cost_currency", "note"):
         if key in change:
             updates[key] = change[key]
-    if "unit_cost" in updates or "cost_currency" in updates:
+    if restamps_rate(change):
         base = base_currency().upper()
         cost_ccy = (updates.get("cost_currency") or lot.get("cost_currency") or base).upper()
-        updates["fx_rate"] = _rate_between(cost_ccy, base, _load_rates())
+        updates["fx_rate"] = amend_rate(lot, change, cost_ccy, base)
         updates["base_currency"] = base
     funding = (
         change["funding_account_id"]

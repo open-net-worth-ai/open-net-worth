@@ -137,8 +137,10 @@ _CODE_ONLY = {
     # account_id x instrument_id find-or-create the position when position_id is absent
     # (services.lots._ensure_acquire_position — the quote page's manual lot); acquire_lots
     # always names an existing position_id. ``source`` is the provenance tag every lot write
-    # stamps, defaulting to "manual".
-    "lot.acquire": {"account_id", "instrument_id", "source", "txn_id"},
+    # stamps, defaulting to "manual". ``fx_rate`` (issue #238): an acquire takes the
+    # same-day conversion's rate on its own; a rate known from a statement is set afterwards
+    # with update_lots, so acquire_lots doesn't spend schema on it.
+    "lot.acquire": {"account_id", "fx_rate", "instrument_id", "source", "txn_id"},
     "lot.dispose": {"txn_id", "source"},
     "option.open": {"quote_currency"},
     # units_withheld closed 2026-07-19: propose_vest/record_vest now offer it (informational

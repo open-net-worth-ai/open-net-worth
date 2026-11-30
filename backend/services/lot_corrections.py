@@ -29,9 +29,9 @@ from backend.core.fx import to_base
 
 _QTY_EPS = 1e-9
 _LOT_FIELDS = ("unit_cost", "fees", "acquired_at", "kind", "cost_currency", "note")
-# Only these change what the lot COST, so only they move a sale's gain. A date, kind or note
+# Only these change what the lot COST (fx_rate: in base terms), so only they move a sale's gain. A date, kind or note
 # correction re-dates the sale's lines (and their term) and leaves every gain as recorded.
-_COST_FIELDS = ("unit_cost", "fees", "cost_currency")
+_COST_FIELDS = ("unit_cost", "fees", "cost_currency", "fx_rate")
 
 
 def consumed_qty(lot: dict) -> float:
@@ -65,11 +65,11 @@ def plan_sold_lot_amend(
             }
         updates["original_qty"] = qty
         updates["remaining_qty"] = round(qty - sold, 10)
-    if "unit_cost" in updates or "cost_currency" in updates:
-        from backend.services.lots import _rate_between
+    from backend.services.lots import amend_rate, restamps_rate
 
+    if restamps_rate(change):
         ccy = (updates.get("cost_currency") or lot.get("cost_currency") or base).upper()
-        updates["fx_rate"] = _rate_between(ccy, base, rates)
+        updates["fx_rate"] = amend_rate(lot, change, ccy, base)
         updates["base_currency"] = base
     amended = {**lot, **updates}
     event_updates: dict[str, dict] = {}

@@ -29,7 +29,15 @@ from backend.services import lots as lots_service
 _MAX_LOT_UPDATE_BATCH = 100
 
 # The lot's identity — what a sale freezes once it has consumed part of the lot.
-_IDENTITY_FIELDS = ("acquired_at", "quantity", "unit_cost", "cost_currency", "fees", "kind")
+_IDENTITY_FIELDS = (
+    "acquired_at",
+    "quantity",
+    "unit_cost",
+    "cost_currency",
+    "fees",
+    "kind",
+    "fx_rate",
+)
 _EDITABLE_FIELDS = (*_IDENTITY_FIELDS, "note", "funding_account_id")
 _KINDS = ("buy", "drp", "transfer_in", "opening")
 
@@ -43,6 +51,10 @@ _QUANTITY_DESC = "Units in this lot (positive). The position's quantity follows 
 _UNIT_COST_DESC = "Cost PER UNIT in cost_currency — not the total paid."
 _COST_CURRENCY_DESC = "Three-letter currency of unit_cost."
 _FEES_DESC = "Acquisition fees in cost_currency, spread across the lot's units."
+_FX_RATE_DESC = (
+    "Real cost_currency→base rate paid, from the broker's conversion/statement (base per 1 "
+    "cost unit). A same-day conversion into the paying account is already used automatically."
+)
 _FUNDING_DESC = (
     "Account that paid (id or exact name): moves the lot's purchase cash there, or debits it "
     "there if the lot has none. To take the cash off a lot, delete its purchase transaction."
@@ -62,6 +74,7 @@ class UpdateLotItem(ToolInput):
     unit_cost: Optional[float] = Field(default=None, description=_UNIT_COST_DESC)
     cost_currency: Optional[str] = Field(default=None, description=_COST_CURRENCY_DESC)
     fees: Optional[float] = Field(default=None, description=_FEES_DESC)
+    fx_rate: Optional[float] = Field(default=None, gt=0, description=_FX_RATE_DESC)
     kind: Optional[Literal["buy", "drp", "transfer_in", "opening"]] = Field(
         default=None, description=_KIND_DESC
     )
@@ -78,6 +91,7 @@ class UpdateLotsInput(ToolInput):
     unit_cost: Optional[float] = Field(default=None, description=_UNIT_COST_DESC)
     cost_currency: Optional[str] = Field(default=None, description=_COST_CURRENCY_DESC)
     fees: Optional[float] = Field(default=None, description=_FEES_DESC)
+    fx_rate: Optional[float] = Field(default=None, gt=0, description=_FX_RATE_DESC)
     kind: Optional[Literal["buy", "drp", "transfer_in", "opening"]] = Field(
         default=None, description=_KIND_DESC
     )
@@ -130,6 +144,9 @@ def _refusal(lot: dict, fields: dict) -> str | None:
             return "acquired_at must be an ISO date, YYYY-MM-DD"
         if when > user_today():
             return "acquired_at can't be in the future"
+    rate_error = lots_service.stated_rate_error(lot, fields)
+    if rate_error:
+        return rate_error
     if "kind" in fields and fields["kind"] not in _KINDS:
         return f"kind must be one of: {', '.join(_KINDS)}"
     if "quantity" in fields and not float(fields["quantity"]) > 0:
@@ -265,8 +282,8 @@ def _apply(item: dict) -> dict:
 @tool(
     "update_lots",
     description=(
-        "Correct a recorded lot — its purchase date, quantity, unit cost, fees, kind, note or "
-        "paying account — "
+        "Correct a recorded lot — its purchase date, quantity, unit cost, fees, kind, note, "
+        "paying account or the real FX rate it was paid at (fx_rate) — "
         "including a lot whose shares have been sold (sold lots are correctable). "
         "A position's quantity and cost basis are DERIVED from its lots, so this is how a "
         "wrong holding is fixed (update_positions refuses those fields). Typical use: the "
