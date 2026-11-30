@@ -45,15 +45,20 @@ def explicit_rate(value, cost_ccy: str, base: str, market: Optional[float]) -> f
                 f"this lot is priced in {base}, the base currency, so its rate is always 1"
             )
         return 1.0
-    if market and (
-        not (market / _MAX_DEVIATION <= rate <= market * _MAX_DEVIATION)
-        or _looks_inverted(rate, market)
-    ):
+    if not plausible(rate, market):
         raise ValidationError(
             f"fx_rate {rate:g} doesn't fit today's {cost_ccy}→{base} rate ({market:.6g}) — it "
             f"must be how many {base} one {cost_ccy} cost (is it inverted?)"
         )
     return rate
+
+
+def plausible(rate: float, market: Optional[float]) -> bool:
+    """Within 10x of the market rate and not its inverse; anything goes with no market rate."""
+    if not market:
+        return True
+    in_band = market / _MAX_DEVIATION <= rate <= market * _MAX_DEVIATION
+    return in_band and not _looks_inverted(rate, market)
 
 
 def _looks_inverted(rate: float, market: float) -> bool:

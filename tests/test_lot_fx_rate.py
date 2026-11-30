@@ -26,7 +26,7 @@ from tests.test_position_figures import _account, _instrument, isolated  # noqa:
 
 _DAY = "2026-11-02"
 # Base SGD (the shared fixture); the rates table says 1 GBP = 1.70 SGD.
-_RATES = {"SGD": 1.0, "GBP": 1.70}
+_RATES = {"SGD": 1.0, "GBP": 1.70, "USD": 1.35}
 
 
 @pytest.fixture
@@ -154,14 +154,54 @@ def test_an_inverted_or_absurd_rate_is_refused(book, rate):
     assert LotStore().find_by_id(lot["id"])["fx_rate"] == pytest.approx(1.70)
 
 
-def test_a_new_cost_restamps_from_the_conversion(book):
+def test_a_new_cost_keeps_a_stated_rate(book):
     lot = _buy(book)
-    _convert(book, 1710.0, 1000.0)  # the conversion booked after the lot
+    assert _update_lots(lot_id=lot["id"], fx_rate=1.65)["ok"] is True
+    _convert(book, 1710.0, 1000.0)  # even with a conversion on the day now in the book
 
     res = _update_lots(lot_id=lot["id"], unit_cost=10.5)
 
     assert res["ok"] is True
-    assert LotStore().find_by_id(lot["id"])["fx_rate"] == pytest.approx(1.71)
+    assert LotStore().find_by_id(lot["id"])["fx_rate"] == pytest.approx(1.65)
+
+
+def test_a_new_cost_currency_restamps_from_the_conversion(book):
+    lot = lots_service.apply_lot_change(
+        {
+            "type": "acquire",
+            "position_id": book["pid"],
+            "quantity": 100,
+            "unit_cost": 10.0,
+            "cost_currency": "SGD",
+            "acquired_at": _DAY,
+            "funding_account_id": book["gbp"],
+        }
+    )
+    _convert(book, 1710.0, 1000.0)
+
+    res = _update_lots(lot_id=lot["lot_id"], cost_currency="GBP")
+
+    assert res["ok"] is True
+    assert LotStore().find_by_id(lot["lot_id"])["fx_rate"] == pytest.approx(1.71)
+
+
+def test_a_null_rate_from_the_form_keeps_the_stamp(book):
+    lot = _buy(book, fx_rate=1.65)
+
+    res = lots_service.apply_lot_change(
+        {"type": "amend", "lot_id": lot["id"], "fx_rate": None, "note": "x"}
+    )
+
+    assert res.get("ok"), res
+    assert LotStore().find_by_id(lot["id"])["fx_rate"] == pytest.approx(1.65)
+
+
+def test_a_mistyped_conversion_is_not_the_lots_rate(book):
+    _convert(book, 1200.0, 7.0)  # a leg missing two zeros: 171 SGD per GBP
+
+    lot = _buy(book)
+
+    assert lot["fx_rate"] == pytest.approx(1.70)
 
 
 def test_a_sold_lots_rate_moves_only_the_base_gain(book):
@@ -196,3 +236,32 @@ def test_only_a_buy_takes_the_conversions_rate(book, kind):
     lot = _buy(book, kind=kind)
 
     assert lot["fx_rate"] == pytest.approx(1.70)
+
+
+def test_a_rate_only_correction_keeps_a_foreign_sales_native_gain(book, monkeypatch):
+    lot = _buy(book)
+    sold = lots_service.apply_lot_change(
+        {
+            "type": "dispose",
+            "position_id": book["pid"],
+            "quantity": 40,
+            "proceeds_per_unit": 16.0,
+            "proceeds_currency": "USD",
+            "disposed_at": _DAY,
+            "method": "fifo",
+        }
+    )
+    assert sold.get("ok"), sold
+    before = RealizedEventStore().query_events(position_id=book["pid"])[0]
+    moved = {**_RATES, "USD": 1.35, "GBP": 1.90}  # GBP→USD moved since the sale
+    monkeypatch.setattr(lots_service, "_load_rates", lambda: dict(moved))
+
+    lot_now = LotStore().find_by_id(lot["id"])
+    card = lots_service.preview_sold_lot_amend(lot_now, {"fx_rate": 1.60})
+    res = _update_lots(lot_id=lot["id"], fx_rate=1.60)
+
+    assert res["ok"] is True
+    after = RealizedEventStore().query_events(position_id=book["pid"])[0]
+    assert after["realized_gain"] == before["realized_gain"]
+    assert after["realized_gain_base"] == pytest.approx(before["realized_gain_base"] + 40.0)
+    assert card[0]["realized_gain_base_after"] == after["realized_gain_base"]

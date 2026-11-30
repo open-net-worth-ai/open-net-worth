@@ -109,7 +109,9 @@ def _lot_rate(change: dict, cost_ccy: str, base: str, accounts, day: str) -> Opt
         # Only a purchase is paid by a conversion: a vest, a reinvested dividend, an opening
         # balance or shares moved in keep the market rate whatever cash moved that day.
         return market
-    return lot_fx.conversion_rate(accounts, day, cost_ccy, base) or market
+    derived = lot_fx.conversion_rate(accounts, day, cost_ccy, base)
+    # A mistyped conversion leg must not become the lot's cost — the same bounds as a stated rate.
+    return derived if derived and lot_fx.plausible(derived, market) else market
 
 
 def _fx_rate_only(currency: str, base: str, rates: dict | None) -> Optional[float]:
@@ -1305,15 +1307,23 @@ def _apply_amend(change: dict) -> dict:
     future = _future_acquisition(change.get("acquired_at"))
     if future:
         return {"error": future}
-    stated_rate = change.get("fx_rate")
-    change = _real_changes(lot, change)
-    if stated_rate is not None and any(k in change for k in ("unit_cost", "cost_currency")):
-        # The lot already holds this rate, but its cost is being restamped: the stated rate
-        # must survive the restamp, not be replaced by the market's.
-        change["fx_rate"] = stated_rate
+    change = _amend_changes(lot, change)
     if _lot_is_partial(lot):
         return _amend_sold_lot(lot, change)
     return _amend_open_lot(lot, change)
+
+
+def _amend_changes(lot: dict, change: dict) -> dict:
+    """The correction as both the card and the write see it: only real changes, with no
+    ``fx_rate: null`` (a form resending an empty field states no rate), and a stated rate the
+    lot already holds kept when its cost is restamped — or the restamp would replace it."""
+    if change.get("fx_rate") is None:
+        change = {k: v for k, v in change.items() if k != "fx_rate"}
+    stated_rate = change.get("fx_rate")
+    real = _real_changes(lot, change)
+    if stated_rate is not None and any(k in real for k in ("unit_cost", "cost_currency")):
+        real["fx_rate"] = stated_rate
+    return real
 
 
 def _lot_value(lot: dict, key: str):
@@ -1375,7 +1385,7 @@ def preview_sold_lot_amend(lot: dict, change: dict) -> list[dict]:
 
     events = RealizedEventStore().query_events(position_id=lot.get("position_id") or "")
     plan = lot_corrections.plan_sold_lot_amend(
-        lot, _real_changes(lot, change), events, base=base_currency().upper(), rates=_load_rates()
+        lot, _amend_changes(lot, change), events, base=base_currency().upper(), rates=_load_rates()
     )
     return plan.get("sales") or []
 
@@ -1456,7 +1466,9 @@ def _rewrite_funding_debit(
 
 def restamps_rate(change: dict) -> bool:
     """A real change to what the lot cost, or a stated rate, restamps its cost→base rate."""
-    return any(k in change for k in ("unit_cost", "cost_currency", "fx_rate"))
+    return change.get("fx_rate") is not None or any(
+        k in change for k in ("unit_cost", "cost_currency")
+    )
 
 
 def stated_rate_error(lot: dict, change: dict) -> Optional[str]:
@@ -1475,7 +1487,13 @@ def stated_rate_error(lot: dict, change: dict) -> Optional[str]:
 
 
 def amend_rate(lot: dict, change: dict, cost_ccy: str, base: str) -> Optional[float]:
-    """The rate a corrected lot is stamped with — the same authority as an acquire."""
+    """The rate a corrected lot is stamped with — the same authority as an acquire, except
+    that a new cost in the SAME currency keeps the lot's trusted stamp: the rate it was paid at
+    (perhaps stated from a statement) didn't change because the price was mistyped."""
+    same_ccy = cost_ccy == (lot.get("cost_currency") or base).upper()
+    trusted = lot.get("fx_rate") and (lot.get("base_currency") or "").upper() == base
+    if change.get("fx_rate") is None and same_ccy and trusted:
+        return float(lot["fx_rate"])
     funding = (
         change["funding_account_id"]
         if "funding_account_id" in change

@@ -70,7 +70,8 @@ your broker converted base currency into the trade's currency on the same day, i
 that paid (for example EUR → GBP to buy a GBP-priced fund), the lot takes that conversion's rate
 instead of the day's market rate. Several conversions that day are pooled. If you know the rate
 from a statement, ask Lucius to set it on the lot ("that lot was paid at 1.19812 EUR per GBP");
-it shows the change, and any sale's gain in your base currency, before making it.
+it shows the change, and any sale's gain in your base currency, before making it. Fixing a lot's
+price later keeps that rate; only changing its currency picks a new one.
 
 The acquired date can't be in the future — a lot records shares you already hold. If you deduct
 the cost from an account and the purchase is dated before that account's starting balance, the

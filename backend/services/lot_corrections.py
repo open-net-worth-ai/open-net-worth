@@ -79,12 +79,20 @@ def plan_sold_lot_amend(
     costed = any(k in change for k in _COST_FIELDS) or (
         "quantity" in change and float(amended.get("fees") or 0) != 0
     )
+    # A rate-only correction re-values the base side alone: re-running the native gain would
+    # also convert the basis into a foreign proceeds currency at TODAY's rates.
+    rate_only = (
+        costed
+        and not any(k in change for k in _COST_FIELDS if k != "fx_rate")
+        and not ("quantity" in change and float(amended.get("fees") or 0) != 0)
+    )
     for ev in sales_using(lot["id"], events):
-        patch = (
-            _recompute_event(ev, amended, base=base, rates=rates)
-            if costed
-            else _redate_event(ev, amended)
-        )
+        if rate_only:
+            patch = _restamp_event(_redate_event(ev, amended), ev, amended, base=base, rates=rates)
+        elif costed:
+            patch = _recompute_event(ev, amended, base=base, rates=rates)
+        else:
+            patch = _redate_event(ev, amended)
         if all(patch[k] == ev.get(k) for k in patch):
             continue  # a note or kind correction leaves this sale's record exactly as it is
         event_updates[ev["id"]] = patch
@@ -121,6 +129,20 @@ def _redate_event(ev: dict, lot: dict) -> dict:
         "realized_gain": ev.get("realized_gain"),
         "realized_gain_base": ev.get("realized_gain_base"),
     }
+
+
+def _restamp_event(patch: dict, ev: dict, lot: dict, *, base: str, rates: dict | None) -> dict:
+    """The sale with this lot's lines carrying its new acquire rate: the native gain stays as
+    recorded, and only the base gain follows."""
+    lines = [
+        {**line, "fx_rate_acquire": lot.get("fx_rate")} if line.get("lot_id") == lot["id"] else line
+        for line in patch["consumptions"]
+    ]
+    gain = ev.get("realized_gain")
+    gain_base = ev.get("realized_gain_base")
+    if gain is not None and ev.get("is_taxable", True):
+        gain_base = _gain_base(ev, lines, float(gain), base=base, rates=rates)
+    return {**patch, "consumptions": lines, "realized_gain_base": gain_base}
 
 
 def _recompute_event(ev: dict, lot: dict, *, base: str, rates: dict | None) -> dict:
