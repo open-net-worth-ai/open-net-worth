@@ -29,9 +29,9 @@ from backend.core.fx import to_base
 
 _QTY_EPS = 1e-9
 _LOT_FIELDS = ("unit_cost", "fees", "acquired_at", "kind", "cost_currency", "note")
-# Only these change what the lot COST, so only they move a sale's gain. A date, kind or note
+# Only these change what the lot COST (fx_rate: in base terms), so only they move a sale's gain. A date, kind or note
 # correction re-dates the sale's lines (and their term) and leaves every gain as recorded.
-_COST_FIELDS = ("unit_cost", "fees", "cost_currency")
+_COST_FIELDS = ("unit_cost", "fees", "cost_currency", "fx_rate")
 
 
 def consumed_qty(lot: dict) -> float:
@@ -65,11 +65,11 @@ def plan_sold_lot_amend(
             }
         updates["original_qty"] = qty
         updates["remaining_qty"] = round(qty - sold, 10)
-    if "unit_cost" in updates or "cost_currency" in updates:
-        from backend.services.lots import _rate_between
+    from backend.services.lots import amend_rate, restamps_rate
 
+    if restamps_rate(change):
         ccy = (updates.get("cost_currency") or lot.get("cost_currency") or base).upper()
-        updates["fx_rate"] = _rate_between(ccy, base, rates)
+        updates["fx_rate"] = amend_rate(lot, change, ccy, base)
         updates["base_currency"] = base
     amended = {**lot, **updates}
     event_updates: dict[str, dict] = {}
@@ -79,12 +79,20 @@ def plan_sold_lot_amend(
     costed = any(k in change for k in _COST_FIELDS) or (
         "quantity" in change and float(amended.get("fees") or 0) != 0
     )
+    # A rate-only correction re-values the base side alone: re-running the native gain would
+    # also convert the basis into a foreign proceeds currency at TODAY's rates.
+    rate_only = (
+        costed
+        and not any(k in change for k in _COST_FIELDS if k != "fx_rate")
+        and not ("quantity" in change and float(amended.get("fees") or 0) != 0)
+    )
     for ev in sales_using(lot["id"], events):
-        patch = (
-            _recompute_event(ev, amended, base=base, rates=rates)
-            if costed
-            else _redate_event(ev, amended)
-        )
+        if rate_only:
+            patch = _restamp_event(_redate_event(ev, amended), ev, amended, base=base, rates=rates)
+        elif costed:
+            patch = _recompute_event(ev, amended, base=base, rates=rates)
+        else:
+            patch = _redate_event(ev, amended)
         if all(patch[k] == ev.get(k) for k in patch):
             continue  # a note or kind correction leaves this sale's record exactly as it is
         event_updates[ev["id"]] = patch
@@ -121,6 +129,20 @@ def _redate_event(ev: dict, lot: dict) -> dict:
         "realized_gain": ev.get("realized_gain"),
         "realized_gain_base": ev.get("realized_gain_base"),
     }
+
+
+def _restamp_event(patch: dict, ev: dict, lot: dict, *, base: str, rates: dict | None) -> dict:
+    """The sale with this lot's lines carrying its new acquire rate: the native gain stays as
+    recorded, and only the base gain follows."""
+    lines = [
+        {**line, "fx_rate_acquire": lot.get("fx_rate")} if line.get("lot_id") == lot["id"] else line
+        for line in patch["consumptions"]
+    ]
+    gain = ev.get("realized_gain")
+    gain_base = ev.get("realized_gain_base")
+    if gain is not None and ev.get("is_taxable", True):
+        gain_base = _gain_base(ev, lines, float(gain), base=base, rates=rates)
+    return {**patch, "consumptions": lines, "realized_gain_base": gain_base}
 
 
 def _recompute_event(ev: dict, lot: dict, *, base: str, rates: dict | None) -> dict:

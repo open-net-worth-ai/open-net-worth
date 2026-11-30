@@ -320,7 +320,10 @@ def test_total_tool_schemas_size_under_budget(tool_schemas):
     # description has to say on its own when to call it. Not CORE.
     # 2026-11-22: 506_600 -> 507_800. talk_to_lucius (ai/tools/talk_to_lucius.py): ~1.1K chars — another
     # AI app asks Lucius over MCP; its description says on its own when to use it. Not CORE.
-    budget = 507_800
+    # 2026-11-30: 507_800 -> 508_300. update_lots takes fx_rate (issue #238): the real rate a
+    # lot was paid at, from the broker's conversion. 508,062 measured with a two-line
+    # description (single + batch item). Not CORE.
+    budget = 508_300
     assert total < budget, (
         f"TOOL_SCHEMAS json.dumps size is {total:,} chars — over the {budget:,}-char budget. "
         "Shorten a tool description or raise the budget intentionally (with a comment)."

@@ -108,9 +108,11 @@ def test_a_cost_correction_converts_at_the_sales_own_rate_not_todays(isolated, m
 
     after = _event(sale["event_id"])
     assert after["realized_gain"] == pytest.approx(400.0)  # 10 × (150 − 110), in USD
-    # Proceeds at the sale's rate (1.3) minus the corrected basis at its new stamp (1.5): the
-    # sale-date half of the per-leg gain is never re-priced at today's rate.
-    assert after["realized_gain_base"] == pytest.approx(1500 * 1.3 - 1100 * 1.5)
+    # Proceeds at the sale's rate (1.3) minus the corrected basis at the lot's OWN acquire stamp
+    # (1.3): a price typo fix in the same currency keeps the rate the lot was paid at (issue
+    # #238), and the sale-date half of the per-leg gain is never re-priced at today's rate.
+    assert after["realized_gain_base"] == pytest.approx(1500 * 1.3 - 1100 * 1.3)
+    assert LotStore().find_by_id(lot)["fx_rate"] == pytest.approx(1.3)
 
 
 def test_a_sold_lot_can_hold_more_but_never_fewer_than_were_sold(sold_book):
