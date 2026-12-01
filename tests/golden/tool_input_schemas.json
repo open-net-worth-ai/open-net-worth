@@ -2765,7 +2765,7 @@
       },
       "oldest_first": {
         "type": "boolean",
-        "description": "When true, return the window oldest first instead of newest first — for a run that works through a window in arrival order."
+        "description": "True: oldest first, to work through a window in order."
       },
       "since": {
         "type": [
@@ -2791,7 +2791,7 @@
       },
       "text_contains": {
         "type": "string",
-        "description": "FILTER: keep only messages whose headers OR BODY contain this text — SUBSTRING, CASE-INSENSITIVE. Use it when the subject may not say what the email is about (a booking titled 'Your order'): a flight number, a booking code, a place name, a merchant. ASCII only, max 256 chars."
+        "description": "FILTER: headers OR BODY contain this text (substring, case-insensitive) — a flight number, booking code or merchant the subject may not show. ASCII, max 256."
       },
       "unseen_only": {
         "type": "boolean",

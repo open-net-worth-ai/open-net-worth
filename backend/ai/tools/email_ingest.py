@@ -180,10 +180,7 @@ class SearchMessagesInput(ToolInput):
     )
     oldest_first: Optional[bool] = Field(
         default=None,
-        description=(
-            "When true, return the window oldest first instead of newest first — for a run "
-            "that works through a window in arrival order."
-        ),
+        description=("True: oldest first, to work through a window in order."),
     )
     since: Optional[str] = Field(
         default=None,
@@ -224,10 +221,8 @@ class SearchMessagesInput(ToolInput):
     text_contains: Optional[str] = Field(
         default=None,
         description=(
-            "FILTER: keep only messages whose headers OR BODY contain this text — SUBSTRING, "
-            "CASE-INSENSITIVE. Use it when the subject may not say what the email is about "
-            "(a booking titled 'Your order'): a flight number, a booking code, a place name, "
-            "a merchant. ASCII only, max 256 chars."
+            "FILTER: headers OR BODY contain this text (substring, case-insensitive) — a "
+            "flight number, booking code or merchant the subject may not show. ASCII, max 256."
         ),
     )
     unseen_only: Optional[bool] = Field(
@@ -246,13 +241,10 @@ class SearchMessagesInput(ToolInput):
 @tool(
     "email_search_messages",
     description=(
-        "Search the connected mailbox and return sender/subject/date for each match, newest "
-        "first — NO body text, so it is cheap even over a wide date window. Subjects are often "
-        "vague, so when looking for something specific, filter with text_contains (searches "
-        "the body too) or from_address rather than guessing subject words. Then call "
-        "email_get_messages with the message_id values you need to read in full. Pass a date "
-        "window; nothing is remembered between calls. Requires IMAP credentials "
-        "(Connectors → Email)."
+        "Search the connected mailbox: sender/subject/date per match, newest first, NO body "
+        "text. Subjects are vague — filter with text_contains (body too) or from_address, "
+        "not subject guesses; then email_get_messages with the message_ids to read. Pass a "
+        "date window; nothing is remembered between calls. Needs IMAP (Connectors → Email)."
     ),
     input_schema=schema_of(SearchMessagesInput, tool_name="email_search_messages"),
     # Read-SHAPED but writes: stashes a lightweight (body-less) provenance snapshot per
@@ -483,11 +475,9 @@ class GetMessagesInput(ToolInput):
 @tool(
     "email_get_messages",
     description=(
-        "Read one or more emails IN FULL (sender, subject, date, body, and the text of any "
-        "PDF / CSV / TXT / Excel attachment, such as an e-ticket or a statement) by their "
-        "message_id — the ids shown by email_search_messages. Batches in ONE mailbox "
-        f"connection, up to {_MAX_GET_MESSAGES_BATCH} ids per call — pass every id you "
-        "need in one call rather than calling this repeatedly. Requires IMAP credentials "
+        "Read emails IN FULL (sender, subject, date, body, and the text of PDF / CSV / TXT / "
+        "Excel attachments such as an e-ticket) by the message_ids email_search_messages "
+        f"showed. Up to {_MAX_GET_MESSAGES_BATCH} ids in ONE call — batch them. Needs IMAP "
         "(Connectors → Email)."
     ),
     input_schema=schema_of(GetMessagesInput, tool_name="email_get_messages"),
