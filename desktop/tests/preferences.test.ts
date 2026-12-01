@@ -169,3 +169,30 @@ test('keep awake defaults off for an older settings file and is a renderer-setta
     assert.throws(() => settingsPatch({ keepAwake: 'yes' }));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('each book remembers its own port, and a bad stored port reads as none', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'onw-port-prefs-'));
+  try {
+    const file = join(directory, 'settings.json');
+    const preferences = new Preferences(file);
+    await preferences.load('/book/A');
+    assert.equal(preferences.bookPort('/book/A'), null);
+    await preferences.rememberBookPort('/book/A', 24567);
+    await preferences.rememberBookPort('/book/B', 25678);
+    await preferences.save({ deliveredNotifications: ['n-1'] });
+    const reopened = new Preferences(file);
+    await reopened.load('/book/A');
+    assert.equal(reopened.bookPort('/book/A'), 24567);
+    assert.equal(reopened.bookPort('/book/B'), 25678);
+    assert.equal(reopened.current.port, 24567);
+    const stored = JSON.parse(await readFile(file, 'utf8'));
+    stored.books['/book/A'].port = 80;
+    stored.books['/book/B'].port = '25678';
+    await writeFile(file, JSON.stringify(stored));
+    const damaged = new Preferences(file);
+    await damaged.load('/book/A');
+    assert.equal(damaged.bookPort('/book/A'), null);
+    assert.equal(damaged.bookPort('/book/B'), null);
+    assert.deepEqual(damaged.current.deliveredNotifications, ['n-1']);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});

@@ -275,6 +275,11 @@ Where things are in the menus:
 The tray icon menu has **Open Open Net Worth**, **Open in browser**, **Import statement or
 receipt…**, **Review documents** and **Quit Open Net Worth**.
 
+**Open in browser** opens the running book at its own address on this computer, like
+`http://127.0.0.1:24567`. Each book keeps the same address every time it starts, so a bookmark keeps
+working. If another program has taken that address while the app was closed, the book moves to a
+new one and keeps it from then on.
+
 ## Troubleshooting
 
 **"Your book folder isn't there anymore"** — the folder the app remembered was moved, renamed,
@@ -302,7 +307,8 @@ browser:
 3. In this account, open that address in a browser and sign in with the password.
 
 Both accounts then use the same book, live. Open Net Worth must stay running in the first account
-(switch users rather than logging out), and the address changes when the app restarts.
+(switch users rather than logging out). The address stays the same when the app restarts, so
+bookmark it.
 
 **"Open Net Worth could not start"** — click **Try again**. If it keeps failing, **Open logs
 folder** shows the reason (see [Logs](logs.md)), and **Report this problem** sends it to the

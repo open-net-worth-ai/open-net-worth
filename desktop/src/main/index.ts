@@ -287,7 +287,7 @@ async function boot(): Promise<void> {
     folders?.stop();
     notifications?.stop();
     if (!quitting && !starting) void main?.showRecovery(false);
-  });
+  }, { preferred: book => preferences!.bookPort(book), remember: (book, port) => preferences!.rememberBookPort(book, port) });
   // A saved cloud session is ignored, never cleared, while the cloud is not offered.
   const savedHosted = PRIVATE_CLOUD_ENABLED && !explicitQaRoot && preferences.current.selectedHostedUrl ? savedHostedOrigin(preferences.current.selectedHostedUrl) : null;
   const savedServer = !savedHosted && !explicitQaRoot && preferences.current.selectedServerUrl ? savedServerOrigin(preferences.current.selectedServerUrl) : null;

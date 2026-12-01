@@ -11,6 +11,9 @@ import type { NativeFile } from '../contracts';
 
 const STDERR_TAIL = 8192;
 
+// Where a book's port is remembered between starts, so its browser address stays the same.
+export interface BookPorts { preferred(root: string): number | null; remember(root: string, port: number): Promise<void> }
+
 export class BackendSupervisor {
   private child: ChildProcessWithoutNullStreams | null = null;
   private token = '';
@@ -22,8 +25,9 @@ export class BackendSupervisor {
   origin: string | null = null;
   startupFailure: BookInUseError | null = null;
   private startError = '';
+  private port: number | null = null;
 
-  constructor(private readonly runtimeSource: RuntimeConfig | (() => Promise<RuntimeConfig>), private root: string, private readonly qaMode: boolean, private readonly onCrash: () => void) {
+  constructor(private readonly runtimeSource: RuntimeConfig | (() => Promise<RuntimeConfig>), private root: string, private readonly qaMode: boolean, private readonly onCrash: () => void, private readonly ports: BookPorts | null = null) {
     this.runtime = typeof runtimeSource === 'function' ? { python: '', cwd: '', version: '' } : runtimeSource;
   }
 
@@ -48,6 +52,7 @@ export class BackendSupervisor {
     this.startupFailure = null;
     this.stderrTail = '';
     this.startError = '';
+    this.port = null;
     this.token = randomBytes(32).toString('hex');
     this.instanceId = randomUUID();
     const child = spawn(this.runtime.python, ['-m', 'backend.cli.desktop'], {
@@ -65,12 +70,15 @@ export class BackendSupervisor {
       if (!this.stopping) this.onCrash();
     });
     child.on('close', () => { if (this.child === child) this.child = null; });
-    const bootstrap = { token: this.token, instance_id: this.instanceId, root: this.root, qa_mode: this.qaMode };
+    const root = this.root;
+    const preferred = this.ports?.preferred(root) ?? null;
+    const bootstrap = { token: this.token, instance_id: this.instanceId, root, qa_mode: this.qaMode, ...(preferred === null ? {} : { port: preferred }) };
     child.stdin.write(`${JSON.stringify(bootstrap)}\n`);
     try {
       await this.awaitReady(child);
       const status = await this.json<{ protocol: number; instance_id: string; version: string }>('/api/desktop/status');
       if (status.protocol !== 1 || status.instance_id !== this.instanceId || status.version !== this.runtime.version) throw new Error('The backend readiness check failed.');
+      if (this.port !== null && this.port !== preferred) void this.ports?.remember(root, this.port).catch(() => {});
     } catch (error) {
       desktopEvent({ event: 'desktop.backend_start_failed', error: error instanceof Error ? error.message : 'Startup failed', exitCode: child.exitCode, signal: child.signalCode, backendStderr: this.stderrTail });
       this.startError = error instanceof Error ? error.message : '';
@@ -99,6 +107,7 @@ export class BackendSupervisor {
           const failure = parseStartupError(line, this.instanceId, this.runtime.version);
           if (failure) { this.startupFailure = failure; finish(failure); return; }
           const ready = parseReady(line, this.instanceId, this.runtime.version);
+          this.port = ready.port;
           this.origin = `http://127.0.0.1:${ready.port}`;
           finish();
         } catch { finish(new Error('The backend returned an incompatible startup response.')); }

@@ -15,14 +15,19 @@ export interface DevicePreferences {
   folders: FolderLocator[];
   deliveredNotifications: string[];
   moved: MovedMarker | null;
+  // The local port this book last served on, so its browser address survives restarts.
+  port: number | null;
   selectedBookFolder: string | null;
   selectedServerUrl: string | null;
   skippedUpdateVersion: string | null;
   lastRunVersion: string | null;
   selectedHostedUrl: string | null;
 }
-interface BookPreferences { folders: FolderLocator[]; deliveredNotifications: string[]; moved: MovedMarker | null }
-interface StoredPreferences extends Omit<DevicePreferences, keyof BookPreferences> { books: Record<string, Omit<BookPreferences, 'moved'> & { moved?: MovedMarker | null }> }
+interface BookPreferences { folders: FolderLocator[]; deliveredNotifications: string[]; moved: MovedMarker | null; port: number | null }
+interface StoredPreferences extends Omit<DevicePreferences, keyof BookPreferences> { books: Record<string, Omit<BookPreferences, 'moved' | 'port'> & { moved?: MovedMarker | null; port?: number | null }> }
+
+// A port the backend would refuse reads as "none yet": a bad value must never stop a book opening.
+const bookPort = (value: unknown): number | null => Number.isInteger(value) && (value as number) >= 1024 && (value as number) <= 65535 ? value as number : null;
 
 class InvalidPreferences extends Error { constructor() { super('Desktop preferences are invalid.'); } }
 
@@ -79,11 +84,13 @@ export class Preferences {
 
   async activateBook(root: string): Promise<void> { await this.writes; this.activeBook = root; }
   rememberBook(root: string): Promise<void> { return this.save({ selectedBookFolder: root }); }
-  private scope(root: string): BookPreferences { const book = this.value.books[root]; return { folders: book?.folders ?? [], deliveredNotifications: book?.deliveredNotifications ?? [], moved: book?.moved ?? null }; }
+  bookPort(root: string): number | null { return this.scope(root).port; }
+  rememberBookPort(root: string, port: number): Promise<void> { return this.saveForBook(root, { port }); }
+  private scope(root: string): BookPreferences { const book = this.value.books[root]; return { folders: book?.folders ?? [], deliveredNotifications: book?.deliveredNotifications ?? [], moved: book?.moved ?? null, port: bookPort(book?.port) }; }
 
   private async persist(book: string, changes: Partial<DevicePreferences>): Promise<void> {
-    const { folders, deliveredNotifications, moved, ...global } = changes;
-    const scope = { ...this.scope(book), ...(folders === undefined ? {} : { folders }), ...(deliveredNotifications === undefined ? {} : { deliveredNotifications }), ...(moved === undefined ? {} : { moved }) };
+    const { folders, deliveredNotifications, moved, port, ...global } = changes;
+    const scope = { ...this.scope(book), ...(folders === undefined ? {} : { folders }), ...(deliveredNotifications === undefined ? {} : { deliveredNotifications }), ...(moved === undefined ? {} : { moved }), ...(port === undefined ? {} : { port: bookPort(port) }) };
     const next = { ...this.value, ...global, books: { ...this.value.books, [book]: scope } };
     await this.write(next);
     this.value = next;

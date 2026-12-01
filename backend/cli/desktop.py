@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import random
 import re
 import signal
 import socket
@@ -18,6 +19,11 @@ from typing import TextIO
 _MAX_BOOTSTRAP = 8192
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{32,128}")
 _INSTANCE = re.compile(r"[A-Za-z0-9_-]{8,128}")
+# A book keeps one address across restarts so a browser bookmark keeps working. New ports come
+# from below every platform's ephemeral range (Linux 32768+, macOS/Windows 49152+), where an
+# outgoing connection never takes the port while the app is closed.
+STABLE_PORTS = range(20000, 32768)
+_STABLE_TRIES = 8
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +35,13 @@ def read_bootstrap(stream: TextIO) -> dict:
         config = json.loads(line)
     except ValueError as exc:
         raise ValueError("invalid desktop bootstrap") from exc
-    if not isinstance(config, dict) or set(config) - {"token", "instance_id", "root", "qa_mode"}:
+    if not isinstance(config, dict) or set(config) - {
+        "token",
+        "instance_id",
+        "root",
+        "qa_mode",
+        "port",
+    }:
         raise ValueError("invalid desktop bootstrap")
     for key, pattern in (("token", _TOKEN), ("instance_id", _INSTANCE)):
         if not isinstance(config.get(key), str) or pattern.fullmatch(config[key]) is None:
@@ -39,7 +51,31 @@ def read_bootstrap(stream: TextIO) -> dict:
         raise ValueError("desktop root must be absolute")
     if "qa_mode" in config and not isinstance(config["qa_mode"], bool):
         raise ValueError("invalid desktop bootstrap")
+    port = config.get("port")
+    if port is not None and (type(port) is not int or not 1024 <= port <= 65535):
+        raise ValueError("invalid desktop bootstrap")
     return config
+
+
+def bind_book_port(sock: socket.socket, preferred: int | None) -> None:
+    """Bind the book's remembered port, else a fresh stable one, else any free port.
+
+    Taken ports are expected (another program, or a sibling book) and never fail the start: the
+    desktop app remembers whichever port this lands on.
+    """
+    if sys.platform != "win32":
+        # Lets a restart reuse the port while the last run's connections sit in TIME_WAIT; on
+        # POSIX it never lets two live listeners share it. (On Windows it would, so it stays off.)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    fresh = [random.choice(STABLE_PORTS) for _ in range(_STABLE_TRIES)]
+    for port in ([preferred] if preferred else []) + fresh:
+        try:
+            sock.bind(("127.0.0.1", port))
+            return
+        except OSError:
+            if port == preferred:
+                logger.info("desktop: the book's usual port %s is taken; using another", port)
+    sock.bind(("127.0.0.1", 0))
 
 
 def configure_environment(config: dict, port: int) -> None:
@@ -186,7 +222,7 @@ def main() -> int:
         config = read_bootstrap(sys.stdin)
         os.umask(0o077)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.bind(("127.0.0.1", 0))
+            bind_book_port(sock, config.get("port"))
             configure_environment(config, sock.getsockname()[1])
             return asyncio.run(serve(config, sock, output, sys.stdin))
     except PermissionError as exc:
