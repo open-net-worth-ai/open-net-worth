@@ -189,8 +189,17 @@ def main() -> int:
             sock.bind(("127.0.0.1", 0))
             configure_environment(config, sock.getsockname()[1])
             return asyncio.run(serve(config, sock, output, sys.stdin))
-    except (ValueError, OSError):
-        logger.error("desktop startup configuration failed")
+    except PermissionError as exc:
+        # The usual cause is a book made by ANOTHER OS user: its folders are owner-only, and the
+        # desktop app turns this exact phrase into an explanation instead of a bare failure.
+        logger.error(
+            "desktop startup failed: this user cannot open the book folder's files (%s: %s)",
+            exc.strerror or type(exc).__name__,
+            exc.filename or "",
+        )
+        return 1
+    except (ValueError, OSError) as exc:
+        logger.error("desktop startup configuration failed: %s: %s", type(exc).__name__, exc)
         return 1
     except Exception:
         logger.exception("desktop backend stopped unexpectedly")

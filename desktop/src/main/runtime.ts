@@ -12,6 +12,7 @@ export class BookInUseError extends Error {
 
 export function failureReason(stderrTail: string, startError = ''): string {
   if (/NEWER code/.test(stderrTail)) return 'This book was last opened by a newer version of Open Net Worth. Update the app to open it.';
+  if (/this user cannot open the book folder's files/.test(stderrTail)) return 'Your user account on this computer can’t open the files in this book folder. A book belongs to the account that created it. You can still use it from this account in a browser, signed in with the book’s password; the desktop app help explains how.';
   const last = stderrTail.split('\n').map(line => line.trim()).filter(Boolean).at(-1) ?? startError;
   return last.length > 240 ? `${last.slice(0, 240)}…` : last;
 }

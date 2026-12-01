@@ -290,6 +290,20 @@ that server instead.
 **The book is from a newer version** — click **Check for updates** to update the app. An older
 app never changes a newer book.
 
+**"Your user account on this computer can't open the files in this book folder"** — the book was
+made by a different user account on this computer, and only that account can open its files, even
+after granting access in Finder or Explorer. To use the same book from this account, open it in a
+browser:
+
+1. In the account that made the book, open **Settings → Security**, set a password, and turn off
+   **Don't ask for the password on this computer** so other accounts have to sign in.
+2. Still there, choose **File → Open in browser** and note the address (like
+   `http://127.0.0.1:12345`).
+3. In this account, open that address in a browser and sign in with the password.
+
+Both accounts then use the same book, live. Open Net Worth must stay running in the first account
+(switch users rather than logging out), and the address changes when the app restarts.
+
 **"Open Net Worth could not start"** — click **Try again**. If it keeps failing, **Open logs
 folder** shows the reason (see [Logs](logs.md)), and **Report this problem** sends it to the
 developers after you've reviewed it.

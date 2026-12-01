@@ -147,6 +147,8 @@ test('a retry that is refused is written into the page instead of being swallowe
 test('failureReason says to update when the book is newer than the app, else the last stderr line', () => {
   const newer = 'Traceback...\nMigrationError: database is at revision \'x\', which this checkout does not recognize — it was migrated by NEWER code than this build.\n';
   assert.match(failureReason(newer), /Update the app/);
+  const otherUser = 'ERROR:__main__:desktop startup failed: this user cannot open the book folder\'s files (Permission denied: /b/data)\n';
+  assert.match(failureReason(otherUser), /belongs to the account that created it/);
   assert.equal(failureReason('a\n\nValueError: bad thing  \n'), 'ValueError: bad thing');
   assert.equal(failureReason('', 'Startup timed out.'), 'Startup timed out.');
   assert.equal(failureReason('x'.repeat(500)).length, 241);
