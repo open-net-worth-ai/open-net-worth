@@ -15,7 +15,7 @@ from svgelements import Close, Move
 from svgelements import Path as SvgPath
 
 HERE = Path(__file__).parent
-BOLD = 12  # keep in step with generate-brand-assets.mjs
+BOLD = 0  # keep in step with generate-brand-assets.mjs
 RADIUS = 320
 
 source = (HERE / "logo.svg").read_text()

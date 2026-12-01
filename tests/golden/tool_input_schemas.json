@@ -10530,6 +10530,11 @@
               "type": "number",
               "description": "Acquisition fees in cost_currency, spread across the lot's units."
             },
+            "fx_rate": {
+              "exclusiveMinimum": 0,
+              "type": "number",
+              "description": "Real cost_currency→base rate paid, from the broker's conversion/statement (base per 1 cost unit). A same-day conversion into the paying account is already used automatically."
+            },
             "kind": {
               "enum": [
                 "buy",

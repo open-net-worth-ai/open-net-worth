@@ -18,6 +18,16 @@ conversation: same tools, same permissions, and you can open it afterwards and c
 Typical uses: a **Daily briefing** each morning, a **Weekly report** on Mondays, syncing your
 bank every few hours, or logging the purchases in your card emails.
 
+## Already on when you start
+
+A new install starts with every **Recommended** Automation below already switched on — the
+**Email finance digest**, **Daily briefing**, **Weekly report**, **Monthly report** and **Monthly
+statements and reconciliation reminder**. They're on whether or not you've connected email,
+Telegram or a webhook: with no messaging set up, each one shows its result in the app, and the
+email digest has nothing to read until you connect a mailbox. Each run uses your AI model, so
+pause or delete any you don't want from its **⋮** menu — a deleted one doesn't come back.
+Upgrading an existing install adds none of them.
+
 ## Set one up from a template (quickest)
 
 1. Open **Automations** in the sidebar.
@@ -29,6 +39,7 @@ bank every few hours, or logging the purchases in your card emails.
    | **Daily briefing** | A short, friendly update on yesterday's money and investments | Every day at 9:00 |
    | **Weekly report** | How last week went: spending, bills, investments and anything unusual — as a designed report page | Mondays at 8:30 |
    | **Monthly report** | How last month went: what you earned and kept, spending and investments | The 1st of each month at 9:30 |
+   | **Monthly statements and reconciliation reminder** | Reminds you to upload last month's statements and reconcile every account by the 5th | The 3rd of each month at 9:00 |
 
 3. The editor opens with everything filled in. Change the name, wording or time if you like.
 4. Click **Create automation**. Nothing is saved or run until you do.

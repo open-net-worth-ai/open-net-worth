@@ -85,7 +85,7 @@ export default defineConfig({
       titleDelimiter: '–',
       description:
         'An open-source agent harness for personal finance — a real multi-currency ledger an AI can act on, self-hosted on a machine you control.',
-      favicon: '/favicon.svg?v=facet-solid',
+      favicon: '/favicon.svg?v=thin-line',
       logo: {
         dark: './src/assets/logo.svg',
         light: './src/assets/logo-light.svg',

@@ -70,12 +70,13 @@ describe('automation templates', () => {
     }
   })
 
-  it('recommends the email digest, then the three reports', () => {
+  it('recommends the email digest, the three reports, then the statements reminder', () => {
     expect(RECOMMENDED_TEMPLATES.map((t) => t.key)).toEqual([
       'mail_digest',
       'daily-briefing',
       'weekly-report',
       'monthly-report',
+      'statements-reminder',
     ])
   })
 

@@ -105,6 +105,7 @@ class LotAmend(ONBaseModel):
     kind: Optional[LotKind] = None
     note: Optional[str] = None
     funding_account_id: Optional[str] = None
+    fx_rate: Optional[float] = None  # the real cost→base rate paid (issue #238)
 
     @field_validator("unit_cost", mode="before")
     @classmethod

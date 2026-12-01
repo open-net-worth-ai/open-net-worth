@@ -98,7 +98,7 @@ function Pairing({ app, request }: { app: ConsentDetails | null; request?: strin
     <div className="consent-pair" aria-hidden="true">
       <span className="consent-pair__tile">
         <img
-          src={brand.logo_url || '/logo-mark.svg?v=facet-solid'}
+          src={brand.logo_url || '/logo-mark.svg?v=thin-line'}
           data-builtin-logo={!brand.logo_url || undefined}
           alt=""
         />

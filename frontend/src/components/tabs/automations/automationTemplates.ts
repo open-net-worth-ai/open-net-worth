@@ -3,6 +3,7 @@ import {
   CalendarRange,
   Copy,
   ChartNoAxesCombined,
+  FileCheck,
   FileText,
   Link2,
   Gauge,
@@ -36,7 +37,9 @@ const MESSAGES_ME: AutomationPermission[] = [SEND_TO_ME]
 const BOOKING: AutomationPermission[] = [BOOK_FOUND, SEND_TO_ME]
 
 /** "Recommended": what a new user most likely wants — getting transactions in, then the reports.
- *  Shown first and always; the other lists exclude them. */
+ *  Shown first and always; the other lists exclude them. A new install starts with every one of
+ *  them ON: `backend/services/automations/default_automations.json` mirrors this list (drift
+ *  fails `defaultAutomations.test.ts`). */
 export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'mail_digest',
@@ -91,6 +94,20 @@ export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
       "by webhook if that's what I use; if I have neither, show it here. Don't change " +
       'anything in my records.',
     trigger: { kind: 'schedule', type: 'monthly', day: 1, time: '09:30' },
+    permission_mode: 'auto',
+    always_allowed: MESSAGES_ME,
+  },
+  {
+    key: 'statements-reminder',
+    name: 'Monthly statements and reconciliation reminder',
+    description:
+      "Reminds you to upload last month's statements and reconcile every account by the 5th.",
+    instructions:
+      "Remind me to upload last month's statement for each of my accounts and to reconcile " +
+      'every account by the 5th. If you can tell which accounts still have no statement for ' +
+      "last month, name them. Send it on Telegram, or by webhook if that's what I use; if I " +
+      "have neither, show it here. Don't change anything in my records.",
+    trigger: { kind: 'schedule', type: 'monthly', day: 3, time: '09:00' },
     permission_mode: 'auto',
     always_allowed: MESSAGES_ME,
   },
@@ -322,6 +339,7 @@ export const TEMPLATE_ICONS: Record<string, LucideIcon> = {
   'daily-briefing': Sunrise,
   'weekly-report': CalendarRange,
   'monthly-report': FileText,
+  'statements-reminder': FileCheck,
   subscriptions: BellRing,
   pacing: Gauge,
   floor: WalletCards,

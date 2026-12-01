@@ -1,0 +1,82 @@
+[
+  {
+    "key": "mail_digest",
+    "name": "Email finance digest",
+    "description": "Logs bank, card and trade mail, then tells you what else needs you — a failed payment, a bill due, a new login to a money account, a deposit maturing.",
+    "instructions": "Go through my email for anything about my money since the run before last, using the Email finance digest skill. Log my bank, card and trade confirmations, then tell me what else I should know. Leave out what the last run already told me, and tell me again anything that didn't reach me. Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here. If there's nothing worth saying, don't message me.",
+    "trigger": { "kind": "schedule", "type": "rrule", "rrule": "FREQ=DAILY;BYHOUR=0,12;BYMINUTE=0" },
+    "permission_mode": "auto",
+    "always_allowed": [
+      {
+        "src": "Open Net Worth",
+        "desc": "Book the transactions it finds, adding a category when none fits.",
+        "tools": ["add_transactions", "create_categories"]
+      },
+      {
+        "src": "Open Net Worth",
+        "desc": "Message you on your own Telegram or webhook.",
+        "tools": ["telegram_send_message", "webhook_send_message"]
+      }
+    ]
+  },
+  {
+    "key": "daily-briefing",
+    "name": "Daily briefing",
+    "description": "A short, friendly update on yesterday's money and investments.",
+    "instructions": "Send me my daily briefing on yesterday, using the Daily briefing skill. Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here.",
+    "trigger": { "kind": "schedule", "type": "daily", "time": "09:00" },
+    "permission_mode": "auto",
+    "always_allowed": [
+      {
+        "src": "Open Net Worth",
+        "desc": "Message you on your own Telegram or webhook.",
+        "tools": ["telegram_send_message", "webhook_send_message"]
+      }
+    ]
+  },
+  {
+    "key": "weekly-report",
+    "name": "Weekly report",
+    "description": "How last week went: spending, bills, investments and anything unusual.",
+    "instructions": "Send me my weekly report for last week, using the Weekly report skill. Add a short note of a few lines to go with it. Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here. Don't change anything in my records.",
+    "trigger": { "kind": "schedule", "type": "weekly", "day": "mon", "time": "08:30" },
+    "permission_mode": "auto",
+    "always_allowed": [
+      {
+        "src": "Open Net Worth",
+        "desc": "Message you on your own Telegram or webhook.",
+        "tools": ["telegram_send_message", "webhook_send_message"]
+      }
+    ]
+  },
+  {
+    "key": "monthly-report",
+    "name": "Monthly report",
+    "description": "How last month went: what you earned and kept, spending and investments.",
+    "instructions": "Send me my monthly report for last month, using the Monthly report skill. Add a short note of a few lines to go with it. Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here. Don't change anything in my records.",
+    "trigger": { "kind": "schedule", "type": "monthly", "day": 1, "time": "09:30" },
+    "permission_mode": "auto",
+    "always_allowed": [
+      {
+        "src": "Open Net Worth",
+        "desc": "Message you on your own Telegram or webhook.",
+        "tools": ["telegram_send_message", "webhook_send_message"]
+      }
+    ]
+  },
+  {
+    "key": "statements-reminder",
+    "name": "Monthly statements and reconciliation reminder",
+    "description": "Reminds you to upload last month's statements and reconcile every account by the 5th.",
+    "instructions": "Remind me to upload last month's statement for each of my accounts and to reconcile every account by the 5th. If you can tell which accounts still have no statement for last month, name them. Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here. Don't change anything in my records.",
+    "trigger": { "kind": "schedule", "type": "monthly", "day": 3, "time": "09:00" },
+    "permission_mode": "auto",
+    "always_allowed": [
+      {
+        "src": "Open Net Worth",
+        "desc": "Message you on your own Telegram or webhook.",
+        "tools": ["telegram_send_message", "webhook_send_message"]
+      }
+    ]
+  }
+]
