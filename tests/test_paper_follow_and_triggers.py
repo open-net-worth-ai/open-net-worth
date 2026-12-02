@@ -116,6 +116,10 @@ def test_a_review_reads_the_stored_stories_first(paper_db, monkeypatch):
         ],
     )
     monkeypatch.setattr(news, "pinned_urlopen", lambda *a, **k: 1 / 0)  # never fetched
+    # The two-week window is read as of the suite's NOW, not the wall clock, or the story
+    # above ages out of it (failed on every run from 2026-12-01).
+    real = news.for_holdings
+    monkeypatch.setattr(news, "for_holdings", lambda holdings, now=None: real(holdings, now or NOW))
     pid = _auto_portfolio()
     [acme] = facade.news(pid)["holdings"]
     assert [h["title"] for h in acme["headlines"]] == ["Acme wins a big order"]
