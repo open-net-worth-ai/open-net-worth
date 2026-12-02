@@ -142,11 +142,11 @@ import {
   PRIMARY_TABS,
   CONFIG_TABS,
   TAB_LABELS,
-  TAB_DISPLAY_NAMES,
   NARROW_TABS,
   SELF_HEADER_TABS,
   TAB_SUBTITLES,
 } from './tabs'
+import { useT } from './i18n'
 import { lazyChunk } from './lazyChunk'
 import { tabToSlug, slugToTab } from './routeSlug'
 import { HelpDocsFrame } from './components/help/HelpDocsFrame'
@@ -335,6 +335,7 @@ export function RouterShell() {
 
 function RouterShellInner() {
   useWarmLazyTabs()
+  const tr = useT()
   const { auth, onLogout, onAuthChanged } = useRouteContext({ from: '__root__' })
   const gatewayIdentity = useGatewayIdentity(auth.mode === 'gateway')
   const navigate = useNavigate()
@@ -1218,7 +1219,7 @@ function RouterShellInner() {
     )
 
   const renderNavItem = (t: TabId) => (
-    <Fragment key={t}>{railTip(navItemButton(t), TAB_LABELS[t])}</Fragment>
+    <Fragment key={t}>{railTip(navItemButton(t), tr(`nav.${t}`))}</Fragment>
   )
 
   const navItemButton = (t: TabId) => (
@@ -1255,7 +1256,7 @@ function RouterShellInner() {
           />
         )}
       </span>
-      <span className="sidebar-label">{TAB_LABELS[t]}</span>
+      <span className="sidebar-label">{tr(`nav.${t}`)}</span>
     </button>
   )
 
@@ -1572,7 +1573,7 @@ function RouterShellInner() {
                   >
                     {!SELF_HEADER_TABS.has(tabToRender) && !isSingleAssetRoute && !phoneLucius && (
                       <div className="tab-header">
-                        <h1 className="tab-title">{TAB_DISPLAY_NAMES[tabToRender]}</h1>
+                        <h1 className="tab-title">{tr(`nav.${tabToRender}`)}</h1>
                         <div className="tab-subtitle">{TAB_SUBTITLES[tabToRender]}</div>
                       </div>
                     )}
@@ -1604,7 +1605,7 @@ function RouterShellInner() {
                                   ? budgetSkeletonVariant()
                                   : TAB_SKELETON_VARIANTS[tabToRender]
                               }
-                              label={`Loading ${TAB_LABELS[tabToRender]}…`}
+                              label={tr('nav.loading', { tab: tr(`nav.${tabToRender}`) })}
                               // Investments keeps the shell-owned title on screen, so its first
                               // paint begins directly with the portfolio masthead rather than a
                               // second title-shaped placeholder.

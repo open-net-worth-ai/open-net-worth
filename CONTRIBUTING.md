@@ -20,6 +20,8 @@ depth) — read both before a non-trivial change.
 - **A stale feature area is marked "coming soon" on purpose** (intel, tax, equity comp, FIRE
   planning, bank-account connectors) — see `docs/launch/BOARD.md`'s "Parked / deferred" section.
   PRs there are welcome but won't be prioritized for review the way core-flow fixes are.
+- **Translations are welcome without an issue.** Improve a language or add one by editing
+  `frontend/src/i18n/locales/` — see [`docs/TRANSLATING.md`](docs/TRANSLATING.md).
 
 ## Contributor License Agreement
 

@@ -31,12 +31,13 @@ import {
   NAV_ICON_PROPS,
 } from '../../ui/icons'
 import { openReportProblem } from '../../state/reportProblem'
-import { CONFIG_TABS, TAB_LABELS, type MobileNavTarget, type TabId } from '../../tabs'
+import { CONFIG_TABS, type MobileNavTarget, type TabId } from '../../tabs'
 import { useLuciusChat } from '../../state/luciusChat'
 import { LuciusLogo } from '../../ui/LuciusLogo'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { SIGN_OUT_COPY, type SignOutScope } from '../../utils/gatewaySignOut'
 import type { GatewayIdentity } from '../../hooks/useGatewayIdentity'
+import { useT } from '../../i18n'
 
 /** The money destinations that get a permanent slot.
  *
@@ -101,6 +102,7 @@ export function MobileTabBar({
   gateway,
   stamp,
 }: Props) {
+  const tr = useT()
   const luciusOpen = selected === 'lucius'
   const inSheet = !luciusOpen && !TAB_SLOTS.some((s) => s.id === selected)
   const sheetBadgeTotal = [...SHEET_SECTIONS, ...CONFIG_TABS].reduce(
@@ -148,7 +150,7 @@ export function MobileTabBar({
     >
       <span className="mb-tab-indicator" aria-hidden="true" />
       <span className="mb-tab-icon">{icon}</span>
-      <span className="mb-tab-label">{TAB_LABELS[id]}</span>
+      <span className="mb-tab-label">{tr(`nav.${id}`)}</span>
     </button>
   )
 
@@ -262,6 +264,7 @@ function MobileMoreSheet({
   gateway?: GatewayIdentity | null
   stamp: { asOf: string; prices: PriceStatus }
 }) {
+  const tr = useT()
   const sheetRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const [confirmingLogout, setConfirmingLogout] = useState<SignOutScope | null>(null)
@@ -282,7 +285,7 @@ function MobileMoreSheet({
     >
       <span className="mb-nav-row-icon">{icons[t]}</span>
       <span className="mb-nav-row-copy">
-        <span className="mb-nav-row-label">{TAB_LABELS[t]}</span>
+        <span className="mb-nav-row-label">{tr(`nav.${t}`)}</span>
       </span>
       {(badges[t] ?? 0) > 0 && (
         <span className="mb-nav-row-badge">{(badges[t] ?? 0) > 9 ? '9+' : badges[t]}</span>

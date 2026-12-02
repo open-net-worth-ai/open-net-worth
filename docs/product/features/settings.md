@@ -6,7 +6,7 @@ order: 160
 audience: [user, operator]
 status: stable
 related: [concepts/base-currency-and-fx, lucius/permissions, lucius/models-and-cost, operations/backup-and-restore, operations/security-and-privacy]
-keywords: [settings, profile, currency, time zone, date format, appearance, theme, security, password, api token, backup, developer, duplicate detection, mcp, phone shortcuts, iphone shortcuts]
+keywords: [settings, language, german, deutsch, vietnamese, tiếng việt, translation, profile, currency, time zone, date format, appearance, theme, security, password, api token, backup, developer, duplicate detection, mcp, phone shortcuts, iphone shortcuts]
 ---
 
 # Settings
@@ -40,6 +40,14 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 1. Open **Settings → Appearance**.
 2. Under **Theme**, set **Color scheme**. It applies to this device only, straight away.
 
+**Change the interface language**
+1. Open **Settings → Appearance**.
+2. Under **Theme**, pick a **Language**: English, Deutsch (German) or Tiếng Việt (Vietnamese).
+   **Browser default** uses your browser's language when it is one of these, else English.
+3. It applies to this device only, straight away. Translation is in progress: the navigation
+   and this section are translated, other screens still show English. Numbers and dates keep
+   the **Currency & format** setting, and Lucius answers in whatever language you write in.
+
 **Set or change your password**
 1. Open **Settings → Security**.
 2. Enter your **Current password** (if one is set), then the **New password** (at least 8
@@ -63,7 +71,7 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 | **Permissions** | Which tools Lucius (and Automations) may use without asking first. See [Permissions](../lucius/permissions.md). |
 | **Duplicate Detection** | How imported transactions are matched against what is already in your ledger: **Auto-merge policy**, the **AI judge** and its **Judgment model**, **Max AI checks per run**, and **Remembered decisions** — pairs you already ruled on, which are never re-flagged unless you forget the decision. |
 | **Intelligence** | Every Intel setting: monitoring cadence, where each kind of alert is sent, Lucius's explained alerts and reads, how much the briefs say, and crash thresholds. See [Intel settings](intel.md#settings). |
-| **Appearance** | **Theme** — the color scheme and the scrolling price ticker in the status bar, per device. Market prices (gold, coins, FX, large stocks) join the ticker once you hold a market position or follow a watchlist; **Always show market prices** shows them regardless. **Appearance** — the app name, accent color and logo for this whole instance (everyone using it sees them). Changes save as you make them. |
+| **Appearance** | **Theme** — the color scheme, the interface language and the scrolling price ticker in the status bar, per device. Market prices (gold, coins, FX, large stocks) join the ticker once you hold a market position or follow a watchlist; **Always show market prices** shows them regardless. **Appearance** — the app name, accent color and logo for this whole instance (everyone using it sees them). Changes save as you make them. |
 | **Desktop** | Only in the desktop app: keep running when the window closes, start at login, **Keep computer awake** so Automations run on time, desktop notifications, and **Statement folders** — folders the app watches so new statements appear for review. See [Desktop app](../operations/desktop.md). |
 | **Phone shortcuts** | Log a spend from your phone the moment you pay. **iPhone**: show a QR to open the setup page on your phone, or open it on the iPhone itself to get the steps and an **Install shortcut** button; the **Setup code** field (**Reveal**, **Copy**) holds the address + API token it asks for. **Android**: the capture address and your API token for Tasker or MacroDroid. See [Log a spend from your phone](phone-shortcuts.md). |
 | **MCP** | Copy-paste configurations that let Claude Desktop, Cursor, VS Code, ChatGPT and other AI apps use your book. See [Use your book from other AI apps](../operations/connect-ai-apps.md). |
