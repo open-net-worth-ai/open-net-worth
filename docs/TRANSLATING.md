@@ -15,7 +15,20 @@ Edit the value in `de.json` / `vi.json` and open a PR. Keep:
   *Investitionen*; a term the app uses in a specific sense (envelope, vest, lot) needs the word
   a person managing their money there would use.
 
-A key a language does not have yet shows the English text, so a partial file is safe to ship.
+A key a language does not have yet shows the English text — per key, never per screen — so a
+partial file is safe to ship.
+
+### Counts (plurals)
+
+A message with a number uses ICU's plural form; `#` is the number:
+
+```json
+"positions.count": "{count, plural, one {# position} other {# positions}}"
+```
+
+Each language lists the forms its grammar needs (`one`/`other` in German; only `other` in
+Vietnamese; `few`/`many` in Polish or Russian), plus `=0`-style exact matches. Every plural must
+have an `other` form; a test checks it.
 
 ## Adding a language
 
@@ -34,7 +47,7 @@ Most screens still have English text inline. To move one:
 1. Add each string to `en.json` under a key named for where it lives (`budget.assign.title`),
    then the translations you can provide to the other files (or leave them for a translator).
 2. In the component, `const t = useT()` (from `src/i18n`) and replace the literal with
-   `t('budget.assign.title')`; dynamic parts are placeholders: `t('nav.loading', { tab })`.
+   `t('budget.assign.title')`; dynamic parts are placeholders: `t('nav.loading', { tab })`, counts are plurals (above).
    Non-React code uses the module-level `t()`, which does not re-render on a language change.
 3. A test that finds text by its English label keeps working: tests run in English.
 

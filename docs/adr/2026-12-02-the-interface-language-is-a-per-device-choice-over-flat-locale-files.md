@@ -22,9 +22,11 @@ that are still inline, because the next refactor would lose their work.
    call with a key English does not have fails the typecheck. A key another language lacks falls
    back to English at runtime, so a partial translation ships safely and screens move over one
    at a time.
-2. **No i18n library.** `src/i18n/index.ts` is ~100 lines: `t`, `useT`, `{name}` placeholders
-   and a `useSyncExternalStore` subscription. Nothing translated yet needs plurals or ICU
-   syntax. If a string ever does, adopting a library is an import change behind the same `t()`.
+2. **No i18n library.** `src/i18n/index.ts` is a small module: `t`, `useT`, `{name}`
+   placeholders, ICU's plural subset (`{count, plural, one {# x} other {# xs}}`, chosen by
+   `Intl.PluralRules`, added before the catalogs grow, at the German reviewer's suggestion) and a
+   `useSyncExternalStore` subscription. If a message ever needs more of ICU (select, nested
+   number formats), adopting a library is an import change behind the same `t()`.
 3. **Per device, not per instance or per profile.** Stored in `localStorage` (`onw-locale`),
    like the theme; no choice means the browser's first shipped language, else English. Several
    people can share one book (a household, family members), each on their own device: a

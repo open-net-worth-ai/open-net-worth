@@ -83,14 +83,67 @@ export function getLocale(): Locale {
 
 export type MessageVars = Record<string, string | number>
 
-/** Translate `key` in `locale`. `{name}` placeholders are filled from `vars`; an unknown
- *  placeholder is left as written so a typo is visible, never silently blank. */
-export function translate(locale: Locale, key: MessageKey, vars?: MessageVars): string {
-  const msg = LOCALES[locale].messages[key] ?? (en as Catalog)[key] ?? key
+const PLURAL_OPEN = /\{(\w+),\s*plural,/g
+
+/** Index just past the `}` that closes the `{` at `open`, or -1 when unbalanced. */
+function closingBrace(s: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < s.length; i++) {
+    if (s[i] === '{') depth++
+    else if (s[i] === '}' && --depth === 0) return i + 1
+  }
+  return -1
+}
+
+/** `one {# item} other {# items}` → { one: '# item', other: '# items' } */
+function pluralOptions(body: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const selector = /\s*(=\d+|zero|one|two|few|many|other)\s*\{/y
+  let i = 0
+  while (i < body.length) {
+    selector.lastIndex = i
+    const m = selector.exec(body)
+    if (!m) break
+    const open = selector.lastIndex - 1
+    const end = closingBrace(body, open)
+    if (end < 0) break
+    out[m[1] as string] = body.slice(open + 1, end - 1)
+    i = end
+  }
+  return out
+}
+
+/** Fill a message. `{name}` takes `vars.name`; `{count, plural, one {# item} other {# items}}`
+ *  (ICU's plural subset: `=N`, the CLDR categories, `#` for the number) picks by the
+ *  locale's plural rules. An unknown placeholder is left as written so a typo is visible,
+ *  never silently blank. */
+export function formatMessage(locale: Locale, msg: string, vars?: MessageVars): string {
   if (!vars) return msg
-  return msg.replace(/\{(\w+)\}/g, (whole, name: string) =>
+  let out = ''
+  let last = 0
+  PLURAL_OPEN.lastIndex = 0
+  for (let m = PLURAL_OPEN.exec(msg); m; m = PLURAL_OPEN.exec(msg)) {
+    const end = closingBrace(msg, m.index)
+    const value = Number(vars[m[1] as string])
+    if (end < 0 || !Object.prototype.hasOwnProperty.call(vars, m[1] as string) || isNaN(value))
+      continue
+    const options = pluralOptions(msg.slice(PLURAL_OPEN.lastIndex, end - 1))
+    const chosen =
+      options[`=${value}`] ?? options[new Intl.PluralRules(locale).select(value)] ?? options.other
+    out += msg.slice(last, m.index) + (chosen ?? '').replace(/#/g, String(value))
+    last = end
+    PLURAL_OPEN.lastIndex = end
+  }
+  out += msg.slice(last)
+  return out.replace(/\{(\w+)\}/g, (whole, name: string) =>
     Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole,
   )
+}
+
+/** Translate `key` in `locale`, falling back to English per KEY (never per screen). */
+export function translate(locale: Locale, key: MessageKey, vars?: MessageVars): string {
+  const msg = LOCALES[locale].messages[key] ?? (en as Catalog)[key] ?? key
+  return formatMessage(locale, msg, vars)
 }
 
 /** For non-React code. A component uses `useT()` so it re-renders on a language change. */

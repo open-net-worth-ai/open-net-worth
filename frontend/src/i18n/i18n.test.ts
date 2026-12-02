@@ -5,6 +5,7 @@ import {
   LOCALES,
   LOCALE_STORAGE_KEY,
   browserLocale,
+  formatMessage,
   getLocale,
   initLocale,
   setLocalePreference,
@@ -13,7 +14,9 @@ import {
   type Locale,
 } from '.'
 
-const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+// Argument names only: plural CATEGORIES legitimately differ by language (vi has only `other`).
+const placeholders = (s: string) =>
+  [...new Set([...s.matchAll(/\{(\w+)(?:\}|,\s*plural,)/g)].map((m) => m[1]))].sort()
 
 describe('locale catalogs', () => {
   const others = (Object.keys(LOCALES) as Locale[]).filter((l) => l !== 'en')
@@ -34,6 +37,41 @@ describe('locale catalogs', () => {
   it.each(others)('%s translates no message to an empty string', (code) => {
     const blank = Object.entries(LOCALES[code].messages).filter(([, v]) => !String(v).trim())
     expect(blank).toEqual([])
+  })
+})
+
+describe('plural messages', () => {
+  const msg = '{count, plural, =0 {no positions} one {# position} other {# positions}} in {account}'
+
+  it('picks by the locale plural rules, an exact match first', () => {
+    expect(formatMessage('en', msg, { count: 0, account: 'ACME' })).toBe('no positions in ACME')
+    expect(formatMessage('en', msg, { count: 1, account: 'ACME' })).toBe('1 position in ACME')
+    expect(formatMessage('en', msg, { count: 3, account: 'ACME' })).toBe('3 positions in ACME')
+  })
+
+  it('uses `other` when a language has no other category (Vietnamese)', () => {
+    expect(formatMessage('vi', '{n, plural, other {# vị thế}}', { n: 1 })).toBe('1 vị thế')
+  })
+
+  it('German one/other', () => {
+    const de = '{n, plural, one {# Position} other {# Positionen}}'
+    expect(formatMessage('de', de, { n: 1 })).toBe('1 Position')
+    expect(formatMessage('de', de, { n: 3 })).toBe('3 Positionen')
+  })
+
+  it('leaves a plural without its number as written', () => {
+    expect(formatMessage('en', '{n, plural, other {# x}}', {})).toBe('{n, plural, other {# x}}')
+  })
+
+  it.each(Object.keys(LOCALES) as Locale[])('every %s plural has an `other` form', (code) => {
+    for (const [key, raw] of Object.entries({
+      ...LOCALES[code].messages,
+      ...(code === 'en' ? en : {}),
+    })) {
+      for (const m of String(raw).matchAll(/\{\w+,\s*plural,/g)) {
+        expect(String(raw).slice(m.index), `${code}:${key}`).toMatch(/other\s*\{/)
+      }
+    }
   })
 })
 
