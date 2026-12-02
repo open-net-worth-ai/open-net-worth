@@ -28,46 +28,59 @@ LIGHT_BUILDS = [(date(2026, 8, 23), 1.0), (date(2026, 3, 2), 1.6)]
 UNCOVERED = {"BND", "ETH"}
 
 
-def _isolate(tmp_path_factory, name: str):
-    """Redirect the engine to a fresh migrated database, with the same isolation (and for the
-    same reasons) as ``tests/test_demo_book.py``. Returns (monkeypatch, live db, golden db)."""
-    from alembic import command
-
+def _point_at(monkey: pytest.MonkeyPatch, tmp, live) -> None:
+    """Point the engine, settings and FX cache at one built book."""
+    import backend.core.config as _config
     from backend.db import engine as eng
-    from backend.db.alembic_config import make_config
     from backend.services import fx_cache
 
-    tmp = tmp_path_factory.mktemp(name)
-    live, golden = tmp / f"{name}.db", tmp / f"{name}.golden.db"
-    url = f"sqlite:///{live}"
-    monkey = pytest.MonkeyPatch()
-    monkey.setenv("ONW_DATABASE_URL", url)
+    monkey.setenv("ONW_DATABASE_URL", f"sqlite:///{live}")
     monkey.setenv("ONW_QA_MODE", "1")
-    import backend.core.config as _config
-
     monkey.setattr(_config, "_settings", None)
     monkey.setattr(fx_cache, "_FX_CACHE_FILE", tmp / "fx_cache.json")
     eng.dispose_engine()
-    command.upgrade(make_config(url), "head")
-    return monkey, live, golden
+
+
+def _isolate(tmp_path_factory, name: str):
+    """Redirect the engine to a fresh migrated database, with the same isolation (and for the
+    same reasons) as ``tests/test_demo_book.py``. Returns (monkeypatch, tmp, live db, golden db).
+
+    The redirect lasts only while the book is BUILT: a module fixture that held it for the
+    module's lifetime coexisted with the other build's under a shuffled order, so tests read
+    the wrong book and undoing the two out of order leaked ``ONW_DATABASE_URL`` into later
+    modules. Each test points at its book itself (``_use``)."""
+    from alembic import command
+
+    from backend.db.alembic_config import make_config
+
+    tmp = tmp_path_factory.mktemp(name)
+    live, golden = tmp / f"{name}.db", tmp / f"{name}.golden.db"
+    monkey = pytest.MonkeyPatch()
+    try:
+        _point_at(monkey, tmp, live)
+        command.upgrade(make_config(f"sqlite:///{live}"), "head")
+    except BaseException:
+        monkey.undo()
+        raise
+    return monkey, tmp, live, golden
 
 
 @pytest.fixture(scope="module")
 def _full(tmp_path_factory):
     from backend.db import engine as eng
 
-    monkey, live, golden = _isolate(tmp_path_factory, "full")
+    monkey, tmp, live, golden = _isolate(tmp_path_factory, "full")
     try:
         from backend.scripts.demo.build import build
 
         report = build(today=FULL_ANCHOR, offline=True)
         eng.dispose_engine()
         shutil.copyfile(live, golden)
-        yield {"report": report, "live": live, "golden": golden}
     finally:
         eng.dispose_engine()
         monkey.undo()
         eng.dispose_engine()
+    return {"report": report, "tmp": tmp, "live": live, "golden": golden}
 
 
 @pytest.fixture(scope="module", params=LIGHT_BUILDS, ids=lambda b: f"{b[0].isoformat()}x{b[1]}")
@@ -75,7 +88,7 @@ def _light(request, tmp_path_factory):
     from backend.db import engine as eng
 
     anchor, scale = request.param
-    monkey, live, golden = _isolate(tmp_path_factory, "light")
+    monkey, tmp, live, golden = _isolate(tmp_path_factory, "light")
     try:
         from backend.scripts.demo import investments, markets, singapore, theses
         from backend.scripts.demo._timeline import Timeline
@@ -101,31 +114,45 @@ def _light(request, tmp_path_factory):
         written = theses.seed(tl)
         eng.dispose_engine()
         shutil.copyfile(live, golden)
-        yield {"tl": tl, "scale": scale, "written": written, "live": live, "golden": golden}
+    finally:
+        eng.dispose_engine()
+        monkey.undo()
+        eng.dispose_engine()
+    return {
+        "tl": tl,
+        "scale": scale,
+        "written": written,
+        "tmp": tmp,
+        "live": live,
+        "golden": golden,
+    }
+
+
+def _use(built, value):
+    """Point this test at a built book, restored from its golden copy (the suite's autouse
+    fixtures reset tables on the live engine), and point it back afterwards."""
+    from backend.db import engine as eng
+
+    monkey = pytest.MonkeyPatch()
+    eng.dispose_engine()
+    shutil.copyfile(built["golden"], built["live"])
+    _point_at(monkey, built["tmp"], built["live"])
+    try:
+        yield value
     finally:
         eng.dispose_engine()
         monkey.undo()
         eng.dispose_engine()
 
 
-def _restore(built) -> None:
-    """The suite's autouse fixtures reset tables on the live engine; put the golden book back."""
-    from backend.db import engine as eng
-
-    eng.dispose_engine()
-    shutil.copyfile(built["golden"], built["live"])
-
-
 @pytest.fixture
 def full_book(_full):
-    _restore(_full)
-    return _full["report"]
+    yield from _use(_full, _full["report"])
 
 
 @pytest.fixture
 def light_book(_light):
-    _restore(_light)
-    return _light
+    yield from _use(_light, _light)
 
 
 def _by_ticker() -> dict[str, dict]:

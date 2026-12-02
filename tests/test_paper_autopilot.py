@@ -278,6 +278,16 @@ class _Resp:
         return RSS
 
 
+def _pin_news_clock(monkeypatch, news) -> None:
+    """Read the feed as of the suite's NOW: the two-week window is against the wall clock
+    otherwise, and the fixture's dated items aged out of it (failed on every run from
+    2026-12-01)."""
+    from tests.paper_helpers import NOW
+
+    real = news.for_holdings
+    monkeypatch.setattr(news, "for_holdings", lambda holdings, now=None: real(holdings, now or NOW))
+
+
 def _holding(pid: str) -> None:
     place(pid, {"asset_key": "inst:inst_acme", "side": "buy", "quantity": 5})
 
@@ -292,6 +302,7 @@ def test_paper_news_reads_each_holdings_feeds(paper_db, monkeypatch):
         return _Resp()
 
     monkeypatch.setattr(news, "pinned_urlopen", fake_open)
+    _pin_news_clock(monkeypatch, news)
     news._cache.clear()
     pid = _new(None)["id"]
     _holding(pid)

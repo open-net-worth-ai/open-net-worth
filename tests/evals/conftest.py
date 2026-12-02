@@ -80,11 +80,14 @@ _EVAL_ENV_KEYS = (
 # never evidence of a harness leak.
 _PYTEST_OWNED_ENV_KEYS = frozenset({"PYTEST_CURRENT_TEST"})
 
-# The app's own decision, not a harness leak: the first import of backend.main anywhere in the
-# run calls core.pinned_http.ensure_default_trust_store, which sets this on an interpreter with
-# no platform CA file (every Windows run). It is meant to last for the process, so it isn't
-# restored either.
-_APP_BOOT_ENV_KEYS = frozenset({"SSL_CERT_FILE"})
+# Process-lifetime settings, not harness leaks, so neither is restored:
+# - SSL_CERT_FILE: the first import of backend.main anywhere in the run calls
+#   core.pinned_http.ensure_default_trust_store, which sets it on an interpreter with no
+#   platform CA file (every Windows run).
+# - OPENBLAS_NUM_THREADS: importing livekit.plugins.noise_cancellation (the voice tests,
+#   through connectors/voice/noise.py) sets it to 1 for the process. Under a shuffled order it
+#   was charged to whichever eval test finished next (nightly test-order, 2026-11-27..12-01).
+_APP_BOOT_ENV_KEYS = frozenset({"SSL_CERT_FILE", "OPENBLAS_NUM_THREADS"})
 
 
 def _clear_seeded_files(path_str: str) -> None:
