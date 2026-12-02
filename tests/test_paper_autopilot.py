@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import pytest
 
@@ -257,14 +258,20 @@ def test_the_memo_tool_refuses_outside_an_autopilot_review(paper_db):
 
 # ── news ────────────────────────────────────────────────────────────────────────────────────
 
-RSS = b"""<?xml version="1.0"?><rss><channel>
+
+def _rss_date(days_ago: float) -> str:
+    return format_datetime(datetime.now(timezone.utc) - timedelta(days=days_ago), usegmt=True)
+
+
+# Dated from today: news keeps only the last two weeks, so a fixed date expires.
+RSS = f"""<?xml version="1.0"?><rss><channel>
 <item><title>Acme beats estimates</title><link>https://example.com/a</link>
-<pubDate>Tue, 17 Nov 2026 14:00:00 GMT</pubDate></item>
+<pubDate>{_rss_date(1)}</pubDate></item>
 <item><title>Acme beats estimates</title><link>https://example.com/a2</link>
-<pubDate>Tue, 17 Nov 2026 13:00:00 GMT</pubDate></item>
+<pubDate>{_rss_date(1.05)}</pubDate></item>
 <item><title>Old Acme story</title><link>https://example.com/b</link>
-<pubDate>Mon, 01 Sep 2026 09:00:00 GMT</pubDate></item>
-</channel></rss>"""
+<pubDate>{_rss_date(90)}</pubDate></item>
+</channel></rss>""".encode()
 
 
 class _Resp:
