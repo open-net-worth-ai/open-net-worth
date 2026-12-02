@@ -75,7 +75,7 @@ export function AppearanceSection({ toast }: SectionProps) {
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { detail?: string } | null
-        toast(body?.detail || t('appearance.saveFailed', { status: res.status }))
+        toast(body?.detail || t('settings.appearance.saveFailed', { status: res.status }))
         // The swatch was selected optimistically; put it back rather than showing a
         // selection the server never accepted.
         if (patch.accent_color !== undefined) setAccent(previousAccent)
@@ -87,7 +87,7 @@ export function AppearanceSection({ toast }: SectionProps) {
       applyLive(c)
       toast(message)
     } catch {
-      toast(t('appearance.unreachable'))
+      toast(t('settings.appearance.unreachable'))
       if (patch.accent_color !== undefined) setAccent(previousAccent)
       void refresh()
     }
@@ -109,13 +109,13 @@ export function AppearanceSection({ toast }: SectionProps) {
           new sections replaced but never re-implemented, and nothing renders that file now.
           First, because it is what people open this section for; and unlike the brand fields
           below it is a per-DEVICE preference (localStorage, instant, no Save). */}
-      <Panel title={t('appearance.theme.title')} sub={t('appearance.theme.sub')}>
+      <Panel title={t('settings.appearance.theme.title')} sub={t('settings.appearance.theme.sub')}>
         <div className="rd-formgrid">
-          <Field label={t('appearance.colorScheme')}>
+          <Field label={t('settings.appearance.colorScheme')}>
             <Select
               value={preference}
               onChange={(e) => setPreference(e.target.value as ThemePreference)}
-              aria-label={t('appearance.colorScheme')}
+              aria-label={t('settings.appearance.colorScheme')}
             >
               {THEME_OPTIONS.map(({ value }) => (
                 <option key={value} value={value}>
@@ -124,11 +124,14 @@ export function AppearanceSection({ toast }: SectionProps) {
               ))}
             </Select>
           </Field>
-          <Field label={t('appearance.language')} help={t('appearance.language.help')}>
+          <Field
+            label={t('settings.appearance.language')}
+            help={t('settings.appearance.language.help')}
+          >
             <Select
               value={language.preference}
               onChange={(e) => language.setPreference(e.target.value as LocalePreference)}
-              aria-label={t('appearance.language')}
+              aria-label={t('settings.appearance.language')}
             >
               <option value="system">{t('language.system')}</option>
               {(Object.keys(LOCALES) as Locale[]).map((code) => (
@@ -138,54 +141,69 @@ export function AppearanceSection({ toast }: SectionProps) {
               ))}
             </Select>
           </Field>
-          <Field label={t('appearance.ticker')} help={t('appearance.ticker.help')}>
+          <Field
+            label={t('settings.appearance.ticker')}
+            help={t('settings.appearance.ticker.help')}
+          >
             <Toggle
               on={tickerOn}
               onChange={(v) => {
                 setTickerEnabled(v)
                 setTickerOn(v)
               }}
-              label={t('appearance.ticker')}
+              label={t('settings.appearance.ticker')}
             />
           </Field>
-          <Field label={t('appearance.marketAlways')} help={t('appearance.marketAlways.help')}>
+          <Field
+            label={t('settings.appearance.marketAlways')}
+            help={t('settings.appearance.marketAlways.help')}
+          >
             <Toggle
               on={marketAlways}
               onChange={(v) => {
                 setTickerMarketAlways(v)
                 setMarketAlways(v)
               }}
-              label={t('appearance.marketAlways')}
+              label={t('settings.appearance.marketAlways')}
             />
           </Field>
         </div>
       </Panel>
-      <Panel title={t('appearance.brand.title')} sub={t('appearance.brand.sub')}>
+      <Panel title={t('settings.appearance.brand.title')} sub={t('settings.appearance.brand.sub')}>
         <div className="rd-formgrid">
-          <Field label={t('appearance.appName')} help={t('appearance.appName.help')}>
+          <Field
+            label={t('settings.appearance.appName')}
+            help={t('settings.appearance.appName.help')}
+          >
             <input
               className="rd-input"
               key={'name-' + (data?.app_name ?? '')}
               defaultValue={data?.app_name ?? ''}
-              onBlur={commit('app_name', 'appearance.appName.updated')}
+              onBlur={commit('app_name', 'settings.appearance.appName.updated')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
               }}
             />
           </Field>
-          <Field label={t('appearance.logoUrl')} help={t('appearance.logoUrl.help')}>
+          <Field
+            label={t('settings.appearance.logoUrl')}
+            help={t('settings.appearance.logoUrl.help')}
+          >
             <input
               className="rd-input"
               placeholder="https://…/logo.svg"
               key={'logo-' + (data?.logo_url ?? '')}
               defaultValue={data?.logo_url ?? ''}
-              onBlur={commit('logo_url', 'appearance.logo.updated')}
+              onBlur={commit('logo_url', 'settings.appearance.logo.updated')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
               }}
             />
           </Field>
-          <Field label={t('appearance.accent')} help={t('appearance.accent.help')}>
+          <Field
+            label={t('settings.appearance.accent')}
+            help={t('settings.appearance.accent.help')}
+          >
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {SWATCHES.map((c) => (
                 <button
@@ -193,9 +211,9 @@ export function AppearanceSection({ toast }: SectionProps) {
                   key={c}
                   onClick={() => {
                     setAccent(c)
-                    void save({ accent_color: c }, t('appearance.accent.updated'))
+                    void save({ accent_color: c }, t('settings.appearance.accent.updated'))
                   }}
-                  aria-label={t('appearance.accent.swatch', { color: c })}
+                  aria-label={t('settings.appearance.accent.swatch', { color: c })}
                   aria-pressed={accent === c}
                   style={{
                     width: 26,

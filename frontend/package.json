@@ -30,7 +30,8 @@
     "e2e:gocardless-bank-link": "node qa/gocardless-bank-link.mjs",
     "e2e:email-logging": "node qa/email-logging.mjs",
     "e2e:telegram-setup": "node qa/telegram-setup.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint:i18n": "node scripts/check-i18n.mjs --strict"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

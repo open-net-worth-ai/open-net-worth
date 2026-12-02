@@ -1,21 +1,33 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import en from './locales/en.json'
-import de from './locales/de.json'
-import vi from './locales/vi.json'
 
-// The interface language. English is the SOURCE: every key exists in en.json, and a key a
-// translation has not reached yet falls back to it, so a partial locale ships safely.
+// The interface language. English is the SOURCE: every key exists in locales/en/, and a key a
+// translation has not reached yet falls back to it per key.
+// Each language is a folder of one flat JSON file per AREA of the app (locales/<lang>/<area>.json,
+// keys prefixed `<area>.`), merged here, so areas are translated and reviewed independently.
 // Per-DEVICE (localStorage), like the theme: each person picks the language on the device
 // they use. Number, date and currency formatting are a separate preference (utils/format.ts)
 // and do not follow this. ADR 2026-12-02-the-interface-language-is-a-per-device-choice-over-flat-locale-files.
+// That every key used in code exists, and every language covers every key, is enforced by
+// i18n.test.ts and scripts/check-i18n.mjs (no inline interface text left in components).
 
-export type MessageKey = keyof typeof en
-type Catalog = Partial<Record<MessageKey, string>>
+export type MessageKey = string
+export type Catalog = Record<string, string>
+
+const merge = (mods: Record<string, Catalog>): Catalog => Object.assign({}, ...Object.values(mods))
+
+/** Every area file of every language, by path — exposed for the catalog tests. */
+export const CATALOG_FILES = {
+  en: import.meta.glob<Catalog>('./locales/en/*.json', { eager: true, import: 'default' }),
+  de: import.meta.glob<Catalog>('./locales/de/*.json', { eager: true, import: 'default' }),
+  vi: import.meta.glob<Catalog>('./locales/vi/*.json', { eager: true, import: 'default' }),
+}
+
+const en = merge(CATALOG_FILES.en)
 
 export const LOCALES = {
-  en: { name: 'English', messages: en as Catalog },
-  de: { name: 'Deutsch', messages: de as Catalog },
-  vi: { name: 'Tiếng Việt', messages: vi as Catalog },
+  en: { name: 'English', messages: en },
+  de: { name: 'Deutsch', messages: merge(CATALOG_FILES.de) },
+  vi: { name: 'Tiếng Việt', messages: merge(CATALOG_FILES.vi) },
 } as const
 
 export type Locale = keyof typeof LOCALES
@@ -142,7 +154,7 @@ export function formatMessage(locale: Locale, msg: string, vars?: MessageVars): 
 
 /** Translate `key` in `locale`, falling back to English per KEY (never per screen). */
 export function translate(locale: Locale, key: MessageKey, vars?: MessageVars): string {
-  const msg = LOCALES[locale].messages[key] ?? (en as Catalog)[key] ?? key
+  const msg = LOCALES[locale].messages[key] ?? en[key] ?? key
   return formatMessage(locale, msg, vars)
 }
 
