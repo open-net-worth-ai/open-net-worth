@@ -272,7 +272,42 @@ def test_limit_and_more_flag(monkeypatch, store):
     assert result["total"] == 3
     assert result["more"] is True
     ids = [m["message_id"] for m in result["messages"]]
+    assert ids == [internal_email_id("m-12@x"), internal_email_id("m-11@x")]
+
+
+def test_a_capped_page_shows_the_newest_mail_not_the_oldest(monkeypatch, store):
+    """Regression (2026-11-26): an unfiltered search over a busy window returned its 50 OLDEST
+    messages, so a booking received two days earlier never appeared and Lucius gave up."""
+    result, _ = _search(
+        monkeypatch, store, _MESSAGES, input_data={"since": "2026-06-01", "limit": 1}
+    )
+    assert [m["message_id"] for m in result["messages"]] == [internal_email_id("m-12@x")]
+
+
+def test_oldest_first_keeps_arrival_order_on_request(monkeypatch, store):
+    result, _ = _search(
+        monkeypatch,
+        store,
+        _MESSAGES,
+        input_data={"since": "2026-06-01", "limit": 2, "oldest_first": True},
+    )
+    ids = [m["message_id"] for m in result["messages"]]
     assert ids == [internal_email_id("m-10@x"), internal_email_id("m-11@x")]
+
+
+def test_text_contains_searches_the_body(monkeypatch, store):
+    """Regression (2026-11-26): a booking titled "Your order" was invisible to every
+    subject guess. text_contains reaches the server as an IMAP TEXT (headers + body) key."""
+    result, fake = _search(
+        monkeypatch,
+        store,
+        _MESSAGES,
+        input_data={"since": "2026-06-01", "text_contains": "ACME 218"},
+    )
+    assert result["ok"] is True
+    assert result["filtered"] is True
+    crit = fake.last_search_criteria
+    assert crit[crit.index("TEXT") + 1] == '"ACME 218"'
 
 
 def test_offset_pages_within_the_window(monkeypatch, store):

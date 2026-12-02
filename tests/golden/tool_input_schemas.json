@@ -2761,7 +2761,11 @@
       },
       "limit": {
         "type": "integer",
-        "description": "Max messages to return, oldest first. Default 50; more=true when the window holds more."
+        "description": "Max messages to return, newest first. Default 50; more=true when the window holds more."
+      },
+      "oldest_first": {
+        "type": "boolean",
+        "description": "True: oldest first, to work through a window in order."
       },
       "since": {
         "type": [
@@ -2784,6 +2788,10 @@
       "subject_contains": {
         "type": "string",
         "description": "FILTER: keep only messages whose Subject CONTAINS this text — a SUBSTRING match, CASE-INSENSITIVE. ASCII only, max 256 chars."
+      },
+      "text_contains": {
+        "type": "string",
+        "description": "FILTER: headers OR BODY contain this text (substring, case-insensitive) — a flight number, booking code or merchant the subject may not show. ASCII, max 256."
       },
       "unseen_only": {
         "type": "boolean",

@@ -222,6 +222,7 @@ def build_search_filters(
     *,
     from_address: str | None = None,
     subject_contains: str | None = None,
+    text_contains: str | None = None,
     unseen_only: bool = False,
     header_field: str | None = None,
     header_value: str | None = None,
@@ -244,6 +245,11 @@ def build_search_filters(
         crit += ["FROM", imap_quote_search_value(from_address, field="from_address")]
     if subject_contains:
         crit += ["SUBJECT", imap_quote_search_value(subject_contains, field="subject_contains")]
+    if text_contains:
+        # TEXT matches headers AND body (RFC 3501 §6.4.4): the only key that finds a booking
+        # whose subject says nothing useful ("Your order"). The date window every caller must
+        # pass bounds the server's scan.
+        crit += ["TEXT", imap_quote_search_value(text_contains, field="text_contains")]
 
     if header_field or header_value:
         if not header_field or not header_value:
@@ -346,6 +352,43 @@ def _body_parts(msg: Message) -> tuple[str, str]:
         else:
             plain = decoded
     return plain, html_body
+
+
+_MAX_ATTACHMENTS = 10
+_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+
+def _attachment_parts(msg: Message) -> list[dict]:
+    """Every part that is a FILE rather than the body: declared ``attachment``, or carrying a
+    filename. Bytes over ``_MAX_ATTACHMENT_BYTES`` are left out (``content`` None, ``too_large``)
+    so one huge file can't stall a read. Order is MIME order; at most ``_MAX_ATTACHMENTS``."""
+    out: list[dict] = []
+    if not msg.is_multipart():
+        return out
+    for part in msg.walk():
+        if part.get_content_maintype() == "multipart":
+            continue
+        filename = _decode(part.get_filename() or "")
+        disposition = (part.get("Content-Disposition") or "").lower()
+        if not filename and not disposition.startswith("attachment"):
+            continue
+        try:
+            payload = part.get_payload(decode=True) or b""
+        except Exception:
+            payload = b""
+        too_large = len(payload) > _MAX_ATTACHMENT_BYTES
+        out.append(
+            {
+                "filename": filename or "attachment",
+                "content_type": part.get_content_type(),
+                "size": len(payload),
+                "content": None if too_large else payload,
+                "too_large": too_large,
+            }
+        )
+        if len(out) >= _MAX_ATTACHMENTS:
+            break
+    return out
 
 
 def _extract_body(msg: Message) -> str:
@@ -530,6 +573,7 @@ def search_headers(
     filter_criteria: list[str] | None = None,
     limit: int | None = None,
     offset: int = 0,
+    newest_first: bool = True,
     should_stop: Callable[[], bool] | None = None,
 ) -> dict:
     """
@@ -556,7 +600,8 @@ def search_headers(
         {
             "messages": [{uid, message_id (RAW header value or content-fallback digest),
                           from, subject, date, date_time, received_date, received_at}],
-                         # UID ascending, NO body_text. `date`/`date_time` are parsed from
+                         # newest first (UID descending) unless newest_first=False;
+                         # NO body_text. `date`/`date_time` are parsed from
                          # the email's OWN Date: header (the sender's clock, never
                          # normalized); `received_date` is the server's INTERNALDATE
                          # (what `since`/`before` actually filter on) as an ISO date —
@@ -609,7 +654,9 @@ def search_headers(
         if typ != "OK":
             raise RuntimeError("UID SEARCH failed")
 
-        uids = sorted(int(u) for u in (search_data[0] or b"").split())
+        # UID order is arrival order. Newest first by default: a capped page over a wide window
+        # used to show only its OLDEST mail, while the message asked about is usually recent.
+        uids = sorted((int(u) for u in (search_data[0] or b"").split()), reverse=newest_first)
         candidate_count = len(uids)
         # A plain offset (not a shifted `since`) is the stable way to reach page 2 of a
         # deterministic, fixed window — without this, a caller had no way to reach the
@@ -745,7 +792,7 @@ def fetch_by_message_ids(
     single missing id, so one gap in a batch doesn't fail its siblings.
 
     Returns: ``{"results": [{"message_id", "found": True, "raw_message_id", "folder",
-    "uid", "from", "subject", "date", "date_time", "body_text"} |
+    "uid", "from", "subject", "date", "date_time", "body_text", "attachments"} |
     {"message_id", "found": False}]}``
 
     Raises on connection / auth errors (the whole batch fails together — the caller has
@@ -800,6 +847,7 @@ def fetch_by_message_ids(
                 results.append({"message_id": message_id, "found": False})
                 continue
             parsed = _parse_full_message(uid, fetched[0][1])
+            parsed["attachments"] = _attachment_parts(email.message_from_bytes(fetched[0][1]))
             raw_message_id_confirmed = parsed.pop("message_id")
             logger.info("imap: fetch-by-message-id — fetched UID %d for %s", uid, message_id)
             results.append(
