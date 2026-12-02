@@ -46,6 +46,7 @@ import { CompactingActivity } from './CompactingActivity'
 import { TurnActivity, turnProgress } from './TurnActivity'
 import { CatchingUp, ChatLoading } from './ChatLoading'
 import { LuciusComposer } from './lucius/Composer'
+import { AiCreditNotice } from './lucius/AiCreditNotice'
 import { EffortChoices } from './lucius/ModelEffortRow'
 import { FileDropMask } from './lucius/FileDropMask'
 import { useFileDropZone } from './lucius/useFileDropZone'
@@ -1130,6 +1131,7 @@ export function ChatPanel({
           busy={streaming || sending}
           onNewChat={handleNewConversation}
         />
+        <AiCreditNotice />
         <VoiceCallSlot busy={streaming || sending} visible={open}>
           <LuciusComposer
             /* Approvals govern the CONVERSATION, so it rides in the LEFT tool group beside

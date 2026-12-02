@@ -219,6 +219,7 @@ def test_the_credit_route_returns_the_portals_figures(env):
         env, body={"remaining_usd": 4.2, "limit_usd": 10.0, "resets_at": "2026-12-01T00:00:00Z"}
     )
     body = _client().get("/api/model-config/onw-ai").json()
+    body.pop("in_use")  # tests/test_onw_ai_credit.py::test_in_use_follows_the_instance_default
     assert body == {
         "managed": True,
         "credit": {"remaining_usd": 4.2, "limit_usd": 10.0, "resets_at": "2026-12-01T00:00:00Z"},
@@ -230,7 +231,7 @@ def test_the_credit_route_returns_the_portals_figures(env):
 def test_no_figure_when_the_portal_cannot_say(env, status):
     _manage(env, CREDIT_URL)
     _portal(env, status=status, body={"error": "unavailable"})
-    assert _client().get("/api/model-config/onw-ai").json() == {"managed": True, "credit": None}
+    assert _client().get("/api/model-config/onw-ai").json()["credit"] is None
 
 
 def test_no_figure_without_a_credit_url(env):
@@ -244,6 +245,18 @@ def test_a_pasted_key_shows_no_figure_yet(env):
     ModelConfigStore().update_provider("onw_ai", {"api_key": PASTED_KEY})
     seen = _portal(env)
     resp = _client().get("/api/model-config/onw-ai")
-    assert resp.json() == {"managed": False, "credit": None}
+    assert resp.json()["managed"] is False and resp.json()["credit"] is None
     assert PASTED_KEY not in resp.text
     assert seen == []
+
+
+def test_in_use_follows_the_instance_default(env):
+    """The chat warns about this credit only while Lucius runs on it."""
+    _manage(env, CREDIT_URL)
+    _portal(env, body={"remaining_usd": 1.0, "limit_usd": 10.0, "resets_at": None})
+    store = ModelConfigStore()
+    for ref, expected in (("onw_ai:acme-flash", True), ("anthropic:claude-sonnet-5-5", False)):
+        raw = store._read_raw()
+        raw["default_model"] = ref
+        store._write_raw(raw)
+        assert _client().get("/api/model-config/onw-ai").json()["in_use"] is expected
