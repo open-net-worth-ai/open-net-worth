@@ -69,7 +69,7 @@ waits, anything else you ask waits too, and he comes back to it once you've answ
 Your [permission settings](../lucius/permissions.md) apply exactly as they do in the chat.
 
 **He can look at your screen.** Ask *"what am I looking at?"* and he reads the screen open in the
-app, whether or not [Screen awareness](../lucius/mentions.md#screen-awareness--lucius-sees-what-youre-looking-at)
+app, whether or not [Always send screen context](../lucius/mentions.md#screen-awareness--lucius-sees-what-youre-looking-at)
 is on: that switch only decides what goes along with a typed message. On a phone, fold the full-screen call away first, so there's a page for him to
 read. If he can't see one, he says so.
 

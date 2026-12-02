@@ -229,12 +229,12 @@ book.
 - **Talk to Lucius** apps can only talk to Lucius (see [Talk to Lucius from another
   app](#talk-to-lucius-from-another-app)). They don't open your book themselves, but Lucius may
   share anything he can see in his answers.
-- **Read-only** apps see only the tools that read. They can't add, edit or delete anything, send
+- **Read** apps see only the tools that read. They can't add, edit or delete anything, send
   anything or run code. They can read everything a read tool reads, including past conversations
   and the database through the SQL tool, but never a document marked Private.
-- **Read and write** apps can do what an app with your API token can (below).
-- **Neither** can use the tools of MCP servers you've connected to Open Net Worth (a broker's,
-  say): those stay Lucius's. A connected app sees only Open Net Worth's own tools.
+- **Read and change** apps can do what an app with your API token can (below).
+- **No app** can call the tools of MCP servers you've connected to Open Net Worth (a broker's,
+  say) itself: those stay Lucius's. A connected app sees only Open Net Worth's own tools.
 - You get a notification each time an app is connected.
 - **Settings → MCP → OAuth** lists every connected app, when it last used your book, and a
   **Revoke** button.

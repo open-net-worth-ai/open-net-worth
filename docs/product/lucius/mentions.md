@@ -86,7 +86,7 @@ ambiguous.
 **My item isn't in the `@` list.** Keep typing — the list searches everything as you type. For a
 file, check it's in Documents.
 
-**Lucius doesn't seem to know what I'm looking at.** Check **Screen awareness** is on, and click
+**Lucius doesn't seem to know what I'm looking at.** Check **Always send screen context** is on, and click
 **Peek** to see what he receives.
 
 ## Related pages
