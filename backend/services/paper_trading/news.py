@@ -30,6 +30,10 @@ PER_HOLDING = 5
 MAX_AGE = timedelta(days=14)
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def _fetch(url: str) -> list[dict] | None:
     """One feed's items, or None when it could not be read. Cached per URL."""
     hit = _cache.get(url)
@@ -128,7 +132,7 @@ def for_holdings(holdings: list[dict], now: datetime | None = None) -> list[dict
     """``[{symbol, name, headlines: [{title, source, published, url}], note}]`` — the newest few
     headlines of the last two weeks per holding, largest holdings first: the stored, filtered
     stories when there are any, else the holding's feeds read now."""
-    now = now or datetime.now(timezone.utc)
+    now = now or _now()
     ranked = sorted(holdings, key=lambda h: -(h.get("value_home") or 0))[:MAX_HOLDINGS]
     stored = {h["asset_key"]: _stored(h, now) for h in ranked}
     plans = [(h, [] if stored[h["asset_key"]] else _holding_feeds(h)) for h in ranked]
