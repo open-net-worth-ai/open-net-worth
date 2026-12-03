@@ -6,6 +6,7 @@ once a day, telling Lucius why. ACME is 100 USD; no network and no model are tou
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 from backend.core import headless_turn, paper_follow
 from backend.core.automation_runner import get_automation_approval
@@ -111,7 +112,7 @@ def test_a_review_reads_the_stored_stories_first(paper_db, monkeypatch):
                 "title": "Acme wins a big order",
                 "source": "Wire",
                 "url": "https://x/1",
-                "published_at": "2026-11-17T10:00:00+00:00",
+                "published_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
             }
         ],
     )

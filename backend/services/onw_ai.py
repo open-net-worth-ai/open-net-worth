@@ -114,13 +114,18 @@ def _pasted_key_configured(store: ModelConfigStore) -> bool:
 
 
 def status() -> dict:
-    """What Settings shows for Open Net Worth AI: managed or not, and the credit when known."""
+    """What Settings and the chat's credit notice show for Open Net Worth AI: managed or not,
+    whether Lucius runs on it, and the credit when known."""
     cfg = onw_ai.managed()
+    store = ModelConfigStore()
+    # ``in_use``: Lucius runs on it (the instance default names it), so the chat warns about its
+    # credit only then, never over a conversation that runs on another provider.
+    in_use = store.default_provider_key() == onw_ai.PROVIDER_KEY
     if cfg is not None:
         credit = _portal_credit(cfg.credit_url) if cfg.credit_url else None
-        return {"managed": True, "credit": credit}
-    pasted = _pasted_key_configured(ModelConfigStore())
-    return {"managed": False, "credit": _pasted_key_credit() if pasted else None}
+        return {"managed": True, "in_use": in_use, "credit": credit}
+    pasted = _pasted_key_configured(store)
+    return {"managed": False, "in_use": in_use, "credit": _pasted_key_credit() if pasted else None}
 
 
 def _reset_phrase(resets_at: Optional[str]) -> str:

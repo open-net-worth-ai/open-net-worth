@@ -43,6 +43,13 @@ the Private Cloud network address `10.99.0.1`.
 
 A key does not show the credit left in the app yet. Check it on cloud.opennetworth.ai.
 
+## Before the credit runs out
+
+On Private Cloud, while Lucius runs on Open Net Worth AI, a notice above the chat box tells you
+when less than $2 of credit is left, and again when it has run out, with an **Add credit** link.
+Close it and it stays closed until the next change (low to run out). Private Cloud also emails
+you once at each point, and again after a top-up or the monthly reset if it drops again.
+
 ## When the credit runs out
 
 Lucius stops and says so once:
