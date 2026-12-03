@@ -25,6 +25,7 @@ import { ModelEffortCluster } from './ModelEffortRow'
 import { ConversationApprovalPicker } from '../ConversationApprovalPicker'
 import { useCallInSendSlot, VoiceCallButton } from './VoiceCallButton'
 import { VoiceCallNotice } from './VoiceCallNotice'
+import { AiCreditNotice } from './AiCreditNotice'
 import { LastAnswerReveal, VoiceCallHeardMessage, VoiceCallSpokenMessage } from './VoiceCallLive'
 import { VoiceCallSlot } from './VoiceCallSlot'
 import { VoiceCallPill } from './VoiceCallPill'
@@ -545,6 +546,7 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
             busy={streaming || sending}
             onNewChat={() => createConversation()}
           />
+          <AiCreditNotice />
           {/* Shared composer — model/effort/cost ride in ITS toolbar row, next to Send. */}
           <VoiceCallSlot busy={streaming || sending} visible={open}>
             <LuciusComposer
