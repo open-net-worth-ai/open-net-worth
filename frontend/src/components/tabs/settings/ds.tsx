@@ -11,6 +11,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode, SelectHTMLAttributes } from 'react'
 import { Check, ChevronDown, X } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 // ── primitives ───────────────────────────────────────────────────────────────
 export type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
@@ -119,13 +120,14 @@ export function Toggle({
   disabled?: boolean
   label?: string
 }) {
+  const t = useT()
   return (
     <button
       type="button"
       className={'rd-toggle' + (on ? ' on' : '')}
       role="switch"
       aria-checked={on}
-      aria-label={label || 'Toggle'}
+      aria-label={label || t('settings.ds.toggle')}
       disabled={disabled}
       onClick={() => onChange?.(!on)}
     />
@@ -221,6 +223,7 @@ export function Modal({
   /** A dialog-specific hook on `.rd-modal` (e.g. a fixed height). */
   className?: string
 }) {
+  const t = useT()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -247,7 +250,12 @@ export function Modal({
       >
         <div className="rd-modal-head">
           <div className="rd-modal-title">{title}</div>
-          <button type="button" className="rd-modal-x" onClick={onClose} aria-label="Close">
+          <button
+            type="button"
+            className="rd-modal-x"
+            onClick={onClose}
+            aria-label={t('settings.ds.close')}
+          >
             <X size={18} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
@@ -390,6 +398,7 @@ export function useSaving(): <T>(work: () => Promise<T>) => Promise<T> {
 // out of the way of the section's own result toast (the same spot) and of an error toast: if a
 // toast is up when the write ends there is nothing to add, so it never shows.
 function SavedPill({ quiet }: { quiet: boolean }) {
+  const t = useT()
   const [on, setOn] = useState(!quiet)
   useEffect(() => {
     const timer = window.setTimeout(() => setOn(false), 1400)
@@ -399,7 +408,7 @@ function SavedPill({ quiet }: { quiet: boolean }) {
   return (
     <div className="rd-saving rd-saving--done" role="status" aria-live="polite">
       <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-      Saved
+      {t('settings.ds.saved')}
     </div>
   )
 }
@@ -421,6 +430,7 @@ export function SavingIndicator({
   quiet?: boolean
   delayMs?: number
 }) {
+  const t = useT()
   const [shown, setShown] = useState(false)
   useEffect(() => {
     if (!active) return
@@ -435,7 +445,7 @@ export function SavingIndicator({
     return (
       <div className="rd-saving" role="status" aria-live="polite">
         <span className="rd-saving__spin" aria-hidden="true" />
-        Saving…
+        {t('settings.ds.saving')}
       </div>
     )
   }

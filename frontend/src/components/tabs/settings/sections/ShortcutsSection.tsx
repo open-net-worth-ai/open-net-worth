@@ -16,6 +16,8 @@ import { openShortcutInstall } from '../../../../utils/openShortcutInstall'
 import { Badge, Btn, Field, Panel, SegTabs, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
 import { addressWarning, iosMajor, isOwnComputer, phonePlatform } from './phoneShortcuts'
+import { useT, type MessageKey, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 interface ShortcutRow {
   slug: string
@@ -50,15 +52,15 @@ type Toast = SectionProps['toast']
 
 const DOC = docIdToPath('features/phone-shortcuts')
 const MASK = '••••••••••••••••••••'
-const CODE_NOTE = 'Your address and API token. Each shortcut asks for it once.'
+const CODE_NOTE: MessageKey = 'settings.shortcuts.codeNote'
 // Re-mint this long before a QR's ticket expires, so the one on screen always scans.
 const QR_REFRESH_MARGIN_S = 30
 // The iPhone tab is split by iOS version: iOS 27 stores the trigger inside the shortcut, iOS 26
 // and earlier run it from a separate Wallet automation — different files, QR and steps.
 const TABS = [
-  { value: 'ios27', label: 'iOS 27+' },
-  { value: 'ios26', label: 'iOS 26 or earlier' },
-  { value: 'android', label: 'Android' },
+  { value: 'ios27', labelKey: 'settings.shortcuts.tab.ios27' },
+  { value: 'ios26', labelKey: 'settings.shortcuts.tab.ios26' },
+  { value: 'android', labelKey: 'settings.shortcuts.tab.android' },
 ] as const
 type Tab = (typeof TABS)[number]['value']
 type Ios = '27' | '26'
@@ -84,14 +86,15 @@ function prepare(base: string, ios: Ios = '27'): Promise<Prepared> {
   })
 }
 
-function copy(text: string, what: string, toast: Toast) {
+function copy(text: string, what: string, toast: Toast, tr: TFunction) {
   void navigator.clipboard
     .writeText(text)
-    .then(() => toast(`Copied ${what}`))
-    .catch(() => toast(`Could not copy ${what}`))
+    .then(() => toast(tr('settings.shortcuts.copiedWhat', { what })))
+    .catch(() => toast(tr('settings.shortcuts.copyFailedWhat', { what })))
 }
 
 export function ShortcutsSection({ toast, openSection }: SectionProps) {
+  const t = useT()
   const platform = phonePlatform()
   const { data, initialLoading } = useCachedFetchState<ShortcutCatalog>(
     '/api/shortcuts',
@@ -109,7 +112,7 @@ export function ShortcutsSection({ toast, openSection }: SectionProps) {
   const address = (
     <AddressField
       value={typed}
-      warning={base ? addressWarning(base) : null}
+      warning={base ? addressWarning(base, t) : null}
       onChange={setBaseUrl}
     />
   )
@@ -118,7 +121,12 @@ export function ShortcutsSection({ toast, openSection }: SectionProps) {
   return (
     <>
       <div className="rd-phone-tabs">
-        <SegTabs ariaLabel="Phone" options={TABS} value={tab} onChange={setTab} />
+        <SegTabs
+          ariaLabel={t('settings.shortcuts.tabsLabel')}
+          options={TABS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
       {tab !== 'android' ? (
         platform === 'ios' ? (
@@ -136,10 +144,10 @@ export function ShortcutsSection({ toast, openSection }: SectionProps) {
       )}
       <div className="rd-actions">
         <a className="rd-btn ghost xs" href={DOC}>
-          Setup guide
+          {t('settings.shortcuts.guide')}
         </a>
         <Btn size="xs" variant="ghost" onClick={() => openSection?.('security')}>
-          Manage API token
+          {t('settings.shortcuts.manageToken')}
         </Btn>
       </div>
     </>
@@ -155,24 +163,25 @@ function AddressField({
   warning: string | null
   onChange: (value: string) => void
 }) {
+  const t = useT()
   return (
     <Field
       span="full"
-      label="App address"
+      label={t('settings.shortcuts.address')}
       help={
         warning ? (
           <span className="rd-help--warn">{warning}</span>
         ) : (
-          'Where your phone reaches this app'
+          t('settings.shortcuts.addressHelp')
         )
       }
     >
       <input
         className="rd-input rd-mono"
         spellCheck={false}
-        aria-label="App address"
+        aria-label={t('settings.shortcuts.address')}
         aria-invalid={warning ? true : undefined}
-        placeholder="https://your-address"
+        placeholder={t('settings.shortcuts.addressPlaceholder')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -193,24 +202,29 @@ function IphoneSetup({
   unsigned: boolean
   toast: Toast
 }) {
+  const t = useT()
   return (
     <>
-      <Panel title="Scan with your iPhone">
+      <Panel title={t('settings.shortcuts.scan.title')}>
         <div className="rd-phone">
           <SetupQr base={base} ios={ios} />
           <ol className="rd-steps">
-            <li>Open the link on your iPhone</li>
-            <li>{ios === '27' ? 'Install the shortcuts you want' : 'Install the shortcut'}</li>
-            <li>Follow their steps below</li>
+            <li>{t('settings.shortcuts.scan.step1')}</li>
+            <li>
+              {ios === '27'
+                ? t('settings.shortcuts.scan.step2many')
+                : t('settings.shortcuts.scan.step2one')}
+            </li>
+            <li>{t('settings.shortcuts.scan.step3')}</li>
           </ol>
         </div>
         {unsigned ? <UnsignedNote /> : null}
       </Panel>
       <ShortcutsPanel ios={ios} unsigned={unsigned} />
-      <Panel title="Connection">
+      <Panel title={t('settings.shortcuts.connection')}>
         <div className="rd-formgrid">
           {address}
-          <Field span="full" label="Setup code" help={CODE_NOTE}>
+          <Field span="full" label={t('settings.shortcuts.setupCode')} help={t(CODE_NOTE)}>
             <SetupCodeField key={base} prefix={base} load={() => loadCode(base)} toast={toast} />
           </Field>
         </div>
@@ -236,6 +250,7 @@ function ThisIphoneSetup({
   // a tap must open a link it already has. iOS refuses a window opened after an await, and a
   // blank sheet opened first then pointed at the file stays about:blank (seen on device,
   // 2026-10-13) — the home-screen app cannot steer the sheet it opened.
+  const tr = useT()
   const [links, setLinks] = useState<Record<string, SetupShortcut>>({})
   useEffect(() => {
     let live = true
@@ -275,12 +290,16 @@ function ThisIphoneSetup({
   function install(slug: string) {
     const sc = links[slug]
     if (sc?.install_url) openShortcutInstall(sc.install_url)
-    else toast('Still preparing the install link — try again in a moment.')
+    else toast(tr('settings.shortcuts.stillPreparing'))
   }
 
   return (
     <>
-      <Panel title="Setup code" sub={CODE_NOTE} className="rd-panel--roomy">
+      <Panel
+        title={tr('settings.shortcuts.setupCode')}
+        sub={tr(CODE_NOTE)}
+        className="rd-panel--roomy"
+      >
         <SetupCodeField key={base} prefix={base} load={() => loadCode(base)} toast={toast} />
       </Panel>
       <ShortcutsPanel ios={ios} unsigned={unsigned} onInstall={install} />
@@ -299,45 +318,41 @@ function ShortcutsPanel({
   unsigned: boolean
   onInstall?: (slug: string) => void
 }) {
-  const paste = 'Open the download, install the shortcut, paste your setup code'
+  const t = useT()
+  const paste = t('settings.shortcuts.pasteStep')
+  const b = (c: ReactNode) => <b>{c}</b>
   return (
     <Panel
-      title="Shortcuts"
-      sub={ios === '27' ? 'Install either or both.' : undefined}
+      title={t('settings.shortcuts.panel.title')}
+      sub={ios === '27' ? t('settings.shortcuts.panel.sub') : undefined}
       className="rd-panel--roomy"
       flush
     >
       <ShortcutOption
         icon={<Wallet size={16} strokeWidth={1.7} aria-hidden="true" />}
-        title="Apple Pay taps"
-        sub="Amount, merchant and card, as you tap"
+        title={t('settings.shortcuts.applePay.title')}
+        sub={t('settings.shortcuts.applePay.sub')}
         unsigned={unsigned}
         onInstall={onInstall && (() => onInstall(APPLE_PAY[ios]))}
         steps={[
           paste,
           ios === '27' ? (
-            <>
-              <b>Search → Automation → Wallet</b> → your cards
-            </>
+            <Trans key="27" k="settings.shortcuts.applePay.step27" values={{ b }} />
           ) : (
-            <>
-              <b>Automation → + → Wallet</b> → your cards → <b>Run Immediately</b>
-            </>
+            <Trans key="26" k="settings.shortcuts.applePay.step26" values={{ b }} />
           ),
         ]}
       />
       {ios === '27' ? (
         <ShortcutOption
           icon={<Bell size={16} strokeWidth={1.7} aria-hidden="true" />}
-          title="Finance notifications"
-          sub="Bank, wallet, broker and crypto alerts"
+          title={t('settings.shortcuts.notifications.title')}
+          sub={t('settings.shortcuts.notifications.sub')}
           unsigned={false}
           onInstall={onInstall && (() => onInstall('log-notifications'))}
           steps={[
             paste,
-            <>
-              <b>Search → Automation → Notification → App</b> → your apps
-            </>,
+            <Trans key="n" k="settings.shortcuts.notifications.step" values={{ b }} />,
           ]}
         />
       ) : null}
@@ -361,6 +376,7 @@ function ShortcutOption({
   onInstall?: () => void
   steps: ReactNode[]
 }) {
+  const t = useT()
   return (
     <div className="rd-row rd-row--option">
       <span className="rd-row-ic">{icon}</span>
@@ -369,10 +385,10 @@ function ShortcutOption({
         <div className="rd-row-sub">{sub}</div>
       </div>
       {unsigned ? (
-        <Badge tone="warn">Not signed</Badge>
+        <Badge tone="warn">{t('settings.shortcuts.notSigned')}</Badge>
       ) : onInstall ? (
         <Btn size="xs" variant="primary" onClick={onInstall}>
-          Install
+          {t('settings.shortcuts.install')}
         </Btn>
       ) : null}
       <ol className="rd-steps">
@@ -385,10 +401,11 @@ function ShortcutOption({
 }
 
 function UnsignedNote() {
+  const t = useT()
   return (
     <span className="rd-help">
-      <Badge tone="warn">Not signed</Badge> iOS will refuse this build’s shortcut —{' '}
-      <a href={DOC}>build it by hand</a>.
+      <Badge tone="warn">{t('settings.shortcuts.notSigned')}</Badge>{' '}
+      <Trans k="settings.shortcuts.unsignedNote" values={{ link: (c) => <a href={DOC}>{c}</a> }} />
     </span>
   )
 }
@@ -402,6 +419,7 @@ async function loadCode(base: string): Promise<string> {
  *  or when the address changes. Never for this computer's own address — that QR can't work. */
 function SetupQr({ base, ios }: { base: string; ios: Ios }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
+  const t = useT()
   const [failed, setFailed] = useState(false)
   const usable = !!base && !isOwnComputer(base)
 
@@ -443,13 +461,17 @@ function SetupQr({ base, ios }: { base: string; ios: Ios }) {
           key={prepared.qr_data_uri}
           className="rd-qr"
           src={prepared.qr_data_uri}
-          alt="QR code that opens phone setup"
+          alt={t('settings.shortcuts.qr.alt')}
         />
       ) : loading ? (
-        <span className="rd-qr-loading" role="status" aria-label="Generating QR code" />
+        <span
+          className="rd-qr-loading"
+          role="status"
+          aria-label={t('settings.shortcuts.qr.generating')}
+        />
       ) : (
         <span className="rd-qr-empty">
-          {failed ? 'Couldn’t make a QR' : 'Add your app address'}
+          {failed ? t('settings.shortcuts.qr.failed') : t('settings.shortcuts.qr.addAddress')}
         </span>
       )}
     </div>
@@ -467,6 +489,7 @@ function SetupCodeField({
   load: () => Promise<string>
   toast: Toast
 }) {
+  const tr = useT()
   const [code, setCode] = useState<string | null>(null)
   const [reveal, setReveal] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -495,7 +518,7 @@ function SetupCodeField({
     void navigator.clipboard
       .writeText(text)
       .then(() => setCopied(true))
-      .catch(() => toast('Could not copy the setup code'))
+      .catch(() => toast(tr('settings.shortcuts.copyCodeFailed')))
   }
 
   async function get(): Promise<string | null> {
@@ -505,7 +528,7 @@ function SetupCodeField({
       setCode(loaded)
       return loaded
     } catch {
-      toast('Could not read the setup code')
+      toast(tr('settings.shortcuts.readCodeFailed'))
       return null
     }
   }
@@ -519,7 +542,7 @@ function SetupCodeField({
           className={'rd-input rd-mono rd-secret-value' + (reveal && code ? ' revealed' : '')}
           role="textbox"
           aria-readonly="true"
-          aria-label="Setup code"
+          aria-label={tr('settings.shortcuts.setupCode')}
         >
           {reveal && code ? (
             code
@@ -537,7 +560,7 @@ function SetupCodeField({
             else void get().then((c) => c && setReveal(true))
           }}
         >
-          {reveal ? 'Hide' : 'Reveal'}
+          {reveal ? tr('settings.shortcuts.hide') : tr('settings.shortcuts.reveal')}
         </Btn>
         <Btn
           size="xs"
@@ -546,7 +569,7 @@ function SetupCodeField({
             else void get().then((c) => c && copyCode(c))
           }}
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? tr('settings.shortcuts.copied') : tr('settings.shortcuts.copy')}
         </Btn>
       </div>
     </>
@@ -564,6 +587,7 @@ function AndroidSetup({
   capturePath: string
   toast: Toast
 }) {
+  const tr = useT()
   const [token, setToken] = useState<string | null>(null)
   const [reveal, setReveal] = useState(false)
   const url = `${base}${capturePath}`
@@ -580,20 +604,20 @@ Content-Type: application/json
       setToken(loaded)
       return loaded
     } catch {
-      toast('Could not read the API token')
+      toast(tr('settings.shortcuts.readTokenFailed'))
       return null
     }
   }
 
   return (
     <>
-      <Panel title="Connection">
+      <Panel title={tr('settings.shortcuts.connection')}>
         <div className="rd-formgrid">{address}</div>
       </Panel>
       <Panel
         className="rd-panel--roomy"
-        title="Request"
-        sub="Forward finance notifications here with Tasker or MacroDroid."
+        title={tr('settings.shortcuts.request.title')}
+        sub={tr('settings.shortcuts.request.sub')}
       >
         <div className="rd-block">
           {/* data-ctx-secret: a revealed token here must never reach the Lucius screen snapshot. */}
@@ -606,11 +630,11 @@ Content-Type: application/json
               variant="primary"
               onClick={() =>
                 void getToken().then(
-                  (t) => t && copy(request(t), 'the request with your API token', toast),
+                  (t) => t && copy(request(t), tr('settings.shortcuts.request.what'), toast, tr),
                 )
               }
             >
-              Copy request
+              {tr('settings.shortcuts.request.copy')}
             </Btn>
             <Btn
               size="xs"
@@ -619,12 +643,18 @@ Content-Type: application/json
                 else void getToken().then((t) => t && setReveal(true))
               }}
             >
-              {reveal ? 'Hide token' : 'Reveal token'}
+              {reveal ? tr('settings.shortcuts.hideToken') : tr('settings.shortcuts.revealToken')}
             </Btn>
           </div>
         </div>
         <span className="rd-help">
-          Add <code>&quot;ref&quot;: &quot;%TIMEMS&quot;</code> so a retry never logs twice.
+          <Trans
+            k="settings.shortcuts.request.ref"
+            values={{
+              // i18n-ignore — a JSON field the request must carry, not prose
+              code: <code>&quot;ref&quot;: &quot;%TIMEMS&quot;</code>,
+            }}
+          />
         </span>
       </Panel>
     </>

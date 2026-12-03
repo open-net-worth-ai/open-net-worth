@@ -21,6 +21,7 @@ import { Chevron, X } from './icons'
 import { fMonth } from '../../../utils/format'
 import { fBase } from './planData'
 import type { RegisterFilter } from './budget'
+import { useT } from '../../../i18n'
 
 type View = 'flow' | 'table'
 
@@ -34,15 +35,20 @@ function Kpi({ value, label, tone }: { value: string; label: string; tone?: 'pos
 }
 
 function Kpis({ g }: { g: CashFlowGraph }) {
+  const t = useT()
   const rate = g.savings_rate_pct != null ? ` · ${Math.round(g.savings_rate_pct)}%` : ''
   return (
     <div className="mf-kpis">
-      <Kpi label="Income" value={fBase(g.income_total)} />
-      <Kpi label="Spending" value={fBase(g.spend_total)} />
+      <Kpi label={t('plan.moneyFlowModal.income')} value={fBase(g.income_total)} />
+      <Kpi label={t('plan.moneyFlowModal.spending')} value={fBase(g.spend_total)} />
       {g.shortfall > 0 ? (
-        <Kpi label="From savings" value={`−${fBase(g.shortfall)}`} tone="neg" />
+        <Kpi
+          label={t('plan.moneyFlowModal.fromSavings')}
+          value={`−${fBase(g.shortfall)}`}
+          tone="neg"
+        />
       ) : (
-        <Kpi label={`Saved${rate}`} value={fBase(g.saved)} tone="pos" />
+        <Kpi label={t('plan.moneyFlowModal.saved', { rate })} value={fBase(g.saved)} tone="pos" />
       )}
     </div>
   )
@@ -63,14 +69,15 @@ function tableRows(g: CashFlowGraph): CashFlowNode[] {
 }
 
 function FlowTable({ g }: { g: CashFlowGraph }) {
+  const t = useT()
   const rows = tableRows(g)
   return (
     <table className="mf-table">
       <thead>
         <tr>
-          <th>Category</th>
-          <th className="n">Amount</th>
-          <th className="n">Share</th>
+          <th>{t('plan.moneyFlowModal.category')}</th>
+          <th className="n">{t('plan.moneyFlowModal.amount')}</th>
+          <th className="n">{t('plan.moneyFlowModal.share')}</th>
         </tr>
       </thead>
       <tbody>
@@ -105,6 +112,7 @@ export function MoneyFlowModal({
   onClose: () => void
   onOpenRegister?: (filter: RegisterFilter) => void
 }) {
+  const t = useT()
   const isMobile = useIsMobile()
   const [month, setMonth] = useState(initialMonth)
   const [view, setView] = useState<View>('flow')
@@ -148,20 +156,22 @@ export function MoneyFlowModal({
     : undefined
 
   return (
-    <PlanningModal onClose={onClose} label="Money flow" className="mf-modal">
+    <PlanningModal onClose={onClose} label={t('plan.moneyFlowModal.title')} className="mf-modal">
       <div className="pl-modal-head mf-head">
-        <h3>Money flow</h3>
+        <h3>{t('plan.moneyFlowModal.title')}</h3>
         <div className="mf-ctrl">
-          <div className="mf-stepper" role="group" aria-label="Month">
-            <button aria-label="Previous month" onClick={() => setMonth(prevMonth(month))}>
+          <div className="mf-stepper" role="group" aria-label={t('plan.moneyFlowModal.month')}>
+            <button
+              aria-label={t('plan.moneyFlowModal.prevMonth')}
+              onClick={() => setMonth(prevMonth(month))}
+            >
               <Chevron dir="left" size={14} />
             </button>
             <span aria-live="polite">
-              {fMonth(month)}
-              {toDate && ' to date'}
+              {toDate ? t('plan.moneyFlowModal.toDate', { month: fMonth(month) }) : fMonth(month)}
             </span>
             <button
-              aria-label="Next month"
+              aria-label={t('plan.moneyFlowModal.nextMonth')}
               disabled={atLatest}
               onClick={() => setMonth(nextMonth(month))}
             >
@@ -170,16 +180,21 @@ export function MoneyFlowModal({
           </div>
           {!compact && (
             <SegmentedControl<View>
-              ariaLabel="View"
+              ariaLabel={t('plan.moneyFlowModal.view')}
               value={view}
               onChange={setView}
               options={[
-                { value: 'flow', label: 'Flow' },
-                { value: 'table', label: 'Table' },
+                { value: 'flow', label: t('plan.moneyFlowModal.flow') },
+                { value: 'table', label: t('plan.moneyFlowModal.table') },
               ]}
             />
           )}
-          <button className="pl-modal-x" onClick={onClose} aria-label="Close" data-autofocus>
+          <button
+            className="pl-modal-x"
+            onClick={onClose}
+            aria-label={t('plan.moneyFlowModal.close')}
+            data-autofocus
+          >
             <X />
           </button>
         </div>
@@ -197,11 +212,11 @@ export function MoneyFlowModal({
           <Skeleton height={320} />
         ) : !g ? (
           <ErrorState
-            message="Couldn't load this month's money flow."
+            message={t('plan.moneyFlowModal.loadFailed')}
             onRetry={() => void query.refresh()}
           />
         ) : g.flow_total <= 0 ? (
-          <div className="mf-empty">No income or spending recorded in {fMonth(month)}.</div>
+          <div className="mf-empty">{t('plan.moneyFlowModal.empty', { month: fMonth(month) })}</div>
         ) : (
           <>
             <Kpis g={g} />
@@ -210,7 +225,7 @@ export function MoneyFlowModal({
                 <div className="mf-drill">
                   <button type="button" className="mf-drill-back" onClick={() => setDrill(null)}>
                     <Chevron dir="left" size={12} />
-                    All spending
+                    {t('plan.moneyFlowModal.allSpending')}
                   </button>
                   <span className="mf-drill-title">
                     {drilledGroup.label} ·{' '}
@@ -219,7 +234,10 @@ export function MoneyFlowModal({
                 </div>
                 <MoneyFlowChart
                   graph={drilled}
-                  label={`${drilledGroup.label} in ${fMonth(month)}, by category`}
+                  label={t('plan.moneyFlowModal.drillLabel', {
+                    group: drilledGroup.label,
+                    month: fMonth(month),
+                  })}
                   shareOf={drilledGroup.label}
                   onOpenCategory={openCategory}
                   fill={fillChart}
@@ -230,7 +248,11 @@ export function MoneyFlowModal({
               chart && (
                 <MoneyFlowChart
                   graph={chart}
-                  label={`Money flow for ${fMonth(month)}: ${fBase(chart.income_total)} income, ${fBase(chart.spend_total)} spending`}
+                  label={t('plan.moneyFlowModal.chartLabel', {
+                    month: fMonth(month),
+                    income: fBase(chart.income_total),
+                    spending: fBase(chart.spend_total),
+                  })}
                   shareOf={chart.shortfall > 0 ? 'spending' : 'income'}
                   onOpenCategory={openCategory}
                   onDrill={compact ? (n) => setDrill({ month, id: n.id }) : undefined}
@@ -240,7 +262,7 @@ export function MoneyFlowModal({
             )}
             {compact ? (
               <CollapsibleSection
-                title="Breakdown"
+                title={t('plan.moneyFlowModal.breakdown')}
                 className="mf-breakdown"
                 open={tableOpen}
                 onOpenChange={setTableOpen}
@@ -253,10 +275,7 @@ export function MoneyFlowModal({
           </>
         )}
       </div>
-      <div className="mf-foot">
-        Small spending categories are folded into “Other”. Card payments and transfers between your
-        own accounts are not spending.
-      </div>
+      <div className="mf-foot">{t('plan.moneyFlowModal.foot')}</div>
     </PlanningModal>
   )
 }

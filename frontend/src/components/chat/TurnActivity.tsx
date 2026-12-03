@@ -11,30 +11,31 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Message } from '../../types/chat'
+import { useT } from '../../i18n'
 
 const WORDS = [
-  'Thinking',
-  'Pondering',
-  'Mulling',
-  'Noodling',
-  'Percolating',
-  'Ruminating',
-  'Cogitating',
-  'Deliberating',
-  'Scheming',
-  'Puzzling',
-  'Untangling',
-  'Wrangling',
-  'Crunching',
-  'Divining',
-  'Conjuring',
-  'Assembling',
-  'Tinkering',
-  'Brewing',
-  'Simmering',
-  'Sautéing',
-  'Whisking',
-  'Marinating',
+  'chat.activity.word.thinking',
+  'chat.activity.word.pondering',
+  'chat.activity.word.mulling',
+  'chat.activity.word.noodling',
+  'chat.activity.word.percolating',
+  'chat.activity.word.ruminating',
+  'chat.activity.word.cogitating',
+  'chat.activity.word.deliberating',
+  'chat.activity.word.scheming',
+  'chat.activity.word.puzzling',
+  'chat.activity.word.untangling',
+  'chat.activity.word.wrangling',
+  'chat.activity.word.crunching',
+  'chat.activity.word.divining',
+  'chat.activity.word.conjuring',
+  'chat.activity.word.assembling',
+  'chat.activity.word.tinkering',
+  'chat.activity.word.brewing',
+  'chat.activity.word.simmering',
+  'chat.activity.word.sauteing',
+  'chat.activity.word.whisking',
+  'chat.activity.word.marinating',
 ]
 
 /** "1m 56s" / "8s" — minutes only once there are any. */
@@ -73,6 +74,7 @@ export interface TurnActivityProps {
 }
 
 export function TurnActivity({ tokens, effort, startedAt, progress }: TurnActivityProps) {
+  const t = useT()
   // Random start so two conversations working side by side do not tick in lockstep, which
   // reads as one shared spinner rather than two independent turns.
   const [i, setI] = useState(() => Math.floor(Math.random() * WORDS.length))
@@ -123,7 +125,7 @@ export function TurnActivity({ tokens, effort, startedAt, progress }: TurnActivi
     <div className="lx-activity" role="status" aria-live="polite">
       <span className="lx-activity-dot" aria-hidden="true" />
       <span key={quiet ? 'quiet' : i} className="lx-activity-word">
-        {quiet ? 'Still working' : WORDS[i]}…
+        {quiet ? t('chat.activity.stillWorking') : t(WORDS[i] ?? WORDS[0]!)}…
       </span>
       <span className="lx-activity-meta">
         ({formatElapsed(elapsed)}
@@ -131,9 +133,9 @@ export function TurnActivity({ tokens, effort, startedAt, progress }: TurnActivi
             simply absent until the first model round reports, rather than showing a
             fabricated running guess. */}
         {typeof tokens === 'number' && tokens > 0
-          ? ` • ↓ ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : tokens} tokens`
+          ? ` • ${t('chat.activity.tokens', { n: tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : tokens })}`
           : ''}
-        {effort ? ` • thinking with ${effort} effort` : ''})
+        {effort ? ` • ${t('chat.activity.effort', { effort })}` : ''})
       </span>
     </div>
   )

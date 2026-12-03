@@ -17,6 +17,7 @@ import type {
 } from '../../../types/commitments'
 import { fBase, getBaseCurrency, toBase } from '../../../utils/format'
 import { fmtDate, fmtDay, isTracker, monthLong } from '../../../utils/commitments'
+import { t as translateNow, type TFunction } from '../../../i18n'
 
 export interface CoverageDerived {
   timeline: CoverageTimelineMonth[]
@@ -113,8 +114,8 @@ const weeksBetween = (a: string, b: string) =>
 
 export type ProposalKind = 'move' | 'topup' | 'defer'
 
-const weeksPhrase = (weeks: number): string =>
-  weeks <= 0 ? 'less than a week' : weeks === 1 ? '1 week' : `${weeks} weeks`
+const weeksPhrase = (weeks: number, t: TFunction): string =>
+  weeks <= 0 ? t('commitments.coverage.lessThanWeek') : t('commitments.coverage.weeks', { weeks })
 
 /** Why a shortfall exists when the money meant to cover it arrives too late: the cause, then the
  *  remedy, each a full sentence. The funding's label is quoted — it is free text ("Sell 255 KSTL
@@ -125,13 +126,13 @@ export function lateFundingHint(
   availableDate: string,
   weeks: number,
   isSale: boolean,
+  t: TFunction = translateNow,
 ): string {
-  return (
-    `It is funded by "${label}", which does not arrive until ${fmtDate(availableDate)}, ` +
-    `about ${weeksPhrase(weeks)} after the payment. ` +
-    (isSale ? 'Selling earlier' : 'Pulling that funding forward') +
-    ' closes the gap without new borrowing.'
-  )
+  return t(isSale ? 'commitments.coverage.lateHintSale' : 'commitments.coverage.lateHint', {
+    label,
+    date: fmtDate(availableDate),
+    weeks: weeksPhrase(weeks, t),
+  })
 }
 
 /** A concrete, re-simulated fix for a funding gap — mirrors the design handoff's
@@ -154,6 +155,8 @@ export interface Proposal {
 }
 
 interface ProposalCtx {
+  /** The render's translator; defaults to the current language. */
+  t?: TFunction
   list: Commitment[]
   cov: CoverageDerived
   fx: Record<string, number>
@@ -176,6 +179,7 @@ interface ProposalCtx {
  *  (exactly, see module doc) so "closes the gap" is computed, never scripted. */
 export function buildProposals(ctx: ProposalCtx): Proposal[] {
   const { list, cov, fx } = ctx
+  const t = ctx.t ?? translateNow
   if (cov.gapIdx < 0 || !cov.riskId) return []
   const gapYm = cov.timeline[cov.gapIdx]?.year_month
   if (!gapYm) return []
@@ -206,9 +210,16 @@ export function buildProposals(ctx: ProposalCtx): Proposal[] {
       proposals.push({
         id: 'move-' + f.id,
         kind: 'move',
-        title: isSale ? `Sell earlier: bring "${f.label}" forward` : `Bring "${f.label}" forward`,
-        body: `It's dated ${fmtDate(f.available_date)}, about ${weeksPhrase(w)} after the ${cov.riskDate ? fmtDate(cov.riskDate) : ''} payment it should cover. Move it to ${fmtDate(newDate)}. No new borrowing, no new cash.`,
-        ribbonHint: lateFundingHint(f.label, f.available_date, w, isSale),
+        title: t(isSale ? 'commitments.proposal.moveSaleTitle' : 'commitments.proposal.moveTitle', {
+          label: f.label,
+        }),
+        body: t('commitments.proposal.moveBody', {
+          date: fmtDate(f.available_date),
+          weeks: weeksPhrase(w, t),
+          riskDate: cov.riskDate ? fmtDate(cov.riskDate) : '',
+          newDate: fmtDate(newDate),
+        }),
+        ribbonHint: lateFundingHint(f.label, f.available_date, w, isSale, t),
         luciusPrompt: `Pull the "${f.label}" funding source on my "${c.name}" commitment forward from ${fmtDate(f.available_date)} to ${fmtDay(newDate)} — it currently lands after a projected cash-floor gap around ${cov.riskDate ? fmtDate(cov.riskDate) : ''}.`,
         afterMin,
         closes,
@@ -231,20 +242,23 @@ export function buildProposals(ctx: ProposalCtx): Proposal[] {
     proposals.push({
       id: 'topup',
       kind: 'topup',
-      title: `Set aside ${fBase(topUp)} now`,
-      body: `A one-time transfer from savings, available this week — covers the ${monthLong(gapYm)} dip and keeps you above your ${fBase(cov.floor)} cash floor.`,
-      ribbonHint: `A one-time ${fBase(topUp)} transfer this week would cover the dip.`,
+      title: t('commitments.proposal.topupTitle', { amount: fBase(topUp) }),
+      body: t('commitments.proposal.topupBody', {
+        month: monthLong(gapYm),
+        floor: fBase(cov.floor),
+      }),
+      ribbonHint: t('commitments.proposal.topupHint', { amount: fBase(topUp) }),
       luciusPrompt: `Add a one-time cash top-up of ${fBase(topUp)}, available ${fmtDay(topUpDate)}, to my "${riskC.name}" commitment's funding plan — it closes a projected cash-floor gap around ${monthLong(gapYm)}.`,
       afterMin,
       closes,
       write: () =>
         ctx.addFunding(riskC.id, {
           type: 'cash',
-          label: 'One-time top-up',
+          label: 'One-time top-up', // i18n-ignore — stored funding data, not interface
           amount: topUp,
           currency: getBaseCurrency(),
           available_date: topUpDate,
-          note: 'Suggested by Lucius',
+          note: 'Suggested by Lucius', // i18n-ignore — stored funding data, not interface
         }),
     })
   }
@@ -275,16 +289,26 @@ export function buildProposals(ctx: ProposalCtx): Proposal[] {
       proposals.push({
         id: 'defer-' + trigger.id,
         kind: 'defer',
-        title: `Push the ${trigger.label} to ${fmtDay(newDue)}`,
-        body: `Ask ${cp} to move the ${fmtDate(cov.riskDate)} payment until after your ${nextIn.label} lands. I'll add the follow-up action to the checklist.`,
-        ribbonHint: `Pushing "${trigger.label}" back until after "${nextIn.label}" arrives would also close it.`,
+        title: t('commitments.proposal.deferTitle', {
+          label: trigger.label,
+          date: fmtDay(newDue),
+        }),
+        body: t('commitments.proposal.deferBody', {
+          counterparty: cp === 'the counterparty' ? t('commitments.proposal.theCounterparty') : cp,
+          date: fmtDate(cov.riskDate),
+          inflow: nextIn.label,
+        }),
+        ribbonHint: t('commitments.proposal.deferHint', {
+          label: trigger.label,
+          inflow: nextIn.label,
+        }),
         luciusPrompt: `Push my "${riskC.name}" commitment's "${trigger.label}" installment (currently due ${fmtDate(cov.riskDate)}) to ${fmtDay(newDue)}, and add a follow-up action to agree the new date with ${cp === 'the counterparty' ? 'the counterparty' : cp}.`,
         afterMin,
         closes,
         write: async () => {
           await ctx.patchInstallment(riskC.id, trigger.id, { due_date: newDue })
           await ctx.addAction(riskC.id, {
-            label: `Agree new ${trigger.label} date with ${cp}`,
+            label: `Agree new ${trigger.label} date with ${cp}`, // i18n-ignore — stored action data
             category: 'admin',
             due_date: addDaysIso(new Date().toISOString().slice(0, 10), 14),
             status: 'pending',

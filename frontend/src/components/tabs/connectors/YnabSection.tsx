@@ -4,6 +4,8 @@ import { Stack, Text, FormField, PasswordField, useSecretReveal } from '../../ui
 import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { revealConnectorSecret } from './secrets'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // YNAB connector config over /api/ynab/* (per-provider plane), mirroring LunchMoneySection's
 // secret-reveal pattern: the access token is something the operator TYPED into YNAB's own
@@ -35,6 +37,7 @@ interface YnabForm {
 const BLANK_FORM: YnabForm = { access_token: '' }
 
 export function YnabSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<YnabStatus | null>(null)
   const [form, setForm] = useState<YnabForm | null>(null)
   const [error, setError] = useState(false)
@@ -68,14 +71,14 @@ export function YnabSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save.')
+        setSaveErr(d.detail || t('connectors.ynabSection.saveError'))
         return false
       }
       setForm((f) => f && { ...f, access_token: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.ynabSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -107,14 +110,14 @@ export function YnabSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the YNAB connector status.
+        {t('connectors.ynabSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -125,39 +128,41 @@ export function YnabSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        If you already track spending in{' '}
-        <a href="https://www.ynab.com" target="_blank" rel="noreferrer">
-          YNAB
-        </a>
-        , paste a personal access token from its Account Settings → Developer Settings page. Lucius
-        can then read any of your plans.
+        <Trans
+          k="connectors.ynabSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://www.ynab.com" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.ynabSection.pausedNote')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Access token"
+        label={t('connectors.ynabSection.tokenLabel')}
         htmlFor="conn-ynab-token"
         required
-        help={
-          token.caption ||
-          'Your YNAB personal access token (Account Settings → Developer Settings).'
-        }
+        help={token.caption || t('connectors.ynabSection.tokenHelp')}
         error={
           token.error ||
-          (tokenTouched.touched && !tokenValid ? 'An access token is required.' : undefined)
+          (tokenTouched.touched && !tokenValid
+            ? t('connectors.ynabSection.tokenRequired')
+            : undefined)
         }
       >
         <PasswordField

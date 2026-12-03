@@ -4,12 +4,14 @@ import { fCurrency, fDate } from '../../../utils/format'
 import type { PaperPositionRow, PaperTrade } from '../../../api/paperTrading'
 import { signedPct, toneOf } from '../following/following.format'
 import { usePaperPositions } from './usePaper'
+import { useT } from '../../../i18n'
 
 /** The asset page's paper side of this instrument, under the real "Held at" table and apart
  *  from it: pretend money, so never added into the position's real figures. Where it is held on
  *  paper now, then every paper trade in it — a position sold out keeps its history. Nothing
  *  renders while `paper_trading` is off or it was never traded on paper. */
 export function PaperPositionsPanel({ instrumentId }: { instrumentId: string | undefined }) {
+  const t = useT()
   const on = useFlag('paper_trading') === true
   const data = usePaperPositions(instrumentId, on).data
   const positions = data?.positions ?? []
@@ -20,7 +22,7 @@ export function PaperPositionsPanel({ instrumentId }: { instrumentId: string | u
       className="asd-pos-accounts"
       title={
         <span className="paper-title">
-          On paper <Tag>Paper</Tag>
+          {t('intel.paper.panel.onPaper')} <Tag>{t('intel.paper.tag')}</Tag>
         </span>
       }
     >
@@ -31,15 +33,16 @@ export function PaperPositionsPanel({ instrumentId }: { instrumentId: string | u
 }
 
 function Positions({ rows }: { rows: PaperPositionRow[] }) {
+  const t = useT()
   return (
     <div className="paper-table-scroll">
       <table className="lots-table lots-table--accts">
         <thead>
           <tr>
-            <th>Paper portfolio</th>
-            <th>Quantity</th>
-            <th>Value</th>
-            <th>Return</th>
+            <th>{t('intel.paper.panel.colPortfolio')}</th>
+            <th>{t('intel.paper.panel.colQuantity')}</th>
+            <th>{t('intel.paper.panel.colValue')}</th>
+            <th>{t('intel.paper.panel.colReturn')}</th>
           </tr>
         </thead>
         <tbody>
@@ -58,15 +61,16 @@ function Positions({ rows }: { rows: PaperPositionRow[] }) {
 }
 
 function Trades({ rows }: { rows: PaperTrade[] }) {
+  const tr = useT()
   return (
     <div className="paper-table-scroll paper-trades">
-      <table className="lots-table" aria-label="Paper trades">
+      <table className="lots-table" aria-label={tr('intel.paper.panel.tradesLabel')}>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Paper portfolio</th>
-            <th>Trade</th>
-            <th>Why</th>
+            <th>{tr('intel.paper.panel.colDate')}</th>
+            <th>{tr('intel.paper.panel.colPortfolio')}</th>
+            <th>{tr('intel.paper.panel.colTrade')}</th>
+            <th>{tr('intel.paper.panel.colWhy')}</th>
           </tr>
         </thead>
         <tbody>
@@ -74,7 +78,7 @@ function Trades({ rows }: { rows: PaperTrade[] }) {
             <tr key={t.id}>
               <td>{fDate(t.at, 'short', 'auto')}</td>
               <td>{t.portfolio_name}</td>
-              <td>{t.opening ? `${t.label} (at the start)` : t.label}</td>
+              <td>{t.opening ? tr('intel.paper.panel.atStart', { label: t.label }) : t.label}</td>
               <td className="paper-trade-why">{t.note ?? ''}</td>
             </tr>
           ))}

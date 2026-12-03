@@ -112,7 +112,7 @@ import { DockArtifactPanel } from './components/tabs/lucius/DockArtifactPanel'
 import type { ArtifactRef } from './types/chat'
 import {
   MobileTabBar,
-  PRICE_STATUS_LABEL,
+  PRICE_STATUS_LABEL_KEYS,
   type PriceStatus,
 } from './components/mobile/MobileTabBar'
 import { useIsMobile } from './hooks/useIsMobile'
@@ -144,7 +144,7 @@ import {
   TAB_LABELS,
   NARROW_TABS,
   SELF_HEADER_TABS,
-  TAB_SUBTITLES,
+  TAB_SUBTITLE_KEYS,
 } from './tabs'
 import { useT } from './i18n'
 import { lazyChunk } from './lazyChunk'
@@ -1252,7 +1252,7 @@ function RouterShellInner() {
                 : 'sidebar-attention-dot'
             }
             role="img"
-            aria-label="A connector needs attention"
+            aria-label={tr('shell.sidebar.connectorAttention')}
           />
         )}
       </span>
@@ -1287,7 +1287,7 @@ function RouterShellInner() {
           {...(!sidebarExpanded && {
             role: 'button',
             tabIndex: 0,
-            'aria-label': 'Expand sidebar',
+            'aria-label': tr('shell.sidebar.expandSidebar'),
             style: { cursor: 'pointer' },
             onClick: pinSidebar,
             onKeyDown: (e: React.KeyboardEvent) => {
@@ -1313,7 +1313,7 @@ function RouterShellInner() {
             onClick={pinSidebar}
             onMouseEnter={peek.enter}
             onMouseLeave={peek.leave}
-            title={sidebarExpanded ? 'Collapse' : 'Expand'}
+            title={sidebarExpanded ? tr('shell.sidebar.collapse') : tr('shell.sidebar.expand')}
           >
             {sidebarExpanded ? (
               <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -1342,24 +1342,26 @@ function RouterShellInner() {
             <button
               className="sidebar-item"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Open command palette"
+              aria-label={tr('shell.sidebar.openPalette')}
             >
               <span className="sidebar-icon">
                 <Search size={16} strokeWidth={1.6} aria-hidden="true" />
               </span>
-              <span className="sidebar-label">Search</span>
+              <span className="sidebar-label">{tr('shell.sidebar.search')}</span>
               {/* The shortcut hint used to live on the topbar Search button; it moved
                 here with the control so the binding stays discoverable. */}
               <kbd className="sidebar-kbd">⌘K</kbd>
             </button>,
-            'Search',
+            tr('shell.sidebar.search'),
             ['Mod', 'K'],
           )}
           {railTip(
             <button
               className="sidebar-item"
               onClick={togglePrivacy}
-              aria-label={hidden ? 'Show amounts' : 'Hide amounts'}
+              aria-label={
+                hidden ? tr('shell.sidebar.showAmounts') : tr('shell.sidebar.hideAmounts')
+              }
             >
               <span className="sidebar-icon">
                 {/* The icon is the current STATE (the collapsed rail has no label to say
@@ -1370,26 +1372,28 @@ function RouterShellInner() {
                   <Eye size={16} strokeWidth={1.6} aria-hidden="true" />
                 )}
               </span>
-              <span className="sidebar-label">{hidden ? 'Show amounts' : 'Hide amounts'}</span>
+              <span className="sidebar-label">
+                {hidden ? tr('shell.sidebar.showAmounts') : tr('shell.sidebar.hideAmounts')}
+              </span>
               {/* Bare `h` toggles privacy (see the keydown handler above) — advertise
                 it the same way Search advertises ⌘K. */}
               <kbd className="sidebar-kbd">H</kbd>
             </button>,
-            hidden ? 'Show amounts' : 'Hide amounts',
+            hidden ? tr('shell.sidebar.showAmounts') : tr('shell.sidebar.hideAmounts'),
             ['H'],
           )}
           {railTip(
             <button
               className="sidebar-item"
               onClick={() => openReportProblem()}
-              aria-label="Send feedback"
+              aria-label={tr('shell.sidebar.sendFeedback')}
             >
               <span className="sidebar-icon">
                 <Bug size={16} strokeWidth={1.6} aria-hidden="true" />
               </span>
-              <span className="sidebar-label">Send feedback</span>
+              <span className="sidebar-label">{tr('shell.sidebar.sendFeedback')}</span>
             </button>,
-            'Send feedback',
+            tr('shell.sidebar.sendFeedback'),
           )}
         </div>
       )}
@@ -1501,7 +1505,7 @@ function RouterShellInner() {
                 <div
                   {...behindFirstRun}
                   className="app-main"
-                  data-ctx-screen={phoneLucius ? 'Lucius' : TAB_LABELS[tabToRender]}
+                  data-ctx-screen={phoneLucius ? 'Lucius' : TAB_LABELS[tabToRender]} // i18n-ignore
                 >
                   <div
                     className="topbar"
@@ -1512,8 +1516,8 @@ function RouterShellInner() {
                     <button
                       className="topbar-hamburger"
                       onClick={() => setDrawerOpen(true)}
-                      title="Menu"
-                      aria-label="Open navigation menu"
+                      title={tr('shell.topbar.menu')}
+                      aria-label={tr('shell.topbar.openNav')}
                     >
                       <Menu size={18} strokeWidth={1.6} aria-hidden="true" />
                     </button>
@@ -1523,17 +1527,20 @@ function RouterShellInner() {
                           rows={positionRows}
                           priceStatus={priceStatus}
                           asOf={nowShort}
-                          asOfLong={`As of ${now} • ${PRICE_STATUS_LABEL[priceStatus]}`}
+                          asOfLong={tr('shell.topbar.asOfLong', {
+                            time: now,
+                            status: tr(PRICE_STATUS_LABEL_KEYS[priceStatus]),
+                          })}
                         />
                       ) : (
                         <div className="stamp">
-                          As of {now} •{' '}
+                          {tr('shell.topbar.asOf', { time: now })}{' '}
                           <span
                             style={{
                               color: priceStatus === 'live' ? 'var(--good)' : 'var(--faint)',
                             }}
                           >
-                            {PRICE_STATUS_LABEL[priceStatus]}
+                            {tr(PRICE_STATUS_LABEL_KEYS[priceStatus])}
                           </span>
                         </div>
                       ))}
@@ -1544,8 +1551,9 @@ function RouterShellInner() {
                           onClick={() => {
                             openLucius()
                           }}
-                          title="Lucius — ⌘/"
+                          title="Lucius — ⌘/" // i18n-ignore
                         >
+                          {/* i18n-ignore */}
                           Lucius <LuciusMark size="1em" aria-hidden="true" />
                           <kbd className="cmdk-btn-kbd">⌘/</kbd>
                         </button>
@@ -1574,11 +1582,12 @@ function RouterShellInner() {
                     {!SELF_HEADER_TABS.has(tabToRender) && !isSingleAssetRoute && !phoneLucius && (
                       <div className="tab-header">
                         <h1 className="tab-title">{tr(`nav.${tabToRender}`)}</h1>
-                        <div className="tab-subtitle">{TAB_SUBTITLES[tabToRender]}</div>
+                        <div className="tab-subtitle">{tr(TAB_SUBTITLE_KEYS[tabToRender])}</div>
                       </div>
                     )}
 
                     {phoneLucius ? (
+                      // i18n-ignore — the boundary label stays English, like TAB_LABELS
                       <ErrorBoundary key="lucius" label="Lucius">
                         <LuciusMobile
                           prefill={chatPrefill}
@@ -1795,7 +1804,7 @@ function RouterShellInner() {
                   <nav
                     className="sidebar peek"
                     {...behindFirstRun}
-                    aria-label="Sidebar preview"
+                    aria-label={tr('shell.sidebar.preview')}
                     onMouseEnter={peek.enter}
                     onMouseLeave={peek.leave}
                   >
@@ -1821,6 +1830,7 @@ function RouterShellInner() {
                 )}
 
                 {helpOpen && (
+                  // i18n-ignore — the boundary label stays English, like TAB_LABELS
                   <ErrorBoundary key="help" label="Help">
                     <Modal
                       open
@@ -1834,7 +1844,7 @@ function RouterShellInner() {
                           search: helpReturnRef.current.search as any,
                         })
                       }
-                      title="Help"
+                      title={tr('nav.help')}
                       size="workspace"
                       className="onw-help"
                       overlayClassName="onw-help-overlay"

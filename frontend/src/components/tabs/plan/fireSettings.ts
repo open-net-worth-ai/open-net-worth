@@ -11,6 +11,7 @@ import { authFetch } from '../../../api/client'
 import { PROFILE_KEY } from '../../../hooks/serverState'
 import { invalidateQueryCache } from '../../../state/queryCache'
 import * as PD from './planData'
+import { t } from '../../../i18n'
 
 export interface FireDraft {
   monthlyRetirementSpending: number | ''
@@ -96,12 +97,15 @@ export function fireSwrNote(s: FireDraft): string | null {
   const suggest = fireSwrSuggestion(s)
   const horizon = fireHorizon(s)
   if (suggest === null || horizon === null || fireSwrMatches(s)) return null
-  if (s.withdrawalRate === '')
-    return `${suggest}% is the usual rate for a ${horizon}-yr retirement.`
+  // Called at render (Plan's FIRE editor, Settings → Profile), so the module-level t follows
+  // the current interface language.
+  if (s.withdrawalRate === '') return t('plan.tab.fire.swrUsual', { suggest, horizon })
   const rate = Number(s.withdrawalRate)
-  return rate < suggest
-    ? `A ${horizon}-yr retirement usually allows ${suggest}%. Your plan keeps ${rate}%, the more cautious choice.`
-    : `A ${horizon}-yr retirement is safer at ${suggest}%. Your plan uses ${rate}%, which is more aggressive.`
+  return t(rate < suggest ? 'plan.tab.fire.swrCautious' : 'plan.tab.fire.swrAggressive', {
+    suggest,
+    horizon,
+    rate,
+  })
 }
 
 export function fireSwrMatches(s: FireDraft): boolean {

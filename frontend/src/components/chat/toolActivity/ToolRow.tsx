@@ -15,6 +15,7 @@ import { ICON_SIZE, MCP_PLACEHOLDER, connectorIcon, iconForVerb } from './icons'
 import type { OwnerLook } from './useToolOwnerLogos'
 import { RunCodeDetail } from './RunCodeDetail'
 import { ToolDetail } from './ToolDetail'
+import { useT } from '../../../i18n'
 
 /** What a row wears, most specific first: the connector's brand mark, else the category
  *  glyph its own Connectors card uses (in its own hue), else the verb's glyph. Same box in
@@ -31,6 +32,7 @@ function RowIcon({
   ownerId: string
   ownerName: string
 }) {
+  const t = useT()
   if (look.logo) {
     return (
       <span className="msg-toolact__icon">
@@ -48,12 +50,12 @@ function RowIcon({
     return (
       <span
         className="msg-toolact__icon msg-toolact__icon--external"
-        title="Third-party MCP server"
+        title={t('chat.tool.thirdPartyMcp')}
       >
         {/* The app's OWN generic MCP-server glyph — the one the "Custom MCP server" card
             uses — rather than a second mark meaning the same thing. */}
         <MCP_PLACEHOLDER />
-        <span className="sr-only">Third-party MCP server</span>
+        <span className="sr-only">{t('chat.tool.thirdPartyMcp')}</span>
       </span>
     )
   }
@@ -95,6 +97,7 @@ function BusyDots() {
 /** One call's own expandable detail — used for a single-call row and for each member of an
  *  expanded multi-call cluster. */
 function CallDetail({ item, sessionId }: { item: ToolItem; sessionId?: string }) {
+  const t = useT()
   const declinedIsNotFailure = useFlag('permissions_v2') === true
   const elided = item.resultElided !== undefined || item.inputElided !== undefined
   const [detail, setDetail] = useState<{
@@ -162,7 +165,7 @@ function CallDetail({ item, sessionId }: { item: ToolItem; sessionId?: string })
       input={input}
       result={result}
       loading={busy || waitingForFetch}
-      loadingLabel={busy ? 'Waiting for result…' : 'Loading full result…'}
+      loadingLabel={busy ? t('chat.tool.waiting') : t('chat.tool.loadingFull')}
       failedToLoad={failedToLoad || unavailable}
       onRetry={canFetch ? load : undefined}
       resultFailed={failureOf({ ...item, result }, declinedIsNotFailure).failed}
@@ -175,12 +178,18 @@ function CallDetail({ item, sessionId }: { item: ToolItem; sessionId?: string })
  *  reason is model-written from the call's arguments, so it is rendered as text only — never
  *  markdown, never a link. */
 function AutoApprovalHint({ approval }: { approval: AutoApproval }) {
+  const t = useT()
   const asked = approval.verdict === 'ask'
-  const lead = asked ? 'Auto asked you first' : 'Auto-approved'
-  const who = approval.model ? `${lead}${asked ? '' : ' by the judge'} (${approval.model})` : lead
+  const who = approval.model
+    ? asked
+      ? t('chat.tool.autoAskedModel', { model: approval.model })
+      : t('chat.tool.autoApprovedModel', { model: approval.model })
+    : asked
+      ? t('chat.tool.autoAsked')
+      : t('chat.tool.autoApproved')
   return (
     <InfoPopover
-      label={asked ? 'Why Auto asked about this' : 'Why this ran without asking'}
+      label={asked ? t('chat.tool.whyAsked') : t('chat.tool.whyRan')}
       triggerClassName="msg-toolact__hint"
       text={
         <span className="msg-toolact__hint-text">

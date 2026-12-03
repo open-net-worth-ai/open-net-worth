@@ -3,6 +3,7 @@
 // linked, show where it lands with a quiet Unlink.
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useT } from '../../../i18n'
 import { Button } from '../../ui'
 import { AccIcon } from '../accounts/ds'
 import { AddAccountSelect } from '../accounts/pickers'
@@ -40,6 +41,7 @@ export function ConnectorAccountRow({
   onLink,
   onUnlink,
 }: Props) {
+  const t = useT()
   const [picking, setPicking] = useState(false)
   const type = row.account_type
   const linked = !!row.linked_account_id
@@ -66,7 +68,7 @@ export function ConnectorAccountRow({
           {linked && (row.mask || row.institution) ? ' · ' : ''}
           {linked && (
             <span className={live ? 'conn-acct-linked' : 'conn-acct-linked conn-acct-linked--off'}>
-              Linked to “{linkedName}”
+              {t('connectors.connectorAccountRow.linkedTo', { name: linkedName })}
             </span>
           )}
         </div>
@@ -74,7 +76,9 @@ export function ConnectorAccountRow({
       {shownBalance(row) != null && (
         <div className="conn-acct-bal">
           {fCur(shownBalance(row) as number, row.currency, { cents: true })}
-          {isOwed(row) && <span className="conn-acct-owed"> owed</span>}
+          {isOwed(row) && (
+            <span className="conn-acct-owed"> {t('connectors.connectorAccountRow.owed')}</span>
+          )}
         </div>
       )}
       <div className="conn-acct-actions">
@@ -86,14 +90,14 @@ export function ConnectorAccountRow({
             loading={busy}
             onClick={onUnlink}
           >
-            Unlink
+            {t('connectors.connectorAccountRow.unlink')}
           </Button>
         ) : picking ? (
           <>
             <div
               className="conn-acct-pick"
               role="group"
-              aria-label={`Link ${row.name} to an account`}
+              aria-label={t('connectors.connectorAccountRow.pickLabel', { name: row.name })}
             >
               <AddAccountSelect
                 accounts={options}
@@ -108,7 +112,7 @@ export function ConnectorAccountRow({
               />
             </div>
             <Button size="sm" variant="ghost" onClick={() => setPicking(false)}>
-              Cancel
+              {t('connectors.common.cancel')}
             </Button>
           </>
         ) : (
@@ -120,17 +124,17 @@ export function ConnectorAccountRow({
               loading={busy}
               onClick={onAdd}
             >
-              Add
+              {t('connectors.connectorAccountRow.add')}
             </Button>
             {options.length > 0 && (
               <Button
                 size="sm"
                 variant="ghost"
                 className="conn-acct-link"
-                aria-label={`Link ${row.name} to an existing account`}
+                aria-label={t('connectors.connectorAccountRow.linkLabel', { name: row.name })}
                 onClick={() => setPicking(true)}
               >
-                Link
+                {t('connectors.connectorAccountRow.link')}
               </Button>
             )}
           </>

@@ -26,6 +26,8 @@ import { SplitChip } from './SplitView'
 import { TagField } from './TagField'
 import { Tooltip } from '../../ui/Tooltip'
 import { Check, Circle } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // The click that ends an inline edit (by landing outside the cell) only ends it: without this it
 // also reached a row's onClick and opened that transaction's drawer (owner report 2026-11-19).
@@ -67,6 +69,7 @@ function InlineTags({
   onDone: (tags: string[]) => void
   onCancel: () => void
 }) {
+  const tr = useT()
   const [tags, setTags] = useState(initial)
   return (
     <TagField
@@ -74,7 +77,7 @@ function InlineTags({
       autoFocus
       value={tags}
       onChange={setTags}
-      placeholder="Tag…"
+      placeholder={tr('accounts.txnRow.tagPlaceholder')}
       onLeave={onDone}
       onCancel={onCancel}
     />
@@ -91,7 +94,7 @@ export function categoryPill(
   // opaque id (`cat_xxx`) to the user — fall back to a friendly label instead.
   return (
     <span className="acct-pill" style={{ background: color + '26', color }}>
-      {c?.label || 'Uncategorized'}
+      {c?.label || <Trans k="accounts.txnRow.uncategorized" />}
     </span>
   )
 }
@@ -107,13 +110,18 @@ export function transferLabel(
   if (namedLeg === 'destination')
     return (
       <span>
-        Transfer<span className="arrow">←</span>
+        <Trans k="accounts.txnRow.transfer" />
+        <span className="arrow">←</span>
         {from || '—'}
       </span>
     )
   return (
     <span>
-      {namedLeg === 'source' ? 'Transfer' : `Transfer: ${from || '—'}`}
+      {namedLeg === 'source' ? (
+        <Trans k="accounts.txnRow.transfer" />
+      ) : (
+        <Trans k="accounts.txnRow.transferFrom" values={{ from: from || '—' }} />
+      )}
       <span className="arrow">→</span>
       {to || '—'}
     </span>
@@ -177,6 +185,7 @@ export function TxnRow({
   categories,
   catMap,
 }: TxnRowProps) {
+  const tr = useT()
   const [edit, setEdit] = useState<string | null>(null)
   const close = () => setEdit(null)
   const commit = (patch: RowPatch) => {
@@ -341,7 +350,7 @@ export function TxnRow({
         </span>
         <span
           className="acct-clr"
-          title={t.cleared ? 'Cleared — click to unclear' : 'Uncleared — click to clear'}
+          title={tr(t.cleared ? 'accounts.txnRow.clearedTitle' : 'accounts.txnRow.unclearedTitle')}
           onClick={(e) => {
             e.stopPropagation()
             onUpdate(t.id, { cleared: !t.cleared })
@@ -445,11 +454,8 @@ export function TxnRow({
             ) : t.category && t.kind !== 'adjustment' ? (
               categoryPill(t.category, catMap)
             ) : !isTransfer && (t.kind === 'expense' || t.kind === 'income') ? (
-              <span
-                className="acct-unsorted"
-                title="No category — this won't count toward any budget envelope"
-              >
-                Uncategorized
+              <span className="acct-unsorted" title={tr('accounts.txnRow.noCategoryTitle')}>
+                {tr('accounts.txnRow.uncategorized')}
               </span>
             ) : (
               <span className="acct-payee-sub">—</span>
@@ -550,11 +556,8 @@ export function TxnRow({
         {has('source') && (
           <span className="acct-src">
             {t.needsReview ? (
-              <span
-                className="acct-review-pill"
-                title="Added by an import, Lucius or an automation, and not confirmed by you yet. Approving only clears this flag."
-              >
-                Review
+              <span className="acct-review-pill" title={tr('accounts.txnRow.reviewTitle')}>
+                {tr('accounts.txnRow.review')}
               </span>
             ) : (
               <SourceIcon source={t.source} />

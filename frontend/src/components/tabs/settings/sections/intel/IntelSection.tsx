@@ -13,15 +13,17 @@ import { AlertsPanel } from './AlertsPanel'
 import { DeliveryPanel } from './DeliveryPanel'
 import { MonitoringCadencePanel } from './MonitoringCadencePanel'
 import { PulseSummaryPanel } from './PulseSummaryPanel'
+import { useT } from '../../../../../i18n'
 
 export function IntelSection({ toast }: SectionProps) {
+  const t = useT()
   const { cfg, channels, loading, patch } = useMonitoringConfig()
   const delivery = useFlag('intel_delivery_decider')
   useSectionBusy(loading)
   if (!cfg) return null
 
   const save = (changes: Partial<MonitoringConfig>, message: string) => {
-    void patch(changes).then((ok) => toast(ok ? message : 'Could not save — try again'))
+    void patch(changes).then((ok) => toast(ok ? message : t('settings.intel.saveFailed')))
   }
 
   return (

@@ -13,6 +13,7 @@ import {
 import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { WEBHOOK_PRESETS, webhookPreset } from './presets'
 import { revealConnectorSecret } from './secrets'
+import { useT } from '../../../i18n'
 
 // Webhook config form over /api/channels/webhook (per-provider plane). The webhook URL and
 // its secret are BOTH credentials (a Slack/Discord incoming-webhook URL is itself a bearer
@@ -40,6 +41,7 @@ async function fetchWebhook(): Promise<WebhookChannel | null> {
 }
 
 function TestRow({ path }: { path: string }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
   async function test() {
@@ -48,14 +50,18 @@ function TestRow({ path }: { path: string }) {
     try {
       const r = await authFetch(path, { method: 'POST' })
       if (!r.ok) {
-        setResult({ ok: false, text: 'Nothing to test yet — save the settings first.' })
+        setResult({ ok: false, text: t('connectors.channelSection.nothingToTest') })
         return
       }
       const d = await r.json()
       const err = d?.result?.error
-      setResult(err ? { ok: false, text: String(err) } : { ok: true, text: 'Test sent.' })
+      setResult(
+        err
+          ? { ok: false, text: String(err) }
+          : { ok: true, text: t('connectors.channelSection.testSent') },
+      )
     } catch {
-      setResult({ ok: false, text: 'Could not reach the server.' })
+      setResult({ ok: false, text: t('connectors.channelSection.unreachable') })
     } finally {
       setBusy(false)
     }
@@ -63,7 +69,7 @@ function TestRow({ path }: { path: string }) {
   return (
     <Cluster gap="--space-3" align="center">
       <Button size="sm" variant="secondary" loading={busy} onClick={test}>
-        Send test
+        {t('connectors.channelSection.sendTest')}
       </Button>
       {result && (
         <Text size="xs" tone={result.ok ? 'good' : 'bad'}>
@@ -87,6 +93,7 @@ function webhookFormOf(c: WebhookChannel): WebhookForm {
 }
 
 export function WebhookSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<WebhookChannel | null>(null)
   // Slack/Discord are pure URL-shape presets — they only adjust the URL placeholder
   // + the where-to-find-it hint; the user pastes their own webhook URL.
@@ -150,14 +157,14 @@ export function WebhookSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the webhook channel.')
+        setSaveErr(d.detail || t('connectors.channelSection.saveFailed'))
         return false
       }
       setForm((f) => f && { ...f, url: '', secret: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.channelSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -176,14 +183,14 @@ export function WebhookSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the webhook settings.
+        {t('connectors.channelSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -196,11 +203,11 @@ export function WebhookSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Send notifications to a URL — a Slack or Discord incoming webhook, or your own endpoint.
+        {t('connectors.channelSection.intro')}
       </Text>
       <Cluster gap="--space-2" align="center" className="conn-preset-row">
         <Text size="xs" tone="faint">
-          Preset:
+          {t('connectors.channelSection.preset')}
         </Text>
         {WEBHOOK_PRESETS.map((pr) => (
           <button
@@ -215,11 +222,11 @@ export function WebhookSection() {
       </Cluster>
       {preset && (
         <Text size="xs" tone="faint">
-          {preset.note}
+          {t(preset.noteKey)}
         </Text>
       )}
       <FormField
-        label="URL"
+        label={t('connectors.channelSection.url')}
         htmlFor="conn-wh-url"
         required
         help={url.caption || undefined}
@@ -227,8 +234,8 @@ export function WebhookSection() {
           url.error ||
           (urlTouched.touched && !urlValid
             ? typedUrl
-              ? 'Enter a valid http:// or https:// URL.'
-              : 'A webhook URL is required.'
+              ? t('connectors.channelSection.urlInvalid')
+              : t('connectors.channelSection.urlRequired')
             : undefined)
         }
       >
@@ -238,24 +245,24 @@ export function WebhookSection() {
           value={form.url}
           placeholder={
             cfg.has_url
-              ? `Saved — ${cfg.url_display}`
-              : preset?.url_placeholder || 'https://hooks.example.com/…'
+              ? t('connectors.channelSection.savedHost', { host: cfg.url_display })
+              : preset?.url_placeholder || 'https://hooks.example.com/…' // i18n-ignore — a URL shape
           }
           onChange={(e) => set('url', e.target.value)}
           onBlur={urlTouched.onBlur}
           {...url.fieldProps}
         />
       </FormField>
-      <FormField label="Secret header name" htmlFor="conn-wh-header">
+      <FormField label={t('connectors.channelSection.secretHeader')} htmlFor="conn-wh-header">
         <TextField
           id="conn-wh-header"
           value={form.secret_header_name}
-          placeholder="X-Webhook-Secret"
+          placeholder="X-Webhook-Secret" // i18n-ignore — an HTTP header name
           onChange={(e) => set('secret_header_name', e.target.value)}
         />
       </FormField>
       <FormField
-        label="Secret"
+        label={t('connectors.channelSection.secret')}
         htmlFor="conn-wh-secret"
         help={secret.caption || undefined}
         error={secret.error}

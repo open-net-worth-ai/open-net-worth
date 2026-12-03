@@ -37,7 +37,7 @@ import { LuciusLogo } from '../../ui/LuciusLogo'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { SIGN_OUT_COPY, type SignOutScope } from '../../utils/gatewaySignOut'
 import type { GatewayIdentity } from '../../hooks/useGatewayIdentity'
-import { useT } from '../../i18n'
+import { useT, type MessageKey } from '../../i18n'
 
 /** The money destinations that get a permanent slot.
  *
@@ -57,10 +57,10 @@ const SHEET_SECTIONS: TabId[] = ['assets', 'plan', 'commitments', 'intel']
 
 export type PriceStatus = 'live' | 'loading' | 'cached'
 
-export const PRICE_STATUS_LABEL: Record<PriceStatus, string> = {
-  live: 'Prices: live',
-  loading: 'Prices: loading…',
-  cached: 'Prices: cached',
+export const PRICE_STATUS_LABEL_KEYS: Record<PriceStatus, MessageKey> = {
+  live: 'shell.prices.live',
+  loading: 'shell.prices.loading',
+  cached: 'shell.prices.cached',
 }
 
 interface Props {
@@ -159,7 +159,7 @@ export function MobileTabBar({
       {/* Lucius sits in the middle of the bar (after Accounts/Investments, before
           Dashboard/More) rather than trailing at the far right — a central, equally
           weighted slot like every other destination, not an afterthought tacked on the end. */}
-      <nav className="mb-tabbar" aria-label="Primary" data-ctx-ignore>
+      <nav className="mb-tabbar" aria-label={tr('shell.mobile.primaryNav')} data-ctx-ignore>
         {TAB_SLOTS.slice(0, 2).map(renderMoneySlot)}
         <button
           type="button"
@@ -169,7 +169,7 @@ export function MobileTabBar({
             onSelect('lucius')
           }}
           aria-current={luciusOpen ? 'page' : undefined}
-          aria-label="Lucius"
+          aria-label="Lucius" // i18n-ignore
         >
           <span className="mb-tab-indicator" aria-hidden="true" />
           <span className="mb-tab-icon">
@@ -179,6 +179,7 @@ export function MobileTabBar({
               <LuciusLogo size={20} />
             )}
           </span>
+          {/* i18n-ignore */}
           <span className="mb-tab-label">Lucius</span>
           {hasBadge && <span className="mb-tab-badge" aria-hidden="true" />}
         </button>
@@ -191,13 +192,13 @@ export function MobileTabBar({
           // More stands in for the current page whenever that page was demoted into the
           // sheet — otherwise a demoted tab leaves the bar with no current destination.
           aria-current={inSheet ? 'page' : undefined}
-          aria-label="More"
+          aria-label={tr('shell.mobile.more')}
         >
           <span className="mb-tab-indicator" aria-hidden="true" />
           <span className="mb-tab-icon">
             <MoreHorizontal {...NAV_ICON_PROPS} />
           </span>
-          <span className="mb-tab-label">More</span>
+          <span className="mb-tab-label">{tr('shell.mobile.more')}</span>
           {sheetBadgeTotal > 0 && <span className="mb-tab-badge" aria-hidden="true" />}
         </button>
       </nav>
@@ -345,27 +346,27 @@ function MobileMoreSheet({
           </div>
           <div className="mb-sheet-head">
             <div className="mb-sheet-heading">
-              <Dialog.Title className="mb-sheet-title">More</Dialog.Title>
+              <Dialog.Title className="mb-sheet-title">{tr('shell.mobile.more')}</Dialog.Title>
               <div className="mb-sheet-stamp">
-                As of {stamp.asOf} •{' '}
+                {tr('shell.topbar.asOf', { time: stamp.asOf })}{' '}
                 <span className={stamp.prices === 'live' ? 'mb-sheet-stamp-live' : undefined}>
-                  {PRICE_STATUS_LABEL[stamp.prices]}
+                  {tr(PRICE_STATUS_LABEL_KEYS[stamp.prices])}
                 </span>
               </div>
             </div>
             <Dialog.Close asChild>
-              <button type="button" className="mb-sheet-x" aria-label="Close">
+              <button type="button" className="mb-sheet-x" aria-label={tr('shell.mobile.close')}>
                 <X size={18} strokeWidth={1.6} aria-hidden="true" />
               </button>
             </Dialog.Close>
           </div>
           <div className="mb-sheet-body">
             <div className="mb-sheet-group">
-              <div className="mb-sheet-group-h">Actions</div>
+              <div className="mb-sheet-group-h">{tr('shell.mobile.actions')}</div>
               {actionRow(
                 'search',
                 <Search size={17} strokeWidth={1.6} aria-hidden="true" />,
-                'Search',
+                tr('shell.sidebar.search'),
                 onOpenSearch,
               )}
               {actionRow(
@@ -375,13 +376,13 @@ function MobileMoreSheet({
                 ) : (
                   <Eye size={17} strokeWidth={1.6} aria-hidden="true" />
                 ),
-                amountsHidden ? 'Show amounts' : 'Hide amounts',
+                amountsHidden ? tr('shell.sidebar.showAmounts') : tr('shell.sidebar.hideAmounts'),
                 onTogglePrivacy,
               )}
               {actionRow(
                 'feedback',
                 <Bug size={17} strokeWidth={1.6} aria-hidden="true" />,
-                'Send feedback',
+                tr('shell.sidebar.sendFeedback'),
                 () => {
                   onClose()
                   // After the sheet's own close has run: it stays mounted to animate out and
@@ -391,18 +392,20 @@ function MobileMoreSheet({
               )}
             </div>
             <div className="mb-sheet-group">
-              <div className="mb-sheet-group-h">Tabs</div>
+              <div className="mb-sheet-group-h">{tr('shell.mobile.tabs')}</div>
               {SHEET_SECTIONS.map(row)}
             </div>
             <div className="mb-sheet-group">
-              <div className="mb-sheet-group-h">Manage</div>
+              <div className="mb-sheet-group-h">{tr('shell.mobile.manage')}</div>
               {CONFIG_TABS.map(row)}
             </div>
             {authRequired && (
               <div className="mb-sheet-group">
-                <div className="mb-sheet-group-h">Account</div>
+                <div className="mb-sheet-group-h">{tr('shell.mobile.account')}</div>
                 {gateway?.email && (
-                  <div className="mb-sheet-note">Signed in as {gateway.email}</div>
+                  <div className="mb-sheet-note">
+                    {tr('shell.mobile.signedInAs', { email: gateway.email })}
+                  </div>
                 )}
                 {gateway?.portal_url && (
                   <a
@@ -414,13 +417,13 @@ function MobileMoreSheet({
                     <span className="mb-nav-row-icon">
                       <ExternalLink size={17} strokeWidth={1.6} aria-hidden="true" />
                     </span>
-                    <span className="mb-nav-row-label">Private Cloud portal</span>
+                    <span className="mb-nav-row-label">{tr('shell.mobile.portal')}</span>
                   </a>
                 )}
                 {actionRow(
                   'logout',
                   <LogOut size={17} strokeWidth={1.6} aria-hidden="true" />,
-                  gateway ? SIGN_OUT_COPY.app.label : 'Log out',
+                  gateway ? SIGN_OUT_COPY.app.label : tr('shell.mobile.logOut'),
                   () => setConfirmingLogout('app'),
                   true,
                 )}
@@ -443,14 +446,14 @@ function MobileMoreSheet({
             ? {
                 title: SIGN_OUT_COPY[confirmingLogout].title,
                 body: SIGN_OUT_COPY[confirmingLogout].body,
-                confirmLabel: 'Sign out',
+                confirmLabel: tr('shell.mobile.signOut'),
                 danger: true,
               }
             : confirmingLogout
               ? {
-                  title: 'Log out?',
-                  body: "You'll need your password to sign back in.",
-                  confirmLabel: 'Log out',
+                  title: tr('shell.mobile.logOutTitle'),
+                  body: tr('shell.mobile.logOutBody'),
+                  confirmLabel: tr('shell.mobile.logOut'),
                   danger: true,
                 }
               : null

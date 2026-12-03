@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, FormField, Modal, NumberField, TextArea, TextField } from '../../ui'
 import { updatePaperPortfolio, type PaperMandate } from '../../../api/paperTrading'
+import { useT, type MessageKey } from '../../../i18n'
 
 type Limit =
   | 'max_position_pct'
@@ -10,12 +11,12 @@ type Limit =
   | 'stop_loss_pct'
 
 // The section's intro says what each limit does; per-field info tips overflowed the dialog.
-const LIMITS: { key: Limit; label: string; step: number | 'any' }[] = [
-  { key: 'max_position_pct', label: 'Max per holding (%)', step: 'any' },
-  { key: 'max_sector_pct', label: 'Max per sector (%)', step: 'any' },
-  { key: 'min_cash_pct', label: 'Min cash (%)', step: 'any' },
-  { key: 'max_positions', label: 'Max holdings', step: 1 },
-  { key: 'stop_loss_pct', label: 'Stop loss (%)', step: 'any' },
+const LIMITS: { key: Limit; labelKey: MessageKey; step: number | 'any' }[] = [
+  { key: 'max_position_pct', labelKey: 'intel.paper.edit.maxPosition', step: 'any' },
+  { key: 'max_sector_pct', labelKey: 'intel.paper.edit.maxSector', step: 'any' },
+  { key: 'min_cash_pct', labelKey: 'intel.paper.edit.minCash', step: 'any' },
+  { key: 'max_positions', labelKey: 'intel.paper.edit.maxPositions', step: 1 },
+  { key: 'stop_loss_pct', labelKey: 'intel.paper.edit.stopLoss', step: 'any' },
 ]
 
 type Draft = { goal: string; universe: string } & Record<Limit, string>
@@ -58,6 +59,7 @@ export function EditPortfolioDialog({
   onClose: () => void
   onSaved: () => void
 }) {
+  const t = useT()
   const [value, setValue] = useState(name)
   const [draft, setDraft] = useState<Draft>(() => draftOf(mandate))
   const [busy, setBusy] = useState(false)
@@ -87,12 +89,12 @@ export function EditPortfolioDialog({
     <Modal
       open
       onClose={onClose}
-      title="Edit paper portfolio"
+      title={t('intel.paper.edit.title')}
       size="md"
       footer={
         <>
           <Button size="sm" variant="secondary" onClick={onClose}>
-            Cancel
+            {t('intel.paper.cancel')}
           </Button>
           <Button
             size="sm"
@@ -101,7 +103,7 @@ export function EditPortfolioDialog({
             loading={busy}
             onClick={() => void save()}
           >
-            Save
+            {t('intel.paper.save')}
           </Button>
         </>
       }
@@ -113,7 +115,7 @@ export function EditPortfolioDialog({
           if (ok) void save()
         }}
       >
-        <FormField label="Name" htmlFor="pp-edit-name">
+        <FormField label={t('intel.paper.name')} htmlFor="pp-edit-name">
           <TextField
             id="pp-edit-name"
             value={value}
@@ -123,24 +125,21 @@ export function EditPortfolioDialog({
           />
         </FormField>
         <div className="paper-mandate-fields">
-          <h3 className="paper-mandate-head">Mandate</h3>
-          <p className="paper-next">
-            What this portfolio is for and the limits it keeps. A buy that breaks a limit asks
-            first; a stop loss only flags a holding. Blank means no limit. Lucius trades within it.
-          </p>
-          <FormField label="Goal" htmlFor="pp-edit-goal">
+          <h3 className="paper-mandate-head">{t('intel.paper.edit.mandate')}</h3>
+          <p className="paper-next">{t('intel.paper.edit.mandateIntro')}</p>
+          <FormField label={t('intel.paper.edit.goal')} htmlFor="pp-edit-goal">
             <TextArea
               id="pp-edit-goal"
               rows={2}
               maxLength={600}
-              placeholder="Beat the S&P 500 over a year with a few AI names."
+              placeholder={t('intel.paper.edit.goalPlaceholder')}
               value={draft.goal}
               onChange={(e) => set('goal')(e.target.value)}
             />
           </FormField>
           <div className="paper-two">
             {LIMITS.map((l) => (
-              <FormField key={l.key} label={l.label} htmlFor={`pp-edit-${l.key}`}>
+              <FormField key={l.key} label={t(l.labelKey)} htmlFor={`pp-edit-${l.key}`}>
                 <NumberField
                   id={`pp-edit-${l.key}`}
                   min={0}
@@ -151,10 +150,10 @@ export function EditPortfolioDialog({
               </FormField>
             ))}
           </div>
-          <FormField label="May buy only" htmlFor="pp-edit-universe">
+          <FormField label={t('intel.paper.edit.universe')} htmlFor="pp-edit-universe">
             <TextField
               id="pp-edit-universe"
-              placeholder="Symbols, separated by commas"
+              placeholder={t('intel.paper.edit.universePlaceholder')}
               value={draft.universe}
               onChange={(e) => set('universe')(e.target.value)}
             />

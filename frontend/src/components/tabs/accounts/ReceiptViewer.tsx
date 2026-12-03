@@ -7,6 +7,7 @@ import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { FileViewerBody, useFileViewerState } from './StatementsSection'
 import { Download } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export interface ReceiptViewerTarget {
   id: string
@@ -21,6 +22,7 @@ export function ReceiptViewer({
   receipt: ReceiptViewerTarget
   onClose: () => void
 }) {
+  const t = useT()
   const ext = (receipt.filename || '').split('.').pop()?.toLowerCase() || ''
   const isImage = !!receipt.mediaType && receipt.mediaType.startsWith('image/')
   const state = useFileViewerState(`/api/receipts/${receipt.id}/file`, ext, isImage)
@@ -30,7 +32,7 @@ export function ReceiptViewer({
       open
       onClose={onClose}
       size="xl"
-      title={receipt.filename || 'Receipt'}
+      title={receipt.filename || t('accounts.receiptViewer.title')}
       footer={
         <Button
           size="sm"
@@ -42,7 +44,7 @@ export function ReceiptViewer({
             a.click()
           }}
         >
-          <Download size={14} aria-hidden="true" /> Download original
+          <Download size={14} aria-hidden="true" /> {t('accounts.receiptViewer.download')}
         </Button>
       }
     >

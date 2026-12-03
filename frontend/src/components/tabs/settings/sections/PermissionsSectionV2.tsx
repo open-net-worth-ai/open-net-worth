@@ -26,6 +26,7 @@ import type {
 import { useCachedFetchState } from '../../../../state/queryCache'
 import { Badge, Btn, Empty, Panel, Select, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
+import { useT } from '../../../../i18n'
 
 function isLevel(level: string): level is PermissionLevel {
   return level in LEVEL_LABELS
@@ -51,6 +52,7 @@ function PermissionRow({
   onReset: (row: ToolPermission) => void
   onChange: (row: ToolPermission, level: PermissionLevel) => void
 }) {
+  const t = useT()
   const title = toolTitle(row.tool)
   const editable = row.tool_exists && isLevel(row.level)
   return (
@@ -64,13 +66,13 @@ function PermissionRow({
             RENDERED rather than filtered out: a permission the user set and can no longer
             see is the failure this list exists to fix. */}
         {!row.tool_exists && (
-          <div className="rd-permrow-desc">No longer available — renamed or removed</div>
+          <div className="rd-permrow-desc">{t('settings.permissions.retired')}</div>
         )}
       </div>
       <span>
         {editable ? (
           <Select
-            aria-label={`Permission for ${title}`}
+            aria-label={t('settings.permissions.levelFor', { tool: title })}
             value={row.level}
             onChange={(e) => onChange(row, e.target.value as PermissionLevel)}
           >
@@ -90,12 +92,12 @@ function PermissionRow({
             size="xs"
             variant="ghost"
             onClick={() => onReset(row)}
-            aria-label={`Reset ${title} to the default`}
+            aria-label={t('settings.permissions.resetAria', { tool: title })}
           >
-            Reset
+            {t('settings.permissions.reset')}
           </Btn>
         ) : (
-          <span className="rd-permrow-default">Default</span>
+          <span className="rd-permrow-default">{t('settings.permissions.default')}</span>
         )}
       </span>
     </div>
@@ -103,6 +105,7 @@ function PermissionRow({
 }
 
 export function PermissionsSectionV2({ toast }: SectionProps) {
+  const t = useT()
   const { data, initialLoading, refresh } = useCachedFetchState<ToolPermissionsResponse>(
     TOOL_PERMISSIONS_KEY,
     listToolPermissions,
@@ -124,11 +127,14 @@ export function PermissionsSectionV2({ toast }: SectionProps) {
       void refresh()
       toast(
         level && isLevel(level)
-          ? `${toolTitle(row.tool)}: back to ${LEVEL_LABELS[level]} — takes effect on the next call`
-          : `${toolTitle(row.tool)}: removed`,
+          ? t('settings.permissions.backTo', {
+              tool: toolTitle(row.tool),
+              level: LEVEL_LABELS[level],
+            })
+          : t('settings.permissions.removed', { tool: toolTitle(row.tool) }),
       )
     } catch {
-      toast('Could not reset — try again')
+      toast(t('settings.permissions.resetFailed'))
     }
   }
 
@@ -136,26 +142,35 @@ export function PermissionsSectionV2({ toast }: SectionProps) {
     try {
       await setToolPermission({ tool: row.tool, level, connector_id: row.connector_id })
       void refresh()
-      toast(`${toolTitle(row.tool)}: ${LEVEL_LABELS[level]} — takes effect on the next call`)
+      toast(
+        t('settings.permissions.changed', {
+          tool: toolTitle(row.tool),
+          level: LEVEL_LABELS[level],
+        }),
+      )
     } catch {
-      toast('Could not change that — try again')
+      toast(t('settings.permissions.changeFailed'))
     }
   }
 
   return (
     <Panel
-      title={<span>Tool permissions {all.length ? <Badge>{all.length}</Badge> : null}</span>}
-      sub="Lucius's built-in tools, and whether each runs, asks you first, or is blocked. In Auto mode a tool set to Ask is judged by the Auto judge; in Skip mode it runs. A connector's tools are set on its page in Connectors."
+      title={
+        <span>
+          {t('settings.permissions.title')} {all.length ? <Badge>{all.length}</Badge> : null}
+        </span>
+      }
+      sub={t('settings.permissions.v2.sub')}
       actions={
         <Btn
           size="xs"
           variant="ghost"
           onClick={() => {
             void refresh()
-            toast('Refreshed')
+            toast(t('settings.permissions.refreshed'))
           }}
         >
-          Refresh
+          {t('settings.permissions.refresh')}
         </Btn>
       }
     >
@@ -164,8 +179,8 @@ export function PermissionsSectionV2({ toast }: SectionProps) {
           className="rd-input"
           type="search"
           value={query}
-          placeholder="Search tools…"
-          aria-label="Search tools"
+          placeholder={t('settings.permissions.searchPlaceholder')}
+          aria-label={t('settings.permissions.searchLabel')}
           onChange={(e) => setQuery(e.target.value)}
         />
         <Btn
@@ -174,14 +189,16 @@ export function PermissionsSectionV2({ toast }: SectionProps) {
           aria-pressed={changedOnly}
           onClick={() => setChangedOnly((on) => !on)}
         >
-          {changedOnly ? 'Showing changed' : `Changed (${changedCount})`}
+          {changedOnly
+            ? t('settings.permissions.showingChanged')
+            : t('settings.permissions.changedCount', { count: changedCount })}
         </Btn>
       </div>
       {shown.length ? (
         <>
           <div className="rd-permrow-v2 head" role="row">
-            <span>Tool</span>
-            <span>Value</span>
+            <span>{t('settings.permissions.col.tool')}</span>
+            <span>{t('settings.permissions.col.value')}</span>
             <span></span>
           </div>
           {shown.map((r) => (
@@ -195,13 +212,15 @@ export function PermissionsSectionV2({ toast }: SectionProps) {
         </>
       ) : (
         <Empty
-          title={initialLoading ? 'Loading tools…' : 'No tools match'}
+          title={
+            initialLoading ? t('settings.permissions.loading') : t('settings.permissions.noMatch')
+          }
           body={
             initialLoading
               ? undefined
               : changedOnly && !query
-                ? 'Nothing has been changed from its default.'
-                : 'Try another word — you can search by name or what it does.'
+                ? t('settings.permissions.noneChanged')
+                : t('settings.permissions.tryAnother')
           }
         />
       )}

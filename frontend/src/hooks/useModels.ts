@@ -1,3 +1,4 @@
+import { t, type TFunction } from '../i18n'
 import { useEffect, useState } from 'react'
 import { authFetch } from '../api/client'
 import { fetchModels, type ModelOption, type ModelSource } from '../api/models'
@@ -130,7 +131,7 @@ export function noVisionLabel(
   if (!modelRejectsImages(active, models, defaultModel)) return null
   const ref = active || defaultModel
   const bare = ref.includes(':') ? ref.slice(ref.indexOf(':') + 1) : ref
-  return bare || 'This model'
+  return bare || t('misc.models.thisModel')
 }
 
 /** The "no reasoning" sentinel — a first-class effort CHOICE, distinct from the ladder
@@ -205,9 +206,20 @@ export function resolveAutomationConversationSelection(
   }
 }
 
+// Display words only: the stored and sent value stays the EffortChoice itself.
+const EFFORT_LABEL_KEYS: Record<string, string> = {
+  off: 'misc.effort.off',
+  low: 'misc.effort.low',
+  medium: 'misc.effort.medium',
+  high: 'misc.effort.high',
+  xhigh: 'misc.effort.xhigh',
+  max: 'misc.effort.max',
+}
+
 /** Human label for an effort choice ("off" → "Off", else Capitalised tier). */
-export function effortChoiceLabel(choice: EffortChoice): string {
-  return choice === EFFORT_OFF ? 'Off' : choice.charAt(0).toUpperCase() + choice.slice(1)
+export function effortChoiceLabel(choice: EffortChoice, tr: TFunction = t): string {
+  const key = EFFORT_LABEL_KEYS[choice]
+  return key ? tr(key) : choice.charAt(0).toUpperCase() + choice.slice(1)
 }
 
 /** Clamp a carried-over effort to the nearest supported tier when switching models:

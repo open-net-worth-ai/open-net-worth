@@ -9,6 +9,7 @@ import { fmt, pct } from './assetsData'
 import { Icons } from './icons'
 import { AssetCard, ClassCard, Thumb } from './register'
 import { byValue, registerItems, type AssetStack } from './stacks'
+import { useT } from '../../../i18n'
 
 function Delta({ value }: { value: number | null }) {
   return (
@@ -28,6 +29,7 @@ interface StackCardProps {
  *  most valuable pictured thing, its total, its gain and its three most valuable things by
  *  name. Tapping it opens the category. */
 export function StackCard({ stack, cats, onCat }: StackCardProps) {
+  const t = useT()
   const c = stack.category
   const top = stack.assets.slice(0, 3).map((a) => a.name)
   const more = stack.assets.length - top.length
@@ -37,14 +39,16 @@ export function StackCard({ stack, cats, onCat }: StackCardProps) {
       <button
         type="button"
         className="as-card as-stack"
-        aria-label={`${c.plural}, ${stack.assets.length} items`}
+        aria-label={t('assets.stack.aria', { plural: c.plural, count: stack.assets.length })}
         onClick={() => onCat(c.key)}
       >
         <div className="as-card-top">
           <Thumb a={stack.cover} cats={cats} />
           <div className="as-card-id">
             <div className="as-card-nm">{c.plural}</div>
-            <div className="as-card-sub">{stack.assets.length} items</div>
+            <div className="as-card-sub">
+              {t('assets.stack.items', { count: stack.assets.length })}
+            </div>
           </div>
         </div>
         <div className="as-card-row">
@@ -55,7 +59,7 @@ export function StackCard({ stack, cats, onCat }: StackCardProps) {
         </div>
         <div className="as-stack-top">
           {top.join(' · ')}
-          {more > 0 ? ` +${more} more` : ''}
+          {more > 0 ? t('assets.stack.more', { count: more }) : ''}
         </div>
       </button>
     </div>
@@ -80,6 +84,7 @@ export interface CardGridProps {
 // fixed slot; things follow most valuable first.
 export function CardGrid(props: CardGridProps) {
   const { list, classes, cats, loans, cat, onOpen, onAdd, onNav, onCat } = props
+  const t = useT()
   const assets =
     cat === 'all'
       ? registerItems(list, cats).map((item) =>
@@ -104,13 +109,14 @@ export function CardGrid(props: CardGridProps) {
           <AssetCard key={a.id} a={a} cats={cats} loans={loans} onOpen={onOpen} />
         ))
   const items = [...classes.map((c) => <ClassCard key={c.key} c={c} onNav={onNav} />), ...assets]
-  if (!items.length) return <div className="as-empty">Nothing matches that filter.</div>
+  if (!items.length) return <div className="as-empty">{t('assets.grid.noMatch')}</div>
   return (
     <div className="as-grid">
       {items}
       {onAdd && (
         <button className="as-add" onClick={onAdd}>
-          {Icons.plus!()}Add an asset
+          {Icons.plus!()}
+          {t('assets.grid.addAsset')}
         </button>
       )}
     </div>

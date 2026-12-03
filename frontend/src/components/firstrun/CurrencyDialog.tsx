@@ -4,6 +4,7 @@
 import { useMemo } from 'react'
 import { PickDialog } from './PickDialog'
 import { CURRENCY_OPTIONS } from './currencies'
+import { useT } from '../../i18n'
 
 export interface CurrencyDialogProps {
   value: string
@@ -12,6 +13,7 @@ export interface CurrencyDialogProps {
 }
 
 export function CurrencyDialog({ value, onPick, onClose }: CurrencyDialogProps) {
+  const t = useT()
   const options = useMemo(
     () =>
       CURRENCY_OPTIONS.map((o) => {
@@ -23,14 +25,14 @@ export function CurrencyDialog({ value, onPick, onClose }: CurrencyDialogProps) 
 
   return (
     <PickDialog
-      title="App currency"
-      subtitle="What your totals are shown in. Accounts can be in any currency."
-      searchPlaceholder="Search by code or name…"
+      title={t('onboarding.currency.title')}
+      subtitle={t('onboarding.currency.subtitle')}
+      searchPlaceholder={t('onboarding.currency.search')}
       options={options}
       value={value}
       onPick={onPick}
       onClose={onClose}
-      emptyLabel="No currency matches “{q}”."
+      emptyLabel={t('onboarding.currency.empty')}
     />
   )
 }

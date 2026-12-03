@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes } from 'react'
 import { Eye, EyeOff } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 export interface PasswordFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean
@@ -30,6 +31,7 @@ export function PasswordField({
   loading,
   ...rest
 }: PasswordFieldProps) {
+  const t = useT()
   const [shownInternal, setShownInternal] = useState(false)
   const shown = shownProp ?? shownInternal
   const toggle = onToggleShown ?? (() => setShownInternal((s) => !s))
@@ -57,10 +59,22 @@ export function PasswordField({
         className="ui-password__toggle"
         onClick={toggle}
         disabled={loading}
-        aria-label={loading ? 'Revealing…' : shown ? 'Hide secret' : 'Show secret'}
+        aria-label={
+          loading
+            ? t('ui.password.revealing')
+            : shown
+              ? t('ui.password.hideSecret')
+              : t('ui.password.showSecret')
+        }
         aria-busy={loading || undefined}
         aria-pressed={shown}
-        title={loading ? 'Revealing…' : shown ? 'Hide' : 'Show'}
+        title={
+          loading
+            ? t('ui.password.revealing')
+            : shown
+              ? t('ui.password.hide')
+              : t('ui.password.show')
+        }
         tabIndex={-1}
       >
         {loading ? (

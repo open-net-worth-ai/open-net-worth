@@ -9,24 +9,25 @@ import {
   reauthUrlFrom,
   startGatewayReauth,
 } from '../../../../utils/gatewayReauth'
-import { TERMINAL_NOTICE } from '../../../shared/privateCloudCopy'
+import { TERMINAL_NOTICE_KEY } from '../../../shared/privateCloudCopy'
 import { Btn, Empty, Panel } from '../ds'
 import { TerminalConfirm } from './TerminalConfirm'
 import { TerminalHelp } from './TerminalHelp'
 import type { SectionProps } from '../ds'
+import { useT, type MessageKey } from '../../../../i18n'
 
 const TerminalView = lazy(() => import('./TerminalView').then((m) => ({ default: m.TerminalView })))
 
 type Status =
   | { kind: 'loading' }
   | { kind: 'ready' }
-  | { kind: 'unavailable'; reason: string }
+  | { kind: 'unavailable'; reason: MessageKey }
   | { kind: 'sign-in-again'; reauth?: string }
 
-const UNAVAILABLE: Record<string, string> = {
-  disabled: 'The terminal is switched off on this server.',
-  unsupported_platform: 'The terminal is not available on this operating system.',
-  not_signed_in: 'Sign in to use the terminal.',
+const UNAVAILABLE: Record<string, MessageKey> = {
+  disabled: 'settings.terminal.unavailable.disabled',
+  unsupported_platform: 'settings.terminal.unavailable.platform',
+  not_signed_in: 'settings.terminal.unavailable.notSignedIn',
 }
 
 /** The terminal's availability for this browser; null when the answer is not one to show. */
@@ -48,13 +49,17 @@ async function loadStatus(gatewayMode: boolean): Promise<Status | null> {
     const body = (await res.json()) as { available: boolean; reason: string | null }
     return body.available
       ? { kind: 'ready' }
-      : { kind: 'unavailable', reason: UNAVAILABLE[body.reason ?? ''] ?? 'Not available.' }
+      : {
+          kind: 'unavailable',
+          reason: UNAVAILABLE[body.reason ?? ''] ?? 'settings.terminal.unavailable.other',
+        }
   } catch {
-    return { kind: 'unavailable', reason: 'Could not reach the server. Try again.' }
+    return { kind: 'unavailable', reason: 'settings.terminal.unreachable' }
   }
 }
 
 export function TerminalSection({ gatewayMode = false }: SectionProps) {
+  const t = useT()
   const [status, setStatus] = useState<Status>({ kind: 'loading' })
   const [session, setSession] = useState(0) // bumps to open a fresh terminal
   const [open, setOpen] = useState(false)
@@ -78,7 +83,7 @@ export function TerminalSection({ gatewayMode = false }: SectionProps) {
       return
     }
     setSignInError('')
-    desktop.catch(() => setSignInError('Could not start the sign-in. Try again.'))
+    desktop.catch(() => setSignInError(t('settings.terminal.signInFailed')))
   }
 
   const recheck = () => void loadStatus(gatewayMode).then((next) => next && setStatus(next))
@@ -94,12 +99,12 @@ export function TerminalSection({ gatewayMode = false }: SectionProps) {
 
   if (status.kind === 'unavailable')
     return (
-      <Panel title="Terminal" sub={TERMINAL_NOTICE}>
-        <div className="rd-help">{status.reason}</div>
+      <Panel title={t('settings.terminal.title')} sub={t(TERMINAL_NOTICE_KEY)}>
+        <div className="rd-help">{t(status.reason)}</div>
       </Panel>
     )
   return (
-    <Panel title="Terminal" sub={TERMINAL_NOTICE}>
+    <Panel title={t('settings.terminal.title')} sub={t(TERMINAL_NOTICE_KEY)}>
       <div className="rd-term-area">
         <TerminalHelp />
         {(status.kind === 'loading' || (status.kind === 'ready' && !open)) && (
@@ -118,17 +123,17 @@ export function TerminalSection({ gatewayMode = false }: SectionProps) {
         {status.kind === 'sign-in-again' && !gatewayMode && (
           <div className="rd-term-slot">
             <Empty
-              title="Sign in again to use the terminal"
-              body="For your security it asks for a recent sign-in."
+              title={t('settings.terminal.signInTitle')}
+              body={t('settings.terminal.signInBody')}
               action={
                 <>
                   {status.reauth || !identity?.portal_url ? (
                     <Btn variant="primary" onClick={() => signInAgain(status.reauth)}>
-                      Sign in again
+                      {t('settings.terminal.signInAgain')}
                     </Btn>
                   ) : (
                     <a href={identity.portal_url} target="_blank" rel="noopener noreferrer">
-                      Open the Private Cloud portal to sign in again
+                      {t('settings.terminal.portal')}
                     </a>
                   )}
                   {signInError && <div className="rd-term-error">{signInError}</div>}

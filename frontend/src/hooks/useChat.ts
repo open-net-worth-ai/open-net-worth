@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { v4 as uuid } from 'uuid'
 import type { Attachment, Message, ProposedChange } from '../types/chat'
@@ -953,8 +954,8 @@ export function useChat(
         if (res.status === 404) throw new Error('CHECKPOINT_GONE')
         const msg =
           res.status === 409
-            ? 'A response is still in progress — try again in a moment.'
-            : `Restore failed (HTTP ${res.status})`
+            ? t('misc.chat.restoreBusy')
+            : t('misc.chat.restoreFailed', { status: res.status })
         throw new Error(msg)
       }
       const result = await res.json()

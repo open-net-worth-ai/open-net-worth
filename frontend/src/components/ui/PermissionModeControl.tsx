@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, FastForward, Hand, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { useT, type MessageKey } from '../../i18n'
 
 // Tooltip max-width (260px) + its 8px gap + an 8px margin from the window edge.
 const TOOLTIP_REACH = 276
@@ -23,46 +24,48 @@ interface PermissionModeControlProps {
 
 interface ModeOption {
   value: PermissionMode
-  label: string
-  shortLabel: string
+  labelKey: MessageKey
+  shortLabelKey: MessageKey
   Icon: LucideIcon
-  description: string
+  descriptionKey: MessageKey
 }
 
-const SKIP_WARNING = 'Lucius never pauses, even for unsafe actions.'
+const SKIP_WARNING_KEY: MessageKey = 'ui.permissionMode.skipWarning'
 
 const APPROVAL_OPTIONS: readonly ModeOption[] = [
   {
     value: 'manual',
-    label: 'Manually approve',
-    shortLabel: 'Manual',
+    labelKey: 'ui.permissionMode.manual',
+    shortLabelKey: 'ui.permissionMode.manualShort',
     Icon: Hand,
-    description: 'Lucius pauses so you can approve each action.',
+    descriptionKey: 'ui.permissionMode.manualDesc',
   },
   {
     value: 'auto',
-    label: 'Automatically approve',
-    shortLabel: 'Auto',
+    labelKey: 'ui.permissionMode.auto',
+    shortLabelKey: 'ui.permissionMode.autoShort',
     Icon: FastForward,
-    description: 'Lucius runs on its own and pauses to ask if anything looks unsafe.',
+    descriptionKey: 'ui.permissionMode.autoDesc',
   },
   {
     value: 'skip',
-    label: 'Skip all approvals',
-    shortLabel: 'Skip',
+    labelKey: 'ui.permissionMode.skip',
+    shortLabelKey: 'ui.permissionMode.skipShort',
     Icon: TriangleAlert,
-    description: SKIP_WARNING,
+    descriptionKey: SKIP_WARNING_KEY,
   },
 ]
 
 export function PermissionModeControl({
   value,
   onChange,
-  subject = 'Permission mode',
+  subject: subjectProp,
   tone = 'filled',
   disabled = false,
   disabledReason,
 }: PermissionModeControlProps) {
+  const t = useT()
+  const subject = subjectProp ?? t('ui.permissionMode.subject')
   // Unique per instance: this control used to be the Automation editor's alone and could
   // hardcode its ids. As a shared primitive two can share a screen, and duplicate ids would
   // point every trigger's aria-controls at the first menu.
@@ -188,11 +191,11 @@ export function PermissionModeControl({
             aria-checked={selected}
             aria-describedby={option.value === 'skip' ? `${idBase}-skip-tooltip` : undefined}
             className="pm-mode-option pm-mode-tooltip-target"
-            data-tooltip={option.description}
+            data-tooltip={t(option.descriptionKey)}
             onClick={() => choose(option.value)}
           >
             <OptionIcon className="pm-mode-icon" size={17} strokeWidth={1.7} aria-hidden="true" />
-            <span>{option.label}</span>
+            <span>{t(option.labelKey)}</span>
             {selected && (
               <Check className="pm-mode-check" size={17} strokeWidth={2} aria-hidden="true" />
             )}
@@ -212,12 +215,14 @@ export function PermissionModeControl({
         id={`${idBase}-trigger`}
         type="button"
         className="pm-mode-trigger pm-mode-tooltip-target"
-        aria-label={`${subject}: ${active.label}`}
+        aria-label={`${subject}: ${t(active.labelKey)}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${idBase}-menu`}
         aria-describedby={value === 'skip' ? `${idBase}-skip-tooltip` : undefined}
-        data-tooltip={disabled ? disabledReason : value === 'skip' ? SKIP_WARNING : undefined}
+        data-tooltip={
+          disabled ? disabledReason : value === 'skip' ? t(SKIP_WARNING_KEY) : undefined
+        }
         disabled={disabled}
         onClick={() => {
           if (disabled) return
@@ -235,7 +240,7 @@ export function PermissionModeControl({
         }}
       >
         <ActiveIcon className="pm-mode-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
-        <span>{active.shortLabel}</span>
+        <span>{t(active.shortLabelKey)}</span>
         <ChevronDown className="pm-mode-caret" size={13} strokeWidth={1.8} aria-hidden="true" />
       </button>
 
@@ -243,7 +248,7 @@ export function PermissionModeControl({
 
       {(value === 'skip' || open) && (
         <span id={`${idBase}-skip-tooltip`} role="tooltip" className="ui-visually-hidden">
-          {SKIP_WARNING}
+          {t(SKIP_WARNING_KEY)}
         </span>
       )}
     </div>

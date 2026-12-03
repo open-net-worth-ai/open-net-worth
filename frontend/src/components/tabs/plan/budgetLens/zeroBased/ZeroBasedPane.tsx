@@ -24,19 +24,20 @@ import { SetupModal, SetupPrompt } from '../setup/SetupFlow'
 import { SetupChooser } from '../setup/SetupChooser'
 import { proposedAmountRows } from '../setup/amountRows'
 import type { BudgetEngineDescriptor, EnvelopeDraftRow } from '../types'
+import type { AmountReviewCopy } from '../setup/AmountReview'
+import { methodName } from '../methodsData'
+import { useT, type TFunction } from '../../../../../i18n'
 
 const SET_TARGETS = 'set_targets'
 
-const COPY = {
-  prompt: 'What does each envelope need every month?',
-  toggleLabel: (label: string) => `Give ${label} a monthly target`,
-  amountLabel: (label: string) => `${label} monthly target`,
-  unit: 'targets',
-  honesty:
-    'Drafted from your recent spending — each target is the median of what you actually spent, ' +
-    'not something Lucius reviewed. Check anything that looks off before applying.',
-  lowConfidence: 'check amount',
-}
+const copyFor = (t: TFunction): AmountReviewCopy => ({
+  prompt: t('plan.lens.zb.prompt'),
+  toggleLabel: (label: string) => t('plan.lens.zb.toggle', { name: label }),
+  amountLabel: (label: string) => t('plan.lens.zb.amount', { name: label }),
+  unit: t('plan.lens.zb.unit'),
+  honesty: t('plan.lens.zb.honesty'),
+  lowConfidence: t('plan.lens.zb.lowConf'),
+})
 
 export function ZeroBasedPane({
   descriptor,
@@ -55,6 +56,8 @@ export function ZeroBasedPane({
   onOpenRegister?: (filter: RegisterFilter) => void
   categoriesVersion?: number
 }) {
+  const t = useT()
+  const name = methodName(t, descriptor.id, descriptor.name)
   const period = useMemo(() => currentYm(), [])
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<EnvelopeDraftRow[] | null>(null)
@@ -73,13 +76,13 @@ export function ZeroBasedPane({
       const res = await fetchEngineDraft(descriptor.id, period)
       const drafted = proposedAmountRows(res.proposed_state)
       if (!drafted.length) {
-        setDraftError('No envelopes to target yet — create one in your budget first.')
+        setDraftError(t('plan.lens.zb.noEnvelopes'))
         return
       }
       setPreselected(withSelection)
       setRows(drafted)
     } catch (e) {
-      setDraftError(e instanceof Error ? e.message : 'Could not read your spending — try again.')
+      setDraftError(e instanceof Error ? e.message : t('plan.lens.zb.readFailed'))
     } finally {
       setDrafting(false)
     }
@@ -101,11 +104,11 @@ export function ZeroBasedPane({
       const failed = res?.failed?.length ?? 0
       toast(
         failed > 0
-          ? `Set ${res.applied ?? 0} targets — ${failed} couldn't be saved.`
-          : `Set ${res.applied ?? targets.length} monthly targets. Now assign your money.`,
+          ? t('plan.lens.zb.partial', { count: res.applied ?? 0, failed })
+          : t('plan.lens.zb.done', { count: res.applied ?? targets.length }),
       )
     } catch (e) {
-      setApplyError(e instanceof Error ? e.message : 'Could not save your targets — try again.')
+      setApplyError(e instanceof Error ? e.message : t('plan.lens.zb.saveFailed'))
     } finally {
       setApplying(false)
     }
@@ -122,8 +125,8 @@ export function ZeroBasedPane({
     <>
       {!configured && (
         <SetupPrompt
-          name={descriptor.name}
-          description="Give every envelope a monthly target first — then assign your money against them."
+          name={name}
+          description={t('plan.lens.zb.promptDescription')}
           onSetUp={() => setOpen(true)}
         />
       )}
@@ -137,14 +140,14 @@ export function ZeroBasedPane({
           the pane keeps a compact prompt and both steps run in the modal. */}
       <SetupModal
         open={open || !!rows}
-        title={`Set up ${descriptor.name}`}
+        title={t('plan.lens.setup.setUpName', { name })}
         subtitle={rows ? undefined : descriptor.description}
         onClose={closeSetup}
       >
         {rows ? (
           <AmountReview
             rows={rows}
-            copy={COPY}
+            copy={copyFor(t)}
             preselected={preselected}
             busy={applying}
             error={applyError}
@@ -153,7 +156,7 @@ export function ZeroBasedPane({
           />
         ) : (
           <SetupChooser
-            name={descriptor.name}
+            name={name}
             busy={drafting}
             error={draftError}
             explainer={<MethodExplainer engineId={descriptor.id} />}

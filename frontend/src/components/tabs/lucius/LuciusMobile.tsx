@@ -21,6 +21,7 @@ import { Modal } from '../../ui/Modal'
 import { useSessionState } from '../../../hooks/useSessionState'
 import { DOCUMENTS_OPEN_KEY } from './LuciusHome'
 import { ArtifactFullscreen } from './ArtifactFullscreen'
+import { useT } from '../../../i18n'
 import './lucius-mobile.css'
 
 function noop() {}
@@ -44,6 +45,7 @@ export function LuciusMobile({
   // Forwarded to ChatPanel: only one mounted panel may send the welcome.
   claimOnboarding?: () => boolean
 }) {
+  const t = useT()
   const {
     conversations,
     activeId,
@@ -128,8 +130,8 @@ export function LuciusMobile({
           type="button"
           className="lucius-mobile-head-btn"
           onClick={() => setMenuOpen(true)}
-          aria-label="Conversations"
-          title="Conversations"
+          aria-label={t('lucius.mobile.conversations')}
+          title={t('lucius.mobile.conversations')}
         >
           <Menu size={20} />
         </button>
@@ -152,8 +154,8 @@ export function LuciusMobile({
             className="lucius-mobile-head-btn"
             onClick={() => setVaultOpen(true)}
             data-tour="lucius-documents"
-            aria-label="Documents"
-            title="Documents"
+            aria-label={t('lucius.home.documents')}
+            title={t('lucius.home.documents')}
           >
             <FolderLock size={19} strokeWidth={1.6} />
           </button>
@@ -161,8 +163,8 @@ export function LuciusMobile({
             type="button"
             className="lucius-mobile-head-btn"
             onClick={startFresh}
-            aria-label="New conversation"
-            title="New conversation"
+            aria-label={t('lucius.home.newConversation')}
+            title={t('lucius.home.newConversation')}
           >
             <SquarePen size={18} />
           </button>
@@ -175,7 +177,7 @@ export function LuciusMobile({
       <Modal
         open={vaultOpen && !vaultArtifact}
         onClose={() => setVaultOpen(false)}
-        title="Documents"
+        title={t('lucius.home.documents')}
         size="lg"
         className="vault-sheet"
       >

@@ -10,7 +10,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authFetch } from '../../../../api/client'
-import { COUNTRIES, lookupByCode, lookupByName } from '../../../../utils/countries'
+import {
+  COUNTRIES,
+  countryDisplayName,
+  lookupByCode,
+  lookupByName,
+} from '../../../../utils/countries'
 import { PROFILE_KEY, fetchJson } from '../../../../hooks/serverState'
 import {
   invalidateQueryCache,
@@ -38,6 +43,7 @@ import { filterByDescriptor } from '../../../../lucius/entityRegistry'
 import { CheckboxGroup } from '../../../ui/CheckboxGroup'
 import { DateField } from '../../../ui/DateField'
 import { ChevronDown } from '../../../../ui/icons'
+import { useLocale, useT, type MessageKey } from '../../../../i18n'
 
 interface ProfileShape {
   name?: string | null
@@ -97,15 +103,14 @@ const LIST_FIELD_SET: ReadonlySet<string> = new Set(LIST_FIELDS)
 type Draft = { [K in ScalarKey]: string } & { [K in ListKey]: string[] }
 
 type PickerKey = ListKey
-const PICKER_FIELD_LABELS: Record<PickerKey, string> = {
-  nationalities: 'Nationalities',
-  countries_of_residence: 'Countries of residence',
-  tax_residencies: 'Tax residencies',
-  employment_types: 'Employment types',
+const PICKER_FIELD_LABELS: Record<PickerKey, MessageKey> = {
+  nationalities: 'settings.profile.nationalities',
+  countries_of_residence: 'settings.profile.residence',
+  tax_residencies: 'settings.profile.taxResidencies',
+  employment_types: 'settings.profile.employmentTypes',
 }
-const PICKER_FIELD_HELP: Partial<Record<PickerKey, string>> = {
-  tax_residencies:
-    'Where you owe tax — often the same as residence, but not always (e.g. US citizens abroad).',
+const PICKER_FIELD_HELP: Partial<Record<PickerKey, MessageKey>> = {
+  tax_residencies: 'settings.profile.taxResidencies.help',
 }
 // The three country fields (~200 options) get a search box; employment types (5 options)
 // doesn't need one.
@@ -116,75 +121,76 @@ const PICKER_HAS_SEARCH: Record<PickerKey, boolean> = {
   employment_types: false,
 }
 
-const EMPLOYMENT: [string, string][] = [
-  ['salaried', 'Salaried employee'],
-  ['self_employed', 'Self-employed'],
-  ['business_owner', 'Business owner'],
-  ['retired', 'Retired'],
-  ['student', 'Student'],
+// [value, label key] — the value is what the profile stores; the label is translated at render.
+const EMPLOYMENT: [string, MessageKey][] = [
+  ['salaried', 'settings.profile.employment.salaried'],
+  ['self_employed', 'settings.profile.employment.selfEmployed'],
+  ['business_owner', 'settings.profile.employment.businessOwner'],
+  ['retired', 'settings.profile.employment.retired'],
+  ['student', 'settings.profile.employment.student'],
 ]
-const MARITAL: [string, string][] = [
-  ['single', 'Single'],
-  ['married', 'Married'],
-  ['divorced', 'Divorced'],
-  ['widowed', 'Widowed'],
+const MARITAL: [string, MessageKey][] = [
+  ['single', 'settings.profile.marital.single'],
+  ['married', 'settings.profile.marital.married'],
+  ['divorced', 'settings.profile.marital.divorced'],
+  ['widowed', 'settings.profile.marital.widowed'],
 ]
-const RISK: [string, string][] = [
-  ['conservative', 'Conservative'],
-  ['moderate', 'Moderate'],
-  ['aggressive', 'Aggressive'],
+const RISK: [string, MessageKey][] = [
+  ['conservative', 'settings.profile.risk.conservative'],
+  ['moderate', 'settings.profile.risk.moderate'],
+  ['aggressive', 'settings.profile.risk.aggressive'],
 ]
 
 const FIRE_FIELDS: {
   k: keyof FireDraft
-  label: string
+  label: MessageKey
   step: number
   money?: boolean
-  tip: string
+  tip: MessageKey
 }[] = [
   {
     k: 'monthlyRetirementSpending',
-    label: 'Monthly retirement spending',
+    label: 'settings.profile.fire.spending',
     step: 100,
     money: true,
-    tip: 'What you expect to spend per month once retired, in today’s dollars. It is annualized only when calculating your FIRE number.',
+    tip: 'settings.profile.fire.spending.tip',
   },
   {
     k: 'withdrawalRate',
-    label: 'Safe withdrawal rate %',
+    label: 'settings.profile.fire.swr',
     step: 0.1,
-    tip: 'The % of savings withdrawn each year in retirement. The classic 4% rule assumes ~30 years — retiring early stretches it longer, so a lower rate is safer.',
+    tip: 'settings.profile.fire.swr.tip',
   },
   {
     k: 'expectedReturn',
-    label: 'Expected return %',
+    label: 'settings.profile.fire.return',
     step: 0.5,
-    tip: 'Roughly how much your investments grow each year, before inflation.',
+    tip: 'settings.profile.fire.return.tip',
   },
   {
     k: 'volatility',
-    label: 'Return volatility %',
+    label: 'settings.profile.fire.volatility',
     step: 1,
-    tip: 'How much returns swing year to year. ~14–15% is typical for a diversified global portfolio.',
+    tip: 'settings.profile.fire.volatility.tip',
   },
   {
     k: 'targetAge',
-    label: 'Target retirement age',
+    label: 'settings.profile.fire.targetAge',
     step: 1,
-    tip: 'The age you want to stop working. Projections check whether you’ll reach your FIRE number by then.',
+    tip: 'settings.profile.fire.targetAge.tip',
   },
   {
     k: 'lifeExpectancy',
-    label: 'Life expectancy',
+    label: 'settings.profile.fire.lifeExpectancy',
     step: 1,
-    tip: 'How long your money needs to last. A longer horizon lowers the safe withdrawal rate.',
+    tip: 'settings.profile.fire.lifeExpectancy.tip',
   },
   {
     k: 'monthlySaving',
-    label: 'Monthly saving until retire',
+    label: 'settings.profile.fire.saving',
     step: 50,
     money: true,
-    tip: 'Net amount you add to investments each month until you retire.',
+    tip: 'settings.profile.fire.saving.tip',
   },
 ]
 
@@ -213,6 +219,7 @@ function calcAge(dob: string | null | undefined): number | null {
 }
 
 function Tip({ text }: { text: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return (
     <span style={{ position: 'relative', display: 'inline-flex' }}>
@@ -220,7 +227,7 @@ function Tip({ text }: { text: string }) {
         type="button"
         onClick={() => setOpen(!open)}
         onBlur={() => setOpen(false)}
-        aria-label="Help"
+        aria-label={t('settings.profile.help')}
         style={{
           width: 15,
           height: 15,
@@ -279,6 +286,7 @@ function FireModal({
   onSaved: () => void
   toast: Toast
 }) {
+  const t = useT()
   const [s, setS] = useState<FireDraft>(() => seedFireDraft(profile) ?? EMPTY_FIRE_DRAFT)
   const [saving, setSaving] = useState(false)
   const set = (k: keyof FireDraft, v: string) =>
@@ -295,29 +303,27 @@ function FireModal({
     await saveFireDraft(s, profile)
     setSaving(false)
     onSaved()
-    toast('FIRE settings saved — projections updated')
+    toast(t('settings.profile.fire.saved'))
     onClose()
   }
 
   return (
     <Modal
-      title="FIRE Settings"
+      title={t('settings.profile.fire.modalTitle')}
       onClose={onClose}
       footer={
         <>
-          <Btn onClick={onClose}>Cancel</Btn>
+          <Btn onClick={onClose}>{t('settings.profile.cancel')}</Btn>
           <Btn variant="primary" disabled={saving} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save settings'}
+            {saving ? t('settings.profile.saving') : t('settings.profile.fire.save')}
           </Btn>
         </>
       }
     >
-      <span className="rd-help">
-        The same settings the Plan tab edits — they drive both Projections and Retirement.
-      </span>
+      <span className="rd-help">{t('settings.profile.fire.modalHelp')}</span>
       {fireNum !== null && (
         <div className="rd-callout">
-          <span className="rd-callout-k">FIRE number</span>
+          <span className="rd-callout-k">{t('settings.profile.fire.number')}</span>
           <span className="rd-callout-calc">
             <span className="money">{fBase(Number(s.monthlyRetirementSpending))}</span> × 12 ÷{' '}
             {s.withdrawalRate}%
@@ -332,13 +338,16 @@ function FireModal({
             key={k}
             label={
               <span>
-                {money ? `${label} (${currency})` : label} <Tip text={tip} />
+                {money
+                  ? t('settings.profile.withCurrency', { label: t(label), currency })
+                  : t(label)}{' '}
+                <Tip text={t(tip)} />
               </span>
             }
             help={
               k === 'withdrawalRate' && swrSuggest !== null
                 ? swrMatches
-                  ? `Matches a ${horizon}-yr retirement`
+                  ? t('settings.profile.fire.swrMatches', { horizon })
                   : fireSwrNote(s)
                 : undefined
             }
@@ -382,6 +391,7 @@ function MultiSelectModal({
   onClose: () => void
   loading: boolean
 }) {
+  const t = useT()
   const [query, setQuery] = useState('')
   // Checkbox options are keyed by code — normalize before anything compares against them, or a
   // name-shaped legacy country entry (see toCountryCode) silently matches no option.
@@ -410,7 +420,7 @@ function MultiSelectModal({
       onClose={onClose}
       footer={
         <Btn variant="primary" onClick={onClose}>
-          Done
+          {t('settings.profile.done')}
         </Btn>
       }
     >
@@ -420,7 +430,7 @@ function MultiSelectModal({
           <input
             className="rd-input"
             type="text"
-            placeholder="Search countries…"
+            placeholder={t('settings.profile.searchCountries')}
             value={query}
             disabled={loading}
             onChange={(e) => setQuery(e.target.value)}
@@ -431,7 +441,7 @@ function MultiSelectModal({
           options={sorted.map(([v, n]) => ({ value: v, label: n }))}
           value={normalizedValue}
           onChange={onChange}
-          emptyText="No matches"
+          emptyText={t('settings.profile.noMatches')}
           maxHeight={360}
         />
       </div>
@@ -444,6 +454,8 @@ export function ProfileSection({
   onReviewDefaultChange,
   actionBarSlot,
 }: SectionProps & { onReviewDefaultChange?: (v: 'skip' | 'merge') => void }) {
+  const t = useT()
+  const locale = useLocale()
   const { data, initialLoading, refresh } = useCachedFetchState<ProfileShape>(
     PROFILE_KEY,
     () => fetchJson<ProfileShape>(PROFILE_KEY),
@@ -505,7 +517,14 @@ export function ProfileSection({
 
   // The profile stores the ISO code (shorter for the model, unambiguous) — the picker's
   // VALUE is the code, its LABEL is the name a human actually reads.
-  const countries: [string, string][] = useMemo(() => COUNTRIES.map((c) => [c.code, c.name]), [])
+  // The label follows the interface language (re-sorted by it); the value stays the code.
+  const countries: [string, string][] = useMemo(() => {
+    const rows = COUNTRIES.map((c): [string, string] => [
+      c.code,
+      countryDisplayName(c.code, locale),
+    ])
+    return locale === 'en' ? rows : rows.sort((a, b) => a[1].localeCompare(b[1], locale))
+  }, [locale])
 
   async function save() {
     if (!draft) return
@@ -545,7 +564,7 @@ export function ProfileSection({
               .filter(Boolean)
               .join('; ')
           : detail
-        toast(message || `Could not save (HTTP ${res.status})`)
+        toast(message || t('settings.profile.saveFailed', { status: res.status }))
         return
       }
       const { profile } = (await res.json()) as { profile: ProfileShape }
@@ -554,9 +573,9 @@ export function ProfileSection({
       invalidateQueryCache('/api/fire')
       setSaved(draft)
       onReviewDefaultChange?.(profile.import_review_default === 'skip' ? 'skip' : 'merge')
-      toast('Profile saved')
+      toast(t('settings.profile.saved'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.profile.unreachable'))
     } finally {
       setSaving(false)
     }
@@ -615,12 +634,12 @@ export function ProfileSection({
     </div>
   )
 
-  const select = (k: ScalarKey, opts: [string, string][]) => (
+  const select = (k: ScalarKey, opts: [string, MessageKey][]) => (
     <Select value={draft?.[k] ?? ''} disabled={loading} onChange={(e) => set(k, e.target.value)}>
       <option value="">—</option>
       {opts.map(([v, l]) => (
         <option key={v} value={v}>
-          {l}
+          {t(l)}
         </option>
       ))}
     </Select>
@@ -630,13 +649,17 @@ export function ProfileSection({
   // what's already picked — and opens the full checklist (search included, for the three
   // ~200-option country fields) in a modal rather than inlining all four at once.
   const pickerOptionsFor = (k: PickerKey): [string, string][] =>
-    k === 'employment_types' ? EMPLOYMENT : countries
+    k === 'employment_types' ? EMPLOYMENT.map(([v, l]) => [v, t(l)]) : countries
   const pickerField = (k: PickerKey) => {
     const opts = pickerOptionsFor(k)
     const byCode = new Map(opts)
     const summary = (draft?.[k] ?? []).map((c) => byCode.get(c) ?? c).join(', ')
     return (
-      <Field key={k} label={PICKER_FIELD_LABELS[k]} help={PICKER_FIELD_HELP[k]}>
+      <Field
+        key={k}
+        label={t(PICKER_FIELD_LABELS[k])}
+        help={PICKER_FIELD_HELP[k] && t(PICKER_FIELD_HELP[k])}
+      >
         <span className="rd-select-wrap">
           <button
             type="button"
@@ -644,7 +667,7 @@ export function ProfileSection({
             disabled={loading}
             onClick={() => setPickerOpen(k)}
           >
-            {summary || 'None selected'}
+            {summary || t('settings.profile.noneSelected')}
           </button>
           <ChevronDown className="rd-select-ic" size={14} strokeWidth={1.8} aria-hidden="true" />
         </span>
@@ -661,10 +684,10 @@ export function ProfileSection({
 
   const actionBar = (
     <div className="rd-actionbar">
-      <span className="rd-actionbar-note">Unsaved changes</span>
-      <Btn onClick={() => setDraft(saved)}>Discard</Btn>
+      <span className="rd-actionbar-note">{t('settings.profile.unsaved')}</span>
+      <Btn onClick={() => setDraft(saved)}>{t('settings.profile.discard')}</Btn>
       <Btn variant="primary" disabled={saving} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save profile'}
+        {saving ? t('settings.profile.saving') : t('settings.profile.save')}
       </Btn>
     </div>
   )
@@ -694,13 +717,17 @@ export function ProfileSection({
       )}
       draggable
     >
-      <Panel title="About you" sub="Fed directly to Lucius for personalised, goal-aware advice">
+      <Panel title={t('settings.profile.about.title')} sub={t('settings.profile.about.sub')}>
         <div className="rd-formgrid">
-          <Field label="Full name">{input('name')}</Field>
-          <Field label="What should Lucius call you?">{input('nickname')}</Field>
-          <Field label="Date of birth">{dateInput('date_of_birth')}</Field>
-          <Field label="Marital status">{select('marital_status', MARITAL)}</Field>
-          <Field label="Risk tolerance">{select('risk_tolerance', RISK)}</Field>
+          <Field label={t('settings.profile.fullName')}>{input('name')}</Field>
+          <Field label={t('settings.profile.nickname')}>{input('nickname')}</Field>
+          <Field label={t('settings.profile.dob')}>{dateInput('date_of_birth')}</Field>
+          <Field label={t('settings.profile.maritalStatus')}>
+            {select('marital_status', MARITAL)}
+          </Field>
+          <Field label={t('settings.profile.riskTolerance')}>
+            {select('risk_tolerance', RISK)}
+          </Field>
           {pickerField('employment_types')}
           {pickerField('nationalities')}
           {pickerField('countries_of_residence')}
@@ -708,22 +735,19 @@ export function ProfileSection({
         </div>
       </Panel>
 
-      <Panel
-        title="Income & expenses"
-        sub="Planning estimates for cash-flow and FIRE projections — actual spending is tracked on the Plan tab"
-      >
+      <Panel title={t('settings.profile.income.title')} sub={t('settings.profile.income.sub')}>
         <div className="rd-formgrid">
-          <Field label={`Monthly net income (${currency})`}>
+          <Field label={t('settings.profile.income.net', { currency })}>
             {moneyInput('monthly_net_income', { min: 0 })}
           </Field>
-          <Field label={`Monthly expenses (${currency})`}>
+          <Field label={t('settings.profile.income.expenses', { currency })}>
             {moneyInput('monthly_expenses', { min: 0 })}
           </Field>
           <Field
             label={
               <span>
-                Low balance threshold ({currency}){' '}
-                <Tip text="Cash-flow alerts fire when any checking account is projected to dip below this." />
+                {t('settings.profile.income.lowBalance', { currency })}{' '}
+                <Tip text={t('settings.profile.income.lowBalance.tip')} />
               </span>
             }
           >
@@ -733,32 +757,42 @@ export function ProfileSection({
       </Panel>
 
       <Panel
-        title="FIRE settings"
-        sub="Drives your retirement projections"
+        title={t('settings.profile.fire.title')}
+        sub={t('settings.profile.fire.sub')}
         actions={
           <Btn size="xs" onClick={() => setFireOpen(true)}>
-            Edit
+            {t('settings.profile.edit')}
           </Btn>
         }
       >
         <div className="rd-readout">
           {(
             [
-              ['Monthly retirement spending', money(fireDraft.monthlyRetirementSpending) + ' / mo'],
-              ['FIRE number', fireNumber !== null ? fBaseCompact(fireNumber) : '—'],
-              ['Withdrawal rate', pct(fireDraft.withdrawalRate)],
-              ['Expected return', pct(fireDraft.expectedReturn)],
-              ['Return volatility', pct(fireDraft.volatility)],
-              ['Monthly saving', money(fireDraft.monthlySaving)],
               [
-                'Target retirement age',
+                t('settings.profile.fire.spending'),
+                t('settings.profile.perMonth', {
+                  amount: money(fireDraft.monthlyRetirementSpending),
+                }),
+              ],
+              [
+                t('settings.profile.fire.number'),
+                fireNumber !== null ? fBaseCompact(fireNumber) : '—',
+              ],
+              [t('settings.profile.fire.withdrawalRate'), pct(fireDraft.withdrawalRate)],
+              [t('settings.profile.fire.expectedReturn'), pct(fireDraft.expectedReturn)],
+              [t('settings.profile.fire.returnVolatility'), pct(fireDraft.volatility)],
+              [t('settings.profile.fire.monthlySaving'), money(fireDraft.monthlySaving)],
+              [
+                t('settings.profile.fire.targetAge'),
                 fireDraft.targetAge === '' ? '—' : String(fireDraft.targetAge),
                 age !== null && fireDraft.targetAge !== ''
-                  ? 'in ' + (Number(fireDraft.targetAge) - age) + ' yrs'
+                  ? t('settings.profile.fire.inYears', {
+                      years: Number(fireDraft.targetAge) - age,
+                    })
                   : null,
               ],
               [
-                'Life expectancy',
+                t('settings.profile.fire.lifeExpectancy'),
                 fireDraft.lifeExpectancy === '' ? '—' : String(fireDraft.lifeExpectancy),
               ],
               // Exactly the eight the design specifies. A derived "Progress" row was tempting
@@ -778,13 +812,13 @@ export function ProfileSection({
       </Panel>
 
       <Panel
-        title="Instructions for Lucius"
-        sub="Standing rules for how Lucius should work with you. Lucius can add to them too — you’ll see each change before it’s saved."
+        title={t('settings.profile.instructions.title')}
+        sub={t('settings.profile.instructions.sub')}
       >
         <textarea
           className="rd-textarea"
           rows={4}
-          placeholder="e.g. Keep answers short. Always show amounts in SGD."
+          placeholder={t('settings.profile.instructions.placeholder')}
           value={draft?.notes ?? ''}
           disabled={loading}
           onChange={(e) => set('notes', e.target.value)}
@@ -810,8 +844,8 @@ export function ProfileSection({
 
       {pickerOpen && (
         <MultiSelectModal
-          label={PICKER_FIELD_LABELS[pickerOpen]}
-          help={PICKER_FIELD_HELP[pickerOpen]}
+          label={t(PICKER_FIELD_LABELS[pickerOpen])}
+          help={PICKER_FIELD_HELP[pickerOpen] && t(PICKER_FIELD_HELP[pickerOpen])}
           options={pickerOptionsFor(pickerOpen)}
           showSearch={PICKER_HAS_SEARCH[pickerOpen]}
           normalizeValue={pickerOpen === 'employment_types' ? (raw) => raw : toCountryCode}

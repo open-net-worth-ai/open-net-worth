@@ -27,6 +27,7 @@ import { useCachedFetchState } from '../../../state/queryCache'
 import { fDate } from '../../../utils/format'
 import { Badge, Btn, Empty, Panel, Toggle, row, useSectionBusy } from './ds'
 import type { SectionProps } from './ds'
+import { t, useT, type TFunction } from '../../../i18n'
 
 export interface SqlQueryRow {
   id: string
@@ -50,13 +51,13 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 /** "3m ago" / "2h ago" / a date once it stops being recent. */
-export function relativeTime(iso: string, now: number = Date.now()): string {
+export function relativeTime(iso: string, now: number = Date.now(), tr: TFunction = t): string {
   const then = Date.parse(iso)
   if (Number.isNaN(then)) return ''
   const secs = Math.max(0, Math.round((now - then) / 1000))
-  if (secs < 60) return 'just now'
-  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`
+  if (secs < 60) return tr('settings.sql.justNow')
+  if (secs < 3600) return tr('settings.sql.minutesAgo', { n: Math.floor(secs / 60) })
+  if (secs < 86400) return tr('settings.sql.hoursAgo', { n: Math.floor(secs / 3600) })
   return fDate(new Date(then), 'numeric')
 }
 
@@ -70,6 +71,7 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
 // wrapper would stop each row being a DIRECT child of the panel body — which is exactly what
 // gives it its padding and divider.
 function QueryRow({ q }: { q: SqlQueryRow }) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   return (
     <button
@@ -78,7 +80,7 @@ function QueryRow({ q }: { q: SqlQueryRow }) {
       aria-expanded={open}
       data-ctx-secret=""
       onClick={() => setOpen((v) => !v)}
-      title={open ? 'Collapse' : 'Show the full statement'}
+      title={open ? tr('settings.sql.collapse') : tr('settings.sql.expand')}
     >
       <span className={'sqla-dot' + (q.ok ? ' ok' : ' bad')} aria-hidden="true" />
       <span className="sqla-body">
@@ -88,17 +90,18 @@ function QueryRow({ q }: { q: SqlQueryRow }) {
       <span className="rd-row-meta sqla-meta">
         {q.ok ? (
           <span>
-            {q.row_count} row{q.row_count === 1 ? '' : 's'}
-            {q.truncated ? ' (capped)' : ''}
+            {tr(q.truncated ? 'settings.sql.rowsCapped' : 'settings.sql.rows', {
+              count: q.row_count,
+            })}
           </span>
         ) : (
-          <span>refused</span>
+          <span>{tr('settings.sql.refused')}</span>
         )}
-        <span>{Math.round(q.elapsed_ms)} ms</span>
+        <span>{tr('settings.sql.ms', { ms: Math.round(q.elapsed_ms) })}</span>
         {/* Origin is shown ONLY when it is not the owner's own browser. "web" on every row is
             noise; "scheduled" or "connector:telegram" is exactly what you want to notice. */}
         {q.origin && q.origin !== 'web' ? <span>{q.origin}</span> : null}
-        <span>{relativeTime(q.ts)}</span>
+        <span>{relativeTime(q.ts, undefined, tr)}</span>
       </span>
     </button>
   )
@@ -114,6 +117,7 @@ interface SqlConfig {
 }
 
 export function SqlAccessPanel({ toast }: SectionProps) {
+  const tr = useT()
   const config = useCachedFetchState<SqlConfig>(
     CONFIG_PATH,
     () => getJson<SqlConfig>(CONFIG_PATH),
@@ -141,57 +145,53 @@ export function SqlAccessPanel({ toast }: SectionProps) {
         body: JSON.stringify({ enabled: next }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(tr('settings.sql.saveFailed', { status: r.status }))
         return
       }
       void config.refresh()
-      toast(next ? 'SQL access enabled' : 'SQL access blocked')
+      toast(next ? tr('settings.sql.enabled') : tr('settings.sql.blocked'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(tr('settings.sql.unreachable'))
     }
   }
 
   return (
     <Panel
-      title="SQL access"
-      sub="Lucius can read this database directly — read-only, and never your credentials"
+      title={tr('settings.sql.title')}
+      sub={tr('settings.sql.sub')}
       actions={
         <Btn
           size="xs"
           variant="ghost"
           onClick={() => {
             void log.refresh()
-            toast('Refreshed')
+            toast(tr('settings.sql.refreshed'))
           }}
         >
-          Refresh
+          {tr('settings.sql.refresh')}
         </Btn>
       }
     >
       {/* Each child below is its own bordered section — see the layout note at the top. */}
       {row(
-        'Direct SQL reads',
-        enabled
-          ? 'Lucius may run a single read-only SELECT for questions the ordinary tools cannot express. Writes and credential tables are refused by the database itself.'
-          : 'Blocked. Lucius falls back to the ordinary read tools.',
+        tr('settings.sql.direct'),
+        enabled ? tr('settings.sql.directOn') : tr('settings.sql.directOff'),
         <Toggle
           on={enabled}
           disabled={!config.data}
           onChange={(v) => void setEnabled(v)}
-          label="Direct SQL reads"
+          label={tr('settings.sql.direct')}
         />,
       )}
 
       {enabled && unavailable
         ? row(
-            'Not working on this database',
+            tr('settings.sql.notWorking'),
             <>
-              {`Lucius can't run SQL right now: ${config.data?.reason ?? ''}`}
-              {fix
-                ? ' Run this once as a database admin; it starts working within a minute, no restart needed.'
-                : null}
+              {tr('settings.sql.cantRun', { reason: config.data?.reason ?? '' })}
+              {fix ? ' ' + tr('settings.sql.runAsAdmin') : null}
             </>,
-            <Badge tone="warn">Unavailable</Badge>,
+            <Badge tone="warn">{tr('settings.sql.unavailable')}</Badge>,
           )
         : null}
       {enabled && unavailable && fix ? (
@@ -204,35 +204,31 @@ export function SqlAccessPanel({ toast }: SectionProps) {
             onClick={() => {
               void navigator.clipboard
                 .writeText(fix)
-                .then(() => toast('Copied'))
-                .catch(() => toast('Could not copy — select the command manually'))
+                .then(() => toast(tr('settings.sql.copied')))
+                .catch(() => toast(tr('settings.sql.copyFailed')))
             }}
           >
-            Copy
+            {tr('settings.sql.copy')}
           </Btn>
         </div>
       ) : null}
 
       {log.error && !log.data ? (
         <Empty
-          title="Could not load the query log"
-          body="The server did not answer."
+          title={tr('settings.sql.loadFailed')}
+          body={tr('settings.sql.noAnswer')}
           action={
             <Btn size="xs" onClick={() => void log.refresh()}>
-              Retry
+              {tr('settings.sql.retry')}
             </Btn>
           }
         />
       ) : log.initialLoading && !log.data ? (
-        <span className="rd-help">Loading…</span>
+        <span className="rd-help">{tr('settings.sql.loading')}</span>
       ) : queries.length === 0 ? (
         <Empty
-          title="No queries yet"
-          body={
-            enabled
-              ? "Nothing has been asked of the database directly. Ask Lucius something the ordinary tools can't answer and it will show up here."
-              : 'SQL access is off, so nothing can run.'
-          }
+          title={tr('settings.sql.emptyTitle')}
+          body={enabled ? tr('settings.sql.emptyOn') : tr('settings.sql.emptyOff')}
         />
       ) : (
         /* NOT wrapped in a div. `.rd-panel-body > *` gives every DIRECT child its padding
@@ -242,7 +238,7 @@ export function SqlAccessPanel({ toast }: SectionProps) {
            siblings, so each label/row below is a real direct child and is styled by the
            panel exactly like the toggle row above it. */
         <>
-          <div className="rd-bars-lbl">Recent queries</div>
+          <div className="rd-bars-lbl">{tr('settings.sql.recent')}</div>
           {queries.map((q) => (
             <QueryRow key={q.id} q={q} />
           ))}

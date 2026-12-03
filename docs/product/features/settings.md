@@ -44,9 +44,9 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 1. Open **Settings → Appearance**.
 2. Under **Theme**, pick a **Language**: English, Deutsch (German) or Tiếng Việt (Vietnamese).
    **Browser default** uses your browser's language when it is one of these, else English.
-3. It applies to this device only, straight away. Translation is in progress: the navigation
-   and this section are translated, other screens still show English. Numbers and dates keep
-   the **Currency & format** setting, and Lucius answers in whatever language you write in.
+3. It applies to this device only, straight away, to every screen. Numbers and dates keep the
+   **Currency & format** setting, and Lucius answers in whatever language you write in. Text
+   the server writes (error details, Lucius's own messages, these help pages) stays as written.
 
 **Set or change your password**
 1. Open **Settings → Security**.

@@ -25,6 +25,8 @@ import {
   resumeHistoryLabel,
   type FreshStartPreview,
 } from './freshStart'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export function FreshStartDialog({
   month,
@@ -38,6 +40,7 @@ export function FreshStartDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const t = useT()
   const resuming = rolloverStart === month
   const [preview, setPreview] = useState<FreshStartPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,8 +64,8 @@ export function FreshStartDialog({
     return (
       <ConfirmDialog
         data={{
-          title: 'Resume earlier history?',
-          confirmLabel: 'Resume earlier history',
+          title: t('plan.freshStartDialog.resumeTitle'),
+          confirmLabel: t('plan.freshStartDialog.resumeConfirm'),
           body: (
             <div className="pl-fresh-body">
               <p>{resumeHistoryLabel(month)}</p>
@@ -77,21 +80,24 @@ export function FreshStartDialog({
   return (
     <ConfirmDialog
       data={{
-        title: `Start fresh from ${label}?`,
-        confirmLabel: 'Start fresh',
+        title: t('plan.freshStartDialog.startTitle', { month: label }),
+        confirmLabel: t('plan.freshStartDialog.startConfirm'),
         confirmDisabled: !preview,
         body: error ? (
-          <ErrorState title="Couldn't work out the new Ready to Assign" message={error} />
+          <ErrorState title={t('plan.freshStartDialog.previewFailed')} message={error} />
         ) : (
           <div className="pl-fresh-body">
             <p>
-              Ready to Assign becomes{' '}
-              {preview ? (
-                <b className="mask">{fBaseCents(preview.ready_to_assign_after)}</b>
-              ) : (
-                <Skeleton width={84} height={13} radius={4} />
-              )}
-              :
+              <Trans
+                k="plan.freshStartDialog.rtaBecomes"
+                values={{
+                  amount: preview ? (
+                    <b className="mask">{fBaseCents(preview.ready_to_assign_after)}</b>
+                  ) : (
+                    <Skeleton width={84} height={13} radius={4} />
+                  ),
+                }}
+              />
             </p>
             {preview && (
               <div className="pl-fresh-ledger">

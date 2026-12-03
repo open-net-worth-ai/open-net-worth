@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { monthWord } from '../utils/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authFetch } from '../api/client'
 import { invalidateQueryCache, setCachedQueryData, useQueryCache } from '../state/queryCache'
@@ -221,7 +223,7 @@ export async function fetchEnvelopeDeletePreview(
     `/api/planning/envelopes/${encodeURIComponent(envelopeId)}/delete-preview` +
       `?ym=${encodeURIComponent(month)}`,
   )
-  if (!r.ok) throw new Error(`Could not preview this delete (HTTP ${r.status})`)
+  if (!r.ok) throw new Error(t('misc.budget.previewDeleteFailed', { status: r.status }))
   return (await r.json()) as EnvelopeDeletePreview
 }
 
@@ -268,25 +270,10 @@ export function prevMonth(ym: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
 }
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-
 export function monthLabel(ym: string): string {
   const y = ym.slice(0, 4)
   const m = Number(ym.slice(5, 7))
-  return `${MONTH_NAMES[m - 1] ?? ym} ${y}`
+  return `${monthWord(m) || ym} ${y}`
 }
 
 // ── Hook ────────────────────────────────────────────────────────────────────────
@@ -302,7 +289,7 @@ async function postJson(url: string, body: unknown): Promise<Response> {
 // Surface a {detail} error body as a thrown Error so callers can show it.
 async function ensureOk(r: Response): Promise<Response> {
   if (r.ok) return r
-  let detail = `Request failed (${r.status})`
+  let detail = t('misc.error.requestFailed', { status: r.status })
   try {
     const body = await r.json()
     if (body?.detail) detail = String(body.detail)

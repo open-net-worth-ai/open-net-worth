@@ -10,6 +10,7 @@ import { Button } from './components/ui/Button'
 import { Modal } from './components/ui/Modal'
 import { desktopClientBridge, openExternal } from './platform/desktop'
 import { topicOf } from './whatsNewTopics'
+import { useT } from './i18n'
 
 // The main process hands the note over once; a remount of this component must not lose it.
 const whatsNewTaken = new WeakMap<object, Promise<DesktopWhatsNew | null>>()
@@ -35,6 +36,7 @@ export function DesktopUpdateNotices() {
 }
 
 function UpdateReadyBanner() {
+  const t = useT()
   const [state, setState] = useState<DesktopUpdateState | null>(null)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -61,13 +63,17 @@ function UpdateReadyBanner() {
   // Later is per version AND per stage: hiding "available" must not hide the "ready" that follows.
   const key = `${ready ? 'ready' : 'available'}:${state.version ?? ''}`
   if (dismissed === key) return null
-  const name = state.version ? `Open Net Worth ${state.version}` : 'An update'
+  const name = state.version
+    ? `Open Net Worth ${state.version}` // i18n-ignore — product name + version
+    : t('shell.update.anUpdate')
   return (
     // data-portal-layer: tappable over an open modal — see NewVersionBanner.
     <div className="app-update" role="status" data-portal-layer>
-      <span>{ready ? `${name} is ready` : `${name} is available`}</span>
+      <span>
+        {ready ? t('shell.update.ready', { name }) : t('shell.update.available', { name })}
+      </span>
       <button type="button" className="app-update-later" onClick={() => setDismissed(key)}>
-        Later
+        {t('shell.update.later')}
       </button>
       {ready ? (
         // Opens the app's own Restart Now / Later confirm: the restart is the person's answer
@@ -75,14 +81,14 @@ function UpdateReadyBanner() {
         <button
           type="button"
           className="app-update-btn"
-          aria-label="Restart to update"
+          aria-label={t('shell.update.restartToUpdate')}
           disabled={busy}
           onClick={() => {
             setBusy(true)
             bridge.restartToUpdate!().finally(() => setBusy(false))
           }}
         >
-          Restart
+          {t('shell.update.restart')}
         </button>
       ) : (
         // Opens the same choice as the menu's Update Available…: download it, open the download
@@ -96,7 +102,7 @@ function UpdateReadyBanner() {
             bridge.offerUpdate!().finally(() => setBusy(false))
           }}
         >
-          Update
+          {t('shell.update.update')}
         </button>
       )}
     </div>
@@ -131,6 +137,7 @@ const CONFETTI = Array.from({ length: 26 }, (_, i) => {
 })
 
 function WhatsNewDialog() {
+  const t = useT()
   const [note, setNote] = useState<DesktopWhatsNew | null>(null)
   useEffect(() => {
     let live = true
@@ -149,27 +156,27 @@ function WhatsNewDialog() {
     <Modal
       open
       onClose={close}
-      title={`What’s new in ${note.version}`}
+      title={t('shell.whatsNew.title', { version: note.version })}
       size="md"
       className="whats-new"
       footer={
         hasHighlights ? (
           <>
             <Button variant="ghost" onClick={openNotes}>
-              All changes
+              {t('shell.whatsNew.allChanges')}
               <ExternalLink size={14} aria-hidden="true" />
             </Button>
             <Button variant="primary" onClick={close}>
-              Let’s go
+              {t('shell.whatsNew.letsGo')}
             </Button>
           </>
         ) : (
           <>
             <Button variant="ghost" onClick={close}>
-              Not now
+              {t('shell.whatsNew.notNow')}
             </Button>
             <Button variant="primary" onClick={openNotes}>
-              See what’s new
+              {t('shell.whatsNew.seeWhatsNew')}
               <ExternalLink size={14} aria-hidden="true" />
             </Button>
           </>
@@ -203,10 +210,12 @@ function WhatsNewDialog() {
         <span className="whats-new__badge" aria-hidden="true">
           <PartyPopper size={30} strokeWidth={1.75} />
         </span>
-        <p className="whats-new__headline">You’re on {note.version}</p>
+        <p className="whats-new__headline">
+          {t('shell.whatsNew.headline', { version: note.version })}
+        </p>
         {/* No highlights is usually a release without any, not a failure: the line said "couldn't
             load" over a notes step that had simply written none (owner, 2026-11-04). */}
-        {hasHighlights && <p className="whats-new__lede">Here’s what’s new.</p>}
+        {hasHighlights && <p className="whats-new__lede">{t('shell.whatsNew.lede')}</p>}
       </div>
       {hasHighlights && (
         <ul className="whats-new-list">

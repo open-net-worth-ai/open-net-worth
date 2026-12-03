@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react'
 import { GAP_PX } from './layoutConstants'
+import { useT } from '../../../i18n'
 
 /** Resize direction: 1 = grow toward bottom/right, -1 = mirrored (the
  * opposite edge stays pinned), 0 = axis locked. Mirrors the handoff's
@@ -144,15 +145,15 @@ const expandIcon = (
   </svg>
 )
 
-const RESIZE_HANDLES: Array<{ cls: string; dirX: ResizeDir; dirY: ResizeDir; label: string }> = [
-  { cls: 'e-r', dirX: 1, dirY: 0, label: 'Resize width' },
-  { cls: 'e-l', dirX: -1, dirY: 0, label: 'Resize width' },
-  { cls: 'e-b', dirX: 0, dirY: 1, label: 'Resize height' },
-  { cls: 'e-t', dirX: 0, dirY: -1, label: 'Resize height' },
-  { cls: 'c-se', dirX: 1, dirY: 1, label: 'Resize' },
-  { cls: 'c-sw', dirX: -1, dirY: 1, label: 'Resize' },
-  { cls: 'c-ne', dirX: 1, dirY: -1, label: 'Resize' },
-  { cls: 'c-nw', dirX: -1, dirY: -1, label: 'Resize' },
+const RESIZE_HANDLES: Array<{ cls: string; dirX: ResizeDir; dirY: ResizeDir; labelKey: string }> = [
+  { cls: 'e-r', dirX: 1, dirY: 0, labelKey: 'dashboard.gridCard.resizeWidth' },
+  { cls: 'e-l', dirX: -1, dirY: 0, labelKey: 'dashboard.gridCard.resizeWidth' },
+  { cls: 'e-b', dirX: 0, dirY: 1, labelKey: 'dashboard.gridCard.resizeHeight' },
+  { cls: 'e-t', dirX: 0, dirY: -1, labelKey: 'dashboard.gridCard.resizeHeight' },
+  { cls: 'c-se', dirX: 1, dirY: 1, labelKey: 'dashboard.gridCard.resize' },
+  { cls: 'c-sw', dirX: -1, dirY: 1, labelKey: 'dashboard.gridCard.resize' },
+  { cls: 'c-ne', dirX: 1, dirY: -1, labelKey: 'dashboard.gridCard.resize' },
+  { cls: 'c-nw', dirX: -1, dirY: -1, labelKey: 'dashboard.gridCard.resize' },
 ]
 
 export function GridCard({
@@ -185,6 +186,7 @@ export function GridCard({
   onMoveDown,
   children,
 }: GridCardProps) {
+  const t = useT()
   const accentStyle = accent
     ? ({
         '--wtint': accent.startsWith('#')
@@ -246,11 +248,13 @@ export function GridCard({
               type="button"
               className="ov-w-ctrl ov-w-ctrl--label ov-w-ctrl--fit"
               onClick={onToggleFit}
-              title={fitOn ? 'Switch to fixed height' : 'Fit height to content'}
-              aria-label="Toggle height mode"
+              title={
+                fitOn ? t('dashboard.gridCard.switchToFixed') : t('dashboard.gridCard.fitToContent')
+              }
+              aria-label={t('dashboard.gridCard.toggleHeight')}
             >
               {fitOn ? fitIcon : fixedIcon}
-              <span>{fitOn ? 'Fit' : 'Fixed'}</span>
+              <span>{fitOn ? t('dashboard.gridCard.fit') : t('dashboard.gridCard.fixed')}</span>
             </button>
           )}
           {onOpenFullscreen && (
@@ -258,11 +262,11 @@ export function GridCard({
               type="button"
               className="ov-w-ctrl ov-w-ctrl--label"
               onClick={onEdit ?? onOpenFullscreen}
-              title="Edit widget"
-              aria-label="Edit widget"
+              title={t('dashboard.gridCard.editWidget')}
+              aria-label={t('dashboard.gridCard.editWidget')}
             >
               {editIcon}
-              <span>Edit</span>
+              <span>{t('dashboard.gridCard.edit')}</span>
             </button>
           )}
           {onRemove && (
@@ -270,8 +274,8 @@ export function GridCard({
               type="button"
               className="ov-w-remove"
               onClick={onRemove}
-              title="Remove widget"
-              aria-label="Remove widget"
+              title={t('dashboard.gridCard.removeWidget')}
+              aria-label={t('dashboard.gridCard.removeWidget')}
             >
               {removeIcon}
             </button>
@@ -280,7 +284,12 @@ export function GridCard({
       )}
       {editing && (onMoveUp || onMoveDown) && (
         <div className="ov-card-mobile-move" aria-hidden={false}>
-          <button type="button" aria-label="Move up" onClick={onMoveUp} disabled={!onMoveUp}>
+          <button
+            type="button"
+            aria-label={t('dashboard.gridCard.moveUp')}
+            onClick={onMoveUp}
+            disabled={!onMoveUp}
+          >
             <svg
               width="14"
               height="14"
@@ -294,7 +303,12 @@ export function GridCard({
               <path d="M6 15l6-6 6 6" />
             </svg>
           </button>
-          <button type="button" aria-label="Move down" onClick={onMoveDown} disabled={!onMoveDown}>
+          <button
+            type="button"
+            aria-label={t('dashboard.gridCard.moveDown')}
+            onClick={onMoveDown}
+            disabled={!onMoveDown}
+          >
             <svg
               width="14"
               height="14"
@@ -317,7 +331,7 @@ export function GridCard({
             type="button"
             className="ov-griditem-collapsed"
             onClick={onToggleCollapse}
-            title="Expand"
+            title={t('dashboard.gridCard.expand')}
           >
             <span className="ov-griditem-collapsed-t">{collapsedLabel}</span>
             {expandIcon}
@@ -343,7 +357,7 @@ export function GridCard({
             key={r.cls}
             type="button"
             className={`ov-resize-handle ov-resize-handle--${r.cls}`}
-            aria-label={r.label}
+            aria-label={t(r.labelKey)}
             onPointerDown={(e) => onResizePointerDown(e, r.dirX, r.dirY)}
           />
         ))}

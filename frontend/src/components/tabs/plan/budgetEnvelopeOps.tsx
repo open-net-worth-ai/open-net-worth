@@ -19,6 +19,8 @@ import { NEWCAT_PALETTE } from './budgetParts'
 import type { LocalCat, LocalGroup } from './useBudgetModel'
 import { PlanningModal } from './PlanningModal'
 import { SyncFollowsNote } from './SyncFollowsNote'
+import { t, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const { fSmart } = PD
 
@@ -47,7 +49,12 @@ export function mergeTargetsFor(source: EnvelopeRef, allGroups: EnvelopeGroupRef
         .map((x) => ({
           key: x.envelopeId,
           label:
-            x.categoryIds.length > 1 ? `${x.label} (${x.categoryIds.length} categories)` : x.label,
+            x.categoryIds.length > 1
+              ? t('plan.envelopeOps.labelWithCount', {
+                  label: x.label,
+                  count: x.categoryIds.length,
+                })
+              : x.label,
         })),
     }))
     .filter((g) => g.cats.length)
@@ -99,7 +106,7 @@ export function addCategoryCandidatesFor(
   const outside: Array<{ name: string; cats: AddCatCandidate[] }> = unlinked.length
     ? [
         {
-          name: 'Not in an envelope',
+          name: t('plan.envelopeOps.notInEnvelope'),
           cats: unlinked.map((c) => ({
             categoryId: c.id,
             label: c.label,
@@ -153,12 +160,25 @@ export function categoryKebabItems(
   // A zero-category row's next useful action is linking a category — lead with it (RFC
   // §Frontend: "its kebab leads with Add categories…") instead of burying it after Rename/target.
   if (isEmpty && canAddCats)
-    items.push({ label: 'Add categories…', onClick: h.onAddCats }, { divider: true })
+    items.push(
+      { label: t('plan.envelopeOps.kebab.addCategories'), onClick: h.onAddCats },
+      { divider: true },
+    )
   // Container-model verbs (owner, 2026-07-03; ported verbatim from prototype/plan/budget.jsx:
   // 830-852): an envelope HOLDS categories — you move a category into an envelope and remove
   // it back out; "merge" only describes combining two multi-category envelopes.
-  items.push({ label: isEnvelope ? 'Rename envelope' : 'Rename', onClick: h.onRename })
-  items.push({ label: c.target ? 'Edit target…' : 'Add target…', onClick: h.onEditTarget })
+  items.push({
+    label: isEnvelope
+      ? t('plan.envelopeOps.kebab.renameEnvelope')
+      : t('plan.envelopeOps.kebab.rename'),
+    onClick: h.onRename,
+  })
+  items.push({
+    label: c.target
+      ? t('plan.envelopeOps.kebab.editTarget')
+      : t('plan.envelopeOps.kebab.addTarget'),
+    onClick: h.onEditTarget,
+  })
   // "Move to group" is offered on EVERY row now — merged (N>1) envelopes included (the kebab
   // used to block them while drag-and-drop already allowed it; now consistent, prototype
   // comment: "kebab previously blocked merged rows while drag allowed them; now consistent").
@@ -166,20 +186,21 @@ export function categoryKebabItems(
     const dests = otherGroups.filter((g) => !g.synced)
     if (dests.length) {
       items.push(
-        { header: 'Move to group' },
+        { header: t('plan.envelopeOps.kebab.moveToGroup') },
         ...dests.map((g) => ({ label: g.name, indent: true, onClick: () => h.onMoveTo(g.id) })),
       )
     }
   }
-  if (canMerge) items.push({ label: 'Merge into…', onClick: h.onMerge })
-  if (!isEmpty && canAddCats) items.push({ label: 'Add categories…', onClick: h.onAddCats })
+  if (canMerge) items.push({ label: t('plan.envelopeOps.kebab.mergeInto'), onClick: h.onMerge })
+  if (!isEmpty && canAddCats)
+    items.push({ label: t('plan.envelopeOps.kebab.addCategories'), onClick: h.onAddCats })
   // "Remove from envelope" (handoff item 1) — lists on EVERY linked row, 1:1 included: a 1:1
   // category can only be freed for another envelope this way (its envelope stays put, keeps
   // its pool; the category itself lands in Outside envelopes → Unbudgeted). Confirmed via
   // RemoveCategoryModal at the call site (onSplit) — this function only composes the menu.
   if (!isEmpty) {
     items.push(
-      { header: 'Remove from envelope' },
+      { header: t('plan.envelopeOps.kebab.removeFromEnvelope') },
       ...c.categoryIds.map((k) => ({
         label: catLabel(k),
         indent: true,
@@ -190,13 +211,23 @@ export function categoryKebabItems(
   // Exactly ONE divider precedes the final danger action — paired with Hide/Unhide when
   // there's a backing category, alone otherwise (prototype budget.jsx:848-850).
   if (!isEmpty)
-    items.push({ divider: true }, { label: c.hidden ? 'Unhide' : 'Hide', onClick: h.onToggleHide })
+    items.push(
+      { divider: true },
+      {
+        label: c.hidden ? t('plan.envelopeOps.kebab.unhide') : t('plan.envelopeOps.kebab.hide'),
+        onClick: h.onToggleHide,
+      },
+    )
   else items.push({ divider: true })
   // "Delete envelope…" (handoff item 2) replaces the old 1:1-only "Delete" that destroyed the
   // CATEGORY — every non-synced row gets it now (merged, 1:1, empty alike; this function is
   // only ever called for a non-locked/non-synced row — CategoryRow hides the kebab entirely
   // for `locked` rows). Category deletion moves to Manage categories.
-  items.push({ label: 'Delete envelope…', danger: true, onClick: h.onDeleteEnvelope })
+  items.push({
+    label: t('plan.envelopeOps.kebab.deleteEnvelope'),
+    danger: true,
+    onClick: h.onDeleteEnvelope,
+  })
   return items
 }
 
@@ -216,6 +247,7 @@ export function MergeEnvelopeModal({
   onCancel: () => void
   onConfirm: (targetEnvelopeId: string, targetName: string) => void
 }) {
+  const t = useT()
   const [target, setTarget] = useState('')
   const mergeTargets = mergeTargetsFor(source, allGroups)
   const targetName = (() => {
@@ -227,33 +259,40 @@ export function MergeEnvelopeModal({
   })()
   const sourceName = source.label
   const n = source.categoryIds.length
-  const destLabel = targetName || 'the destination'
+  const destLabel = targetName || t('plan.envelopeOps.merge.destFallback')
 
   return (
-    <PlanningModal onClose={onCancel} label="Merge envelope">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.merge.title')}>
       <div className="pl-modal-head">
-        <h3>Merge envelope</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.envelopeOps.merge.title')}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
           {targetName ? (
-            <>
-              Merge <b>{sourceName}</b> into <b>{targetName}</b>? {sourceName}&rsquo;s categories
-              join {targetName}
-              {moneyLine ? '.' : ', and its assigned money moves too.'}
-            </>
+            <Trans
+              k={
+                moneyLine
+                  ? 'plan.envelopeOps.merge.introNamed'
+                  : 'plan.envelopeOps.merge.introNamedMoney'
+              }
+              values={{ source: sourceName, target: targetName, b: (c) => <b>{c}</b> }}
+            />
           ) : (
-            <>
-              Merge <b>{sourceName}</b> into another envelope? Its categories join the destination
-              {moneyLine ? '.' : ', and its assigned money moves too.'}
-            </>
+            <Trans
+              k={
+                moneyLine
+                  ? 'plan.envelopeOps.merge.introAny'
+                  : 'plan.envelopeOps.merge.introAnyMoney'
+              }
+              values={{ source: sourceName, b: (c) => <b>{c}</b> }}
+            />
           )}
         </p>
         <label className="pl-modal-label" htmlFor="pl-merge-sel">
-          Merge into
+          {t('plan.envelopeOps.merge.fieldLabel')}
         </label>
         <div className="pl-selwrap">
           <Select
@@ -261,7 +300,7 @@ export function MergeEnvelopeModal({
             id="pl-merge-sel"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="Select an envelope…"
+            placeholder={t('plan.envelopeOps.selectEnvelope')}
             options={mergeTargets.map((g) => ({
               group: g.name,
               options: g.cats.map((c) => ({ value: c.key, label: c.label })),
@@ -271,30 +310,32 @@ export function MergeEnvelopeModal({
             <Chevron dir="down" size={13} />
           </span>
         </div>
-        <p className="pl-modal-sub">What happens:</p>
+        <p className="pl-modal-sub">{t('plan.envelopeOps.whatHappens')}</p>
         <ul className="pl-modal-list">
           {/* CONF-2 — an empty (zero-category) source envelope has nothing to enumerate; the
                 prototype special-cases n===0 with its own copy (envelopes.jsx:115). */}
           <li>
             {n === 0
-              ? 'This empty envelope folds'
-              : `${n} categor${n === 1 ? 'y' : 'ies'} from ${sourceName} move${n === 1 ? 's' : ''}`}{' '}
-            into {destLabel}
+              ? t('plan.envelopeOps.merge.bulletEmpty', { dest: destLabel })
+              : t('plan.envelopeOps.merge.bulletMove', {
+                  count: n,
+                  source: sourceName,
+                  dest: destLabel,
+                })}
           </li>
           {moneyLine ? (
             <li>{moneyLine(destLabel)}</li>
           ) : (
             <li>
-              All of {sourceName}&rsquo;s assigned money — every month, past and future — folds into{' '}
-              {destLabel}
+              {t('plan.envelopeOps.merge.bulletMoney', { source: sourceName, dest: destLabel })}
             </li>
           )}
-          <li>Any category can be taken back out later from {destLabel}&rsquo;s menu</li>
+          <li>{t('plan.envelopeOps.merge.bulletTakeBack', { dest: destLabel })}</li>
         </ul>
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -302,7 +343,7 @@ export function MergeEnvelopeModal({
           disabled={!target}
           onClick={() => onConfirm(target, targetName)}
         >
-          Merge envelopes
+          {t('plan.envelopeOps.merge.confirm')}
         </Button>
       </div>
     </PlanningModal>
@@ -331,6 +372,7 @@ export function AddCategoriesModal({
   onCancel: () => void
   onConfirm: (picks: AddCatCandidate[]) => void
 }) {
+  const t = useT()
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const groups = addCategoryCandidatesFor(
     target,
@@ -348,17 +390,19 @@ export function AddCategoriesModal({
   const picks = all.filter((c) => picked.has(c.categoryId))
 
   return (
-    <PlanningModal onClose={onCancel} label="Add categories">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.addCats.label')}>
       <div className="pl-modal-head">
-        <h3>Add categories to {target.label}</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.envelopeOps.addCats.title', { name: target.label })}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
-          Pick the categories <b>{target.label}</b> should fund. Their transactions keep their own
-          labels — they just draw from this envelope&rsquo;s pool.
+          <Trans
+            k="plan.envelopeOps.addCats.intro"
+            values={{ name: target.label, b: (c) => <b>{c}</b> }}
+          />
         </p>
         <div className="pl-addcats-list">
           {groups.map((g) => (
@@ -372,10 +416,10 @@ export function AddCategoriesModal({
                   label={c.label}
                   description={
                     c.unlinked
-                      ? 'not in an envelope yet — its spending this month moves in with it'
+                      ? t('plan.envelopeOps.addCats.descUnlinked')
                       : c.fromEnvelope
-                        ? `in ${c.fromEnvelope} — moves over; that envelope keeps its money`
-                        : 'brings its assigned money along'
+                        ? t('plan.envelopeOps.addCats.descFrom', { envelope: c.fromEnvelope })
+                        : t('plan.envelopeOps.addCats.descBrings')
                   }
                 />
               ))}
@@ -385,7 +429,7 @@ export function AddCategoriesModal({
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -394,10 +438,10 @@ export function AddCategoriesModal({
           onClick={() => onConfirm(picks)}
         >
           {busy
-            ? 'Adding…'
+            ? t('plan.envelopeOps.adding')
             : picks.length
-              ? `Add ${picks.length} ${picks.length === 1 ? 'category' : 'categories'}`
-              : 'Add categories'}
+              ? t('plan.envelopeOps.addCats.addN', { count: picks.length })
+              : t('plan.envelopeOps.addCats.label')}
         </Button>
       </div>
     </PlanningModal>
@@ -418,7 +462,12 @@ export function allEnvelopeTargets(allGroups: LocalGroup[]) {
         .map((x) => ({
           key: x.envelopeId,
           label:
-            x.categoryIds.length > 1 ? `${x.label} (${x.categoryIds.length} categories)` : x.label,
+            x.categoryIds.length > 1
+              ? t('plan.envelopeOps.labelWithCount', {
+                  label: x.label,
+                  count: x.categoryIds.length,
+                })
+              : x.label,
         })),
     }))
     .filter((g) => g.cats.length)
@@ -441,6 +490,7 @@ export function AddToEnvelopeModal({
   onCancel: () => void
   onConfirm: (targetEnvelopeId: string, targetName: string) => void
 }) {
+  const t = useT()
   const [target, setTarget] = useState('')
   const targets = allEnvelopeTargets(allGroups)
   const targetName = (() => {
@@ -452,29 +502,29 @@ export function AddToEnvelopeModal({
   })()
 
   return (
-    <PlanningModal onClose={onCancel} label="Add to envelope">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.addTo.label')}>
       <div className="pl-modal-head">
-        <h3>Add {categoryLabel} to an envelope</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.envelopeOps.addTo.title', { category: categoryLabel })}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
           {targetName ? (
-            <>
-              <b>{categoryLabel}</b>&rsquo;s spending will draw from <b>{targetName}</b> going
-              forward.
-            </>
+            <Trans
+              k="plan.envelopeOps.addTo.introNamed"
+              values={{ category: categoryLabel, target: targetName, b: (c) => <b>{c}</b> }}
+            />
           ) : (
-            <>
-              Pick an envelope for <b>{categoryLabel}</b> to draw from. A category links to{' '}
-              <b>one</b> envelope at a time.
-            </>
+            <Trans
+              k="plan.envelopeOps.addTo.introPick"
+              values={{ category: categoryLabel, b: (c) => <b>{c}</b> }}
+            />
           )}
         </p>
         <label className="pl-modal-label" htmlFor="pl-addtoenv-sel">
-          Add to
+          {t('plan.envelopeOps.addTo.fieldLabel')}
         </label>
         <div className="pl-selwrap">
           <Select
@@ -482,7 +532,7 @@ export function AddToEnvelopeModal({
             id="pl-addtoenv-sel"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="Select an envelope…"
+            placeholder={t('plan.envelopeOps.selectEnvelope')}
             options={targets.map((g) => ({
               group: g.name,
               options: g.cats.map((c) => ({ value: c.key, label: c.label })),
@@ -495,7 +545,7 @@ export function AddToEnvelopeModal({
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -503,7 +553,7 @@ export function AddToEnvelopeModal({
           disabled={!target || !!busy}
           onClick={() => onConfirm(target, targetName)}
         >
-          {busy ? 'Adding…' : 'Add to envelope'}
+          {busy ? t('plan.envelopeOps.adding') : t('plan.envelopeOps.addTo.label')}
         </Button>
       </div>
     </PlanningModal>
@@ -534,43 +584,46 @@ export function RemoveCategoryModal({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   return (
-    <PlanningModal onClose={onCancel} label="Remove category from envelope">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.remove.label')}>
       <div className="pl-modal-head">
         <h3>
-          Remove {categoryLabel} from {envelopeName}?
+          {t('plan.envelopeOps.remove.title', { category: categoryLabel, envelope: envelopeName })}
         </h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
-          <b>{categoryLabel}</b> stops drawing from <b>{envelopeName}</b>&rsquo;s pool. Nothing is
-          deleted.
+          <Trans
+            k="plan.envelopeOps.remove.intro"
+            values={{ category: categoryLabel, envelope: envelopeName, b: (c) => <b>{c}</b> }}
+          />
         </p>
         <ul className="pl-modal-list">
           <li>
             {whereLine ?? (
-              <>
-                {categoryLabel} moves to <b>Outside envelopes</b> — link it to another envelope any
-                time
-              </>
+              <Trans
+                k="plan.envelopeOps.remove.where"
+                values={{ category: categoryLabel, b: (c) => <b>{c}</b> }}
+              />
             )}
           </li>
           <li>
-            {keepsLine ?? `${envelopeName} keeps all its assigned money`}
-            {sole ? ' and becomes an empty envelope' : ''}
+            {keepsLine ?? t('plan.envelopeOps.remove.keeps', { envelope: envelopeName })}
+            {sole ? t('plan.envelopeOps.remove.becomesEmpty') : ''}
           </li>
-          <li>Past transactions keep their {categoryLabel} label</li>
+          <li>{t('plan.envelopeOps.remove.past', { category: categoryLabel })}</li>
         </ul>
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button variant="danger" size="dense" onClick={onConfirm}>
-          Remove from envelope
+          {t('plan.envelopeOps.remove.confirm')}
         </Button>
       </div>
     </PlanningModal>
@@ -585,10 +638,7 @@ export function RemoveCategoryModal({
 export function describeUnlinkedCategoriesLine(labels: string[]): string {
   const n = labels.length
   if (n === 0) return ''
-  return (
-    `${n} categor${n === 1 ? 'y' : 'ies'} (${labels.join(', ')}) become${n === 1 ? 's' : ''} unbudgeted — ` +
-    `link ${n === 1 ? 'it' : 'them'} to another envelope any time`
-  )
+  return t('plan.envelopeOps.unlinkedLine', { count: n, labels: labels.join(', ') })
 }
 
 export function DeleteEnvelopeModal({
@@ -614,6 +664,7 @@ export function DeleteEnvelopeModal({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   const n = categoryLabels.length
   const [preview, setPreview] = useState<EnvelopeDeletePreview | null>(null)
 
@@ -632,18 +683,15 @@ export function DeleteEnvelopeModal({
   }, [envelopeId, month])
 
   return (
-    <PlanningModal onClose={onCancel} label="Delete envelope">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.delete.label')}>
       <div className="pl-modal-head">
-        <h3>Delete {envelopeName}?</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.envelopeOps.delete.title', { name: envelopeName })}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
-        <p className="pl-modal-intro">
-          Deleting an envelope never deletes categories or transactions — it just stops budgeting
-          for them together.
-        </p>
+        <p className="pl-modal-intro">{t('plan.envelopeOps.delete.intro')}</p>
         <ul className="pl-modal-list">
           {n > 0 && <li>{describeUnlinkedCategoriesLine(categoryLabels)}</li>}
           {/* `delta_rta` is the TRUE figure — everything assigned releases, only the uncovered
@@ -661,13 +709,18 @@ export function DeleteEnvelopeModal({
           )}
           {preview !== null && preview.delta_rta > 0.005 && (
             <li>
-              <b>{fSmart(preview.delta_rta)}</b> returns to Ready to Assign
+              <Trans
+                k="plan.envelopeOps.delete.returns"
+                values={{ amount: <b>{fSmart(preview.delta_rta)}</b> }}
+              />
             </li>
           )}
           {preview !== null && preview.available < -0.005 && (
             <li>
-              Deleting this won&apos;t erase its <b>{fSmart(-preview.available)}</b> overspend — its
-              categories keep holding it until month-end, so Ready to Assign doesn&apos;t drop now
+              <Trans
+                k="plan.envelopeOps.delete.overspend"
+                values={{ amount: <b>{fSmart(-preview.available)}</b> }}
+              />
             </li>
           )}
           {notes?.map((n, i) => (
@@ -677,10 +730,10 @@ export function DeleteEnvelopeModal({
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button variant="danger" size="dense" disabled={!!busy} onClick={onConfirm}>
-          {busy ? 'Deleting…' : 'Delete envelope'}
+          {busy ? t('plan.envelopeOps.delete.deleting') : t('plan.envelopeOps.delete.label')}
         </Button>
       </div>
     </PlanningModal>
@@ -745,6 +798,7 @@ export function NewEnvelopeModal({
   onCancel: () => void
   onConfirm: (name: string, color: string, categoryIds: string[]) => void
 }) {
+  const t = useT()
   const candidates = unlinkedCandidateCategories(categories, allGroups, hiddenKeys)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [manualName, setManualName] = useState('')
@@ -772,21 +826,28 @@ export function NewEnvelopeModal({
   }
 
   return (
-    <PlanningModal onClose={onCancel} label="New envelope" className="pl-nemod-modal">
+    <PlanningModal
+      onClose={onCancel}
+      label={t('plan.envelopeOps.new.label')}
+      className="pl-nemod-modal"
+    >
       <div className="pl-modal-head">
-        <h3>{groupName ? `New envelope in ${groupName}` : 'New envelope'}</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>
+          {groupName
+            ? t('plan.envelopeOps.new.titleIn', { group: groupName })
+            : t('plan.envelopeOps.new.label')}
+        </h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
-          Pick the categories this envelope funds — or pick none to start empty. Categories already
-          in another envelope can be pulled in later via <b>Add categories…</b>
+          <Trans k="plan.envelopeOps.new.intro" values={{ b: (c) => <b>{c}</b> }} />
         </p>
         {candidates.length === 0 ? (
           <p className="pl-modal-sub" style={{ fontWeight: 500, color: 'var(--faint)' }}>
-            Every category is already linked to an envelope — this one will start empty.
+            {t('plan.envelopeOps.new.allLinked')}
           </p>
         ) : (
           <div className="pl-nemod-list">
@@ -805,7 +866,9 @@ export function NewEnvelopeModal({
                   </>
                 }
                 description={
-                  c.kind === 'expense' ? 'not budgeted yet' : `${c.kind} • not budgeted yet`
+                  c.kind === 'expense'
+                    ? t('plan.envelopeOps.new.notBudgeted')
+                    : t('plan.envelopeOps.new.kindNotBudgeted', { kind: c.kind })
                 }
               />
             ))}
@@ -816,12 +879,12 @@ export function NewEnvelopeModal({
           htmlFor="pl-nemod-name"
           style={{ marginTop: 16, display: 'block' }}
         >
-          Envelope name
+          {t('plan.envelopeOps.new.nameLabel')}
         </label>
         <input
           id="pl-nemod-name"
           className="pl-inline-input pl-newenv-name"
-          placeholder={pickedCats.length ? '' : 'e.g. Everyday food'}
+          placeholder={pickedCats.length ? '' : t('plan.envelopeOps.new.placeholder')}
           value={name}
           onChange={(e) => {
             setTyped(true)
@@ -837,14 +900,14 @@ export function NewEnvelopeModal({
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button variant="primary" size="dense" disabled={!name.trim() || !!busy} onClick={submit}>
           {busy
-            ? 'Creating…'
+            ? t('plan.envelopeOps.new.creating')
             : pickedCats.length
-              ? `Create • funds ${pickedCats.length} ${pickedCats.length === 1 ? 'category' : 'categories'}`
-              : 'Create empty envelope'}
+              ? t('plan.envelopeOps.new.createN', { count: pickedCats.length })
+              : t('plan.envelopeOps.new.createEmpty')}
         </Button>
       </div>
     </PlanningModal>
@@ -879,6 +942,7 @@ export function DeleteCategoryModal({
   onCancel: () => void
   onConfirm: (reassignKey: string | null, reassignLabel: string) => void
 }) {
+  const t = useT()
   const [target, setTarget] = useState('')
   const targetName = (() => {
     for (const g of options) {
@@ -890,29 +954,33 @@ export function DeleteCategoryModal({
   const empty = txnCount === 0
 
   return (
-    <PlanningModal onClose={onCancel} label="Delete category">
+    <PlanningModal onClose={onCancel} label={t('plan.envelopeOps.delCat.label')}>
       <div className="pl-modal-head">
-        <h3>Delete {categoryLabel}</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.envelopeOps.delCat.title', { category: categoryLabel })}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.envelopeOps.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         {empty ? (
           <p className="pl-modal-intro">
-            <b>{categoryLabel}</b> has no transactions — there&rsquo;s nothing to reassign.
+            <Trans
+              k="plan.envelopeOps.delCat.introEmpty"
+              values={{ category: categoryLabel, b: (c) => <b>{c}</b> }}
+            />
           </p>
         ) : (
           <p className="pl-modal-intro">
-            Deleting rewrites history — if you just want <b>{categoryLabel}</b> out of the way,{' '}
-            <b>Hide</b> keeps its records intact. To delete, reassign its past activity to another
-            category first.
+            <Trans
+              k="plan.envelopeOps.delCat.intro"
+              values={{ category: categoryLabel, b: (c) => <b>{c}</b> }}
+            />
           </p>
         )}
         {!empty && (
           <>
             <label className="pl-modal-label" htmlFor="pl-delcat-sel">
-              Reassign activity to
+              {t('plan.envelopeOps.delCat.reassignLabel')}
             </label>
             <div className="pl-selwrap">
               <Select
@@ -920,7 +988,7 @@ export function DeleteCategoryModal({
                 id="pl-delcat-sel"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder="Select a category…"
+                placeholder={t('plan.envelopeOps.delCat.selectCategory')}
                 options={options.map((g) => ({
                   group: g.name,
                   options: g.cats.map((c) => ({ value: c.id, label: c.label })),
@@ -933,42 +1001,50 @@ export function DeleteCategoryModal({
           </>
         )}
         {!empty && <SyncFollowsNote />}
-        <p className="pl-modal-sub">What happens:</p>
+        <p className="pl-modal-sub">{t('plan.envelopeOps.whatHappens')}</p>
         <ul className="pl-modal-list">
           {empty ? (
-            <li>No transactions are touched — it has none</li>
+            <li>{t('plan.envelopeOps.delCat.noneTouched')}</li>
           ) : (
             <li>
-              All of {categoryLabel}&rsquo;s transactions
               {txnCount != null ? (
-                <>
-                  {' '}
-                  (<b>{txnCount}</b>)
-                </>
-              ) : null}{' '}
-              move to {targetName || 'the selected category'}
+                <Trans
+                  k="plan.envelopeOps.delCat.moveAllCount"
+                  values={{
+                    category: categoryLabel,
+                    count: <b>{txnCount}</b>,
+                    target: targetName || t('plan.envelopeOps.delCat.selectedFallback'),
+                  }}
+                />
+              ) : (
+                t('plan.envelopeOps.delCat.moveAll', {
+                  category: categoryLabel,
+                  target: targetName || t('plan.envelopeOps.delCat.selectedFallback'),
+                })
+              )}
             </li>
           )}
           {envelopeName ? (
             <li>
-              Its link to the <b>{envelopeName}</b> envelope is removed — the envelope and its money
-              stay
+              <Trans
+                k="plan.envelopeOps.delCat.linked"
+                values={{ envelope: envelopeName, b: (c) => <b>{c}</b> }}
+              />
             </li>
           ) : (
-            <li>It isn&rsquo;t linked to any envelope — no budget rows change</li>
+            <li>{t('plan.envelopeOps.delCat.notLinked')}</li>
           )}
-          <li>{categoryLabel} disappears from every picker and report</li>
+          <li>{t('plan.envelopeOps.delCat.disappears', { category: categoryLabel })}</li>
         </ul>
         {!empty && (
           <button className="pl-delcat-skip" onClick={() => onConfirm(null, '')}>
-            Delete without reassigning — its transactions become uncategorized and land in{' '}
-            <b>Uncategorized</b>
+            <Trans k="plan.envelopeOps.delCat.skip" values={{ b: (c) => <b>{c}</b> }} />
           </button>
         )}
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.envelopeOps.cancel')}
         </Button>
         <Button
           variant="danger"
@@ -976,7 +1052,7 @@ export function DeleteCategoryModal({
           disabled={empty ? false : !target}
           onClick={() => (empty ? onConfirm(null, '') : onConfirm(target, targetName))}
         >
-          Delete category
+          {t('plan.envelopeOps.delCat.label')}
         </Button>
       </div>
     </PlanningModal>

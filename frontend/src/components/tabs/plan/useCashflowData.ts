@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import { invalidateQueryCache, useQueryCache } from '../../../state/queryCache'
 import { fMonth } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 // ── Server response types (mirrors CashFlow.tsx) ─────────────────────────────
 
@@ -276,7 +277,7 @@ export function useCashflowData() {
   )
   const data = query.data ?? null
   const loading = query.initialLoading
-  const error = query.error && data === null ? 'Failed to load cash flow data.' : ''
+  const error = query.error && data === null ? t('plan.useCashflowData.loadFailed') : ''
 
   // Persist all view state to localStorage on every change.
   useEffect(() => {

@@ -24,6 +24,9 @@
 // same term read differently depending on which one you opened.
 
 /** One term of the identity. */
+// Labels are built while rendering (never at module load), so `tr` reads the current language.
+import { t as tr } from '../../../i18n'
+
 export interface RtaLine {
   key: string
   label: string
@@ -94,26 +97,31 @@ export function buildRtaLines(t: RtaTerms): RtaLine[] {
   const lines: RtaLine[] = [
     {
       key: 'cash',
-      label: 'Cash on hand',
+      label: tr('plan.rtaLines.cashOnHand'),
       value: r2(t.onBudgetCash),
       op: glyph(r2(t.onBudgetCash), '+'),
     },
-    { key: 'held', label: 'Held in envelopes', value: held, op: glyph(held, '−') },
+    {
+      key: 'held',
+      label: tr('plan.rtaLines.heldInEnvelopes'),
+      value: held,
+      op: glyph(held, '−'),
+    },
   ]
   const cardCredit = t.cardCredit ?? 0
   if (Math.abs(cardCredit) >= 0.005) {
     lines.splice(1, 0, {
       key: 'cardcredit',
-      label: 'Credit on your cards',
+      label: tr('plan.rtaLines.cardCredit'),
       value: r2(cardCredit),
       op: '+',
     })
   }
   const hideable: Array<[key: string, label: string, value: number, tone?: 'warn']> = [
-    ['heldoutside', 'Held outside envelopes', t.heldOutsideEnvelopes],
-    ['cardspend', 'Card spending not covered this month', t.cardSpendNotCovered, 'warn'],
-    ['baseline', 'Baseline', t.baseline],
-    ['future', 'Assigned in future months', t.assignedInFuture],
+    ['heldoutside', tr('plan.rtaLines.heldOutsideEnvelopes'), t.heldOutsideEnvelopes],
+    ['cardspend', tr('plan.rtaLines.cardSpendNotCovered'), t.cardSpendNotCovered, 'warn'],
+    ['baseline', tr('plan.rtaLines.baseline'), t.baseline],
+    ['future', tr('plan.rtaLines.assignedInFuture'), t.assignedInFuture],
   ]
   for (const [key, label, value, tone] of hideable) {
     if (Math.abs(value) < 0.005) continue
@@ -135,10 +143,11 @@ export function buildRtaLines(t: RtaTerms): RtaLine[] {
   if (Math.abs(residual) > 0.01) {
     // The gap alone — never the balances that produced it. Privacy mode and a screen-share
     // must not be bypassed by whatever happens to be open in devtools.
+    // i18n-ignore
     console.warn('[rtaLines] Ready to Assign does not match its own terms', { residual })
     lines.push({
       key: 'other',
-      label: 'Unexplained — refresh',
+      label: tr('plan.rtaLines.unexplained'),
       value: residual,
       op: residual < 0 ? '−' : '+',
       tone: 'warn',
@@ -195,14 +204,14 @@ export function buildRtaFlowLines(t: RtaFlowTerms): RtaLine[] {
   const lines: RtaLine[] = [
     {
       key: 'inflow',
-      label: `Inflow: Ready to Assign transactions in ${month}`,
+      label: tr('plan.rtaLines.inflowIn', { month }),
       value: inflow,
       op: glyph(inflow, '+'),
       section: inflow < -0.005 ? 'deducted' : 'added',
     },
     {
       key: 'assigned',
-      label: `Assigned in ${month}`,
+      label: tr('plan.rtaLines.assignedIn', { month }),
       value: assigned,
       op: glyph(assigned, '−'),
       section: 'deducted',
@@ -216,7 +225,7 @@ export function buildRtaFlowLines(t: RtaFlowTerms): RtaLine[] {
   if (Math.abs(t.carriedIn) >= 0.005) {
     lines.unshift({
       key: 'carriedin',
-      label: `Ready to Assign left over from ${prevMonth}`,
+      label: tr('plan.rtaLines.leftOverFrom', { month: prevMonth }),
       value: carriedIn,
       op: glyph(carriedIn, '+'),
       section: carriedIn < -0.005 ? 'deducted' : 'added',
@@ -225,7 +234,7 @@ export function buildRtaFlowLines(t: RtaFlowTerms): RtaLine[] {
   if (Math.abs(t.cashOverspendingPrev) >= 0.005) {
     lines.push({
       key: 'cashoverprev',
-      label: `Cash overspending in ${prevMonth}`,
+      label: tr('plan.rtaLines.cashOverspendingIn', { month: prevMonth }),
       value: cashOverPrev,
       op: glyph(cashOverPrev, '−'),
       section: 'deducted',
@@ -238,7 +247,7 @@ export function buildRtaFlowLines(t: RtaFlowTerms): RtaLine[] {
       // Deliberately NOT literal — this is a clamped aggregate over potentially several
       // later months (design doc §7), so naming one specific month would be a false claim,
       // not just an imperfect one. The one place exact YNAB fidelity is not possible.
-      label: 'Assigned in future months',
+      label: tr('plan.rtaLines.assignedInFuture'),
       value: future,
       op: glyph(future, '−'),
       section: 'deducted',
@@ -249,10 +258,11 @@ export function buildRtaFlowLines(t: RtaFlowTerms): RtaLine[] {
   )
   if (Math.abs(residual) > 0.01) {
     // The gap alone — never the balances that produced it (privacy mode + screen-share safe).
+    // i18n-ignore
     console.warn('[rtaLines] Ready to Assign flow terms do not match its own terms', { residual })
     lines.push({
       key: 'other',
-      label: 'Unexplained — refresh',
+      label: tr('plan.rtaLines.unexplained'),
       value: residual,
       op: residual < 0 ? '−' : '+',
       tone: 'warn',

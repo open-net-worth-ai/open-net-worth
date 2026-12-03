@@ -20,6 +20,7 @@ import { useSheetDragToDismiss } from '../../../hooks/useSheetDragToDismiss'
 import type { SheetDragHandlers } from '../../../hooks/useSheetDragToDismiss'
 import { X } from './icons'
 import { Check } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 type PointerHandler = (event: ReactPointerEvent) => void
 
@@ -71,7 +72,7 @@ export function CategoryKindFilter({
   options,
   value,
   onChange,
-  label = 'Filter categories',
+  label: labelProp,
   inlineWidth = 0,
 }: {
   options: KindFilterOption[]
@@ -81,6 +82,8 @@ export function CategoryKindFilter({
   /** Width the host can give an inline chip row (desktop only). 0 = always the icon. */
   inlineWidth?: number
 }) {
+  const t = useT()
+  const label = labelProp ?? t('plan.categoryKindFilter.filterCategories')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
   const isMobile = useIsMobile()
@@ -241,7 +244,7 @@ export function CategoryKindFilter({
         ref={btnRef}
         type="button"
         className={'pl-catfilter-btn' + (active ? ' is-active' : '')}
-        aria-label={active ? `${label} (active)` : label}
+        aria-label={active ? t('plan.categoryKindFilter.labelActive', { label }) : label}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -275,7 +278,7 @@ export function CategoryKindFilter({
                 <button
                   type="button"
                   className="kebab-sheet-x"
-                  aria-label="Close"
+                  aria-label={t('plan.categoryKindFilter.close')}
                   onClick={() => setOpen(false)}
                 >
                   <X size={18} />

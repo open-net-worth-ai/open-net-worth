@@ -217,6 +217,7 @@ export function usePortfolio(): PortfolioState {
             // waiting on the live call. Same freshness class as what the backend has on disk.
             setCachedQueryData(PORTFOLIO_KEY, lastKnown)
           } catch (err) {
+            // i18n-ignore
             console.warn('Portfolio last-known load failed; waiting on live prices:', err)
           }
         }
@@ -256,7 +257,7 @@ export function usePortfolio(): PortfolioState {
             .catch(() => {})
         }
       } catch (err) {
-        console.error('Portfolio load error:', err)
+        console.error('Portfolio load error:', err) // i18n-ignore
         setLoadFailed(true)
       } finally {
         setLoading(false)

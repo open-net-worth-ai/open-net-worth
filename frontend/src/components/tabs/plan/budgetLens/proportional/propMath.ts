@@ -8,6 +8,8 @@
 //     month, and a pass-through (you pay, you're paid back) expects its usual payback.
 import { fSmart } from '../../planData'
 import type { PropEnvelope, PropGroup, PropMonth } from './propApi'
+// Module-level `t`: derive() runs at render, inside components that subscribe with useT().
+import { getLocale, t } from '../../../../../i18n'
 
 /** Money as the design writes it: whole units, "−" for negatives ("S$2,551", "−S$40"). 50/30/20
  *  is a plan in round numbers — cents only appear where a real transaction amount is shown
@@ -207,19 +209,27 @@ function ups(counted: GroupFigures[], byDay: boolean, floor: number): Insight[] 
   return out.sort((a, b) => b.amount - a.amount).slice(0, 3)
 }
 
-const names = (fs: GroupFigures[]) => {
-  const ns = fs.map((f) => f.g.name)
-  return ns.length > 2 ? ns.slice(0, -1).join(', ') + ' and ' + ns.at(-1) : ns.join(' and ')
-}
+/** "A and B" · "A, B and C" — in the interface language. */
+const andList = (ns: string[]): string =>
+  ns.length > 1
+    ? t('plan.lens.math.listAnd', { head: ns.slice(0, -1).join(', '), last: ns.at(-1)! })
+    : (ns[0] ?? '')
+
+const names = (fs: GroupFigures[]) => andList(fs.map((f) => f.g.name))
 
 /** "Rent (S$600) is over its cap" · "Rent (S$600) and Dining (S$150) are over their caps" — the
  *  biggest two by name, the rest counted. */
 function overCapText(over: { label: string; by: number }[], isPast: boolean): string {
   const shown = over.slice(0, 2).map((e) => `${e.label} (${fmt(e.by)})`)
   const rest = over.length - shown.length
-  const who = rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(' and ')
-  const were = over.length > 1 ? (isPast ? 'were' : 'are') : isPast ? 'was' : 'is'
-  return `${who} ${were} over ${over.length > 1 ? 'their caps' : 'its cap'}`
+  const who =
+    rest > 0
+      ? t('plan.lens.math.andMore', { names: shown.join(', '), count: rest })
+      : andList(shown)
+  return t(isPast ? 'plan.lens.math.overCapPast' : 'plan.lens.math.overCap', {
+    who,
+    count: over.length,
+  })
 }
 
 export function derive(m: PropMonth): PropDerived {
@@ -261,7 +271,7 @@ export function derive(m: PropMonth): PropDerived {
     return f.over && !(hasCaps && left >= 0)
   })
   const overNames = names(overGroups)
-  const are = overGroups.length > 1 ? 'are' : 'is'
+  const nOver = overGroups.length
   const overIncome = income > 0 && outflow > income
   // Early in a running month the forecast is mostly history: no savings verdict on it yet.
   const early = isCurrent && m.day <= EARLY_DAYS
@@ -278,55 +288,66 @@ export function derive(m: PropMonth): PropDerived {
   const capsOnly = income > 0 && !overIncome && !shortOfGoal && !overGroups.length && !!capsOver
   // A closed month is told in the past tense, as how it ended (owner, 2026-09-26).
   const verdict = !income
-    ? { text: `${fmt(outflow)} spent${isPast ? '' : ' this month'}`, bad: false }
+    ? {
+        text: t(isPast ? 'plan.lens.math.spent' : 'plan.lens.math.spentThisMonth', {
+          amount: fmt(outflow),
+        }),
+        bad: false,
+      }
     : overIncome
       ? {
-          text: isPast
-            ? `You spent ${fmt(outflow - income)} more than you earned`
-            : `${fmt(outflow - income)} over your income`,
+          text: t(isPast ? 'plan.lens.math.spentMoreThanEarned' : 'plan.lens.math.overIncome', {
+            amount: fmt(outflow - income),
+          }),
           bad: true,
         }
       : shortOfGoal && overGroups.length
         ? {
             text: isPast
-              ? `${overNames} ate into your savings`
-              : `${overNames} ${are} eating into your savings`,
+              ? t('plan.lens.math.ateSavings', { names: overNames, count: nOver })
+              : t('plan.lens.math.eatingSavings', { names: overNames, count: nOver }),
             bad: true,
           }
         : shortOfGoal
           ? {
               text: isCurrent
-                ? `Heading for ${saveP}% savings, your goal is ${saveTarget}%`
-                : `Saved ${saveP}%, your goal was ${saveTarget}%`,
+                ? t('plan.lens.math.heading', { pct: saveP, goal: saveTarget! })
+                : t('plan.lens.math.savedGoalWas', { pct: saveP, goal: saveTarget! }),
               bad: true,
             }
           : overGroups.length
             ? {
                 text: isPast
-                  ? `${overNames} went over, but you still saved ${saveP}%`
+                  ? t('plan.lens.math.wentOver', { names: overNames, count: nOver, pct: saveP })
                   : early
-                    ? `${overNames} ${are} already over`
-                    : `${overNames} ${are} over, but savings are on track`,
+                    ? t('plan.lens.math.alreadyOver', { names: overNames, count: nOver })
+                    : t('plan.lens.math.overOnTrack', { names: overNames, count: nOver }),
                 bad: early,
               }
             : overCap.length
               ? { text: overCapText(overCap, isPast), bad: true }
               : capsOnly
                 ? {
-                    text: `${capsOver!.g.name} caps add${isPast ? 'ed' : ''} up to more than ${capsOver!.g.target}%`,
+                    text: t(isPast ? 'plan.lens.math.capsAddedUp' : 'plan.lens.math.capsAddUp', {
+                      name: capsOver!.g.name,
+                      pct: capsOver!.g.target!,
+                    }),
                     bad: true,
                   }
                 : isPast
                   ? {
                       text:
                         saveTarget === null
-                          ? `Saved ${saveP}%`
-                          : `Saved ${saveP}%, your goal was ${saveTarget}%`,
+                          ? t('plan.lens.math.saved', { pct: saveP })
+                          : t('plan.lens.math.savedGoalWas', { pct: saveP, goal: saveTarget }),
                       bad: false,
                     }
                   : early
-                    ? { text: `Too early to call — ${fmt(outflow)} spent so far`, bad: false }
-                    : { text: isCurrent ? 'On track this month' : 'On target', bad: false }
+                    ? { text: t('plan.lens.math.tooEarly', { amount: fmt(outflow) }), bad: false }
+                    : {
+                        text: t(isCurrent ? 'plan.lens.math.onTrack' : 'plan.lens.math.onTarget'),
+                        bad: false,
+                      }
   // Owner, 2026-09-26: "on track is green a bit, off track is yellow a bit … red a bit" — red
   // once spending passes income, yellow for every other warning the verdict gives, green when it
   // gives none.
@@ -393,11 +414,25 @@ export const ordinal = (d: number): string =>
         ? 'rd'
         : 'th')
 
+/** The day of the month as the interface language writes it: "25th", "25.", "25". */
+export const localOrdinal = (d: number): string => {
+  const locale = getLocale()
+  return locale === 'en' ? ordinal(d) : locale === 'de' ? `${d}.` : String(d)
+}
+
+/** " by the 25th" — appended to a month name. */
+export const byTheDay = (d: number): string =>
+  ' ' + t('plan.lens.math.byThe', { day: localOrdinal(d) })
+
+/** A month's long name in the interface language ("August"). */
+export const monthName = (month: string): string =>
+  new Date(month + '-01T00:00:00').toLocaleDateString(getLocale(), { month: 'long' })
+
 /** "August by the 25th" / "August" — what the pace line compares against. */
 export function paceLabel(m: PropMonth, byDay: boolean): string {
   const [y, mo] = m.month.split('-').map(Number)
-  const prev = new Date(y!, (mo ?? 1) - 2, 1).toLocaleDateString('en', { month: 'long' })
-  return prev + (byDay ? ' by the ' + ordinal(m.day) : '')
+  const prev = new Date(y!, (mo ?? 1) - 2, 1).toLocaleDateString(getLocale(), { month: 'long' })
+  return prev + (byDay ? byTheDay(m.day) : '')
 }
 
 /** A group's own figures. Left adds up its rows, as Available does in Zero-Based: an envelope with

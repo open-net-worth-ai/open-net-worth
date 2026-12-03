@@ -24,6 +24,8 @@ import {
 } from '../widgets/reports'
 import type { PanelDefinition, PanelQuery, PanelViewProps } from './panel'
 import type { ReportPanel } from './types'
+import { useT, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 const SIGNALS = ['ledger', 'accounts', 'budget'] as const
 
@@ -36,11 +38,16 @@ function reportQuery(instance: WidgetInstance, def: WidgetDefinition): PanelQuer
 }
 
 /** The header's words for the widget's scope: its period span, categories and tags. */
-function scopeText(instance: WidgetInstance, def: WidgetDefinition, data?: ReportPanel) {
+function scopeText(
+  t: TFunction,
+  instance: WidgetInstance,
+  def: WidgetDefinition,
+  data?: ReportPanel,
+) {
   const sc = reportScope(instance, def)
   const span = data?.period ? monthSpan(data.period.from, data.period.to) : ''
   const n = sc.categories.length
-  const cats = n ? (n === 1 ? '1 category' : `${n} categories`) : ''
+  const cats = n ? t('dashboard.widgets.reports.categoryCount', { count: n }) : ''
   return {
     span,
     chosen: sc.scope.period ? sc.periodText : '',
@@ -50,14 +57,19 @@ function scopeText(instance: WidgetInstance, def: WidgetDefinition, data?: Repor
 
 function SpendCategoriesView(props: PanelViewProps<ReportPanel>) {
   const { instance, def, onPatch, data, loading, error } = props
-  const { span, chosen, meta } = scopeText(instance, def, data)
+  const t = useT()
+  const { span, chosen, meta } = scopeText(t, instance, def, data)
   const shown = data?.spending
   const viz = vizOf(instance, def) || 'list'
   const filter = filterPill(
     instance,
     def,
     onPatch,
-    span || chosen || (shown?.fell_back && shown.from ? fMonth(shown.from, 'short') : 'This month'),
+    span ||
+      chosen ||
+      (shown?.fell_back && shown.from
+        ? fMonth(shown.from, 'short')
+        : t('dashboard.option.thisMonth')),
   )
   const rows: BreakdownRow[] = withColor(shown?.expense_rows ?? []).map((r) => ({
     key: r.key,
@@ -79,8 +91,8 @@ function SpendCategoriesView(props: PanelViewProps<ReportPanel>) {
         <WidgetPlaceholder
           detail={
             error
-              ? "Couldn't load the monthly report."
-              : emptyFor('spending', meta, 'No spending recorded this month yet.')
+              ? t('dashboard.widgets.reports.reportError')
+              : emptyFor(t, 'spending', meta, t('dashboard.widgets.reports.noSpendingThisMonth'))
           }
         />
       </WidgetShell>
@@ -88,7 +100,10 @@ function SpendCategoriesView(props: PanelViewProps<ReportPanel>) {
   }
   const note =
     shown?.fell_back && !data?.period
-      ? `${fMonth(shown.spending_month, 'long')}. Nothing spent in ${fMonth(shown.current_month, 'long')} yet.`
+      ? t('dashboard.widgets.reports.nothingSpentYet', {
+          shown: fMonth(shown.spending_month, 'long'),
+          current: fMonth(shown.current_month, 'long'),
+        })
       : null
   return (
     <WidgetShell
@@ -99,9 +114,9 @@ function SpendCategoriesView(props: PanelViewProps<ReportPanel>) {
       chart={{
         value: viz,
         options: [
-          { value: 'list', label: 'List' },
-          { value: 'bar', label: 'Bar' },
-          { value: 'pie', label: 'Pie' },
+          { value: 'list', label: t('dashboard.widgets.reports.vizList') },
+          { value: 'bar', label: t('dashboard.widgets.reports.vizBar') },
+          { value: 'pie', label: t('dashboard.widgets.reports.vizPie') },
         ],
         onChange: (v) => onPatch({ config: { ...instance.config, viz: v } }),
       }}
@@ -119,7 +134,8 @@ function SpendCategoriesView(props: PanelViewProps<ReportPanel>) {
 
 function SavingsRateView(props: PanelViewProps<ReportPanel>) {
   const { instance, def, onPatch, data, loading, error } = props
-  const { span, chosen, meta } = scopeText(instance, def, data)
+  const t = useT()
+  const { span, chosen, meta } = scopeText(t, instance, def, data)
   const savedYm = data?.savings?.ym
   const filter = filterPill(
     instance,
@@ -127,7 +143,9 @@ function SavingsRateView(props: PanelViewProps<ReportPanel>) {
     onPatch,
     span ||
       chosen ||
-      (savedYm && savedYm !== data?.current?.ym ? fMonth(`${savedYm}-01`, 'short') : 'This month'),
+      (savedYm && savedYm !== data?.current?.ym
+        ? fMonth(`${savedYm}-01`, 'short')
+        : t('dashboard.option.thisMonth')),
   )
   const savings = data?.savings_view
   if (loading) {
@@ -143,8 +161,8 @@ function SavingsRateView(props: PanelViewProps<ReportPanel>) {
         <WidgetPlaceholder
           detail={
             error
-              ? "Couldn't load the monthly report."
-              : emptyFor('income', meta, 'No income recorded in the last few months.')
+              ? t('dashboard.widgets.reports.reportError')
+              : emptyFor(t, 'income', meta, t('dashboard.widgets.reports.noIncomeRecorded'))
           }
         />
       </WidgetShell>
@@ -152,9 +170,18 @@ function SavingsRateView(props: PanelViewProps<ReportPanel>) {
   }
   const trailing = savings.trailing
   const avgTip = trailing
-    ? `${trailing.months}-month average (${fMonth(`${trailing.from}-01`, 'short')} to ` +
-      `${fMonth(`${trailing.to}-01`, 'short')}): ${fBaseCompact(trailing.monthly)} a month` +
-      (trailing.rate_pct_rounded != null ? `, ${trailing.rate_pct_rounded}%` : '')
+    ? t(
+        trailing.rate_pct_rounded != null
+          ? 'dashboard.widgets.reports.trailingAverageRate'
+          : 'dashboard.widgets.reports.trailingAverage',
+        {
+          months: trailing.months,
+          from: fMonth(`${trailing.from}-01`, 'short'),
+          to: fMonth(`${trailing.to}-01`, 'short'),
+          amount: fBaseCompact(trailing.monthly),
+          rate: trailing.rate_pct_rounded != null ? trailing.rate_pct_rounded : '',
+        },
+      )
     : undefined
   return (
     <WidgetShell title={instance.title} base={def.title} bodyAlign="center" actions={filter}>
@@ -169,15 +196,21 @@ function SavingsRateView(props: PanelViewProps<ReportPanel>) {
         </div>
         <Text as="p" size="xs" tone="faint" className="ov-savings-sub">
           {savings.verdict === 'overspent' ? (
-            <>
-              <span className="money">{fBaseCompact(savings.overspent)}</span> more spent than{' '}
-              <span className="money">{fBaseCompact(savings.income)}</span> income
-            </>
+            <Trans
+              k="dashboard.widgets.reports.overspent"
+              values={{
+                gap: <span className="money">{fBaseCompact(savings.overspent)}</span>,
+                income: <span className="money">{fBaseCompact(savings.income)}</span>,
+              }}
+            />
           ) : (
-            <>
-              <span className="money">{fBaseCompact(savings.saved)}</span> of{' '}
-              <span className="money">{fBaseCompact(savings.income)}</span> saved
-            </>
+            <Trans
+              k="dashboard.widgets.reports.savedOf"
+              values={{
+                saved: <span className="money">{fBaseCompact(savings.saved)}</span>,
+                income: <span className="money">{fBaseCompact(savings.income)}</span>,
+              }}
+            />
           )}
         </Text>
       </div>

@@ -3,7 +3,7 @@ import { authFetch } from '../../api/client'
 import { ChevronRight, Plus } from '../../ui/icons'
 import { Button, Modal, TextField } from '../ui'
 import { fPrice, getCurrencySymbol, getBaseCurrency } from '../../utils/format'
-import { NewsSourcesPanel, NEWS_SOURCES_SUBTITLE } from './NewsSourcesPanel'
+import { NewsSourcesPanel, NEWS_SOURCES_SUBTITLE_KEY } from './NewsSourcesPanel'
 import { LuciusReviewButton, LuciusReviewPanel } from './LuciusAssist'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { ConfirmSpec } from './ConfirmDialog'
@@ -17,6 +17,8 @@ import { EntityRow } from '../../lucius/EntityRow'
 import { entityRefProps } from '../../utils/mentionable'
 import { buildCtxFields } from '../../lucius/ctxFields'
 import { filterByDescriptor } from '../../lucius/entityRegistry'
+import { useT } from '../../i18n'
+import { watchlistName } from './watchlistName'
 
 const OP_SYM: Record<string, string> = { '>=': '≥', '<=': '≤', '>': '>', '<': '<' }
 const cleanTicker = (t: string) => t.replace(/\.(DE|F|PA|SI|L|T|AX)$/, '')
@@ -51,6 +53,7 @@ function DetailedAssetRow({
   const sym = ccySym(item.value, tickerCcy)
   const alerts = alertsProp || []
   const muted = item.monitor_news === false
+  const t = useT()
   return (
     <button
       type="button"
@@ -60,16 +63,26 @@ function DetailedAssetRow({
       <div className="intel-mm-row-top">
         <span className="intel-mm-row-sym">{cleanTicker(item.value)}</span>
         <span className="intel-mm-row-name">{meta?.name || item.label || item.value}</span>
-        {owned && <span className="intel-wlc-row-badge intel-wlc-row-badge--owned">OWNED</span>}
-        {muted && <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">MUTED</span>}
+        {owned && (
+          <span className="intel-wlc-row-badge intel-wlc-row-badge--owned">
+            {t('intel.monitors.owned')}
+          </span>
+        )}
+        {muted && (
+          <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">
+            {t('intel.monitors.mutedBadge')}
+          </span>
+        )}
         {watchlistChips && watchlistChips.length > 0
           ? watchlistChips.map((w) => (
               <span key={w.id} className="intel-mm-wl-chip">
-                {w.name}
+                {watchlistName(t, w)}
               </span>
             ))
           : watchlistChips !== undefined && (
-              <span className="intel-mm-wl-chip intel-mm-wl-chip--none">not in any watchlist</span>
+              <span className="intel-mm-wl-chip intel-mm-wl-chip--none">
+                {t('intel.monitors.notInAnyWatchlist')}
+              </span>
             )}
         <span className="intel-mm-row-price money">
           {meta?.price != null ? `${sym}${fPrice(meta.price)}` : '—'}
@@ -111,12 +124,14 @@ function DetailedAssetRow({
                 : {})}
             >
               <span className="intel-wlc-alert-chip">{alertChipText(a, sym)}</span>
-              <span className="intel-mm-alert-note">{a.name || a.note || 'No instructions'}</span>
+              <span className="intel-mm-alert-note">
+                {a.name || a.note || t('intel.monitors.noInstructions')}
+              </span>
             </div>
           ))}
         </div>
       ) : (
-        <div className="intel-mm-row-noalert">No alerts • tap to add</div>
+        <div className="intel-mm-row-noalert">{t('intel.monitors.noAlertsTapToAdd')}</div>
       )}
     </button>
   )
@@ -130,18 +145,27 @@ function DetailedTopicRow({
   onEdit: (i: WatchlistItem) => void
 }) {
   const muted = item.monitor_news === false
+  const t = useT()
   return (
     <button type="button" className="intel-mm-row" onClick={() => onEdit(item)}>
       <div className="intel-mm-row-top">
-        <span className="intel-wlc-topic-tag">topic</span>
+        <span className="intel-wlc-topic-tag">{t('intel.monitors.topicTag')}</span>
         <span className="intel-mm-row-name intel-mm-topic-name">{item.label || item.value}</span>
         {item.added_by === 'ai' && (
-          <span className="intel-wlc-row-badge intel-wlc-row-badge--ai">AI</span>
+          <span className="intel-wlc-row-badge intel-wlc-row-badge--ai">
+            {t('intel.monitors.aiBadge')}
+          </span>
         )}
-        {muted && <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">MUTED</span>}
+        {muted && (
+          <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">
+            {t('intel.monitors.mutedBadge')}
+          </span>
+        )}
         <ChevronRight size={11} className="intel-wlc-row-chevron" />
       </div>
-      <div className="intel-mm-topic-note">{item.note || 'No instructions yet.'}</div>
+      <div className="intel-mm-topic-note">
+        {item.note || t('intel.monitors.noInstructionsYet')}
+      </div>
     </button>
   )
 }
@@ -150,6 +174,7 @@ function AddTickerInput({ listId, onAdded }: { listId: string; onAdded: () => vo
   const [val, setVal] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const tr = useT()
   async function go() {
     const t = val.trim().toUpperCase()
     if (!t) return
@@ -167,17 +192,17 @@ function AddTickerInput({ listId, onAdded }: { listId: string; onAdded: () => vo
         }),
       })
       if (res.status === 409) {
-        setErr(`${t} is already in this watchlist.`)
+        setErr(tr('intel.monitors.alreadyInWatchlist', { ticker: t }))
         return
       }
       if (!res.ok) {
-        setErr(await errorDetail(res, 'Could not add — try again.'))
+        setErr(await errorDetail(res, tr('intel.monitors.couldNotAdd')))
         return
       }
       setVal('')
       onAdded()
     } catch {
-      setErr('Could not add — try again.')
+      setErr(tr('intel.monitors.couldNotAdd'))
     } finally {
       setBusy(false)
     }
@@ -192,7 +217,7 @@ function AddTickerInput({ listId, onAdded }: { listId: string; onAdded: () => vo
             if (err) setErr(null)
           }}
           onKeyDown={(e) => e.key === 'Enter' && void go()}
-          placeholder="Add ticker — e.g. AAPL"
+          placeholder={tr('intel.monitors.addTickerPlaceholder')}
         />
         <Button
           variant="primary"
@@ -200,7 +225,7 @@ function AddTickerInput({ listId, onAdded }: { listId: string; onAdded: () => vo
           onClick={() => void go()}
           disabled={!val.trim() || busy}
         >
-          {busy ? 'Adding…' : 'Add'}
+          {busy ? tr('intel.monitors.adding') : tr('intel.monitors.add')}
         </Button>
       </div>
       {err && <div className="intel-wlc-add-err">{err}</div>}
@@ -229,6 +254,7 @@ function AllMonitorsView({
   onEditAlerts: (i: WatchlistItem, sourceListId?: string) => void
   onEditTopic: (i: WatchlistItem, sourceListId?: string) => void
 }) {
+  const tr = useT()
   const [tab, setTab] = useState<'alerts' | 'topics'>('alerts')
   const [query, setQuery] = useState('')
   const [alertView, setAlertView] = useState<'all' | 'triggered' | 'disabled'>('all')
@@ -247,31 +273,35 @@ function AllMonitorsView({
           className={`intel-mm-subtab${tab === 'alerts' ? ' intel-mm-subtab--active' : ''}`}
           onClick={() => setTab('alerts')}
         >
-          Price alerts ({totalAlerts})
+          {tr('intel.monitors.priceAlertsTab', { count: totalAlerts })}
         </button>
         <button
           type="button"
           className={`intel-mm-subtab${tab === 'topics' ? ' intel-mm-subtab--active' : ''}`}
           onClick={() => setTab('topics')}
         >
-          Topics ({totalTopics})
+          {tr('intel.monitors.topicsTab', { count: totalTopics })}
         </button>
       </div>
       <div className="intel-mm-find">
         <TextField
-          aria-label="Find a monitor"
-          placeholder="Find a ticker or monitor"
+          aria-label={tr('intel.monitors.findMonitor')}
+          placeholder={tr('intel.monitors.findPlaceholder')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
       {tab === 'alerts' && (
-        <div className="intel-mm-review-filters" role="group" aria-label="Filter price alerts">
+        <div
+          className="intel-mm-review-filters"
+          role="group"
+          aria-label={tr('intel.monitors.filterAlerts')}
+        >
           {(
             [
-              ['all', `All ${totalAlerts}`],
-              ['triggered', `Triggered now ${triggeredCount}`],
-              ['disabled', `Disabled ${disabledCount}`],
+              ['all', tr('intel.monitors.filterAll', { count: totalAlerts })],
+              ['triggered', tr('intel.monitors.filterTriggered', { count: triggeredCount })],
+              ['disabled', tr('intel.monitors.filterDisabled', { count: disabledCount })],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -318,12 +348,12 @@ function AllMonitorsView({
             return (
               <div className="intel-mm-empty">
                 {alertView === 'triggered'
-                  ? 'No price alerts currently at their trigger level.'
+                  ? tr('intel.monitors.emptyTriggered')
                   : query
-                    ? 'No monitors match your search.'
+                    ? tr('intel.monitors.emptySearch')
                     : alertView === 'disabled'
-                      ? 'No disabled alerts.'
-                      : 'No price alerts set yet.'}
+                      ? tr('intel.monitors.emptyDisabled')
+                      : tr('intel.monitors.emptyAlerts')}
               </div>
             )
           return Array.from(byTicker.entries())
@@ -392,7 +422,7 @@ function AllMonitorsView({
         </div>
       )}
       {tab === 'topics' && totalTopics === 0 && (
-        <div className="intel-mm-empty">No topics yet.</div>
+        <div className="intel-mm-empty">{tr('intel.monitors.emptyTopics')}</div>
       )}
     </div>
   )
@@ -431,6 +461,7 @@ function ListDetailView({
   const [name, setName] = useState(list.name)
   const [renameErr, setRenameErr] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const t = useT()
   useEffect(() => {
     setName(list.name)
     setRenaming(false)
@@ -450,7 +481,7 @@ function ListDetailView({
       setRenameErr(null)
       setRenaming(false)
     } catch (e) {
-      setRenameErr(e instanceof Error ? e.message : 'Could not rename — try again.')
+      setRenameErr(e instanceof Error ? e.message : t('intel.monitors.couldNotRename'))
       setName(list.name)
     }
   }
@@ -492,28 +523,28 @@ function ListDetailView({
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         ) : (
-          <h3 className="intel-mm-list-title">{list.name}</h3>
+          <h3 className="intel-mm-list-title">{watchlistName(t, list)}</h3>
         )}
         <span className="intel-mm-list-count">{listItems.length}</span>
-        {system && <span className="intel-mm-list-default">DEFAULT</span>}
+        {system && (
+          <span className="intel-mm-list-default">{t('intel.monitors.defaultBadge')}</span>
+        )}
         <div className="intel-mm-list-actions">
           <button
             type="button"
             className={`intel-mm-mute-btn${list.muted ? ' intel-mm-mute-btn--on' : ''}`}
             onClick={() => onToggleMute(list)}
-            title={
-              list.muted ? 'Resume — send alerts again' : 'Mute — stop alerts for this watchlist'
-            }
+            title={list.muted ? t('intel.monitors.resumeTitle') : t('intel.monitors.muteTitle')}
           >
-            {list.muted ? 'Muted' : 'Mute'}
+            {list.muted ? t('intel.monitors.muted') : t('intel.monitors.mute')}
           </button>
           {!system && (
             <>
               <Button variant="ghost" size="sm" onClick={() => setRenaming((r) => !r)}>
-                Rename
+                {t('intel.monitors.rename')}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => onDelete(list)}>
-                Delete watchlist
+                {t('intel.monitors.deleteWatchlist')}
               </Button>
             </>
           )}
@@ -526,14 +557,16 @@ function ListDetailView({
         <div className="intel-mm-banner">
           {list.muted
             ? system
-              ? 'Muted — Lucius keeps tracking your positions but won’t send alerts for this watchlist.'
-              : 'Muted — Lucius won’t send alerts for anything in this watchlist.'
-            : 'Auto-synced from your holdings — every position you own is tracked here. Add price alerts to any of them.'}
+              ? t('intel.monitors.bannerMutedSystem')
+              : t('intel.monitors.bannerMuted')
+            : t('intel.monitors.bannerAutoSync')}
         </div>
       )}
 
       <div className="intel-mm-detail-tabs">
-        <span className="intel-mm-subtab intel-mm-subtab--active">Tickers {assets.length}</span>
+        <span className="intel-mm-subtab intel-mm-subtab--active">
+          {t('intel.monitors.tickersTab', { count: assets.length })}
+        </span>
         <span className="intel-mm-detail-tabs-spacer" />
         <LuciusReviewButton active={reviewOpen} onClick={() => setReviewOpen((o) => !o)} />
       </div>
@@ -561,7 +594,9 @@ function ListDetailView({
             onEdit={(i) => onEditAlerts(i, list.id)}
           />
         ))}
-        {assets.length === 0 && <div className="intel-mm-empty-inline">No tickers yet.</div>}
+        {assets.length === 0 && (
+          <div className="intel-mm-empty-inline">{t('intel.monitors.emptyTickers')}</div>
+        )}
         {/* My holdings (is_auto_sync) is auto-managed — no manual add (ADR 0018). */}
         {!system && (
           <div className="intel-mm-add-wrap">
@@ -612,6 +647,7 @@ export function MonitorsWorkspace({
   const [view, setView] = useState<string>(activeListId || 'all')
   const [confirm, setConfirm] = useState<ConfirmSpec | null>(null)
   const [createErr, setCreateErr] = useState<string | null>(null)
+  const t = useT()
 
   // fall back if the viewed watchlist is removed
   useEffect(() => {
@@ -629,10 +665,10 @@ export function MonitorsWorkspace({
       body: JSON.stringify({ name }),
     })
     if (res.status === 409) {
-      throw new Error(await errorDetail(res, 'A watchlist with that name already exists.'))
+      throw new Error(await errorDetail(res, t('intel.monitors.nameExists')))
     }
     if (!res.ok) {
-      throw new Error(await errorDetail(res, 'Could not rename — try again.'))
+      throw new Error(await errorDetail(res, t('intel.monitors.couldNotRename')))
     }
     onRefresh()
   }
@@ -647,9 +683,9 @@ export function MonitorsWorkspace({
   function requestDeleteList(l: Watchlist) {
     const n = items.filter((i) => (i.watchlist_ids ?? []).includes(l.id)).length
     setConfirm({
-      title: `Delete “${l.name}”?`,
-      body: `This watchlist and its ${n} monitor${n === 1 ? '' : 's'} will stop being tracked. Anything you also keep in another watchlist is unaffected.`,
-      confirmLabel: 'Delete watchlist',
+      title: t('intel.monitors.deleteTitle', { name: l.name }),
+      body: t('intel.monitors.deleteBody', { count: n }),
+      confirmLabel: t('intel.monitors.deleteWatchlist'),
       onConfirm: async () => {
         await authFetch(`/api/watchlists/${l.id}`, { method: 'DELETE' })
         setConfirm(null)
@@ -665,11 +701,11 @@ export function MonitorsWorkspace({
       body: JSON.stringify({ name: 'New watchlist' }),
     })
     if (res.status === 409) {
-      setCreateErr(await errorDetail(res, 'A watchlist with that name already exists.'))
+      setCreateErr(await errorDetail(res, t('intel.monitors.nameExists')))
       return
     }
     if (!res.ok) {
-      setCreateErr(await errorDetail(res, 'Could not create watchlist — try again.'))
+      setCreateErr(await errorDetail(res, t('intel.monitors.couldNotCreate')))
       return
     }
     const c = await res.json()
@@ -688,14 +724,11 @@ export function MonitorsWorkspace({
         onClose={onClose}
         size="workspace"
         className="intel-mm-workspace"
-        title="Watchlists & monitors"
-        subtitle={
-          <>
-            {totalMonitors} monitor{totalMonitors === 1 ? '' : 's'} across {watchlists.length}{' '}
-            watchlist{watchlists.length === 1 ? '' : 's'} — manage everything you track and what
-            fires.
-          </>
-        }
+        title={t('intel.monitors.title')}
+        subtitle={t('intel.monitors.subtitle', {
+          monitors: totalMonitors,
+          lists: watchlists.length,
+        })}
       >
         <div className="intel-mm-rail">
           <button
@@ -703,10 +736,10 @@ export function MonitorsWorkspace({
             className={`intel-mm-rail-item${view === 'all' ? ' intel-mm-rail-item--active' : ''}`}
             onClick={() => setView('all')}
           >
-            <span className="intel-mm-rail-label">All monitors</span>
+            <span className="intel-mm-rail-label">{t('intel.monitors.allMonitors')}</span>
             <span className="intel-mm-rail-count">{totalMonitors}</span>
           </button>
-          <div className="intel-mm-rail-section">Watchlists</div>
+          <div className="intel-mm-rail-section">{t('intel.monitors.watchlists')}</div>
           {/* EntityRow renders the host <button> itself and stamps data-entity-id + draggable
               + data-ctx-*, making a watchlist @-mentionable, right-clickable ("Ask Lucius about
               this") and draggable into the dock. `watchlist` is a registered mention type
@@ -725,26 +758,30 @@ export function MonitorsWorkspace({
                 name: it.name,
                 item_count: items.filter((i) => (i.watchlist_ids ?? []).includes(it.id)).length,
               })}
-              sublabel={`${items.filter((i) => (i.watchlist_ids ?? []).includes(c.id)).length} items`}
+              sublabel={t('intel.monitors.itemCount', {
+                count: items.filter((i) => (i.watchlist_ids ?? []).includes(c.id)).length,
+              })}
               onClick={() => {
                 setView(c.id)
                 onSelectList(c.id)
               }}
             >
               <span className="intel-mm-rail-label">{c.name}</span>
-              {c.muted && <span className="intel-mm-rail-muted">muted</span>}
+              {c.muted && (
+                <span className="intel-mm-rail-muted">{t('intel.monitors.mutedLower')}</span>
+              )}
               <span className="intel-mm-rail-count">
                 {items.filter((i) => (i.watchlist_ids ?? []).includes(c.id)).length}
               </span>
             </EntityRow>
           ))}
           <button type="button" className="intel-mm-rail-new" onClick={() => void createList()}>
-            <Plus size={13} /> New watchlist
+            <Plus size={13} /> {t('intel.monitors.newWatchlist')}
           </button>
           {createErr && <div className="intel-wlc-add-err">{createErr}</div>}
-          <div className="intel-mm-rail-section">Settings</div>
+          <div className="intel-mm-rail-section">{t('intel.monitors.settings')}</div>
           <button type="button" className="intel-mm-rail-item" onClick={onOpenSettings}>
-            <span className="intel-mm-rail-label">Monitoring &amp; alerts</span>
+            <span className="intel-mm-rail-label">{t('intel.monitors.monitoringAlerts')}</span>
             <ChevronRight size={12} aria-hidden="true" />
           </button>
           <button
@@ -752,7 +789,7 @@ export function MonitorsWorkspace({
             className={`intel-mm-rail-item${view === 'sources' ? ' intel-mm-rail-item--active' : ''}`}
             onClick={() => setView('sources')}
           >
-            <span className="intel-mm-rail-label">News sources</span>
+            <span className="intel-mm-rail-label">{t('intel.monitors.newsSources')}</span>
           </button>
         </div>
 
@@ -787,8 +824,8 @@ export function MonitorsWorkspace({
           )}
           {view === 'sources' && (
             <div className="intel-mm-sources">
-              <h3 className="intel-mm-list-title">News sources</h3>
-              <p className="intel-mm-settings-sub">{NEWS_SOURCES_SUBTITLE}</p>
+              <h3 className="intel-mm-list-title">{t('intel.monitors.newsSources')}</h3>
+              <p className="intel-mm-settings-sub">{t(NEWS_SOURCES_SUBTITLE_KEY)}</p>
               <NewsSourcesPanel embedded />
             </div>
           )}

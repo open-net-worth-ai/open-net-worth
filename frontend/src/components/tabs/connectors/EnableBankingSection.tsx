@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import {
   clearEnableBankingReturnError,
@@ -29,6 +29,8 @@ import { Icons } from './icons'
 import { EnableBankingBanks } from './EnableBankingBanks'
 import { accessEnded, type EnableBankingBank } from './enableBankingBank'
 import { SetupStep, type SetupStepState } from './SetupStep'
+import { useLocale, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Enable Banking (EU PSD2 open banking) connector config over /api/enable-banking/* (per-
 // provider plane), mirroring PlaidSection. A blank private-key field leaves the saved creds
@@ -98,18 +100,21 @@ const COUNTRY_CODES = [
   'GB',
 ]
 
-function countryName(code: string): string {
+// Country NAMES follow the interface language; the option values stay the ISO codes.
+function countryName(code: string, locale: string): string {
   try {
-    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code) || code
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) || code
   } catch {
     return code
   }
 }
 
-const COUNTRY_OPTIONS = COUNTRY_CODES.map((code) => ({
-  value: code,
-  label: countryName(code),
-})).sort((a, b) => a.label.localeCompare(b.label))
+function countryOptions(locale: string) {
+  return COUNTRY_CODES.map((code) => ({
+    value: code,
+    label: countryName(code, locale),
+  })).sort((a, b) => a.label.localeCompare(b.label, locale))
+}
 
 interface EnableBankingForm {
   application_id: string
@@ -126,6 +131,10 @@ function enableBankingFormOf(c: EnableBankingStatus): EnableBankingForm {
 }
 
 export function EnableBankingSection({ initialCountry }: { initialCountry?: string }) {
+  const t = useT()
+  const locale = useLocale()
+  const countryOpts = useMemo(() => countryOptions(locale), [locale])
+  const nameOfCountry = useCallback((code: string) => countryName(code, locale), [locale])
   const [cfg, setCfg] = useState<EnableBankingStatus | null>(null)
   const [form, setForm] = useState<EnableBankingForm | null>(null)
   const [error, setError] = useState(false)
@@ -212,14 +221,14 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the credentials.')
+        setSaveErr(d.detail || t('connectors.enableBankingSection.saveFailed'))
         return false
       }
       setForm((f) => f && { ...f, private_key: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.enableBankingSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -237,7 +246,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
       )
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setBanksErr(d.detail || 'Could not list banks.')
+        setBanksErr(d.detail || t('connectors.enableBankingSection.listFailed'))
         return
       }
       const data = (await r.json()) as { institutions: Institution[] }
@@ -289,7 +298,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
         }
         setLinkErr(
           (typeof d.detail === 'string' ? d.detail : d.detail?.message) ||
-            'Could not start the bank link.',
+            t('connectors.enableBankingSection.startFailed'),
         )
         return
       }
@@ -319,7 +328,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setLinkErr(d.detail || 'Could not complete the bank link.')
+        setLinkErr(d.detail || t('connectors.enableBankingSection.completeFailed'))
         return
       }
       setAuthCode('')
@@ -357,14 +366,14 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Enable Banking connector status.
+        {t('connectors.enableBankingSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -414,26 +423,36 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
   const redirectField = (
     <div ref={redirectRef}>
       <FormField
-        label="Redirect URL"
-        help="Paste this into your Enable Banking app's Redirect URLs so your bank can bring you back here."
+        label={t('connectors.enableBankingSection.redirectUrl')}
+        help={t('connectors.enableBankingSection.redirectHelp')}
         error={
           unregistered ? (
-            <>
-              Enable Banking doesn&apos;t know this address yet. Add it under Redirect URLs in your
-              app at{' '}
-              <a href="https://enablebanking.com/cp/applications" target="_blank" rel="noreferrer">
-                enablebanking.com
-              </a>
-              , save, then link your bank again.
-            </>
+            <Trans
+              k="connectors.enableBankingSection.redirectUnknown"
+              values={{
+                link: (c) => (
+                  <a
+                    href="https://enablebanking.com/cp/applications"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {c}
+                  </a>
+                ),
+              }}
+            />
           ) : undefined
         }
       >
         <Cluster gap="--space-2" align="center" wrap={false}>
           <code className="eb-url">{redirectUrl}</code>
-          <Button size="sm" aria-label="Copy the redirect URL" onClick={copyRedirect}>
+          <Button
+            size="sm"
+            aria-label={t('connectors.enableBankingSection.copyRedirect')}
+            onClick={copyRedirect}
+          >
             {copied ? <Icons.check /> : <Icons.copy />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('connectors.common.copied') : t('connectors.common.copy')}
           </Button>
         </Cluster>
       </FormField>
@@ -446,35 +465,34 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
   return (
     <Stack gap="--space-4" className="gc-form">
       <Text size="sm" tone="faint">
-        Banks in the EU and UK. You approve access on your bank&apos;s own site.
+        {t('connectors.enableBankingSection.intro')}
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.enableBankingSection.paused')}
         </Text>
       )}
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && !consentExpired && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
       {caution && (
         <Text size="xs" tone="warn">
-          Last fetch couldn&apos;t read everything — {caution}
+          {t('connectors.enableBankingSection.caution', { caution })}
         </Text>
       )}
 
       <SetupStep
         n={1}
-        title="Register your app with Enable Banking"
+        title={t('connectors.enableBankingSection.stepRegister')}
         state={keysState}
         aside={
           cfg.has_credentials && !setupOpen ? (
             <Button size="sm" variant="ghost" onClick={() => setEditingSetup(true)}>
-              Edit
+              {t('connectors.common.edit')}
             </Button>
           ) : undefined
         }
@@ -484,20 +502,29 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
         ) : setupOpen ? (
           <Stack gap="--space-3">
             <Text size="xs" tone="muted">
-              Create an app at{' '}
-              <a href="https://enablebanking.com/cp/applications" target="_blank" rel="noreferrer">
-                enablebanking.com
-              </a>{' '}
-              and keep its Application ID and private key handy.
+              <Trans
+                k="connectors.enableBankingSection.createApp"
+                values={{
+                  link: (c) => (
+                    <a
+                      href="https://enablebanking.com/cp/applications"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {c}
+                    </a>
+                  ),
+                }}
+              />
             </Text>
             {redirectField}
             <FormField
-              label="Application ID"
+              label={t('connectors.enableBankingSection.applicationId')}
               htmlFor="conn-eb-id"
               required
               error={
                 applicationIdTouched.touched && !applicationIdValid
-                  ? 'An application ID is required.'
+                  ? t('connectors.enableBankingSection.applicationIdRequired')
                   : undefined
               }
             >
@@ -511,26 +538,25 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
             </FormField>
             {switchingApp && (
               <Text size="xs" tone="warn">
-                Your banks are linked under your current app. Saving another app ends their access,
-                and you&apos;ll renew each bank after.
+                {t('connectors.enableBankingSection.switchingApp')}
               </Text>
             )}
             <FormField
-              label="Private key"
+              label={t('connectors.enableBankingSection.privateKey')}
               htmlFor="conn-eb-key"
               required
               help={
                 privateKeyReveal.caption ||
                 (switchingApp
-                  ? "Paste the new app's private key."
+                  ? t('connectors.enableBankingSection.privateKeyNewApp')
                   : cfg.has_credentials
-                    ? 'Saved. Leave blank to keep it.'
-                    : 'Paste the whole .pem file, first and last lines included.')
+                    ? t('connectors.enableBankingSection.privateKeySaved')
+                    : t('connectors.enableBankingSection.privateKeyPaste'))
               }
               error={
                 privateKeyReveal.error ||
                 (privateKeyTouched.touched && !privateKeyValid
-                  ? 'A private key is required.'
+                  ? t('connectors.enableBankingSection.privateKeyRequired')
                   : undefined)
               }
             >
@@ -552,7 +578,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
                   id="conn-eb-key"
                   rows={4}
                   value={form.private_key}
-                  placeholder="-----BEGIN PRIVATE KEY----- …"
+                  placeholder="-----BEGIN PRIVATE KEY----- …" // i18n-ignore
                   onChange={(e) => set('private_key', e.target.value)}
                   onBlur={privateKeyTouched.onBlur}
                 />
@@ -560,7 +586,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
             </FormField>
             {!cfg.has_credentials && (
               <Text size="xs" tone="faint">
-                Click Save at the bottom when both are filled in.
+                {t('connectors.enableBankingSection.clickSave')}
               </Text>
             )}
             {saveErr && (
@@ -571,65 +597,70 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
           </Stack>
         ) : (
           <Text size="xs" tone="muted">
-            Application ID {cfg.application_id.slice(0, 8)}… · private key saved
+            {t('connectors.enableBankingSection.setupSummary', {
+              id: cfg.application_id.slice(0, 8),
+            })}
           </Text>
         )}
       </SetupStep>
 
-      <SetupStep n={2} title="Link your banks" state={linkState}>
+      <SetupStep n={2} title={t('connectors.enableBankingSection.stepLink')} state={linkState}>
         <Stack gap="--space-3">
           {consentExpired && (
             <Text size="xs" tone="warn">
               {appChanged > 1 && appChanged === banks.length
-                ? 'Your banks were linked under your previous Enable Banking app. Click Renew next to each one to keep it syncing.'
+                ? t('connectors.enableBankingSection.allAppChanged')
                 : appChanged
-                  ? `${appChanged === 1 ? 'A bank was' : 'Some banks were'} linked under your previous Enable Banking app. Click Renew next to ${appChanged === 1 ? 'it' : 'each one'} to keep it syncing.`
-                  : 'Access to a bank has ended. Click Renew next to it to keep it syncing.'}
+                  ? t('connectors.enableBankingSection.someAppChanged', { count: appChanged })
+                  : t('connectors.enableBankingSection.accessEnded')}
             </Text>
           )}
           {banks.length > 0 ? (
             <>
               <EnableBankingBanks
                 banks={banks}
-                countryName={countryName}
+                countryName={nameOfCountry}
                 renewing={renewingKey}
                 busy={linking}
                 onRenew={(bank) => void linkBank(bank)}
                 onChanged={load}
               />
               <Text size="xs" tone="muted">
-                Access lasts about 90 days per bank. Add another bank below.
+                {t('connectors.enableBankingSection.accessLasts')}
               </Text>
             </>
           ) : (
             <Text size="xs" tone={cfg.has_credentials ? 'muted' : 'faint'}>
               {cfg.has_credentials
-                ? 'Pick your bank and approve access on its own site. You can add more banks after.'
-                : 'Save your application ID and private key first.'}
+                ? t('connectors.enableBankingSection.pickBank')
+                : t('connectors.enableBankingSection.saveFirst')}
             </Text>
           )}
 
           <Cluster gap="--space-2" align="end" wrap className="gc-pick-row">
-            <FormField label="Country" htmlFor="conn-eb-country">
+            <FormField
+              label={t('connectors.enableBankingSection.country')}
+              htmlFor="conn-eb-country"
+            >
               <Select
                 id="conn-eb-country"
                 value={country}
-                options={COUNTRY_OPTIONS}
+                options={countryOpts}
                 disabled={!cfg.has_credentials || linking}
                 onChange={(e) => chooseCountry(e.target.value)}
               />
             </FormField>
             <div className="gc-bank-pick">
-              <FormField label="Bank" htmlFor="conn-eb-bank">
+              <FormField label={t('connectors.enableBankingSection.bank')} htmlFor="conn-eb-bank">
                 <Select
                   id="conn-eb-bank"
                   value={aspsp}
                   placeholder={
                     loadingBanks
-                      ? 'Loading banks…'
+                      ? t('connectors.enableBankingSection.loadingBanks')
                       : cfg.has_credentials
-                        ? 'No banks found for this country'
-                        : 'Choose a bank'
+                        ? t('connectors.enableBankingSection.noBanks')
+                        : t('connectors.enableBankingSection.chooseBank')
                   }
                   options={institutions.map((i) => ({ value: i.id, label: i.name }))}
                   disabled={!institutions.length || linking}
@@ -644,7 +675,11 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
               disabled={!aspsp || !cfg.has_credentials || linking}
               onClick={() => void linkBank()}
             >
-              {renewing ? 'Renew link' : banks.length ? 'Add bank' : 'Link bank'}
+              {renewing
+                ? t('connectors.enableBankingSection.renewLink')
+                : banks.length
+                  ? t('connectors.enableBankingSection.addBank')
+                  : t('connectors.enableBankingSection.linkBank')}
             </Button>
           </Cluster>
 
@@ -663,24 +698,26 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
           )}
           {unregistered && (
             <Text size="xs" tone="warn">
-              Add the Redirect URL from step 1 to your Enable Banking app first, then link again.
+              {t('connectors.enableBankingSection.addRedirectFirst')}
             </Text>
           )}
           {returnsToApp === false && bankLink && (
             <BankHandoff bank={bankLink.bank} url={bankLink.url} opened={bankLink.opened}>
-              After you approve, the bank tab shows an error page. That&apos;s expected: copy the
-              code from its address bar (the part after code=) and paste it below.
+              {t('connectors.enableBankingSection.errorPageExpected')}
             </BankHandoff>
           )}
 
           {pasteOpen ? (
             <Cluster gap="--space-2" align="end" wrap className="gc-pick-row">
               <div className="gc-bank-pick">
-                <FormField label="Code from the address bar" htmlFor="conn-eb-code">
+                <FormField
+                  label={t('connectors.enableBankingSection.codeLabel')}
+                  htmlFor="conn-eb-code"
+                >
                   <TextField
                     id="conn-eb-code"
                     value={authCode}
-                    placeholder="the value after code="
+                    placeholder={t('connectors.enableBankingSection.codePlaceholder')}
                     onChange={(e) => setAuthCode(e.target.value)}
                   />
                 </FormField>
@@ -691,7 +728,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
                 disabled={!authCode.trim() || !cfg.has_credentials}
                 onClick={completeLink}
               >
-                Complete link
+                {t('connectors.enableBankingSection.completeLink')}
               </Button>
             </Cluster>
           ) : (
@@ -706,7 +743,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
                     className="eb-link"
                     onClick={() => void linkBank(unregistered.target, true)}
                   >
-                    Can&apos;t add it? Link with a code instead
+                    {t('connectors.enableBankingSection.linkWithCode')}
                   </Button>
                 ) : (
                   <Button
@@ -715,7 +752,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
                     className="eb-link"
                     onClick={() => setShowPaste(true)}
                   >
-                    Bank didn&apos;t bring you back? Enter its code
+                    {t('connectors.enableBankingSection.enterCode')}
                   </Button>
                 )}
               </div>
@@ -727,7 +764,7 @@ export function EnableBankingSection({ initialCountry }: { initialCountry?: stri
       {/* Re-read when a bank is added, renewed or removed — like PlaidSection's banksVersion —
           so a removed bank's accounts never linger in the list. */}
       {finishing ? (
-        <Loading label="Finishing the bank link…" />
+        <Loading label={t('connectors.enableBankingSection.finishing')} />
       ) : (
         <ConnectorAccountsList
           key={banks.map((b) => b.key).join(',')}

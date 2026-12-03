@@ -15,6 +15,8 @@ import { revealConnectorSecret } from './secrets'
 import { fCur } from '../accounts/format'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
 import { ConnectorAccountsList } from './ConnectorAccountsList'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Alpaca brokerage connector config over /api/alpaca/* (per-provider plane), modelled on
 // PlaidSection. The API key id + secret are read back through their own eyes (GET
@@ -56,11 +58,12 @@ function alpacaFormOf(c: AlpacaStatus): AlpacaForm {
 }
 
 const ENV_OPTIONS = [
-  { value: 'paper', label: 'Paper account' },
-  { value: 'live', label: 'Live account' },
+  { value: 'paper', labelKey: 'connectors.alpacaSection.envPaper' },
+  { value: 'live', labelKey: 'connectors.alpacaSection.envLive' },
 ]
 
 export function AlpacaSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<AlpacaStatus | null>(null)
   const [form, setForm] = useState<AlpacaForm | null>(null)
   const [error, setError] = useState(false)
@@ -94,7 +97,7 @@ export function AlpacaSection() {
         body.api_key_id = form.api_key_id.trim()
         body.secret_key = form.secret_key.trim()
       } else if (form.api_key_id.trim() || form.secret_key.trim()) {
-        setSaveErr('Provide BOTH the API key id and secret, or leave both empty.')
+        setSaveErr(t('connectors.alpacaSection.bothKeysRequired'))
         return false
       }
       const r = await authFetch('/api/alpaca/config', {
@@ -104,14 +107,14 @@ export function AlpacaSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the credentials.')
+        setSaveErr(d.detail || t('connectors.alpacaSection.saveCredentialsError'))
         return false
       }
       setForm((f) => f && { ...f, api_key_id: '', secret_key: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.alpacaSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -150,12 +153,20 @@ export function AlpacaSection() {
   const pairError = (
     mineFilled: boolean,
     otherFilled: boolean,
-    label: string,
+    which: 'keyId' | 'secret',
     touched: boolean,
   ): string | undefined => {
     if (mineFilled) return undefined
-    if (otherFilled) return `Enter the ${label} too — both keys are required together.`
-    return touched && !cfg?.has_keys ? `The ${label} is required.` : undefined
+    const isKeyId = which === 'keyId'
+    if (otherFilled) {
+      return isKeyId
+        ? t('connectors.alpacaSection.keyIdOtherToo')
+        : t('connectors.alpacaSection.secretOtherToo')
+    }
+    if (!touched || cfg?.has_keys) return undefined
+    return isKeyId
+      ? t('connectors.alpacaSection.keyIdRequired')
+      : t('connectors.alpacaSection.secretRequired')
   }
 
   useConnectorSave({
@@ -174,14 +185,14 @@ export function AlpacaSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Alpaca connector status.
+        {t('connectors.alpacaSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -194,24 +205,31 @@ export function AlpacaSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Add your{' '}
-        <a href="https://alpaca.markets/" target="_blank" rel="noreferrer">
-          Alpaca
-        </a>{' '}
-        API key pair, then pick paper or live to match the account they belong to. Connecting Alpaca
-        creates a dedicated Alpaca account here — retire any manual copy you were keeping.
+        <Trans
+          k="connectors.alpacaSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://alpaca.markets/" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.alpacaSection.pausedNote')}
         </Text>
       )}
 
       {cfg.configured && (
         <Cluster gap="--space-3" align="center" wrap>
-          <Badge tone={isLive ? 'neg' : 'muted'}>{isLive ? 'LIVE' : 'Paper'}</Badge>
+          <Badge tone={isLive ? 'neg' : 'muted'}>
+            {isLive
+              ? t('connectors.alpacaSection.badgeLive')
+              : t('connectors.alpacaSection.badgePaper')}
+          </Badge>
         </Cluster>
       )}
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
@@ -219,35 +237,35 @@ export function AlpacaSection() {
         <Cluster gap="--space-3" align="center" wrap>
           {cfg.cash != null && (
             <Text size="xs" tone="faint">
-              Cash {fCur(Number(cfg.cash), 'USD')}
+              {t('connectors.alpacaSection.cash', { amount: fCur(Number(cfg.cash), 'USD') })}
             </Text>
           )}
           {cfg.buying_power != null && (
             <Text size="xs" tone="faint">
-              Buying power {fCur(Number(cfg.buying_power), 'USD')}
+              {t('connectors.alpacaSection.buyingPower', {
+                amount: fCur(Number(cfg.buying_power), 'USD'),
+              })}
             </Text>
           )}
         </Cluster>
       )}
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="API key id"
+        label={t('connectors.alpacaSection.keyIdLabel')}
         htmlFor="conn-alpaca-keyid"
         required
-        help={keyId.caption || 'Your Alpaca APCA-API-KEY-ID (from the Alpaca dashboard).'}
-        error={
-          keyId.error || pairError(keyIdFilled, secretFilled, 'API key id', keyIdTouched.touched)
-        }
+        help={keyId.caption || t('connectors.alpacaSection.keyIdHelp')}
+        error={keyId.error || pairError(keyIdFilled, secretFilled, 'keyId', keyIdTouched.touched)}
       >
         <PasswordField
           id="conn-alpaca-keyid"
           value={form.api_key_id}
-          placeholder={cfg.has_keys ? '••••••••' : 'PK…'}
+          placeholder={cfg.has_keys ? '••••••••' : 'PK…'} // i18n-ignore: Alpaca key-id prefix
           onChange={(e) => set('api_key_id', e.target.value)}
           onBlur={keyIdTouched.onBlur}
           {...keyId.fieldProps}
@@ -255,30 +273,30 @@ export function AlpacaSection() {
       </FormField>
 
       <FormField
-        label="Secret key"
+        label={t('connectors.alpacaSection.secretLabel')}
         htmlFor="conn-alpaca-secret"
         required
-        help={secretKey.caption || 'Your Alpaca APCA-API-SECRET-KEY.'}
+        help={secretKey.caption || t('connectors.alpacaSection.secretHelp')}
         error={
           secretKey.error ||
-          pairError(secretFilled, keyIdFilled, 'secret key', secretKeyTouched.touched)
+          pairError(secretFilled, keyIdFilled, 'secret', secretKeyTouched.touched)
         }
       >
         <PasswordField
           id="conn-alpaca-secret"
           value={form.secret_key}
-          placeholder={cfg.has_keys ? '••••••••' : 'secret'}
+          placeholder={cfg.has_keys ? '••••••••' : t('connectors.alpacaSection.secretPlaceholder')}
           onChange={(e) => set('secret_key', e.target.value)}
           onBlur={secretKeyTouched.onBlur}
           {...secretKey.fieldProps}
         />
       </FormField>
 
-      <FormField label="Environment" htmlFor="conn-alpaca-env">
+      <FormField label={t('connectors.alpacaSection.envLabel')} htmlFor="conn-alpaca-env">
         <Select
           id="conn-alpaca-env"
           value={form.environment}
-          options={ENV_OPTIONS}
+          options={ENV_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
           onChange={(e) => set('environment', e.target.value)}
         />
       </FormField>

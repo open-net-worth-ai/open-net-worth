@@ -9,6 +9,7 @@ import { parseMoneyInput } from '../../planData'
 import { Check, Spark } from '../MethodCard'
 import type { ProportionalTargets } from '../types'
 import { GROUP_COLORS, SAVE_COLOR, fmt } from './propMath'
+import { useT } from '../../../../../i18n'
 import './propTable.css'
 
 /** A group and its recent spend — the method's own draft (GET …/proportional/draft). */
@@ -78,6 +79,7 @@ export function Onboard({
   onLucius: () => void
   onClose: () => void
 }) {
+  const tr = useT()
   const [step, setStep] = useState(0)
   // The income as typed (cents included); `inc` is its parsed value.
   const [incText, setIncText] = useState(profileIncome ? String(profileIncome) : '')
@@ -99,7 +101,7 @@ export function Onboard({
       open
       onClose={onClose}
       size="lg"
-      title={step === 0 ? 'What’s your monthly net income?' : 'How much should each group get?'}
+      title={step === 0 ? tr('plan.lens.onboard.incomeTitle') : tr('plan.lens.onboard.sharesTitle')}
     >
       <div className="pt-ob">
         <div className="pt-ob-dots" aria-hidden="true">
@@ -115,7 +117,7 @@ export function Onboard({
                 value={incText}
                 placeholder="0"
                 inputMode="decimal"
-                aria-label="Monthly take-home"
+                aria-label={tr('plan.lens.onboard.takeHome')}
                 onChange={(e) => setIncText(e.target.value.replace(/[^0-9.]/g, ''))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && inc) setStep(1)
@@ -124,8 +126,8 @@ export function Onboard({
             </span>
             <p className="pt-ob-sub">
               {profileIncome && inc === profileIncome
-                ? 'From your Profile — change it if it’s out of date.'
-                : 'A starting estimate — once your income transactions arrive, the budget uses those instead. Saved to your Profile.'}
+                ? tr('plan.lens.onboard.fromProfile')
+                : tr('plan.lens.onboard.estimate')}
             </p>
           </>
         ) : (
@@ -140,18 +142,22 @@ export function Onboard({
                   <span className="n">{g.name}</span>
                   <button
                     type="button"
-                    aria-label={'Lower ' + g.name}
+                    aria-label={tr('plan.lens.split.lower', { name: g.name })}
                     disabled={!!out[g.group_id]}
                     onClick={() => stepBy(g.group_id, -5)}
                   >
                     <Minus />
                   </button>
                   <span className="v">
-                    {out[g.group_id] ? 'Excluded' : t[g.group_id] ? t[g.group_id] + '%' : '—'}
+                    {out[g.group_id]
+                      ? tr('plan.lens.split.excluded')
+                      : t[g.group_id]
+                        ? t[g.group_id] + '%'
+                        : '—'}
                   </span>
                   <button
                     type="button"
-                    aria-label={'Raise ' + g.name}
+                    aria-label={tr('plan.lens.split.raise', { name: g.name })}
                     disabled={!!out[g.group_id]}
                     onClick={() => stepBy(g.group_id, 5)}
                   >
@@ -161,8 +167,10 @@ export function Onboard({
                     type="button"
                     role="checkbox"
                     aria-checked={!out[g.group_id]}
-                    aria-label={'Count ' + g.name + ' in the split'}
-                    title={out[g.group_id] ? 'Count in the split' : 'Exclude from the split'}
+                    aria-label={tr('plan.lens.split.countName', { name: g.name })}
+                    title={
+                      out[g.group_id] ? tr('plan.lens.split.count') : tr('plan.lens.split.exclude')
+                    }
                     className={'bo-check pt-step-in' + (out[g.group_id] ? '' : ' on')}
                     onClick={() => setOut((m) => ({ ...m, [g.group_id]: !m[g.group_id] }))}
                   >
@@ -172,17 +180,13 @@ export function Onboard({
               ))}
               <div className="pt-step">
                 <i style={{ background: SAVE_COLOR }} />
-                <span className="n">Savings</span>
+                <span className="n">{tr('plan.lens.split.savings')}</span>
                 <span className="v rest">
                   {100 - total}%{inc > 0 ? ' · ' + fmt((inc * (100 - total)) / 100) : ''}
                 </span>
               </div>
             </div>
-            <p className="pt-ob-sub">
-              Your Zero-Based groups, each starting at what it spent over the last three months.
-              Untick one to leave it out of the split. Change any of them here or later in
-              Configure.
-            </p>
+            <p className="pt-ob-sub">{tr('plan.lens.onboard.groupsHint')}</p>
           </>
         )}
         {error && (
@@ -199,17 +203,17 @@ export function Onboard({
             onClick={onLucius}
             disabled={busy}
           >
-            Let Lucius set it up
+            {tr('plan.lens.onboard.lucius')}
           </Button>
           <span className="bo-spacer" />
           {step === 1 && (
             <Button variant="secondary" size="sm" onClick={() => setStep(0)}>
-              Back
+              {tr('plan.lens.onboard.back')}
             </Button>
           )}
           {step === 0 ? (
             <Button variant="primary" size="sm" disabled={!inc} onClick={() => setStep(1)}>
-              Continue
+              {tr('plan.lens.onboard.continue')}
             </Button>
           ) : (
             <Button
@@ -224,7 +228,7 @@ export function Onboard({
                 )
               }
             >
-              Start budgeting
+              {tr('plan.lens.onboard.start')}
             </Button>
           )}
         </div>

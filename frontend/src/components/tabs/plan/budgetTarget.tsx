@@ -11,9 +11,27 @@ import type { LocalCat } from './useBudgetModel'
 import { Button, DateField, Meter, Switch } from '../../ui'
 import { ColorIcon } from './budgetParts'
 import { PlanningModal } from './PlanningModal'
+import { t as tNow, useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const fMoney = (n: number) => PD.fBaseCents(n)
 const CAD_WORD: Record<string, string> = { weekly: 'week', monthly: 'month', yearly: 'year' }
+// Display names for WEEKDAYS (same order; the English names stay the select's VALUES).
+const WEEKDAY_KEYS = [
+  'plan.target.weekday.mon',
+  'plan.target.weekday.tue',
+  'plan.target.weekday.wed',
+  'plan.target.weekday.thu',
+  'plan.target.weekday.fri',
+  'plan.target.weekday.sat',
+  'plan.target.weekday.sun',
+]
+const weekdayLabel = (tr: TFunction, name: string) => {
+  const i = WEEKDAYS.indexOf(name)
+  return i < 0 ? name : tr(WEEKDAY_KEYS[i]!)
+}
+/** The day-of-month ordinal in the interface language ("15th", "15.", "15"). */
+const ordinalLabel = (tr: TFunction, n: number) => tr('plan.target.ordinal', { n })
 
 // ── Target deadlines (handoff delta #13) — weekday names (Monday=0, matching the backend's
 // `due_weekday`) + the ordinal-suffix helper, ported verbatim from prototype/plan/budget.jsx :383-384.
@@ -39,23 +57,32 @@ export function ordinal(n: number): string {
 // own repeat/by-date phrasing, unchanged. Split out so it's testable without mounting the view.
 export function targetSubtitle(
   cat: Pick<LocalCat, 'cad' | 'rep' | 'due' | 'dueWeekday' | 'dueDay' | 'everyUnit'>,
+  tr: TFunction = tNow,
 ): string {
-  const vCadWord = CAD_WORD[cat.cad || 'monthly'] || 'month'
   if (cat.cad === 'custom') {
     const vDueLabel = parseDate(cat.due || '') ? fDate(cat.due!, 'short', 'always') : ''
-    return cat.rep ? 'Repeating target' : 'By ' + vDueLabel
+    return cat.rep
+      ? tr('plan.target.sub.repeating')
+      : tr('plan.target.sub.byDate', { date: vDueLabel })
   }
   if (cat.cad === 'weekly')
-    return 'Every ' + (cat.dueWeekday != null ? WEEKDAYS[cat.dueWeekday] : 'Monday')
+    return tr('plan.target.sub.every', {
+      day: weekdayLabel(tr, cat.dueWeekday != null ? WEEKDAYS[cat.dueWeekday]! : 'Monday'),
+    })
   if (cat.cad === 'monthly')
     return cat.dueDay != null && cat.dueDay !== -1
-      ? 'By the ' + ordinal(cat.dueDay) + ' of each month'
-      : 'By the last day of each month'
+      ? tr('plan.target.sub.byDayOfMonth', { day: ordinalLabel(tr, cat.dueDay) })
+      : tr('plan.target.sub.byLastDay')
   if (cat.cad === 'yearly')
     return cat.due
-      ? 'By ' + fDate(cat.due, 'short', 'never') + ' each year'
-      : 'By the end of the year'
-  return 'By the end of the ' + vCadWord
+      ? tr('plan.target.sub.byDateYearly', { date: fDate(cat.due, 'short', 'never') })
+      : tr('plan.target.sub.byEndOfYear')
+  return tr('plan.target.sub.byEndOfPeriod', { period: tr(cadWordKey(cat.cad ?? undefined)) })
+}
+
+function cadWordKey(cad: string | undefined): string {
+  const w = CAD_WORD[cad || 'monthly'] || 'month'
+  return `plan.target.cadWord.${w}`
 }
 
 // ── Target-deadline "don't stamp defaults" guard (handoff regression FEB-04) — a legacy
@@ -124,24 +151,25 @@ export function TgtCard({
 }
 
 function BalanceCard({ cat }: { cat: LocalCat }) {
+  const t = useT()
   const rollover = cat.available - cat.assigned - cat.activity
   const balTone = cat.available < -0.005 ? 'bad' : cat.available > 0.005 ? 'good' : 'zero'
   return (
     <TgtCard
-      title="Available balance"
+      title={t('plan.target.balance.title')}
       right={<span className={'pl-tgt-bal ' + balTone}>{fMoney(cat.available)}</span>}
     >
       <div className="pl-tgt-rows pl-tgt-bal-rows">
         <div className="pl-tgt-row">
-          <span>Left over from last month</span>
+          <span>{t('plan.target.balance.leftOver')}</span>
           <b>{fMoney(rollover)}</b>
         </div>
         <div className="pl-tgt-row">
-          <span>Assigned this month</span>
+          <span>{t('plan.target.balance.assigned')}</span>
           <b className="pos">+{fMoney(cat.assigned)}</b>
         </div>
         <div className="pl-tgt-row">
-          <span>Spent this month</span>
+          <span>{t('plan.target.balance.spent')}</span>
           <b>{Math.abs(cat.activity) < 0.005 ? fMoney(0) : fMoney(cat.activity)}</b>
         </div>
       </div>
@@ -152,17 +180,28 @@ function BalanceCard({ cat }: { cat: LocalCat }) {
 // No target yet: a question and one button, never a pre-filled draft form that reads as if a
 // target were already set (owner, 2026-09-25 — the "did I really set that?" confusion).
 function TargetEmpty({ label, onCreate }: { label: string; onCreate: () => void }) {
+  const t = useT()
   return (
     <div className="pl-tgt-empty">
-      <div className="pl-tgt-empty-q">How much do you need for {label}?</div>
-      <div className="pl-tgt-empty-txt">
-        Set a target and you'll see how much to put aside each month to stay on track.
-      </div>
+      <div className="pl-tgt-empty-q">{t('plan.target.empty.question', { label })}</div>
+      <div className="pl-tgt-empty-txt">{t('plan.target.empty.body')}</div>
       <Button variant="secondary" size="dense" onClick={onCreate}>
-        Create target
+        {t('plan.target.empty.create')}
       </Button>
     </div>
   )
+}
+
+// Display names of the auto-assign rows; the English labels themselves are dispatch keys
+// (`useBudgetModel.moneyOp`) and are never translated.
+const AUTO_ROW_KEYS: Record<string, string> = {
+  Underfunded: 'plan.target.auto.underfunded',
+  'Assigned Last Month': 'plan.target.auto.assignedLastMonth',
+  'Spent Last Month': 'plan.target.auto.spentLastMonth',
+  'Average Assigned': 'plan.target.auto.averageAssigned',
+  'Average Spent': 'plan.target.auto.averageSpent',
+  'Reset Available Amount': 'plan.target.auto.resetAvailable',
+  'Reset Assigned Amount': 'plan.target.auto.resetAssigned',
 }
 
 const BOLT = (
@@ -184,6 +223,7 @@ function TargetView({
   onMoney: (key: string, kind: string, amount?: number) => void
   onSnooze?: (snooze: boolean) => void
 }) {
+  const t = useT()
   const [snoozed, setSnoozed] = useState(!!cat.snoozed)
   const vRefill = cat.tt === 'refill'
   const vBalance = cat.tt === 'balance'
@@ -204,18 +244,30 @@ function TargetView({
           : 'var(--good)'
   const vComplete = cat.available >= -0.005 && vToGo <= 0.005 && vOverBy <= 0.005
   const vCadWord = CAD_WORD[cat.cad || 'monthly'] || 'month'
+  const vAmount = fMoney(vAmt)
+  const vEveryN = cat.every || 1
+  const vEveryPeriod =
+    vEveryN > 1
+      ? t(cat.everyUnit === 'year' ? 'plan.target.everyYears' : 'plan.target.everyMonths', {
+          count: vEveryN,
+        })
+      : t(cat.everyUnit === 'year' ? 'plan.target.cadWord.year' : 'plan.target.cadWord.month')
   const vTitle = vBalance
-    ? 'Have a balance of ' + fMoney(vAmt)
+    ? t('plan.target.title.balance', { amount: vAmount })
     : cat.cad === 'custom'
-      ? (vRefill ? 'Fill up to ' : 'Set aside ') +
-        fMoney(vAmt) +
-        (cat.rep
-          ? ' every ' +
-            ((cat.every || 1) > 1 ? cat.every + ' ' + cat.everyUnit + 's' : cat.everyUnit)
-          : '')
-      : (vRefill ? 'Fill up to ' : 'Set aside another ') + fMoney(vAmt) + ' each ' + vCadWord
+      ? cat.rep
+        ? t(vRefill ? 'plan.target.title.fillEvery' : 'plan.target.title.setAsideEvery', {
+            amount: vAmount,
+            period: vEveryPeriod,
+          })
+        : t(vRefill ? 'plan.target.title.fill' : 'plan.target.title.setAside', {
+            amount: vAmount,
+          })
+      : t(`plan.target.title.${vRefill ? 'fillEach' : 'setAsideEach'}.${vCadWord}`, {
+          amount: vAmount,
+        })
   // Target deadline subtitle (handoff delta #13) — pure helper, unit-tested standalone.
-  const vSub = targetSubtitle(cat)
+  const vSub = targetSubtitle(cat, t)
   // Same labels, order and grouping as the month-level rail (budgetParts.buildAutoAssignItems)
   // and as real YNAB — owner ask, 2026-09-15: this per-envelope pane had drifted into its own
   // sentence-case wording for the identical set of actions. These strings are ALSO the dispatch
@@ -234,7 +286,7 @@ function TargetView({
   return (
     <>
       <BalanceCard cat={cat} />
-      <TgtCard title="Target">
+      <TgtCard title={t('plan.target.card')}>
         {!cat.target ? (
           <TargetEmpty label={cat.label} onCreate={onEdit} />
         ) : (
@@ -248,7 +300,11 @@ function TargetView({
                 value={vPct}
                 color={vRing}
                 complete={vComplete}
-                ariaLabel={vComplete ? 'Target met' : `Target progress: ${Math.round(vPct)}%`}
+                ariaLabel={
+                  vComplete
+                    ? t('plan.target.met')
+                    : t('plan.target.progress', { pct: Math.round(vPct) })
+                }
               />
             </div>
             {cat.available < -0.005 ? (
@@ -258,53 +314,67 @@ function TargetView({
                 under the restored identity (ADR 2026-09-09), the reverse of the one-day rule
                 where it was free. */}
                 <div className="pl-tgt-callout-txt">
-                  Cover <b>{fMoney(-cat.available)}</b> to get back to green — it comes out of Ready
-                  to Assign
+                  <Trans
+                    k="plan.target.callout.cover"
+                    values={{ amount: <b>{fMoney(-cat.available)}</b> }}
+                  />
                 </div>
                 <button className="pl-tgt-assign" onClick={() => onMoney(cat.key, 'cover')}>
-                  Cover {fMoney(-cat.available)}
+                  {t('plan.target.callout.coverBtn', { amount: fMoney(-cat.available) })}
                 </button>
               </div>
             ) : vToGo > 0.005 ? (
               <div className="pl-tgt-callout warn">
                 <div className="pl-tgt-callout-txt">
-                  Assign <b>{fMoney(vToGo)} more</b> to meet your target
+                  <Trans
+                    k="plan.target.callout.assign"
+                    values={{ b: (c) => <b>{c}</b>, amount: fMoney(vToGo) }}
+                  />
                 </div>
                 <button className="pl-tgt-assign" onClick={() => onMoney(cat.key, 'fund')}>
-                  Assign {fMoney(vToGo)}
+                  {t('plan.target.callout.assignBtn', { amount: fMoney(vToGo) })}
                 </button>
               </div>
             ) : vOverBy > 0.005 ? (
               <div className="pl-tgt-callout over">
                 <div className="pl-tgt-callout-txt">
-                  <b>{fMoney(vOverBy)}</b> over target — free to move
+                  <Trans
+                    k="plan.target.callout.over"
+                    values={{ amount: <b>{fMoney(vOverBy)}</b> }}
+                  />
                 </div>
                 <button className="pl-tgt-assign" onClick={() => onMoney(cat.key, 'move')}>
-                  Move {fMoney(vOverBy)}
+                  {t('plan.target.callout.moveBtn', { amount: fMoney(vOverBy) })}
                 </button>
               </div>
             ) : (
-              <div className="pl-tgt-callout ok">You've met your target!</div>
+              <div className="pl-tgt-callout ok">{t('plan.target.callout.met')}</div>
             )}
             <div className="pl-tgt-rows pl-tgt-vrows">
               <div className="pl-tgt-row">
                 <span>
-                  {vMeasuresAvail ? 'Balance target this month' : 'Amount to assign this month'}
+                  {vMeasuresAvail
+                    ? t('plan.target.row.balanceTarget')
+                    : t('plan.target.row.amountToAssign')}
                 </span>
                 <b>{fMoney(vMonthlyTarget)}</b>
               </div>
               <div className="pl-tgt-row">
-                <span>{vMeasuresAvail ? 'Available so far' : 'Assigned so far'}</span>
+                <span>
+                  {vMeasuresAvail
+                    ? t('plan.target.row.availableSoFar')
+                    : t('plan.target.row.assignedSoFar')}
+                </span>
                 <b>{fMoney(vFunded)}</b>
               </div>
               <div className="pl-tgt-divider" />
               <div className="pl-tgt-row">
-                <span>To go</span>
+                <span>{t('plan.target.row.toGo')}</span>
                 <b>{fMoney(vToGo)}</b>
               </div>
             </div>
             <Button variant="secondary" size="dense" className="pl-tgt-editbtn" onClick={onEdit}>
-              Edit target
+              {t('plan.target.edit')}
             </Button>
             <div className="pl-tgt-snooze">
               <Switch
@@ -317,18 +387,18 @@ function TargetView({
                   else
                     onFund(
                       next
-                        ? cat.label + ' target snoozed this month'
-                        : cat.label + ' target un-snoozed',
+                        ? t('plan.target.snoozed', { label: cat.label })
+                        : t('plan.target.unsnoozed', { label: cat.label }),
                     )
                 }}
-                aria-label="Snooze this target"
+                aria-label={t('plan.target.snoozeAria')}
               />
-              <span>Snooze target for this month</span>
+              <span>{t('plan.target.snooze')}</span>
             </div>
           </div>
         )}
       </TgtCard>
-      <TgtCard title="Auto-assign" icon={BOLT}>
+      <TgtCard title={t('plan.target.autoAssign')} icon={BOLT}>
         <div className="pl-tgt-auto-list pl-budget-rail-pills">
           {autoRows.map((r, i) =>
             r[0] === '__div' ? (
@@ -341,7 +411,7 @@ function TargetView({
                 }
                 onClick={() => onMoney(cat.key, r[0], r[1] as number)}
               >
-                <span>{r[0]}</span>
+                <span>{t(AUTO_ROW_KEYS[r[0]] ?? r[0])}</span>
                 <span className="hint">{fMoney((r[1] as number) || 0)}</span>
               </button>
             ),
@@ -354,16 +424,17 @@ function TargetView({
 
 // ── Notes section (owner-approved B1) — shown in both view + edit states ───────
 export function NotesSection({ note, onSave }: { note: string; onSave: (t: string) => void }) {
+  const tr = useT()
   const [v, setV] = useState(note)
   useEffect(() => {
     setV(note)
   }, [note])
   return (
-    <TgtCard title="Notes">
+    <TgtCard title={tr('plan.target.notes')}>
       <div className="pl-tgt-notes">
         <textarea
           className="pl-tgt-note-input"
-          placeholder="Enter a note…"
+          placeholder={tr('plan.target.notePlaceholder')}
           rows={3}
           value={v}
           onChange={(e) => setV(e.target.value)}
@@ -386,10 +457,10 @@ const PERIOD: Record<string, string> = {
 const FACTOR: Record<string, number> = { weekly: 52 / 12, monthly: 1, yearly: 1 / 12 }
 type Cad = 'weekly' | 'monthly' | 'yearly' | 'custom'
 const CADS: [Cad, string][] = [
-  ['weekly', 'Weekly'],
-  ['monthly', 'Monthly'],
-  ['yearly', 'Yearly'],
-  ['custom', 'Custom'],
+  ['weekly', 'plan.target.cad.weekly'],
+  ['monthly', 'plan.target.cad.monthly'],
+  ['yearly', 'plan.target.cad.yearly'],
+  ['custom', 'plan.target.cad.custom'],
 ]
 
 type WantFlavor = 'set_aside' | 'refill' | 'balance'
@@ -413,6 +484,7 @@ function WantToSelect({
   opts: WantOpt[]
   onPick: (f: WantFlavor) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
@@ -489,7 +561,9 @@ function WantToSelect({
                 >
                   {o.title}
                 </span>
-                <span className="pl-tgt-opt-desc">Use for: {o.use}</span>
+                <span className="pl-tgt-opt-desc">
+                  {t('plan.target.want.useFor', { use: o.use })}
+                </span>
                 <span className="pl-tgt-opt-desc">{o.desc}</span>
               </span>
             </button>
@@ -541,6 +615,7 @@ export function TargetEditor({
    *  Default (unset) is today's unchanged modal behavior. */
   inline?: boolean
 }) {
+  const t = useT()
   const [tt, setTt] = useState(cat.tt || 'set_aside')
   const [cad, setCad] = useState(cat.cad || 'monthly')
   const [amount, setAmount] = useState(
@@ -642,21 +717,21 @@ export function TargetEditor({
   const ALL_WANT_OPTS: WantOpt[] = [
     {
       key: 'set_aside',
-      title: 'Set aside ' + fMoney(amt),
-      use: 'bills, subscriptions, saving over time',
-      desc: 'Add ' + fMoney(amt) + ' to this category, regardless of its current balance.',
+      title: t('plan.target.title.setAside', { amount: fMoney(amt) }),
+      use: t('plan.target.want.setAside.use'),
+      desc: t('plan.target.want.setAside.desc', { amount: fMoney(amt) }),
     },
     {
       key: 'refill',
-      title: 'Fill up to ' + fMoney(amt),
-      use: 'gasoline, fun money, dining out',
-      desc: 'Use what is already in this category and fill it up to ' + fMoney(amt) + '.',
+      title: t('plan.target.title.fill', { amount: fMoney(amt) }),
+      use: t('plan.target.want.refill.use'),
+      desc: t('plan.target.want.refill.desc', { amount: fMoney(amt) }),
     },
     {
       key: 'balance',
-      title: 'Have a balance of ' + fMoney(amt),
-      use: 'long-term savings',
-      desc: 'Reach this amount by a specific time and refrain from spending until you reach it.',
+      title: t('plan.target.title.balance', { amount: fMoney(amt) }),
+      use: t('plan.target.want.balance.use'),
+      desc: t('plan.target.want.balance.desc'),
     },
   ]
   // Only the dated Custom cadence offers "Have a balance of"; recurring cadences show two.
@@ -667,7 +742,7 @@ export function TargetEditor({
     <div className="pl-modal-foot pl-tgt-foot">
       {cat.target ? (
         <Button variant="danger" size="dense" onClick={onRemove}>
-          Delete target
+          {t('plan.target.delete')}
         </Button>
       ) : (
         <span />
@@ -681,7 +756,7 @@ export function TargetEditor({
             setMode('view')
           }}
         >
-          Cancel
+          {t('plan.target.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -703,7 +778,7 @@ export function TargetEditor({
             })
           }
         >
-          Save target
+          {t('plan.target.save')}
         </Button>
       </span>
     </div>
@@ -723,17 +798,17 @@ export function TargetEditor({
       ) : (
         <>
           <BalanceCard cat={cat} />
-          <TgtCard title="Target">
+          <TgtCard title={t('plan.target.card')}>
             <div className="pl-tgt-grid">
-              <label className="pl-modal-label">Cadence</label>
+              <label className="pl-modal-label">{t('plan.target.form.cadence')}</label>
               <div className="pl-seg pl-tgt-cad">
-                {CADS.map(([k, lbl]) => (
+                {CADS.map(([k, lblKey]) => (
                   <button key={k} className={cad === k ? 'on' : ''} onClick={() => pickCadence(k)}>
-                    {lbl}
+                    {t(lblKey)}
                   </button>
                 ))}
               </div>
-              <label className="pl-modal-label">I need</label>
+              <label className="pl-modal-label">{t('plan.target.form.iNeed')}</label>
               <div className="pl-tgt-amt">
                 <span className="pl-tgt-cur">{getCurrencySymbol()}</span>
                 <input
@@ -747,12 +822,16 @@ export function TargetEditor({
                   placeholder="0.00"
                 />
                 <span className="pl-tgt-per">
-                  {cad === 'custom' ? 'total' : '/ ' + PERIOD[cad]}
+                  {cad === 'custom'
+                    ? t('plan.target.form.total')
+                    : t('plan.target.form.per', {
+                        period: t(`plan.target.cadWord.${PERIOD[cad] ?? 'period'}`),
+                      })}
                 </span>
               </div>
               {cad === 'weekly' && (
                 <>
-                  <label className="pl-modal-label">Every</label>
+                  <label className="pl-modal-label">{t('plan.target.form.every')}</label>
                   <div className="pl-selwrap pl-tgt-selwrap">
                     <select
                       className="pl-sel"
@@ -764,7 +843,7 @@ export function TargetEditor({
                     >
                       {WEEKDAYS.map((d) => (
                         <option key={d} value={d}>
-                          {d}
+                          {weekdayLabel(t, d)}
                         </option>
                       ))}
                     </select>
@@ -776,7 +855,7 @@ export function TargetEditor({
               )}
               {cad === 'monthly' && (
                 <>
-                  <label className="pl-modal-label">By</label>
+                  <label className="pl-modal-label">{t('plan.target.form.by')}</label>
                   <div className="pl-selwrap pl-tgt-selwrap">
                     <select
                       className="pl-sel"
@@ -786,10 +865,10 @@ export function TargetEditor({
                         setDomTouched(true)
                       }}
                     >
-                      <option value="last">Last day of month</option>
+                      <option value="last">{t('plan.target.form.lastDay')}</option>
                       {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d}>
-                          {ordinal(d)}
+                          {t('plan.target.form.dayOption', { day: ordinalLabel(t, d) })}
                         </option>
                       ))}
                     </select>
@@ -801,7 +880,7 @@ export function TargetEditor({
               )}
               {cad === 'yearly' && (
                 <>
-                  <label className="pl-modal-label">By</label>
+                  <label className="pl-modal-label">{t('plan.target.form.by')}</label>
                   <DateField
                     unstyled
                     className="pl-tgt-date"
@@ -812,24 +891,24 @@ export function TargetEditor({
               )}
               {cad === 'custom' && (
                 <>
-                  <label className="pl-modal-label">Due by</label>
+                  <label className="pl-modal-label">{t('plan.target.form.dueBy')}</label>
                   <DateField
                     unstyled
                     className="pl-tgt-date"
                     value={due}
                     onChange={(e) => setDue(e.target.value)}
                   />
-                  <label className="pl-modal-label">Repeat</label>
+                  <label className="pl-modal-label">{t('plan.target.form.repeat')}</label>
                   <div className="pl-tgt-repeat">
                     <Switch
                       dense
                       checked={repeat}
                       onChange={(e) => setRepeat(e.target.checked)}
-                      aria-label="Repeat every period"
+                      aria-label={t('plan.target.form.repeatAria')}
                     />
                     {repeat && (
                       <span className="pl-tgt-every-wrap">
-                        every
+                        {t('plan.target.form.everyLower')}
                         <input
                           type="number"
                           className="pl-tgt-every"
@@ -844,8 +923,16 @@ export function TargetEditor({
                             value={everyUnit}
                             onChange={(e) => setEveryUnit(e.target.value)}
                           >
-                            <option value="month">{everyN > 1 ? 'Months' : 'Month'}</option>
-                            <option value="year">{everyN > 1 ? 'Years' : 'Year'}</option>
+                            <option value="month">
+                              {everyN > 1
+                                ? t('plan.target.form.months')
+                                : t('plan.target.form.month')}
+                            </option>
+                            <option value="year">
+                              {everyN > 1
+                                ? t('plan.target.form.years')
+                                : t('plan.target.form.year')}
+                            </option>
                           </select>
                           <span className="pl-sel-caret">
                             <Chevron dir="down" size={13} />
@@ -857,7 +944,7 @@ export function TargetEditor({
                 </>
               )}
             </div>
-            <div className="pl-modal-label pl-tgt-want">I want to</div>
+            <div className="pl-modal-label pl-tgt-want">{t('plan.target.form.iWantTo')}</div>
             <WantToSelect value={tt} opts={WANT_OPTS} onPick={pickFlavor} />
             {amt > 0 && (
               <div className="pl-tgt-progress">
@@ -866,35 +953,43 @@ export function TargetEditor({
                   size="sm"
                   value={pct}
                   color={ringColor}
-                  ariaLabel={`Target progress: ${Math.round(pct)}%`}
+                  ariaLabel={t('plan.target.progress', { pct: Math.round(pct) })}
                 />
                 <div className="pl-tgt-rows">
                   <div className="pl-tgt-row">
                     <span>
-                      {measuresAvail ? 'Balance target this month' : 'To assign this month'}
+                      {measuresAvail
+                        ? t('plan.target.row.balanceTarget')
+                        : t('plan.target.row.toAssign')}
                     </span>
                     <b>{fMoney(monthlyTarget)}</b>
                   </div>
                   <div className="pl-tgt-row">
-                    <span>{measuresAvail ? 'Available so far' : 'Assigned so far'}</span>
+                    <span>
+                      {measuresAvail
+                        ? t('plan.target.row.availableSoFar')
+                        : t('plan.target.row.assignedSoFar')}
+                    </span>
                     <b>{fMoney(fundedSoFar)}</b>
                   </div>
                   <div className="pl-tgt-row">
-                    <span>To go</span>
+                    <span>{t('plan.target.row.toGo')}</span>
                     <b>{fMoney(toGo)}</b>
                   </div>
                   {cat.available < -0.005 ? (
                     <div className="pl-tgt-note bad">
-                      Overspent by {fMoney(-cat.available)} — cover it to get back to green.
+                      {t('plan.target.note.overspent', { amount: fMoney(-cat.available) })}
                     </div>
                   ) : toGo > 0.005 ? (
-                    <div className="pl-tgt-note warn">{fMoney(toGo)} more needed this month.</div>
+                    <div className="pl-tgt-note warn">
+                      {t('plan.target.note.moreNeeded', { amount: fMoney(toGo) })}
+                    </div>
                   ) : overBy > 0.005 ? (
                     <div className="pl-tgt-note over">
-                      Funded — {fMoney(overBy)} over target, free to move elsewhere.
+                      {t('plan.target.note.over', { amount: fMoney(overBy) })}
                     </div>
                   ) : (
-                    <div className="pl-tgt-note ok">Fully funded this month. ✓</div>
+                    <div className="pl-tgt-note ok">{t('plan.target.note.funded')}</div>
                   )}
                 </div>
               </div>
@@ -916,7 +1011,7 @@ export function TargetEditor({
             <span className="pl-tgt-rail-name">{cat.label}</span>
           </span>
           <Button variant="secondary" size="dense" onClick={onCancel}>
-            <Arrow dir="left" size={12} /> Back
+            <Arrow dir="left" size={12} /> {t('plan.target.back')}
           </Button>
         </div>
         {body}
@@ -925,13 +1020,17 @@ export function TargetEditor({
   }
 
   return (
-    <PlanningModal onClose={onCancel} label={'Target for ' + cat.label} className="pl-tgt-modal">
+    <PlanningModal
+      onClose={onCancel}
+      label={t('plan.target.modalLabel', { label: cat.label })}
+      className="pl-tgt-modal"
+    >
       <div className="pl-modal-head">
         <h3>
           <span className="pl-cdot" style={{ background: cat.color, marginRight: 8 }} />
-          {cat.label} • Target
+          {t('plan.target.modalTitle', { label: cat.label })}
         </h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.target.close')}>
           <X size={16} />
         </button>
       </div>

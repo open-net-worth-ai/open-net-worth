@@ -9,6 +9,7 @@ import { fDate } from '../../utils/format'
 import { getBundleFileContent, isCodeOnlyFile } from './fileTreeUtils'
 import type { SelectedFile, Skill, SkillBundle } from '../../types/skills'
 import { ArrowLeft } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 interface SkillDetailPaneProps {
   skill: Skill | null
@@ -51,6 +52,7 @@ export function SkillDetailPane({
   onRun,
   onBack,
 }: SkillDetailPaneProps) {
+  const t = useT()
   const paneClass = ['skill-detail-pane', mobileActive ? 'skill-detail-pane--mobile-active' : '']
     .filter(Boolean)
     .join(' ')
@@ -61,8 +63,8 @@ export function SkillDetailPane({
         <div className="skill-detail-pane__empty">
           <EmptyState
             icon="⚡"
-            title="Select a skill"
-            body="Choose a skill from the list to view its details."
+            title={t('skills.detail.emptyTitle')}
+            body={t('skills.detail.emptyBody')}
           />
         </div>
       </div>
@@ -79,7 +81,7 @@ export function SkillDetailPane({
           iconLeft={<ArrowLeft size={14} aria-hidden="true" />}
           onClick={onBack}
         >
-          Back
+          {t('skills.detail.back')}
         </Button>
       </div>
 
@@ -113,6 +115,7 @@ function SkillDetailContent({
 }: Omit<SkillDetailPaneProps, 'mobileActive' | 'onBack' | 'skill' | 'onChanged'> & {
   skill: Skill
 }) {
+  const t = useT()
   const userInvocable = skill.claude?.user_invocable !== false
   const modelInvocable =
     skill.claude?.disable_model_invocation !== true &&
@@ -139,15 +142,19 @@ function SkillDetailContent({
 
   // Author label
   const authorLabel =
-    skill.author === 'builtin' ? 'Open Net Worth' : skill.author === 'lucius' ? 'Lucius' : 'You'
+    skill.author === 'builtin'
+      ? 'Open Net Worth' // i18n-ignore
+      : skill.author === 'lucius'
+        ? 'Lucius' // i18n-ignore
+        : t('skills.upload.authorYou')
 
   const triggerLabel = userInvocable
     ? modelInvocable
-      ? 'Slash + automatic'
-      : 'Slash only'
+      ? t('skills.detail.triggerBoth')
+      : t('skills.detail.triggerSlash')
     : modelInvocable
-      ? 'Automatic only'
-      : 'No invocation path'
+      ? t('skills.detail.triggerAuto')
+      : t('skills.detail.triggerNone')
 
   async function exportSkill() {
     try {
@@ -165,10 +172,16 @@ function SkillDetailContent({
     }
   }
 
-  const kebabItems: KebabItem[] = [{ label: 'Export', onClick: () => void exportSkill() }]
+  const kebabItems: KebabItem[] = [
+    { label: t('skills.detail.export'), onClick: () => void exportSkill() },
+  ]
   if (skill.author !== 'builtin') {
-    kebabItems.push({ label: 'Edit', onClick: () => onEdit(skill) })
-    kebabItems.push({ label: 'Delete', onClick: () => onDelete(skill), danger: true })
+    kebabItems.push({ label: t('skills.common.edit'), onClick: () => onEdit(skill) })
+    kebabItems.push({
+      label: t('skills.common.delete'),
+      onClick: () => onDelete(skill),
+      danger: true,
+    })
   }
 
   return (
@@ -177,8 +190,14 @@ function SkillDetailContent({
         {/* ── Header: title + enable toggle + kebab ── */}
         <div className="skill-detail-header">
           <div className="skill-detail-header__title">
-            <Text as="h2" size="lg" weight={700} truncate title={skill.name || '(unnamed)'}>
-              {skill.name || '(unnamed)'}
+            <Text
+              as="h2"
+              size="lg"
+              weight={700}
+              truncate
+              title={skill.name || t('skills.tree.unnamed')}
+            >
+              {skill.name || t('skills.tree.unnamed')}
             </Text>
           </div>
           <div className="skill-detail-header__controls">
@@ -188,7 +207,10 @@ function SkillDetailContent({
               onChange={() => onToggleEnabled(skill)}
             />
             {kebabItems.length > 0 && (
-              <KebabMenu items={kebabItems} label={`${skill.name} actions`} />
+              <KebabMenu
+                items={kebabItems}
+                label={t('skills.detail.actions', { name: skill.name })}
+              />
             )}
           </div>
         </div>
@@ -196,34 +218,36 @@ function SkillDetailContent({
         {/* ── Meta grid: Added by / Last updated / Trigger ── */}
         <div className="skill-meta-grid">
           <div className="skill-meta-cell">
-            <span className="skill-meta-cell__label">Added by</span>
+            <span className="skill-meta-cell__label">{t('skills.detail.addedBy')}</span>
             <span className="skill-meta-cell__value">
               {authorLabel}
               {skill.author === 'builtin' && (
-                <span className="skill-meta-cell__readonly"> • read-only</span>
+                <span className="skill-meta-cell__readonly">{t('skills.detail.readOnly')}</span>
               )}
             </span>
           </div>
           {(Object.keys(skill.claude ?? {}).length > 0 ||
             Object.keys(skill.openai ?? {}).length > 0) && (
             <div className="skill-meta-cell">
-              <span className="skill-meta-cell__label">Compatibility</span>
+              <span className="skill-meta-cell__label">{t('skills.detail.compatibility')}</span>
               <span className="skill-meta-cell__value skill-compat-badges">
                 {Object.keys(skill.claude ?? {}).length > 0 && (
-                  <Badge tone="neutral">Claude Code</Badge>
+                  <Badge tone="neutral">{'Claude Code' /* i18n-ignore */}</Badge>
                 )}
-                {Object.keys(skill.openai ?? {}).length > 0 && <Badge tone="neutral">OpenAI</Badge>}
+                {Object.keys(skill.openai ?? {}).length > 0 && (
+                  <Badge tone="neutral">{'OpenAI' /* i18n-ignore */}</Badge>
+                )}
               </span>
             </div>
           )}
           {skill.updated_at && (
             <div className="skill-meta-cell">
-              <span className="skill-meta-cell__label">Last updated</span>
+              <span className="skill-meta-cell__label">{t('skills.detail.lastUpdated')}</span>
               <span className="skill-meta-cell__value">{fDate(skill.updated_at)}</span>
             </div>
           )}
           <div className="skill-meta-cell">
-            <span className="skill-meta-cell__label">Trigger</span>
+            <span className="skill-meta-cell__label">{t('skills.detail.trigger')}</span>
             <span className="skill-meta-cell__value">{triggerLabel}</span>
           </div>
         </div>
@@ -232,11 +256,11 @@ function SkillDetailContent({
         {skill.description && (
           <div className="skill-description-block">
             <span className="skill-description-block__label">
-              Description{' '}
+              {t('skills.editor.description')}{' '}
               <span
                 className="skill-description-block__info"
-                title="The description is how Lucius decides when to use this skill"
-                aria-label="The description is how Lucius decides when to use this skill"
+                title={t('skills.detail.descriptionInfo')}
+                aria-label={t('skills.detail.descriptionInfo')}
               >
                 ⓘ
               </span>
@@ -249,10 +273,11 @@ function SkillDetailContent({
 
         {skill.validation_errors && skill.validation_errors.length > 0 && (
           <div className="skill-description-block" role="alert">
-            <span className="skill-description-block__label">Invalid skill files</span>
+            <span className="skill-description-block__label">
+              {t('skills.detail.invalidFiles')}
+            </span>
             <Text tone="bad" size="sm">
-              Invocation is disabled until these files are repaired:{' '}
-              {skill.validation_errors.join('; ')}
+              {t('skills.detail.invalidBody', { errors: skill.validation_errors.join('; ') })}
             </Text>
           </div>
         )}
@@ -277,17 +302,17 @@ function SkillDetailContent({
           disabled={!runnable}
           title={
             !skill.enabled
-              ? 'Enable the skill to run it'
+              ? t('skills.detail.runDisabled')
               : !userInvocable
-                ? 'This skill can only be selected automatically'
-                : 'Runs the skill in chat — Lucius executes it and results appear there.'
+                ? t('skills.detail.runAutoOnly')
+                : t('skills.detail.runHint')
           }
           onClick={() => onRun(skill)}
         >
-          Run
+          {t('skills.detail.run')}
         </Button>
         <Text tone="faint" size="xs">
-          Runs the skill in chat — Lucius executes it and results appear there.
+          {t('skills.detail.runHint')}
         </Text>
       </div>
     </>
@@ -306,13 +331,14 @@ function EnableToggle({
   disabled: boolean
   onChange: () => void
 }) {
+  const t = useT()
   return (
     <div className="skill-enable-toggle">
       <button
         type="button"
         role="switch"
         aria-checked={enabled}
-        aria-label={enabled ? 'Disable skill' : 'Enable skill'}
+        aria-label={enabled ? t('skills.detail.disableSkill') : t('skills.detail.enableSkill')}
         disabled={disabled}
         className="skill-enable-toggle__track"
         style={{ background: enabled ? 'var(--accent)' : 'var(--surface2)' }}
@@ -326,7 +352,9 @@ function EnableToggle({
           }}
         />
       </button>
-      <span className="skill-enable-toggle__label">{enabled ? 'Enabled' : 'Disabled'}</span>
+      <span className="skill-enable-toggle__label">
+        {enabled ? t('skills.detail.enabled') : t('skills.detail.disabled')}
+      </span>
     </div>
   )
 }
@@ -388,6 +416,7 @@ function FileViewer({
   bundleError: boolean
   hasBundle: boolean
 }) {
+  const t = useT()
   const defaultMode: ViewMode = codeOnly ? 'code' : 'preview'
   const [mode, setMode] = useState<ViewMode>(defaultMode)
 
@@ -405,7 +434,7 @@ function FileViewer({
             <IconButton
               active={mode === 'preview'}
               onClick={() => setMode('preview')}
-              title="Preview"
+              title={t('skills.detail.preview')}
             >
               {/* Eye icon */}
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -418,7 +447,11 @@ function FileViewer({
                 <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.4" />
               </svg>
             </IconButton>
-            <IconButton active={mode === 'code'} onClick={() => setMode('code')} title="Code">
+            <IconButton
+              active={mode === 'code'}
+              onClick={() => setMode('code')}
+              title={t('skills.detail.code')}
+            >
               {/* Code brackets icon */}
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path
@@ -435,15 +468,15 @@ function FileViewer({
       </div>
 
       {/* Loading / error / empty states */}
-      {awaitingBundle && bundleLoading && <Loading label="Loading file…" />}
+      {awaitingBundle && bundleLoading && <Loading label={t('skills.detail.loadingFile')} />}
       {awaitingBundle && bundleError && (
         <Text tone="faint" size="xs">
-          Could not load the bundle source.
+          {t('skills.detail.bundleSourceFailed')}
         </Text>
       )}
       {awaitingBundle && !bundleLoading && !bundleError && !hasBundle && (
         <Text tone="faint" size="xs">
-          No bundle loaded.
+          {t('skills.detail.noBundle')}
         </Text>
       )}
 
@@ -460,12 +493,12 @@ function FileViewer({
               </ReactMarkdown>
             ) : (
               <Text tone="faint" size="sm">
-                (no instructions)
+                {t('skills.detail.noInstructions')}
               </Text>
             )}
           </div>
         ) : (
-          <CodeWithLines content={content || '(empty)'} />
+          <CodeWithLines content={content || t('skills.detail.empty')} />
         ))}
     </Panel>
   )

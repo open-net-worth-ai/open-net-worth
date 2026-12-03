@@ -7,6 +7,7 @@ import { Button, MaskedText, Money } from '../../ui'
 import { fBase } from '../../../utils/format'
 import { BellIcon, CheckIcon, LinkIcon, TaskIcon } from './icons'
 import { ArrowDown } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export interface NeedItem {
   key: string
@@ -49,6 +50,7 @@ export function NeedsLane({
   onPay,
   onOpenC,
 }: NeedsLaneProps) {
+  const t = useT()
   const [showAll, setShowAll] = useState(false)
   if (!items.length) return null
   const CAP = cap === 'All' ? Infinity : cap
@@ -59,11 +61,11 @@ export function NeedsLane({
     <section className="c2-needs">
       <div className="c2-needs-head">
         <BellIcon />
-        <span className="c2-needs-title">Needs your attention</span>
+        <span className="c2-needs-title">{t('commitments.needs.title')}</span>
         <span className="c2-needs-count">{items.length}</span>
         {overdue && (
           <span className="c2-needs-overdue">
-            {overdue.count} overdue
+            {t('commitments.needs.overdueCount', { count: overdue.count })}
             {overdue.total > 0 && (
               <>
                 {' • '}
@@ -79,7 +81,7 @@ export function NeedsLane({
           key={it.key}
           role={it.cid ? 'button' : undefined}
           tabIndex={it.cid ? 0 : undefined}
-          title={it.cid ? 'Open commitment' : undefined}
+          title={it.cid ? t('commitments.needs.open') : undefined}
           onClick={
             it.cid
               ? (e) => {
@@ -108,17 +110,17 @@ export function NeedsLane({
             {it.kind === 'confirm' ? (
               <>
                 <Button variant="secondary" size="sm" onClick={() => onConfirm(it)}>
-                  Confirm paid
+                  {t('commitments.needs.confirmPaid')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onDismiss(it)}>
-                  Not this
+                  {t('commitments.needs.notThis')}
                 </Button>
               </>
             ) : it.kind === 'overdue' ? (
               <button
                 className="c2-need-icon-btn pay"
-                aria-label={it.payLabel || 'Mark paid'}
-                title={it.payLabel || 'Mark paid'}
+                aria-label={it.payLabel || t('commitments.common.markPaid')}
+                title={it.payLabel || t('commitments.common.markPaid')}
                 onClick={() => onPay(it)}
               >
                 <CheckIcon />
@@ -126,10 +128,10 @@ export function NeedsLane({
             ) : (
               <>
                 <Button variant="secondary" size="sm" onClick={() => onAction(it)}>
-                  Mark done
+                  {t('commitments.common.markDone')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onMiss(it)}>
-                  Not happening
+                  {t('commitments.common.notHappening')}
                 </Button>
               </>
             )}
@@ -139,10 +141,11 @@ export function NeedsLane({
       {many && (
         <button className="c3-need-more" onClick={() => setShowAll((v) => !v)}>
           {showAll ? (
-            'Show less'
+            t('commitments.needs.showLess')
           ) : (
             <>
-              Show {items.length - CAP} more <ArrowDown size={12} aria-hidden="true" />
+              {t('commitments.needs.showMore', { count: items.length - CAP })}{' '}
+              <ArrowDown size={12} aria-hidden="true" />
             </>
           )}
         </button>

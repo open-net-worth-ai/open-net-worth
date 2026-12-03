@@ -5,6 +5,8 @@ import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { revealConnectorSecret } from './secrets'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
 import { ConnectorAccountsList } from './ConnectorAccountsList'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Lunch Money connector config over /api/lunch-money/* (per-provider plane), mirroring
 // PlaidSection's secret-reveal pattern: the access token is something the operator TYPED
@@ -40,6 +42,7 @@ function lunchMoneyFormOf(): LunchMoneyForm {
 }
 
 export function LunchMoneySection() {
+  const t = useT()
   const [cfg, setCfg] = useState<LunchMoneyStatus | null>(null)
   const [form, setForm] = useState<LunchMoneyForm | null>(null)
   const [error, setError] = useState(false)
@@ -73,14 +76,14 @@ export function LunchMoneySection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the access token.')
+        setSaveErr(d.detail || t('connectors.lunchMoneySection.saveError'))
         return false
       }
       setForm((f) => f && { ...f, access_token: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.lunchMoneySection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -110,14 +113,14 @@ export function LunchMoneySection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Lunch Money connector status.
+        {t('connectors.lunchMoneySection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -128,37 +131,41 @@ export function LunchMoneySection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        If you already track spending in{' '}
-        <a href="https://lunchmoney.app" target="_blank" rel="noreferrer">
-          Lunch Money
-        </a>
-        , paste a personal access token from its Settings → Developers page. Fetching and booking
-        transactions is Lucius's job — automate it with a template below. Pulls transactions only —
-        Lunch Money's own manually-tracked assets are not imported.
+        <Trans
+          k="connectors.lunchMoneySection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://lunchmoney.app" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.lunchMoneySection.pausedNote')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Access token"
+        label={t('connectors.lunchMoneySection.tokenLabel')}
         htmlFor="conn-lm-token"
         required
-        help={token.caption || 'Your Lunch Money personal access token (Settings → Developers).'}
+        help={token.caption || t('connectors.lunchMoneySection.tokenHelp')}
         error={
           token.error ||
-          (tokenTouched.touched && !tokenValid ? 'An access token is required.' : undefined)
+          (tokenTouched.touched && !tokenValid
+            ? t('connectors.lunchMoneySection.tokenRequired')
+            : undefined)
         }
       >
         <PasswordField

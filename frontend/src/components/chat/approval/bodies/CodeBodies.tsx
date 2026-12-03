@@ -9,6 +9,7 @@ import {
   ApprovalMeta,
   ApprovalNote,
 } from '../ApprovalCard'
+import { useT } from '../../../../i18n'
 
 const argText = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v))
 
@@ -20,13 +21,14 @@ const languageName = (language: unknown) =>
  * byte-for-byte what goes to the server. The money-movement note only says what the
  * call looks like — never that it is gated, since the permission config alone decides that. */
 export function ExternalMcpCallPreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const args = (d.args || change.args || {}) as Record<string, unknown>
   const entries = Object.entries(args).filter(([, v]) => v != null && v !== '')
   return (
     <>
       {entries.length === 0 ? (
-        <ApprovalMeta items={['No arguments']} />
+        <ApprovalMeta items={[t('chat.approval.generic.noArguments')]} />
       ) : (
         <ApprovalFacts>
           {entries.map(([k, v]) => (
@@ -37,16 +39,14 @@ export function ExternalMcpCallPreview({ change }: { change: ProposedChange }) {
         </ApprovalFacts>
       )}
       {entries.length > 0 && (
-        <ApprovalDetails summary="Raw call">
+        <ApprovalDetails summary={t('chat.approval.code.rawCall')}>
           <ApprovalCode>
             {JSON.stringify({ name: d.name || change.tool, arguments: args }, null, 2)}
           </ApprovalCode>
         </ApprovalDetails>
       )}
       {d.is_money_movement && (
-        <ApprovalNote tone="bad">
-          Looks like money movement: a trade, transfer or payment.
-        </ApprovalNote>
+        <ApprovalNote tone="bad">{t('chat.approval.code.moneyMovement')}</ApprovalNote>
       )}
     </>
   )
@@ -55,13 +55,14 @@ export function ExternalMcpCallPreview({ change }: { change: ProposedChange }) {
 /** code_run — Lucius's own short script, run in the sandbox. The user approves the source
  * itself, so it is never folded. */
 export function CodeRunPreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   return (
     <>
-      <ApprovalLead>{d.purpose || 'Run a script'}</ApprovalLead>
+      <ApprovalLead>{d.purpose || t('chat.approval.header.runScript')}</ApprovalLead>
       <ApprovalMeta items={[languageName(d.language)]} />
       {d.source && <ApprovalCode>{d.source}</ApprovalCode>}
-      <ApprovalNote>Runs sandboxed: no internet, ledger or secrets.</ApprovalNote>
+      <ApprovalNote>{t('chat.approval.code.sandboxed')}</ApprovalNote>
     </>
   )
 }
@@ -69,14 +70,13 @@ export function CodeRunPreview({ change }: { change: ProposedChange }) {
 /** code_skill_create — the full source being saved as a reusable script-skill. The skill is
  * saved disabled, which is the one fact the user must see before approving. */
 export function CodeSkillPreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   return (
     <>
       <ApprovalMeta items={[d.purpose, languageName(d.language)]} />
       {d.source && <ApprovalCode>{d.source}</ApprovalCode>}
-      <ApprovalNote tone="warn">
-        Saved disabled: enable it in Settings → Skills, with code execution on in Developer.
-      </ApprovalNote>
+      <ApprovalNote tone="warn">{t('chat.approval.code.savedDisabled')}</ApprovalNote>
     </>
   )
 }

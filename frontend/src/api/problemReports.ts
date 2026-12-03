@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { authFetch } from './client'
 import type { ProblemReport } from '../utils/problemReport'
 
@@ -33,9 +34,7 @@ export async function sendProblemReport(report: ProblemReport): Promise<{ id: st
   } | null
   if (!res.ok) {
     throw new Error(
-      typeof body?.detail === 'string'
-        ? body.detail
-        : 'The report could not be sent. Check the description and email address.',
+      typeof body?.detail === 'string' ? body.detail : t('misc.problemReport.sendFailed'),
     )
   }
   return { id: body?.id ?? null }

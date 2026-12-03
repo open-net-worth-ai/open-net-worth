@@ -8,22 +8,23 @@
 
 import { compact1, pct1 } from './pulseHelp'
 import type { NextEvent, TrendPeriod, WatchPulseRow } from '../../types/watchPulse'
+import { t, type MessageKey } from '../../i18n'
 
 const MAX_LEN = 220 // ≈ two lines of the brief at desktop width
 const DETAILED_MAX_LEN = 420 // ≈ three to four lines
 
 export type BriefLevel = 1 | 2 | 3 | 4 | 5
 
-const PERIOD_PHRASE: Record<TrendPeriod, string> = {
-  '1M': 'Over the past month',
-  '3M': 'Over the past 3 months',
-  '1Y': 'Over the past year',
+const PERIOD_PHRASE: Record<TrendPeriod, MessageKey> = {
+  '1M': 'intel.brief.watch.period.1M',
+  '3M': 'intel.brief.watch.period.3M',
+  '1Y': 'intel.brief.watch.period.1Y',
 }
 
-const DRIVER: Record<string, string> = {
-  company: 'company-specific',
-  sector: 'with its sector',
-  market: 'with the market',
+const DRIVER: Record<string, MessageKey> = {
+  company: 'intel.brief.watch.driver.company',
+  sector: 'intel.brief.watch.driver.sector',
+  market: 'intel.brief.watch.driver.market',
 }
 
 function today(rows: WatchPulseRow[], listName?: string | null, headline = false): string | null {
@@ -34,24 +35,32 @@ function today(rows: WatchPulseRow[], listName?: string | null, headline = false
     .sort((a, b) => Math.abs(b.move!.z!) - Math.abs(a.move!.z!))[0]
   if (loud) {
     const d = loud.day_pct!
-    const why = loud.move?.kind && DRIVER[loud.move.kind] ? `, ${DRIVER[loud.move.kind]}` : ''
-    return (
-      `${loud.ticker} ${d >= 0 ? 'rose' : 'fell'} ${Math.abs(d).toFixed(1)}% today — ` +
-      `${compact1(Math.abs(loud.move!.z!))}× its usual move${why}.`
-    )
+    const driver = loud.move?.kind ? DRIVER[loud.move.kind] : undefined
+    const why = driver ? `, ${t(driver)}` : ''
+    return t(d >= 0 ? 'intel.brief.watch.loudRose' : 'intel.brief.watch.loudFell', {
+      sym: loud.ticker,
+      pct: Math.abs(d).toFixed(1),
+      x: compact1(Math.abs(loud.move!.z!)),
+      why,
+    })
   }
   const n = priced.length
   const names = listName
-    ? `the ${n} name${n === 1 ? '' : 's'} on ${listName}`
-    : `your ${n} watched name${n === 1 ? '' : 's'}`
+    ? t('intel.brief.watch.namesOnList', { count: n, list: listName })
+    : t('intel.brief.watch.namesWatched', { count: n })
   const top = [...priced].sort((a, b) => Math.abs(b.day_pct!) - Math.abs(a.day_pct!))[0]!
-  if (Math.abs(top.day_pct!) < 0.05) return `A quiet day across ${names}.`
-  if (headline) return `${top.ticker} moved most today, ${pct1(top.day_pct!)}.`
-  return `A normal day across ${names}; ${top.ticker} moved most, ${pct1(top.day_pct!)}.`
+  if (Math.abs(top.day_pct!) < 0.05) return t('intel.brief.watch.quiet', { names })
+  if (headline)
+    return t('intel.brief.watch.movedMost', { sym: top.ticker, pct: pct1(top.day_pct!) })
+  return t('intel.brief.watch.normal', { names, sym: top.ticker, pct: pct1(top.day_pct!) })
 }
 
 function when(days: number): string {
-  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
+  return days === 0
+    ? t('intel.brief.watch.today')
+    : days === 1
+      ? t('intel.brief.watch.tomorrow')
+      : t('intel.brief.watch.inDays', { count: days })
 }
 
 function coming(rows: WatchPulseRow[], limit = 2): string | null {
@@ -62,13 +71,24 @@ function coming(rows: WatchPulseRow[], limit = 2): string | null {
   const [first, ...rest] = soon
   if (!first) return null
   const e = first.next_event
-  let line = `${first.ticker} ${e.kind === 'earnings' ? 'reports earnings' : 'goes ex-dividend'} ${when(e.in_days)}`
+  let line = t(
+    e.kind === 'earnings' ? 'intel.brief.watch.reportsEarnings' : 'intel.brief.watch.goesExDiv',
+    { sym: first.ticker, when: when(e.in_days) },
+  )
   if (rest.length && limit > 0) {
     const named = rest
       .slice(0, limit)
-      .map((r) => `${r.ticker} (${r.next_event.kind === 'earnings' ? 'earnings' : 'ex-dividend'})`)
+      .map((r) =>
+        t(
+          r.next_event.kind === 'earnings'
+            ? 'intel.brief.watch.namedEarnings'
+            : 'intel.brief.watch.namedExDiv',
+          { sym: r.ticker },
+        ),
+      )
     const more = rest.length - named.length
-    line += `; also this week: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+    line += t('intel.brief.watch.alsoThisWeek', { names: named.join(', ') })
+    if (more > 0) line += t('intel.brief.watch.andMore', { count: more })
   }
   return `${line}.`
 }
@@ -80,14 +100,22 @@ function trend(rows: WatchPulseRow[], period: TrendPeriod, benchSymbol?: string 
     .sort((a, b) => b.gap - a.gap)
   if (!gaps.length) return null
   const vs = (x: { r: WatchPulseRow; gap: number }) =>
-    `${pct1(x.gap)} vs ${x.r.compare?.symbol || benchSymbol || 'its comparison'}`
+    t('intel.brief.watch.vs', {
+      pct: pct1(x.gap),
+      cmp: x.r.compare?.symbol || benchSymbol || t('intel.brief.watch.itsComparison'),
+    })
   const best = gaps[0]!
   const worst = gaps[gaps.length - 1]!
-  if (gaps.length === 1) return `${PERIOD_PHRASE[period]}, ${best.r.ticker} is ${vs(best)}.`
-  return (
-    `${PERIOD_PHRASE[period]}, ${best.r.ticker} did best against its comparison ` +
-    `(${vs(best)}), ${worst.r.ticker} worst (${vs(worst)}).`
-  )
+  const span = t(PERIOD_PHRASE[period])
+  if (gaps.length === 1)
+    return t('intel.brief.watch.trendOne', { span, sym: best.r.ticker, vs: vs(best) })
+  return t('intel.brief.watch.trendBestWorst', {
+    span,
+    best: best.r.ticker,
+    bestVs: vs(best),
+    worst: worst.r.ticker,
+    worstVs: vs(worst),
+  })
 }
 
 function counts(rows: WatchPulseRow[]): string | null {
@@ -96,7 +124,9 @@ function counts(rows: WatchPulseRow[]): string | null {
   const up = priced.filter((r) => r.day_pct! >= 0.05).length
   const down = priced.filter((r) => r.day_pct! <= -0.05).length
   const flagged = rows.filter((r) => (r.findings ?? []).length > 0).length
-  return `${up} up, ${down} down${flagged ? `, ${flagged} flagged` : ''}.`
+  return flagged
+    ? t('intel.brief.watch.countsFlagged', { up, down, flagged })
+    : t('intel.brief.watch.counts', { up, down })
 }
 
 export function watchBrief(

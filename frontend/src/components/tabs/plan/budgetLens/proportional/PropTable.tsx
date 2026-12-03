@@ -34,6 +34,7 @@ import { placeAndSave, usePropDnd } from './propDnd'
 import type { RowDrop } from './propDnd'
 import * as api from './propApi'
 import type { PropMonth } from './propApi'
+import { useT } from '../../../../../i18n'
 import './propTable.css'
 
 const shiftYm = (ym: string, d: number) => {
@@ -108,6 +109,7 @@ export function PropTable({
   /** Bumped by Manage categories — a rename, merge or delete there re-reads the month. */
   categoriesVersion?: number
 }) {
+  const t = useT()
   const [ym, setYm] = useState(currentYm)
   const q = useQueryCache(api.propMonthKey(ym), () => api.fetchPropMonth(ym), {
     version: categoriesVersion,
@@ -144,15 +146,15 @@ export function PropTable({
   const switching = !q.data && !!m
   if (!m)
     return q.error ? (
-      <ErrorState message="Couldn't load your 50/30/20 month." onRetry={() => q.refresh()} />
+      <ErrorState message={t('plan.lens.table.loadFailed')} onRetry={() => q.refresh()} />
     ) : (
-      <TabSkeleton variant="proportional" label="Loading your 50/30/20 month…" header={false} />
+      <TabSkeleton variant="proportional" label={t('plan.lens.table.loading')} header={false} />
     )
   const d = derive(m)
   const capsLocked = m.status === 'past'
 
   const fail = (e: unknown) =>
-    toast(e instanceof Error ? e.message : 'Something went wrong — try again.')
+    toast(e instanceof Error ? e.message : t('plan.lens.table.genericError'))
   // An optimistic edit the server refused comes back off the screen, not just toasted.
   const revert = (e: unknown) => {
     fail(e)
@@ -208,7 +210,7 @@ export function PropTable({
       await fn()
       setEditing(null)
     } catch (e) {
-      setEditError(e instanceof Error ? e.message : 'Could not save — try again.')
+      setEditError(e instanceof Error ? e.message : t('plan.lens.table.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -359,19 +361,19 @@ export function PropTable({
   const addControl = (
     <div className="pt-add">
       <button type="button" className="bo-linkbtn" onClick={() => setDialog({ kind: 'new' })}>
-        <Plus /> Add envelope
+        <Plus /> {t('plan.lens.table.addEnvelope')}
       </button>
       {newGroup === null ? (
         <button type="button" className="bo-linkbtn" onClick={() => setNewGroup('')}>
-          <Plus /> Add group
+          <Plus /> {t('plan.lens.table.addGroup')}
         </button>
       ) : (
         <input
           autoFocus
           className="pt-gname-in"
           value={newGroup}
-          placeholder="Group name"
-          aria-label="New group name"
+          placeholder={t('plan.lens.table.groupName')}
+          aria-label={t('plan.lens.table.newGroupName')}
           onChange={(e) => setNewGroup(e.target.value)}
           onBlur={addGroup}
           onKeyDown={(e) => {
@@ -396,13 +398,17 @@ export function PropTable({
         <span className="pt-month">
           <button
             type="button"
-            aria-label="Previous month"
+            aria-label={t('plan.lens.table.prevMonth')}
             onClick={() => setYm((v) => shiftYm(v, -1))}
           >
             <Chev dir="left" />
           </button>
           <span className="pt-month-l">{shortMonth(ym)}</span>
-          <button type="button" aria-label="Next month" onClick={() => setYm((v) => shiftYm(v, 1))}>
+          <button
+            type="button"
+            aria-label={t('plan.lens.table.nextMonth')}
+            onClick={() => setYm((v) => shiftYm(v, 1))}
+          >
             <Chev dir="right" />
           </button>
         </span>
@@ -415,11 +421,11 @@ export function PropTable({
           size="dense"
           className="pt-barbtn"
           iconLeft={<SlidersIc />}
-          aria-label="Configure"
-          title="Configure 50/30/20"
+          aria-label={t('plan.lens.table.configure')}
+          title={t('plan.lens.table.configureTitle')}
           onClick={() => setSettings(true)}
         >
-          <span className="pt-barbtn-l">Configure</span>
+          <span className="pt-barbtn-l">{t('plan.lens.table.configure')}</span>
         </Button>
         {onManageCategories && (
           <Button
@@ -427,11 +433,11 @@ export function PropTable({
             size="dense"
             className="pt-barbtn"
             iconLeft={<Tag size={13} strokeWidth={2} aria-hidden="true" />}
-            aria-label="Manage categories"
-            title="Manage categories"
+            aria-label={t('plan.lens.table.manageCategories')}
+            title={t('plan.lens.table.manageCategories')}
             onClick={onManageCategories}
           >
-            <span className="pt-barbtn-l">Manage categories</span>
+            <span className="pt-barbtn-l">{t('plan.lens.table.manageCategories')}</span>
           </Button>
         )}
       </div>
@@ -458,10 +464,10 @@ export function PropTable({
             <div className="pl-tablewrap pt-table">
               <div className="pl-thead-clip">
                 <div className="pl-thead pl-trow">
-                  <span>Envelope</span>
-                  <span className="num">Cap</span>
-                  <span className="num">Activity</span>
-                  <span className="num">Left</span>
+                  <span>{t('plan.lens.table.colEnvelope')}</span>
+                  <span className="num">{t('plan.lens.table.colCap')}</span>
+                  <span className="num">{t('plan.lens.table.colActivity')}</span>
+                  <span className="num">{t('plan.lens.table.colLeft')}</span>
                 </div>
               </div>
               <div className="pl-tbody-wrap">

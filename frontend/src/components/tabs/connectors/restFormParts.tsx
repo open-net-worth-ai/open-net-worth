@@ -5,6 +5,7 @@
 
 import { useState, type JSX, type ReactNode } from 'react'
 import { Eye, EyeOff } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export interface RestFieldProps {
   label: ReactNode
@@ -53,6 +54,7 @@ export interface SecretInputProps {
 /** A key, token or password: hidden as typed, with the eye to check it. Never pre-filled — the
  *  server does not send a saved value back. */
 export function SecretInput({ id, value, onChange, placeholder, ...rest }: SecretInputProps) {
+  const t = useT()
   const [shown, setShown] = useState(false)
   return (
     <div className="rd-secret">
@@ -70,9 +72,13 @@ export function SecretInput({ id, value, onChange, placeholder, ...rest }: Secre
         type="button"
         className="rd-secret-eye"
         onClick={() => setShown((v) => !v)}
-        aria-label={shown ? 'Hide secret' : 'Show secret'}
+        aria-label={
+          shown
+            ? t('connectors.restFormParts.hideSecret')
+            : t('connectors.restFormParts.showSecret')
+        }
         aria-pressed={shown}
-        title={shown ? 'Hide' : 'Show'}
+        title={shown ? t('connectors.common.hide') : t('connectors.common.show')}
         tabIndex={-1}
       >
         {shown ? <EyeOff size={15} strokeWidth={1.7} /> : <Eye size={15} strokeWidth={1.7} />}

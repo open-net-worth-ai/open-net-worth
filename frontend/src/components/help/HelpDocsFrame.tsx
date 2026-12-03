@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { docIdFromPathname, docIdToPath } from './docId'
 import { resolveTheme, subscribeTheme } from '../../theme'
 import { EmptyState } from '../ui/States'
+import { useT } from '../../i18n'
 import { TabSkeleton } from '../ui/TabSkeleton'
 
 /** Where the app serves its own copy of the docs (backend/main.py mounts it here). */
@@ -90,6 +91,7 @@ export interface HelpDocsFrameProps {
  * frame to sync the theme and read back its location. Nothing is postMessage'd.
  */
 export function HelpDocsFrame({ pathname, hash, onNavigate, onOpenApp }: HelpDocsFrameProps) {
+  const t = useT()
   const frameRef = useRef<HTMLIFrameElement>(null)
   // Never point the frame at /docs on faith. If the embedded docs build is absent the mount
   // does not exist, and an iframe renders whatever the server DOES return — which, before
@@ -273,7 +275,7 @@ export function HelpDocsFrame({ pathname, hash, onNavigate, onOpenApp }: HelpDoc
   if (state === 'checking') {
     return (
       <div className="help-docs-state">
-        <TabSkeleton variant="help" label="Opening Help…" header={false} />
+        <TabSkeleton variant="help" label={t('shell.help.opening')} header={false} />
       </div>
     )
   }
@@ -281,10 +283,7 @@ export function HelpDocsFrame({ pathname, hash, onNavigate, onOpenApp }: HelpDoc
   if (state === 'missing') {
     return (
       <div className="help-docs-state">
-        <EmptyState
-          title="Help can't be reached"
-          body="This instance has no local copy of the documentation, and docs.opennetworth.ai isn't reachable either. Run `make docs-site-embed` (or `make build`) to bundle it, and it will work offline from then on."
-        />
+        <EmptyState title={t('shell.help.missingTitle')} body={t('shell.help.missingBody')} />
       </div>
     )
   }
@@ -293,7 +292,7 @@ export function HelpDocsFrame({ pathname, hash, onNavigate, onOpenApp }: HelpDoc
     <iframe
       ref={frameRef}
       className="help-docs-frame"
-      title="Open Net Worth documentation"
+      title={t('shell.help.frameTitle')}
       // No `src` attribute and no `onLoad`: the effects above own both, so React never
       // re-renders a src that would reload the frame and discard its own history.
     />

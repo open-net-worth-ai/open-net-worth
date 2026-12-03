@@ -1,6 +1,6 @@
 // Pure helpers behind the connector "Accounts" list: the row shape the server sends, how rows
 // group by their suggested account type, and what "Add" seeds the account form with.
-import { LIABILITY_TYPES, TYPE_LABELS, TYPE_ORDER, type AccountType } from '../accounts/categories'
+import { LIABILITY_TYPES, TYPE_ORDER, type AccountType } from '../accounts/categories'
 import type { AccountPrefill } from '../accounts/types'
 
 export interface ProviderAccountRow {
@@ -31,17 +31,20 @@ export interface ProviderAccountRow {
 
 export interface RowGroup {
   key: string
-  label: string
+  /** The heading's message key; `''` for the one unlabelled group. */
+  labelKey: string
   rows: ProviderAccountRow[]
 }
 
-const GROUP_LABELS: Record<AccountType, string> = {
-  ...TYPE_LABELS,
-  fixed_deposit: 'Fixed deposits',
-  investment: 'Investments',
-  receivable: 'Receivables',
-  credit: 'Credit cards',
-  loan: 'Loans',
+/** Each suggested type's group heading, as a message key. */
+const GROUP_LABEL_KEYS: Record<AccountType, string> = {
+  cash: 'connectors.accountRows.groupCash',
+  fixed_deposit: 'connectors.accountRows.groupFixedDeposit',
+  investment: 'connectors.accountRows.groupInvestment',
+  retirement: 'connectors.accountRows.groupRetirement',
+  receivable: 'connectors.accountRows.groupReceivable',
+  credit: 'connectors.accountRows.groupCredit',
+  loan: 'connectors.accountRows.groupLoan',
 }
 
 /** Rows grouped by suggested type, in the app's type order; untyped rows last as "Other".
@@ -53,18 +56,30 @@ export const UNREAD_GROUP = 'unread'
 export function groupRows(rows: ProviderAccountRow[]): RowGroup[] {
   const listed = rows.filter((r) => !r.not_listed && !r.unread)
   const tail: RowGroup[] = [
-    { key: UNREAD_GROUP, label: 'Bank not answering', rows: rows.filter((r) => r.unread) },
-    { key: GONE_GROUP, label: 'No longer at the bank', rows: rows.filter((r) => r.not_listed) },
+    {
+      key: UNREAD_GROUP,
+      labelKey: 'connectors.accountRows.groupUnread',
+      rows: rows.filter((r) => r.unread),
+    },
+    {
+      key: GONE_GROUP,
+      labelKey: 'connectors.accountRows.groupGone',
+      rows: rows.filter((r) => r.not_listed),
+    },
   ]
   if (listed.every((r) => r.account_type == null)) {
-    return [{ key: 'all', label: '', rows: listed }, ...tail].filter((g) => g.rows.length > 0)
+    return [{ key: 'all', labelKey: '', rows: listed }, ...tail].filter((g) => g.rows.length > 0)
   }
   const groups: RowGroup[] = TYPE_ORDER.map((t) => ({
     key: t,
-    label: GROUP_LABELS[t],
+    labelKey: GROUP_LABEL_KEYS[t],
     rows: listed.filter((r) => r.account_type === t),
   }))
-  groups.push({ key: 'other', label: 'Other', rows: listed.filter((r) => r.account_type == null) })
+  groups.push({
+    key: 'other',
+    labelKey: 'connectors.accountRows.groupOther',
+    rows: listed.filter((r) => r.account_type == null),
+  })
   groups.push(...tail)
   return groups.filter((g) => g.rows.length > 0)
 }

@@ -6,6 +6,7 @@ import { X, ChevronLeft, ChevronRight, ChevronDown, Check } from '../../ui/icons
 import { providerLabelFor, type ModelOption } from '../../api/models'
 import { ZeroRetentionBadge } from '../shared/ZeroRetentionBadge'
 import { isZeroRetentionProvider, zeroRetentionCaveat } from '../shared/zeroRetention'
+import { useT, type MessageKey, type TFunction } from '../../i18n'
 
 // The ONE model chooser. Every surface that lets a human pick a model uses it: the chat
 // side panel, the Lucius dock, Settings → Task models (×13), Settings → Preferred models,
@@ -82,10 +83,23 @@ interface ModelGroup {
   models: ModelOption[]
 }
 
+// The groups this file names itself. Their labels are logic values (`=== 'Preferred'`, row
+// keys), so they stay English in the data and are translated where they render.
+const GROUP_LABEL_KEYS: Record<string, MessageKey> = {
+  Preferred: 'ui.modelPicker.preferred',
+  Default: 'ui.modelPicker.default',
+  Other: 'ui.modelPicker.other',
+}
+
+function groupText(label: string, t: TFunction): string {
+  const key = GROUP_LABEL_KEYS[label]
+  return key ? t(key) : label
+}
+
 /** Preferred first (it is the one group that mixes providers), then one group per provider.
  *  A preferred model ALSO stays in its provider group — this narrows nothing. */
 export function groupModels(models: ModelOption[]): ModelGroup[] {
-  const preferred: ModelGroup = { label: 'Preferred', models: [] }
+  const preferred: ModelGroup = { label: 'Preferred', models: [] } // i18n-ignore — a group id, translated at render (groupText)
   const groups: ModelGroup[] = []
   const byLabel = new Map<string, ModelGroup>()
   for (const m of models) {
@@ -141,9 +155,15 @@ interface BaseProps {
 
 /** Back arrow + title, shown at the top of any pane reached from the root menu. */
 function PaneHead({ title, onBack }: { title: string; onBack: () => void }) {
+  const t = useT()
   return (
     <div className="mp-pane-head">
-      <button type="button" className="mp-pane-back" aria-label="Back" onClick={onBack}>
+      <button
+        type="button"
+        className="mp-pane-back"
+        aria-label={t('ui.modelPicker.back')}
+        onClick={onBack}
+      >
         <ChevronLeft size={16} aria-hidden="true" />
       </button>
       <span className="mp-pane-title">{title}</span>
@@ -205,6 +225,7 @@ export function ModelPicker(props: ModelPickerProps) {
     trailing,
     panes,
   } = props
+  const tr = useT()
   const [open, setOpen] = useState(false)
   // Which pane the panel is showing. null = the root menu (only reachable when `panes` is set;
   // without it the panel opens straight onto the model list).
@@ -259,11 +280,11 @@ export function ModelPicker(props: ModelPickerProps) {
     // same thing twice and looked nothing like its neighbours.
     if (!multiple && !needle && (defaultModelId !== undefined || defaultLabel !== undefined)) {
       const d = defaultModelId ? resolveModelSelection(defaultModelId, models) : null
-      out.push({ ref: '__group__Default', group: 'Default', text: 'Default' })
+      out.push({ ref: '__group__Default', group: 'Default', text: 'Default' }) // i18n-ignore — a group id, translated at render
       out.push({
         ref: '',
         model: d?.model,
-        text: d?.modelId || defaultLabel || 'Default',
+        text: d?.modelId || defaultLabel || tr('ui.modelPicker.default'),
         provider: d?.providerLabel || undefined,
       })
     }
@@ -301,7 +322,7 @@ export function ModelPicker(props: ModelPickerProps) {
       out.unshift({ ref: `${customProviderKey}:${typed}`, text: typed, custom: true })
     }
     return out
-  }, [models, q, multiple, defaultLabel, defaultModelId, customProviderKey])
+  }, [models, q, multiple, defaultLabel, defaultModelId, customProviderKey, tr])
 
   const selectableIdx = useMemo(
     () =>
@@ -432,7 +453,10 @@ export function ModelPicker(props: ModelPickerProps) {
   const triggerParts = (() => {
     if (multiple) {
       const n = (props.value as string[]).length
-      return { text: n ? `${n} selected — change…` : 'Choose models…', provider: '' }
+      return {
+        text: n ? tr('ui.modelPicker.selectedChange', { count: n }) : tr('ui.modelPicker.choose'),
+        provider: '',
+      }
     }
     const sel = resolveModelSelection(props.value as string, models)
     if (sel.isDefault) {
@@ -442,7 +466,7 @@ export function ModelPicker(props: ModelPickerProps) {
       // question it has room for — what is this turn going to run on?
       const d = defaultModelId ? resolveModelSelection(defaultModelId, models) : null
       return {
-        text: d?.modelId || defaultLabel || placeholder || 'Default',
+        text: d?.modelId || defaultLabel || placeholder || tr('ui.modelPicker.default'),
         provider: d?.providerLabel || '',
       }
     }
@@ -456,18 +480,20 @@ export function ModelPicker(props: ModelPickerProps) {
           ref={searchRef}
           className="mp-search"
           value={q}
-          placeholder="Search models…"
-          aria-label="Search models"
+          placeholder={tr('ui.modelPicker.searchPlaceholder')}
+          aria-label={tr('ui.modelPicker.searchLabel')}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>
       <div className="mp-list" role="listbox" aria-label={label}>
-        {rows.length === 0 && <div className="mp-empty">No model matches “{q}”.</div>}
+        {rows.length === 0 && (
+          <div className="mp-empty">{tr('ui.modelPicker.noMatch', { query: q })}</div>
+        )}
         {rows.map((row, i) =>
           row.group ? (
             <div className={'mp-group' + (row.zeroRetention ? ' mp-group--zr' : '')} key={row.ref}>
-              {row.group}
+              {groupText(row.group, tr)}
               {row.zeroRetention && <ZeroRetentionBadge />}
             </div>
           ) : (
@@ -487,8 +513,10 @@ export function ModelPicker(props: ModelPickerProps) {
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(row.ref)}
             >
-              <span className="mp-opt-name">{row.custom ? `Use “${row.text}”` : row.text}</span>
-              {row.custom && <em className="mp-opt-note">custom model ID</em>}
+              <span className="mp-opt-name">
+                {row.custom ? tr('ui.modelPicker.useCustom', { id: row.text }) : row.text}
+              </span>
+              {row.custom && <em className="mp-opt-note">{tr('ui.modelPicker.customNote')}</em>}
               {/* Named only where the group header does NOT already say it — i.e. inside
                   "Preferred" and "Default", the two groups that can hold any provider. A bare
                   `sonnet` there could be the Claude Code CLI alias, an Anthropic model or an
@@ -522,7 +550,7 @@ export function ModelPicker(props: ModelPickerProps) {
         className="mp-menu-row"
         onClick={() => setPane('models')}
       >
-        <span className="mp-menu-row-l">Model</span>
+        <span className="mp-menu-row-l">{tr('ui.modelPicker.model')}</span>
         <span className="mp-menu-row-v">{triggerParts.text}</span>
         <span className="mp-menu-row-chev" aria-hidden="true">
           <ChevronRight size={14} />
@@ -547,7 +575,8 @@ export function ModelPicker(props: ModelPickerProps) {
   )
 
   const openPane = panes?.find((p) => p.key === pane)
-  const paneTitle = pane === null ? label : pane === 'models' ? 'Model' : (openPane?.label ?? '')
+  const paneTitle =
+    pane === null ? label : pane === 'models' ? tr('ui.modelPicker.model') : (openPane?.label ?? '')
   const paneContent =
     pane === null
       ? root
@@ -586,7 +615,7 @@ export function ModelPicker(props: ModelPickerProps) {
             <button
               type="button"
               className="mp-sheet-back"
-              aria-label="Back"
+              aria-label={tr('ui.modelPicker.back')}
               onClick={() => setPane(null)}
             >
               <ChevronLeft size={16} aria-hidden="true" />
@@ -596,7 +625,7 @@ export function ModelPicker(props: ModelPickerProps) {
           <button
             type="button"
             className="mp-sheet-x"
-            aria-label="Close"
+            aria-label={tr('ui.close')}
             onClick={() => close(true)}
           >
             <X size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -638,7 +667,7 @@ export function ModelPicker(props: ModelPickerProps) {
               {byRef.get(ref)?.provider_label && <em>{byRef.get(ref)!.provider_label}</em>}
               <button
                 type="button"
-                aria-label={`Remove ${ref}`}
+                aria-label={tr('ui.modelPicker.remove', { ref })}
                 onClick={() =>
                   (props.onChange as (v: string[]) => void)(
                     (props.value as string[]).filter((r) => r !== ref),

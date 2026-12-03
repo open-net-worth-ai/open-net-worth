@@ -3,6 +3,7 @@
 // replays the exact inverse write(s) against the API — never a client-state snapshot, which is
 // a lie after any refetch. 7s, one at a time: a fresh capture clears any pending timer/pill.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../../../i18n'
 
 export function useUndoPill() {
   const [undo, setUndo] = useState<{ label: string } | null>(null)
@@ -26,8 +27,10 @@ export function useUndoPill() {
     inverseRef.current = null
     setUndo(null)
     inverse()
-      .then(() => toast('Undone'))
-      .catch((err) => toast(err instanceof Error && err.message ? err.message : 'Undo failed'))
+      .then(() => toast(t('plan.useUndoPill.undone')))
+      .catch((err) =>
+        toast(err instanceof Error && err.message ? err.message : t('plan.useUndoPill.undoFailed')),
+      )
   }, [])
 
   /** Drop the pill without running it — e.g. on a month change, which its inverse's trailing

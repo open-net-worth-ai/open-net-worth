@@ -1,6 +1,9 @@
 // luciusEngine.ts — pure-TS port of the Lucius suggestion engine from portfolio-lucius.jsx.
 // All global window.INV reads are replaced with explicit typed parameters (LuciusContext).
 // Nothing here touches React, the DOM, or the network.
+// Copy is translated with the module-level `t()` at CALL time (never at load), so a
+// suggestion is phrased in the language active when it is drafted.
+import { t, type MessageKey } from '../i18n'
 
 export type AlertOp = 'above' | 'below'
 
@@ -86,6 +89,17 @@ export interface LuciusReviewResult {
   findings: LuciusFinding[]
 }
 
+// Lower-case class words used inside suggestion copy ("over your 60% equities target").
+const CLASS_WORD_KEYS: Record<string, MessageKey> = {
+  equity: 'misc.lucius.classWord.equity',
+  crypto: 'misc.lucius.classWord.crypto',
+  commodity: 'misc.lucius.classWord.commodity',
+  bond: 'misc.lucius.classWord.bond',
+  cash: 'misc.lucius.classWord.cash',
+  property: 'misc.lucius.classWord.property',
+  receivable: 'misc.lucius.classWord.receivable',
+}
+
 // Currency symbol map
 const LX_CCY: Record<string, string> = { USD: '$', SGD: 'S$', EUR: '€', GBP: '£' }
 const lccy = (c: string): string => LX_CCY[c] ?? ''
@@ -130,7 +144,6 @@ export function luciusSuggestAlerts(asset: LuciusAsset, ctx: LuciusContext): Ale
   const existing = (asset.alerts ?? []).map((a) => Number(a.value))
   const tooClose = (v: number) => existing.some((e) => Math.abs(e - v) / price < 0.025)
   const out: AlertSuggestion[] = []
-  const unit = cls === 'crypto' ? 'units' : 'shares'
 
   if (H !== null) {
     const target = ctx.targets[cls] ?? 0
@@ -141,21 +154,41 @@ export function luciusSuggestAlerts(asset: LuciusAsset, ctx: LuciusContext): Ale
     const up = lxRound(price * (1 + band))
     if (over > 1.5) {
       const trimShares = H.qty != null ? Math.max(1, Math.round(H.qty * (over / H.weight))) : null
-      const clsLabel = ctx.classLabels[cls]?.toLowerCase() ?? cls
+      const classKey = CLASS_WORD_KEYS[cls]
+      const clsLabel = classKey ? t(classKey) : (ctx.classLabels[cls]?.toLowerCase() ?? cls)
+      const qty =
+        trimShares == null
+          ? ''
+          : t(cls === 'crypto' ? 'misc.lucius.trim.qtyUnits' : 'misc.lucius.trim.qtyShares', {
+              count: trimShares,
+            })
       out.push({
-        name: 'Trim back to target',
+        name: t('misc.lucius.trim.name'),
         op: 'above',
         value: up,
-        why: `At ${H.weight.toFixed(1)}% of your book, ${asset.symbol} is already over your ${target}% ${clsLabel} target.`,
-        note: `If it rises ~${lxDist(up, price)}% to ${ccy}${lxFmt(up)}, trim back toward ${target}%${trimShares != null ? ` (~${trimShares} ${unit})` : ''} rather than letting the position get bigger. Check first whether the move is news or momentum.`,
+        why: t('misc.lucius.trim.why', {
+          weight: H.weight.toFixed(1),
+          symbol: asset.symbol,
+          target,
+          cls: clsLabel,
+        }),
+        note: t('misc.lucius.trim.note', {
+          dist: lxDist(up, price),
+          level: `${ccy}${lxFmt(up)}`,
+          target,
+          qty,
+        }),
       })
     } else {
       out.push({
-        name: 'Take-profit zone',
+        name: t('misc.lucius.takeProfit.name'),
         op: 'above',
         value: up,
-        why: `${ccy}${lxFmt(up)} is ~${lxDist(up, price)}% above today — a level worth banking some profit.`,
-        note: `Review taking partial profit on ${asset.symbol}; confirm the move isn't a single-day spike before acting.`,
+        why: t('misc.lucius.takeProfit.why', {
+          level: `${ccy}${lxFmt(up)}`,
+          dist: lxDist(up, price),
+        }),
+        note: t('misc.lucius.takeProfit.note', { symbol: asset.symbol }),
       })
     }
 
@@ -163,29 +196,43 @@ export function luciusSuggestAlerts(asset: LuciusAsset, ctx: LuciusContext): Ale
     if (H.plPct != null && H.plPct > 25) {
       const dn = lxRound(price * (1 - band))
       out.push({
-        name: 'Protect the gain',
+        name: t('misc.lucius.protect.name'),
         op: 'below',
         value: dn,
-        why: `You're up ${H.plPct.toFixed(0)}% on ${asset.symbol} — this protects the gain (~${lxDist(dn, price)}% below today).`,
-        note: `If it falls to ${ccy}${lxFmt(dn)} and support breaks, consider a trailing stop or trimming to lock in profit.`,
+        why: t('misc.lucius.protect.why', {
+          pct: H.plPct.toFixed(0),
+          symbol: asset.symbol,
+          dist: lxDist(dn, price),
+        }),
+        note: t('misc.lucius.protect.note', { level: `${ccy}${lxFmt(dn)}` }),
       })
     } else if (H.plPct != null && H.plPct < -3) {
       const dn = lxRound(cost * 0.9)
       out.push({
-        name: 'Decision point',
+        name: t('misc.lucius.decision.name'),
         op: 'below',
         value: dn,
-        why: `${asset.symbol} is down ${Math.abs(H.plPct).toFixed(0)}%; ~10% below your cost (${ccy}${lxFmt(dn)}) is a clear decision point.`,
-        note: `If it reaches ${ccy}${lxFmt(dn)}, decide whether the thesis still holds before averaging down or cutting.`,
+        why: t('misc.lucius.decision.why', {
+          symbol: asset.symbol,
+          pct: Math.abs(H.plPct).toFixed(0),
+          level: `${ccy}${lxFmt(dn)}`,
+        }),
+        note: t('misc.lucius.decision.note', { level: `${ccy}${lxFmt(dn)}` }),
       })
     } else {
       const dn = lxRound(price * (1 - band))
       out.push({
-        name: 'Early warning',
+        name: t('misc.lucius.warning.name'),
         op: 'below',
         value: dn,
-        why: `${ccy}${lxFmt(dn)} is ~${lxDist(dn, price)}% below today — an early warning if it rolls over.`,
-        note: `If ${asset.symbol} drops to ${ccy}${lxFmt(dn)}, check for thesis-breaking news and decide to hold, add, or cut.`,
+        why: t('misc.lucius.warning.why', {
+          level: `${ccy}${lxFmt(dn)}`,
+          dist: lxDist(dn, price),
+        }),
+        note: t('misc.lucius.warning.note', {
+          symbol: asset.symbol,
+          level: `${ccy}${lxFmt(dn)}`,
+        }),
       })
     }
 
@@ -194,30 +241,38 @@ export function luciusSuggestAlerts(asset: LuciusAsset, ctx: LuciusContext): Ale
       const target = ctx.targets[cls] ?? 0
       const stretch = lxRound(price * (1 + band * 2))
       out.push({
-        name: 'Stretch target',
+        name: t('misc.lucius.stretch.name'),
         op: 'above',
         value: stretch,
-        why: `A stretch target ~${lxDist(stretch, price)}% up — crypto can move fast and overshoot.`,
-        note: `If ${asset.symbol} spikes to ${ccy}${lxFmt(stretch)}, take meaningful profit and rebalance crypto back to your ${target}% target.`,
+        why: t('misc.lucius.stretch.why', { dist: lxDist(stretch, price) }),
+        note: t('misc.lucius.stretch.note', {
+          symbol: asset.symbol,
+          level: `${ccy}${lxFmt(stretch)}`,
+          target,
+        }),
       })
     }
   } else {
     // not owned — entry levels
     const dn = lxRound(price * (1 - band))
     out.push({
-      name: 'Entry zone',
+      name: t('misc.lucius.entry.name'),
       op: 'below',
       value: dn,
-      why: `You don't own ${asset.symbol}. ${ccy}${lxFmt(dn)} (~${lxDist(dn, price)}% lower) would be a more attractive entry.`,
-      note: `If it dips to ${ccy}${lxFmt(dn)}, assess whether it's a buying opportunity or a broken setup before starting a position.`,
+      why: t('misc.lucius.entry.why', {
+        symbol: asset.symbol,
+        level: `${ccy}${lxFmt(dn)}`,
+        dist: lxDist(dn, price),
+      }),
+      note: t('misc.lucius.entry.note', { level: `${ccy}${lxFmt(dn)}` }),
     })
     const up = lxRound(price * (1 + band * 0.7))
     out.push({
-      name: 'Momentum break',
+      name: t('misc.lucius.momentum.name'),
       op: 'above',
       value: up,
-      why: `A break above ${ccy}${lxFmt(up)} would confirm momentum if you're waiting to enter.`,
-      note: `On a confirmed break, consider a starter position sized against the rest of the book.`,
+      why: t('misc.lucius.momentum.why', { level: `${ccy}${lxFmt(up)}` }),
+      note: t('misc.lucius.momentum.note'),
     })
   }
 
@@ -232,39 +287,32 @@ export function luciusDraftAlertInstruction(
   owned: boolean,
 ): string {
   const ccy = lccy(asset.ccy)
-  const val = row.value != null ? `${ccy}${lxFmt(Number(row.value))}` : 'this level'
+  const val =
+    row.value != null ? `${ccy}${lxFmt(Number(row.value))}` : t('misc.lucius.draft.thisLevel')
+  const vars = { symbol: asset.symbol, level: val }
   if (row.op === 'above') {
     return owned
-      ? `If ${asset.symbol} reaches ${val}, review taking partial profit — check whether the move is news-driven, and consider trimming toward your target weight.`
-      : `If ${asset.symbol} breaks ${val}, consider a starter position on confirmed momentum; size it against the rest of the book.`
+      ? t('misc.lucius.draft.aboveOwned', vars)
+      : t('misc.lucius.draft.aboveNotOwned', vars)
   }
   return owned
-    ? `If ${asset.symbol} falls to ${val}, reassess the thesis before holding through — decide whether to add, hold, or cut.`
-    : `If ${asset.symbol} dips to ${val}, assess whether it's an entry opportunity or a broken setup before buying.`
+    ? t('misc.lucius.draft.belowOwned', vars)
+    : t('misc.lucius.draft.belowNotOwned', vars)
 }
 
 // ---- topic instruction drafter ----
 
 export function luciusDraftTopicInstruction(label: string): string {
   const l = (label ?? '').toLowerCase()
-  let mid =
-    'Flag anything material to my portfolio — holdings directly affected, sector or macro spillover, and clear risk-on/risk-off signals.'
-  if (/rate|fed|inflation|cpi|yield|fomc/.test(l))
-    mid =
-      'Flag rate-path shifts and inflation surprises, and what they mean for my bond sleeve (TLT, SSB) and rate-sensitive equities.'
-  else if (/oil|energy|opec|gas|crude/.test(l))
-    mid =
-      'Flag supply or price shocks and the knock-on for inflation, energy names, and broad risk appetite.'
-  else if (/ai|chip|semi|nvidia|gpu|datacenter|data center/.test(l))
-    mid =
-      'Flag demand, supply, and policy shifts, and the impact on my NVDA, MSFT, and ASML positions.'
+  let mid: MessageKey = 'misc.lucius.topic.general'
+  if (/rate|fed|inflation|cpi|yield|fomc/.test(l)) mid = 'misc.lucius.topic.rates'
+  else if (/oil|energy|opec|gas|crude/.test(l)) mid = 'misc.lucius.topic.energy'
+  else if (/ai|chip|semi|nvidia|gpu|datacenter|data center/.test(l)) mid = 'misc.lucius.topic.ai'
   else if (/crypto|bitcoin|\bbtc\b|\beth\b|etf flow|stablecoin/.test(l))
-    mid =
-      'Flag ETF flows, regulation, and liquidity shifts, and the impact on my BTC and ETH positions and overall crypto weight.'
+    mid = 'misc.lucius.topic.crypto'
   else if (/war|conflict|geopolit|sanction|tension|hormuz|tariff/.test(l))
-    mid =
-      'Flag escalation or de-escalation: safe-haven gold bid, oil spikes, shipping disruption, and risk-off equity moves.'
-  return `Track developments on ${label}. ${mid} Summarise what changed, why it matters to my book, and any action worth considering.`
+    mid = 'misc.lucius.topic.geopolitics'
+  return t('misc.lucius.topic.template', { label, mid: t(mid) })
 }
 
 // ---- list reviewer ----
@@ -281,8 +329,8 @@ export function luciusReviewList(
     findings.push({
       key: 'muted',
       sev: 'info',
-      title: 'This list is muted',
-      text: 'Nothing here will alert you until you unmute the list.',
+      title: t('misc.lucius.review.mutedTitle'),
+      text: t('misc.lucius.review.mutedText'),
       noCta: true,
     })
   }
@@ -298,11 +346,9 @@ export function luciusReviewList(
         itemId,
         kind: 'asset',
         sev: 'gap',
-        title: `${a.symbol} has no price alerts`,
-        text: H
-          ? `You hold this but won't be notified on a meaningful move.`
-          : `You won't be notified on a meaningful move.`,
-        cta: 'Suggest alerts',
+        title: t('misc.lucius.review.noAlertsTitle', { symbol: a.symbol ?? '' }),
+        text: H ? t('misc.lucius.review.noAlertsHeld') : t('misc.lucius.review.noAlertsNotHeld'),
+        cta: t('misc.lucius.review.suggestAlerts'),
       })
     } else if (H != null) {
       const target = ctx.targets[H.cls] ?? 0
@@ -312,25 +358,25 @@ export function luciusReviewList(
           itemId,
           kind: 'asset',
           sev: 'risk',
-          title: `${a.symbol} is overweight`,
-          text: `${H.weight.toFixed(1)}% of your book vs a ${target}% target — a trim alert would help.`,
-          cta: 'Add alert',
+          title: t('misc.lucius.review.overweightTitle', { symbol: a.symbol ?? '' }),
+          text: t('misc.lucius.review.overweightText', { weight: H.weight.toFixed(1), target }),
+          cta: t('misc.lucius.review.addAlert'),
         })
       }
     }
   }
 
-  for (const t of topics) {
-    const itemId = t._id ?? t.id
-    if ((t.note ?? '').trim().length < 40) {
+  for (const topic of topics) {
+    const itemId = topic._id ?? topic.id
+    if ((topic.note ?? '').trim().length < 40) {
       findings.push({
-        key: itemId ?? t.label ?? 'topic',
+        key: itemId ?? topic.label ?? 'topic',
         itemId,
         kind: 'topic',
         sev: 'gap',
-        title: `"${t.label}" needs instructions`,
-        text: 'Vague topics produce noisy alerts. Lucius can draft focused instructions.',
-        cta: 'Draft instructions',
+        title: t('misc.lucius.review.topicTitle', { label: topic.label ?? '' }),
+        text: t('misc.lucius.review.topicText'),
+        cta: t('misc.lucius.review.draftInstructions'),
       })
     }
   }
@@ -338,8 +384,8 @@ export function luciusReviewList(
   const actionable = findings.filter((f) => !f.noCta).length
   const headline =
     actionable === 0
-      ? `${list.name} looks well-covered — tickers have alerts and topics are specific.`
-      : `${actionable} thing${actionable === 1 ? '' : 's'} to tighten up in ${list.name}.`
+      ? t('misc.lucius.review.headlineGood', { name: list.name })
+      : t('misc.lucius.review.headlineTodo', { count: actionable, name: list.name })
 
   return { headline, findings }
 }

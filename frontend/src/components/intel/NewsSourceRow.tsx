@@ -3,6 +3,7 @@ import { X } from '../../ui/icons'
 import { Badge, Select, Switch, Text } from '../ui'
 import type { BadgeTone } from '../ui'
 import { fDuration } from '../../utils/format'
+import { t, useT, type MessageKey } from '../../i18n'
 
 // INT9 Phase C — the News sources panel's row shape, mirroring GET /api/intel/sources'
 // per-row wire shape exactly (backend/api/news_sources.py + services/news_sources.list_sources
@@ -41,24 +42,36 @@ export interface NewsSource {
   failure_streak: NewsSourceFailureStreak | null
 }
 
-export const KIND_LABEL: Record<NewsSource['kind'], string> = {
-  regulatory: 'Regulatory',
-  outlet: 'Outlet',
-  ticker: 'Ticker',
-  search: 'Search',
-  topic_engine: 'Topic engine',
-  custom: 'Custom feed',
+/** A label map whose values are translated on every read (an enumerable getter per key). */
+function labelsFromKeys<K extends string>(keys: Record<K, MessageKey>): Record<K, string> {
+  const out = {} as Record<K, string>
+  for (const [name, key] of Object.entries(keys) as [K, MessageKey][]) {
+    Object.defineProperty(out, name, { enumerable: true, get: () => t(key) })
+  }
+  return out
 }
 
-export const CADENCE_LABEL: Record<NewsSource['cadence'], string> = {
-  hot: 'Hot',
-  fast: 'Fast',
-  slow: 'Slow',
-}
+export const KIND_LABEL: Record<NewsSource['kind'], string> = labelsFromKeys({
+  regulatory: 'intel.newsSources.kind.regulatory',
+  outlet: 'intel.newsSources.kind.outlet',
+  ticker: 'intel.newsSources.kind.ticker',
+  search: 'intel.newsSources.kind.search',
+  topic_engine: 'intel.newsSources.kind.topicEngine',
+  custom: 'intel.newsSources.kind.custom',
+})
 
-export const CADENCE_OPTIONS = (Object.keys(CADENCE_LABEL) as NewsSource['cadence'][]).map(
-  (value) => ({ value, label: CADENCE_LABEL[value] }),
-)
+export const CADENCE_LABEL: Record<NewsSource['cadence'], string> = labelsFromKeys({
+  hot: 'intel.newsSources.cadence.hot',
+  fast: 'intel.newsSources.cadence.fast',
+  slow: 'intel.newsSources.cadence.slow',
+})
+
+/** The cadence `<select>` options, labelled in the current language at call time. */
+export const cadenceOptions = () =>
+  (Object.keys(CADENCE_LABEL) as NewsSource['cadence'][]).map((value) => ({
+    value,
+    label: CADENCE_LABEL[value],
+  }))
 
 // Mirrors monitoring/rss_poller_health.py's _FAILURE_STREAK_THRESHOLD — a source is "Failing"
 // once its recorded consecutive-failure count reaches this, or it's already in a backoff window
@@ -84,9 +97,9 @@ export interface SourceHealth {
 
 /** Hours→string: <1h "{m}m", <48h "{h.toFixed(1)}h", else "{d.toFixed(1)}d". */
 export function formatLag(hours: number): string {
-  if (hours < 1) return `${Math.round(hours * 60)}m`
-  if (hours < 48) return `${hours.toFixed(1)}h`
-  return `${(hours / 24).toFixed(1)}d`
+  if (hours < 1) return t('intel.newsSources.lag.minutes', { n: Math.round(hours * 60) })
+  if (hours < 48) return t('intel.newsSources.lag.hours', { n: hours.toFixed(1) })
+  return t('intel.newsSources.lag.days', { n: (hours / 24).toFixed(1) })
 }
 
 /**
@@ -98,15 +111,19 @@ export function formatLag(hours: number): string {
  */
 export function classifySourceHealth(row: NewsSource): SourceHealth {
   if (!row.enabled) {
-    return { tone: 'muted', label: 'Disabled', detail: 'You turned this off.' }
+    return {
+      tone: 'muted',
+      label: t('intel.newsSources.health.disabled'),
+      detail: t('intel.newsSources.health.disabledDetail'),
+    }
   }
 
   const fs = row.failure_streak
   if (fs && (fs.backing_off || fs.consecutive_failures >= FAILURE_STREAK_THRESHOLD)) {
     return {
       tone: 'neg',
-      label: 'Failing',
-      detail: 'Recent fetches are failing — Lucius is backing off.',
+      label: t('intel.newsSources.health.failing'),
+      detail: t('intel.newsSources.health.failingDetail'),
     }
   }
 
@@ -118,22 +135,25 @@ export function classifySourceHealth(row: NewsSource): SourceHealth {
     if (canEscalate && addedHoursAgo > 24) {
       return {
         tone: 'neg',
-        label: 'No data in 7d',
-        detail: 'Nothing from this feed in the last week — it may be down.',
+        label: t('intel.newsSources.health.noData7d'),
+        detail: t('intel.newsSources.health.noData7dDetail'),
       }
     }
     return {
       tone: 'muted',
-      label: 'No data yet',
-      detail: 'No stories logged from this source in the last 7 days.',
+      label: t('intel.newsSources.health.noDataYet'),
+      detail: t('intel.newsSources.health.noDataYetDetail'),
     }
   }
 
   const { median_hours, p75_hours } = row.latency
-  const detail = `Median ${formatLag(median_hours)}, p75 ${formatLag(p75_hours)}`
-  if (median_hours <= 1) return { tone: 'pos', label: 'Fast', detail }
-  if (median_hours <= 6) return { tone: 'warn', label: 'Slow', detail }
-  return { tone: 'neg', label: 'Stalled', detail }
+  const detail = t('intel.newsSources.health.latency', {
+    median: formatLag(median_hours),
+    p75: formatLag(p75_hours),
+  })
+  if (median_hours <= 1) return { tone: 'pos', label: t('intel.newsSources.health.fast'), detail }
+  if (median_hours <= 6) return { tone: 'warn', label: t('intel.newsSources.health.slow'), detail }
+  return { tone: 'neg', label: t('intel.newsSources.health.stalled'), detail }
 }
 
 interface Props {
@@ -144,10 +164,11 @@ interface Props {
 }
 
 export function NewsSourceRow({ row, onToggle, onCadenceChange, onDeleteRequest }: Props) {
+  const tr = useT()
   const health = classifySourceHealth(row)
   const switchTitle = row.enabled
-    ? 'Turn off — Lucius stops fetching this source right away.'
-    : 'Turn on — Lucius starts fetching this source on its next check.'
+    ? tr('intel.newsSources.row.turnOffTitle')
+    : tr('intel.newsSources.row.turnOnTitle')
 
   return (
     <EntityRow
@@ -169,13 +190,13 @@ export function NewsSourceRow({ row, onToggle, onCadenceChange, onDeleteRequest 
       <td>{KIND_LABEL[row.kind] ?? row.kind}</td>
       <td>
         <Select
-          aria-label={`Cadence for ${row.label}`}
+          aria-label={tr('intel.newsSources.row.cadenceFor', { label: row.label })}
           value={row.cadence}
-          options={CADENCE_OPTIONS}
+          options={cadenceOptions()}
           onChange={(e) => onCadenceChange(row, e.target.value as NewsSource['cadence'])}
         />
         <Text as="div" size="2xs" tone="muted">
-          no more than every {fDuration(row.min_interval_sec)}
+          {tr('intel.newsSources.row.minInterval', { interval: fDuration(row.min_interval_sec) })}
         </Text>
       </td>
       <td>
@@ -186,7 +207,7 @@ export function NewsSourceRow({ row, onToggle, onCadenceChange, onDeleteRequest 
       <td>
         <span title={switchTitle}>
           <Switch
-            aria-label={`${row.label} enabled`}
+            aria-label={tr('intel.newsSources.row.enabled', { label: row.label })}
             checked={row.enabled}
             onChange={(e) => onToggle(row, e.target.checked)}
           />
@@ -197,7 +218,7 @@ export function NewsSourceRow({ row, onToggle, onCadenceChange, onDeleteRequest 
           <button
             type="button"
             className="intel-pa-row-remove"
-            title="Remove this feed"
+            title={tr('intel.newsSources.row.remove')}
             onClick={() => onDeleteRequest(row)}
           >
             <X size={11} />

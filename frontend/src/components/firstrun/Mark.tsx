@@ -15,6 +15,7 @@ export function FirstRunMark({ size = 'sm' }: FirstRunMarkProps) {
         alt=""
         aria-hidden="true"
       />
+      {/* i18n-ignore */}
       <span className="firstrun-mark__word">Open Net Worth</span>
     </div>
   )

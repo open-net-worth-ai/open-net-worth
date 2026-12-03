@@ -93,6 +93,8 @@ import { SeriesLegend, type LegendGroup } from './seriesLegend'
 import { fitMode } from '../grid'
 import { vizOf } from '../vizModel'
 import { ArrowRight } from '../../../../ui/icons'
+import { useT, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 Chart.register(
   ArcElement,
@@ -142,7 +144,7 @@ export const REPORT_MONTHS = 6
 /** The month the spending widgets show. A new month has no spending for its first days, and
  *  "No spending recorded this month yet" over a full September read as a broken import.
  *  A widget set to a period shows that whole period instead. */
-function spendingMonth(data: ReportsRollup | null) {
+function spendingMonth(t: TFunction, data: ReportsRollup | null) {
   if (data?.period) {
     const p = data.period
     return {
@@ -162,7 +164,10 @@ function spendingMonth(data: ReportsRollup | null) {
     to: point?.ym,
     fellBack,
     note: fellBack
-      ? `${fMonth(data.spending_month, 'long')}. Nothing spent in ${fMonth(data.current_month, 'long')} yet.`
+      ? t('dashboard.widgets.reports.nothingSpentYet', {
+          shown: fMonth(data.spending_month, 'long'),
+          current: fMonth(data.current_month, 'long'),
+        })
       : null,
     merchants: data?.merchants ?? [],
   }
@@ -172,21 +177,20 @@ function spendingMonth(data: ReportsRollup | null) {
  *  conventions applied. `meta` is what the header says about the period and tags, if they
  *  differ from the widget's default. */
 function useReports(instance: WidgetInstance, def: WidgetDefinition, merchantLimit = 10) {
+  const t = useT()
   const sc = reportScope(instance, def)
   const query = useReportsRollup(REPORT_MONTHS, merchantLimit, sc.scope)
   const data = query.data ?? null
   const span = data?.period ? monthSpan(data.period.from, data.period.to) : ''
   const cats = sc.categories.length
-    ? sc.categories.length === 1
-      ? '1 category'
-      : `${sc.categories.length} categories`
+    ? t('dashboard.widgets.reports.categoryCount', { count: sc.categories.length })
     : ''
   // What the widget is narrowed to, for its empty state ("No spending in Sep – Nov · #trip").
   const meta = [span, cats, tagsText(sc.tags)].filter(Boolean).join(' · ')
   return {
     data,
     loading: query.initialLoading,
-    error: query.error && query.data == null ? "Couldn't load the monthly report." : '',
+    error: query.error && query.data == null ? t('dashboard.widgets.reports.reportError') : '',
     meta,
     span,
     periodLabel: sc.periodText,
@@ -210,8 +214,13 @@ export function filterPill(
 }
 
 /** "No spending recorded…", naming the period and tags a widget is narrowed to. */
-export function emptyFor(what: string, meta: string, fallback: string): string {
-  return meta ? `No ${what} in ${meta}.` : fallback
+export function emptyFor(
+  t: TFunction,
+  what: 'spending' | 'income' | 'incomeOrSpending',
+  meta: string,
+  fallback: string,
+): string {
+  return meta ? t(`dashboard.widgets.reports.emptyIn.${what}`, { meta }) : fallback
 }
 
 export function MonthNote({ children }: { children: string }) {
@@ -226,14 +235,17 @@ export function MonthNote({ children }: { children: string }) {
 // same shape as the Net-worth group's alloc/reach/venues widgets ───────────
 
 const SpendCategories: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const { data, loading, error, meta, span, chosen } = useReports(instance, def)
   const viz = vizOf(instance, def) || 'list'
-  const shown = spendingMonth(data)
+  const shown = spendingMonth(t, data)
   const filter = filterPill(
     instance,
     def,
     onPatch,
-    span || chosen || (shown.fellBack && shown.ym ? fMonth(shown.ym, 'short') : 'This month'),
+    span ||
+      chosen ||
+      (shown.fellBack && shown.ym ? fMonth(shown.ym, 'short') : t('dashboard.option.thisMonth')),
   )
   // Server-ranked, server-summed; the widget attaches a fallback colour and renders.
   const rows: BreakdownRow[] = withColor(shown.point?.expense_rows ?? []).map((r) => ({
@@ -254,7 +266,10 @@ const SpendCategories: ComponentType<WidgetContentProps> = ({ instance, def, onP
     return (
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
-          detail={error || emptyFor('spending', meta, 'No spending recorded this month yet.')}
+          detail={
+            error ||
+            emptyFor(t, 'spending', meta, t('dashboard.widgets.reports.noSpendingThisMonth'))
+          }
         />
       </WidgetShell>
     )
@@ -268,9 +283,9 @@ const SpendCategories: ComponentType<WidgetContentProps> = ({ instance, def, onP
       chart={{
         value: viz,
         options: [
-          { value: 'list', label: 'List' },
-          { value: 'bar', label: 'Bar' },
-          { value: 'pie', label: 'Pie' },
+          { value: 'list', label: t('dashboard.widgets.reports.vizList') },
+          { value: 'bar', label: t('dashboard.widgets.reports.vizBar') },
+          { value: 'pie', label: t('dashboard.widgets.reports.vizPie') },
         ],
         onChange: (v) => onPatch({ config: { ...instance.config, viz: v } }),
       }}
@@ -293,7 +308,7 @@ type TipItem = { dataset: { label?: string; type?: string; side?: string }; raw:
 /** A dashed horizontal line at `avg` with its label ("Avg S$14.9K") on a small backing pill at
  *  the right edge — drawn by the chart so it tracks the axis. The figure is the server's, taken
  *  over complete months only. */
-function avgLabelPlugin(avg: number) {
+function avgLabelPlugin(t: TFunction, avg: number) {
   return {
     id: 'ovAvgLabel',
     afterDatasetsDraw(chart: Chart) {
@@ -302,7 +317,9 @@ function avgLabelPlugin(avg: number) {
       if (!y || !area) return
       const py = y.getPixelForValue(avg)
       if (py < area.top || py > area.bottom) return
-      const text = `Avg ${amountsHidden() ? '***' : fBaseCompact(avg)}`
+      const text = t('dashboard.widgets.reports.avgPill', {
+        amount: amountsHidden() ? '***' : fBaseCompact(avg),
+      })
       ctx.save()
       ctx.font = `600 11px ${Chart.defaults.font.family}`
       ctx.textAlign = 'right'
@@ -324,6 +341,7 @@ function avgLabelPlugin(avg: number) {
 }
 
 const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const { data, loading, error, meta, span, periodLabel } = useReports(instance, def)
   const filter = filterPill(instance, def, onPatch, span || periodLabel)
   const points = data?.points ?? []
@@ -345,7 +363,8 @@ const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPa
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
           detail={
-            error || emptyFor('income or spending', meta, 'Not enough transaction history yet.')
+            error ||
+            emptyFor(t, 'incomeOrSpending', meta, t('dashboard.widgets.reports.notEnoughHistory'))
           }
         />
       </WidgetShell>
@@ -364,7 +383,7 @@ const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPa
   if (avgSpend > 0) {
     datasets.push({
       type: 'line',
-      label: 'Monthly average',
+      label: t('dashboard.widgets.reports.monthlyAverage'),
       data: points.map(() => avgSpend),
       borderColor: withAlpha(resolveColor('var(--ink)'), 0.7),
       borderDash: [6, 4],
@@ -378,7 +397,7 @@ const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPa
   const cfg = {
     type: 'bar',
     data: { labels: points.map((p) => monthShortLabel(p.ym)), datasets },
-    plugins: avgSpend > 0 ? [avgLabelPlugin(avgSpend)] : [],
+    plugins: avgSpend > 0 ? [avgLabelPlugin(t, avgSpend)] : [],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -391,7 +410,7 @@ const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPa
           callbacks: {
             label: (x: TipItem) =>
               x.dataset.type === 'line'
-                ? `Monthly average: ${moneyTip(x.raw)} (complete months)`
+                ? t('dashboard.widgets.reports.monthlyAverageTip', { amount: moneyTip(x.raw) })
                 : `${x.dataset.label}: ${moneyTip(x.raw)}`,
           },
         },
@@ -409,9 +428,10 @@ const SpendingTrends: ComponentType<WidgetContentProps> = ({ instance, def, onPa
       fill
       bodyClass="ov-rep-body"
       meta={
-        <>
-          avg <span className="money">{fBaseCompact(avgSpend)}</span>/mo
-        </>
+        <Trans
+          k="dashboard.widgets.reports.avgPerMonth"
+          values={{ amount: <span className="money">{fBaseCompact(avgSpend)}</span> }}
+        />
       }
       actions={filter}
     >
@@ -454,7 +474,7 @@ function sideShade(side: Side, i: number): { css: string; fill: string } {
 
 /** A side's server series, recoloured into its family. The remainder bucket keeps a neutral
  *  grey and says which side it belongs to ("All other income" / "All other expenses"). */
-function sideSeries(series: StackedSeries[], side: Side) {
+function sideSeries(t: TFunction, series: StackedSeries[], side: Side) {
   return series.map((s, i) => {
     const other = s.key === OTHER_KEY
     const shade = other
@@ -463,12 +483,17 @@ function sideSeries(series: StackedSeries[], side: Side) {
           fill: withAlpha(resolveColor('var(--muted)'), 0.6),
         }
       : sideShade(side, i)
-    const label = other ? (side === 'in' ? 'All other income' : 'All other expenses') : s.label
+    const label = other
+      ? side === 'in'
+        ? t('dashboard.widgets.reports.allOtherIncome')
+        : t('dashboard.widgets.reports.allOtherExpenses')
+      : s.label
     return { key: s.key, label, data: s.data, ...shade }
   })
 }
 
 const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const { data, loading, error, meta, span, periodLabel } = useReports(instance, def)
   const filter = filterPill(instance, def, onPatch, span || periodLabel)
   const points = data?.points ?? []
@@ -490,7 +515,8 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
           detail={
-            error || emptyFor('income or spending', meta, 'Not enough transaction history yet.')
+            error ||
+            emptyFor(t, 'incomeOrSpending', meta, t('dashboard.widgets.reports.notEnoughHistory'))
           }
         />
       </WidgetShell>
@@ -513,14 +539,14 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
     const expense = sideShade('out', 0)
     datasets = [
       {
-        label: 'Income',
+        label: t('dashboard.widgets.reports.income'),
         data: points.map((p) => p.income_total),
         backgroundColor: income.fill,
         stack: 'in',
         borderWidth: 0,
       },
       {
-        label: 'Expenses',
+        label: t('dashboard.widgets.reports.expenses'),
         data: points.map((p) => p.expense_total),
         backgroundColor: expense.fill,
         stack: 'out',
@@ -530,14 +556,14 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
     groups = [
       {
         items: [
-          { key: 'in', label: 'Income', color: income.css },
-          { key: 'out', label: 'Expenses', color: expense.css },
+          { key: 'in', label: t('dashboard.widgets.reports.income'), color: income.css },
+          { key: 'out', label: t('dashboard.widgets.reports.expenses'), color: expense.css },
         ],
       },
     ]
   } else {
-    const inc = sideSeries(data?.income_series ?? [], 'in')
-    const exp = sideSeries(data?.expense_series ?? [], 'out')
+    const inc = sideSeries(t, data?.income_series ?? [], 'in')
+    const exp = sideSeries(t, data?.expense_series ?? [], 'out')
     const toDs = (rows: typeof inc, side: Ds['side'], stack: string): Ds[] =>
       rows.map((r) => ({
         label: r.label,
@@ -551,8 +577,8 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
     const items = (rows: typeof inc) =>
       rows.map((r) => ({ key: r.key, label: r.label, color: r.css }))
     groups = [
-      { title: 'Income', side: 'in', items: items(inc) },
-      { title: 'Expenses', side: 'out', items: items(exp) },
+      { title: t('dashboard.widgets.reports.income'), side: 'in', items: items(inc) },
+      { title: t('dashboard.widgets.reports.expenses'), side: 'out', items: items(exp) },
     ]
   }
   const cfg = {
@@ -567,7 +593,7 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
         tooltip: {
           callbacks: {
             label: (x: TipItem) =>
-              `${x.dataset.side ? `${x.dataset.side} · ` : ''}${x.dataset.label}: ${moneyTip(x.raw)}`,
+              `${x.dataset.side ? `${t(x.dataset.side === 'Income' ? 'dashboard.widgets.reports.income' : 'dashboard.widgets.reports.expense')} · ` : ''}${x.dataset.label}: ${moneyTip(x.raw)}`,
           },
         },
       },
@@ -584,13 +610,17 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
       fill
       bodyClass="ov-rep-body"
       meta={
-        <>
-          net{' '}
-          <b className={'money ' + (netTotal >= 0 ? 'pos' : 'neg')}>
-            {netTotal >= 0 ? '+' : ''}
-            {fBase(netTotal)}
-          </b>
-        </>
+        <Trans
+          k="dashboard.widgets.reports.netMeta"
+          values={{
+            amount: (
+              <b className={'money ' + (netTotal >= 0 ? 'pos' : 'neg')}>
+                {netTotal >= 0 ? '+' : ''}
+                {fBase(netTotal)}
+              </b>
+            ),
+          }}
+        />
       }
       actions={filter}
     >
@@ -609,6 +639,7 @@ const IncomeExpense: ComponentType<WidgetContentProps> = ({ instance, def, onPat
 // ── 4. income & expense table — a simplified 2-level hierarchy ─────────────
 
 const IncExpTable: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const { data, loading, error, meta, span, periodLabel } = useReports(instance, def)
   const filter = filterPill(instance, def, onPatch, span || periodLabel)
   const points = data?.points ?? []
@@ -630,7 +661,8 @@ const IncExpTable: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
           detail={
-            error || emptyFor('income or spending', meta, 'Not enough transaction history yet.')
+            error ||
+            emptyFor(t, 'incomeOrSpending', meta, t('dashboard.widgets.reports.notEnoughHistory'))
           }
         />
       </WidgetShell>
@@ -672,13 +704,18 @@ const IncExpTable: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
     <WidgetShell title={instance.title} base={def.title} actions={filter}>
       <div className="ov-iet">
         <div className="ov-iet-head">
-          <span>Category</span>
+          <span>{t('dashboard.widgets.reports.category')}</span>
           <span className="num ov-iet-cur">{monthShortLabel(latest.ym)}</span>
-          <span className="num ov-iet-avg">Avg / mo</span>
-          <span className="num ov-iet-tot">{n}-mo total</span>
+          <span className="num ov-iet-avg">{t('dashboard.widgets.reports.avgPerMo')}</span>
+          <span className="num ov-iet-tot">
+            {t('dashboard.widgets.reports.nMonthTotal', { n })}
+          </span>
         </div>
         <div className="ov-iet-row grp" onClick={() => toggle('income')}>
-          <span className="ov-iet-lab">{chev('income')}Income</span>
+          <span className="ov-iet-lab">
+            {chev('income')}
+            {t('dashboard.widgets.reports.income')}
+          </span>
           {numCells(incTot, 'in')}
         </div>
         {open.income &&
@@ -692,7 +729,10 @@ const IncExpTable: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
             </div>
           ))}
         <div className="ov-iet-row grp" onClick={() => toggle('expense')}>
-          <span className="ov-iet-lab">{chev('expense')}Spending</span>
+          <span className="ov-iet-lab">
+            {chev('expense')}
+            {t('dashboard.widgets.reports.spending')}
+          </span>
           {numCells(spendTot, 'out')}
         </div>
         {open.expense &&
@@ -706,7 +746,7 @@ const IncExpTable: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
             </div>
           ))}
         <div className="ov-iet-row net">
-          <span className="ov-iet-lab">Net income</span>
+          <span className="ov-iet-lab">{t('dashboard.widgets.reports.netIncome')}</span>
           {numCells(net, 'net')}
         </div>
       </div>
@@ -780,6 +820,7 @@ export function gaugeConfig(value: number, total: number, color: string) {
 const SavingsRate: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
   // Saved amount and rate come from the server's own savings figure — the same month totals
   // the rest of this group renders, so the gauge can't disagree with the table beside it.
+  const t = useT()
   const { data, loading, error, meta, span, chosen } = useReports(instance, def)
   const period = data?.period
   const savedYm = data?.savings?.ym
@@ -789,7 +830,9 @@ const SavingsRate: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
     onPatch,
     span ||
       chosen ||
-      (savedYm && savedYm !== data?.current?.ym ? fMonth(`${savedYm}-01`, 'short') : 'This month'),
+      (savedYm && savedYm !== data?.current?.ym
+        ? fMonth(`${savedYm}-01`, 'short')
+        : t('dashboard.option.thisMonth')),
   )
   const savings = period?.savings ?? data?.savings
   if (loading) {
@@ -803,7 +846,9 @@ const SavingsRate: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
     return (
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
-          detail={error || emptyFor('income', meta, 'No income recorded in the last few months.')}
+          detail={
+            error || emptyFor(t, 'income', meta, t('dashboard.widgets.reports.noIncomeRecorded'))
+          }
         />
       </WidgetShell>
     )
@@ -814,9 +859,18 @@ const SavingsRate: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
   const trailing = data?.savings?.trailing
   // One line under the gauge; the 3-month average is on the gauge's hover.
   const avgTip = trailing
-    ? `${trailing.months}-month average (${fMonth(`${trailing.from}-01`, 'short')} to ` +
-      `${fMonth(`${trailing.to}-01`, 'short')}): ${fBaseCompact(trailing.monthly)} a month` +
-      (trailing.rate_pct != null ? `, ${Math.round(trailing.rate_pct)}%` : '')
+    ? t(
+        trailing.rate_pct != null
+          ? 'dashboard.widgets.reports.trailingAverageRate'
+          : 'dashboard.widgets.reports.trailingAverage',
+        {
+          months: trailing.months,
+          from: fMonth(`${trailing.from}-01`, 'short'),
+          to: fMonth(`${trailing.to}-01`, 'short'),
+          amount: fBaseCompact(trailing.monthly),
+          rate: trailing.rate_pct != null ? Math.round(trailing.rate_pct) : '',
+        },
+      )
     : undefined
   return (
     <WidgetShell title={instance.title} base={def.title} bodyAlign="center" actions={filter}>
@@ -832,15 +886,21 @@ const SavingsRate: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
         <Text as="p" size="xs" tone="faint" className="ov-savings-sub">
           {savings.spent > savings.income ? (
             // Spent more than came in: say by how much, not "S$0 saved".
-            <>
-              <span className="money">{fBaseCompact(savings.spent - savings.income)}</span> more
-              spent than <span className="money">{fBaseCompact(savings.income)}</span> income
-            </>
+            <Trans
+              k="dashboard.widgets.reports.overspent"
+              values={{
+                gap: <span className="money">{fBaseCompact(savings.spent - savings.income)}</span>,
+                income: <span className="money">{fBaseCompact(savings.income)}</span>,
+              }}
+            />
           ) : (
-            <>
-              <span className="money">{fBaseCompact(savings.saved)}</span> of{' '}
-              <span className="money">{fBaseCompact(savings.income)}</span> saved
-            </>
+            <Trans
+              k="dashboard.widgets.reports.savedOf"
+              values={{
+                saved: <span className="money">{fBaseCompact(savings.saved)}</span>,
+                income: <span className="money">{fBaseCompact(savings.income)}</span>,
+              }}
+            />
           )}
         </Text>
       </div>
@@ -860,6 +920,7 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
   onNavigate,
   onOpenRegister,
 }) => {
+  const t = useT()
   // All rows: merchant_limit=0 asks the server for every payee.
   const cap = rowCap(instance, def)
   // Grouped by payee and ranked server-side (no endpoint does per-month payee spend — see the
@@ -869,20 +930,22 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
     def,
     cap ?? 0,
   )
-  const shown = spendingMonth(data)
+  const shown = spendingMonth(t, data)
   const rows = cap == null ? shown.merchants : shown.merchants.slice(0, cap)
   const month = shown.ym
   const filter = filterPill(
     instance,
     def,
     onPatch,
-    span || chosen || (shown.fellBack && month ? fMonth(month, 'short') : 'This month'),
+    span ||
+      chosen ||
+      (shown.fellBack && month ? fMonth(month, 'short') : t('dashboard.option.thisMonth')),
   )
-  const when = data?.period
-    ? `in ${meta}`
+  const selectLabel = data?.period
+    ? t('dashboard.widgets.reports.showTxnsIn', { when: meta })
     : shown.fellBack && month
-      ? `in ${fMonth(month, 'long')}`
-      : 'this month'
+      ? t('dashboard.widgets.reports.showTxnsIn', { when: fMonth(month, 'long') })
+      : t('dashboard.widgets.reports.showTxnsThisMonth')
   const viz = vizOf(instance, def) || 'list'
   // A card that fits its content cannot also fill it: the chart gets a height of its own.
   const fit = fitMode(def.defId, instance.heightMode)
@@ -897,7 +960,10 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
     return (
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
-          detail={error || emptyFor('spending', meta, 'No spending recorded this month yet.')}
+          detail={
+            error ||
+            emptyFor(t, 'spending', meta, t('dashboard.widgets.reports.noSpendingThisMonth'))
+          }
         />
       </WidgetShell>
     )
@@ -932,9 +998,9 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
       chart={{
         value: viz,
         options: [
-          { value: 'list', label: 'List' },
-          { value: 'bar', label: 'Bar' },
-          { value: 'pie', label: 'Pie' },
+          { value: 'list', label: t('dashboard.widgets.reports.vizList') },
+          { value: 'bar', label: t('dashboard.widgets.reports.vizBar') },
+          { value: 'pie', label: t('dashboard.widgets.reports.vizPie') },
         ],
         onChange: (v) => onPatch({ config: { ...instance.config, viz: v } }),
       }}
@@ -945,19 +1011,15 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
             className="ov-rep-link"
             onClick={() => onNavigate(def.source?.tab || 'accounts')}
           >
-            All transactions <ArrowRight size={12} aria-hidden="true" />
+            {t('dashboard.widgets.reports.allTransactions')}{' '}
+            <ArrowRight size={12} aria-hidden="true" />
           </button>
         )
       }
     >
       {shown.note && <MonthNote>{shown.note}</MonthNote>}
       {viz === 'list' ? (
-        <RankedList
-          rows={ranked}
-          selectLabel={`show its transactions ${when}`}
-          canSelect={canSelect}
-          onSelect={open}
-        />
+        <RankedList rows={ranked} selectLabel={selectLabel} canSelect={canSelect} onSelect={open} />
       ) : (
         // The shares are the server's (`pct` of the whole month's spend), so a cut list never
         // inflates them; the donut's centre is the month's total, as in Spending by category.
@@ -969,7 +1031,7 @@ const TopMerchants: ComponentType<WidgetContentProps> = ({
           barRowHeight={fit ? MERCHANT_BAR_PX : undefined}
           canSelect={canSelect}
           onSelect={open}
-          selectLabel={`show its transactions ${when}`}
+          selectLabel={selectLabel}
         />
       )}
     </WidgetShell>

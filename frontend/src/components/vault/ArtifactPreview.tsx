@@ -6,6 +6,7 @@ import { sandboxFor } from '../../utils/artifactFrame'
 import { isMarkupType, typeLine } from '../../utils/artifactFormats'
 import { ArtifactTypeIcon } from '../chat/ArtifactTypeIcon'
 import { formatSize } from './vaultFormat'
+import { useT } from '../../i18n'
 import { useArtifactContent } from '../../utils/useArtifactContent'
 
 // The width Lucius lays a report out for — a narrower frame shows it scaled down, like a page.
@@ -33,12 +34,13 @@ function FilePreview({
   type: NonNullable<VaultItem['artifact_type']>
   onOpen: () => void
 }) {
+  const t = useT()
   return (
     <button
       type="button"
       className="vault-artifact vault-artifact--file"
       onClick={onOpen}
-      aria-label={`Open ${item.title}`}
+      aria-label={t('vault.preview.openItem', { title: item.title })}
     >
       <span className="vault-artifact-file-tile">
         <ArtifactTypeIcon type={type} size={32} />
@@ -62,6 +64,7 @@ function MarkupPreview({
   type: 'html' | 'svg'
   onOpen: () => void
 }) {
+  const t = useT()
   const { frameSrc, failed } = useArtifactContent(item.source_id, type)
   const pageRef = useRef<HTMLSpanElement>(null)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
@@ -81,7 +84,7 @@ function MarkupPreview({
       type="button"
       className="vault-artifact"
       onClick={onOpen}
-      aria-label={`Open ${item.title}`}
+      aria-label={t('vault.preview.openItem', { title: item.title })}
     >
       <span className="vault-artifact-page" ref={pageRef}>
         {frameSrc && box && box.w > 0 && (
@@ -99,11 +102,11 @@ function MarkupPreview({
             }}
           />
         )}
-        {failed && <span className="vault-pages-error">Can't show it here — open it instead.</span>}
+        {failed && <span className="vault-pages-error">{t('vault.preview.artifactFailed')}</span>}
       </span>
       <span className="vault-page-expand" aria-hidden="true">
         <Maximize2 size={13} strokeWidth={1.8} />
-        Open
+        {t('vault.pages.open')}
       </span>
     </button>
   )

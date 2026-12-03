@@ -3,11 +3,13 @@ import { Paperclip } from 'lucide-react'
 import { useLuciusChat } from '../../../state/luciusChat'
 import { ATTACH_ACCEPT, toSendAttachments, useComposerAttachments } from './useComposerAttachments'
 import { useVoiceCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // Attach on the full call screen: you stay on the call, the file goes straight to Lucius, and he
 // answers on the call. Its own uploads, because opened from the pill there is no message box on the
 // page (owner, 2026-11-06). It waits for him to finish a reply, as a send during one would be lost.
 export function VoiceCallAttach({ disabled, busy }: { disabled: boolean; busy: boolean }) {
+  const t = useT()
   const { activeId, conversationModel, effort, sendMessage, switchConversation } = useLuciusChat()
   const call = useVoiceCall()
   const att = useComposerAttachments()
@@ -33,14 +35,18 @@ export function VoiceCallAttach({ disabled, busy }: { disabled: boolean; busy: b
     input.current?.click()
   }
 
-  const note = refused ? `Couldn't send ${refused}` : count ? 'Sending your file…' : ''
+  const note = refused
+    ? t('chat.voice.attach.couldntSend', { files: refused })
+    : count
+      ? t('chat.voice.attach.sending')
+      : ''
   return (
     <>
       <div className="lx-callstage-ctl lx-callstage-ctl--attach">
         <button
           type="button"
           className="lx-callstage-btn"
-          aria-label="Attach a file"
+          aria-label={t('chat.voice.attach.aria')}
           disabled={disabled}
           onClick={pick}
         >

@@ -27,6 +27,7 @@ import type { Frequency, GeneratedTranche } from './scheduleGen'
 import { ACCOUNTS_KEY, fetchJson } from '../../../hooks/serverState'
 import { fetchCachedQuery } from '../../../state/queryCache'
 import { X, Plus, ChevronDown, ChevronRight } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 interface Props {
   onClose: () => void
@@ -75,6 +76,7 @@ const NEW_ACCOUNT_SENTINEL = '__new__'
 type Mode = 'schedule' | 'manual'
 
 export function AddGrantModal({ onClose, onDone }: Props) {
+  const tr = useT()
   const [symbol, setSymbol] = useState('')
   const [instrumentId, setInstrumentId] = useState<string | null>(null)
   const [symbolError, setSymbolError] = useState<string | null>(null)
@@ -91,7 +93,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
 
   // Grant text paste-box state
   const [pasteText, setPasteText] = useState('')
-  const [parsedNote, setParsedNote] = useState<string | null>(null)
+  const [parsedNote, setParsedNote] = useState<{ text: string; failed: boolean } | null>(null)
 
   // Mode: schedule generator vs manual entry
   const [mode, setMode] = useState<Mode>('schedule')
@@ -145,7 +147,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
       setSymbolError(null)
     } else {
       setInstrumentId(null)
-      setSymbolError('Unknown instrument — add it under Investments first.')
+      setSymbolError(tr('equity.addGrant.unknownInstrument'))
     }
   }
 
@@ -153,7 +155,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
     const parsed = eqLuciusParse(pasteText)
     const count = countParsedFields(parsed)
     if (count === 0) {
-      setParsedNote("Couldn't parse any fields — review and fill manually.")
+      setParsedNote({ text: tr('equity.addGrant.parseNone'), failed: true })
       return
     }
     if (parsed.symbol) {
@@ -164,7 +166,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
     if (parsed.freq) setSchedFreq(parsed.freq)
     if (parsed.years) setSchedYears(parsed.years)
     if (parsed.firstVest) setSchedFirstVest(parsed.firstVest)
-    setParsedNote(`Filled in ${count} field${count === 1 ? '' : 's'} — review below.`)
+    setParsedNote({ text: tr('equity.addGrant.parsedCount', { count }), failed: false })
   }
 
   function updateTranche(key: number, patch: Partial<TrancheRow>) {
@@ -189,7 +191,13 @@ export function AddGrantModal({ onClose, onDone }: Props) {
 
   const schedSummary =
     generatedTranches.length > 0
-      ? `${generatedTranches.length} tranches of ${generatedTranches[0]!.units}–${generatedTranches[generatedTranches.length - 1]!.units} units • ${fDate(generatedTranches[0]!.vest_date, 'short', 'always')} → ${fDate(generatedTranches[generatedTranches.length - 1]!.vest_date, 'short', 'always')}`
+      ? tr('equity.addGrant.schedSummary', {
+          count: generatedTranches.length,
+          min: generatedTranches[0]!.units,
+          max: generatedTranches[generatedTranches.length - 1]!.units,
+          from: fDate(generatedTranches[0]!.vest_date, 'short', 'always'),
+          to: fDate(generatedTranches[generatedTranches.length - 1]!.vest_date, 'short', 'always'),
+        })
       : null
 
   function handleEditManually() {
@@ -274,7 +282,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
       }
       onDone()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save grant.')
+      setError(err instanceof Error ? err.message : tr('equity.editGrant.saveFailed'))
       setSubmitting(false)
     }
   }
@@ -282,30 +290,30 @@ export function AddGrantModal({ onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="secondary" onClick={onClose} disabled={submitting}>
-        Cancel
+        {tr('equity.grantForm.cancel')}
       </Button>
       <Button variant="primary" onClick={handleSave} disabled={!isValid || submitting}>
-        {submitting ? 'Saving…' : 'Save grant'}
+        {submitting ? tr('equity.grantForm.saving') : tr('equity.addGrant.save')}
       </Button>
     </Cluster>
   )
 
   return (
-    <Modal open onClose={onClose} title="Add equity grant" size="lg" footer={footer}>
+    <Modal open onClose={onClose} title={tr('equity.addGrant.title')} size="lg" footer={footer}>
       <Stack gap="--space-5">
         {/* ── Grant text paste-box ── */}
         <div className="equity-add-paste">
           <div className="lx-mark lx-mark--sm equity-add-paste__icon" aria-hidden>
             <LuciusMark size="1em" aria-hidden="true" />
           </div>
-          <p className="equity-add-paste__heading">Paste grant letter or describe it</p>
+          <p className="equity-add-paste__heading">{tr('equity.addGrant.pasteHeading')}</p>
           <textarea
             className="equity-add-paste__box"
-            placeholder="e.g. 1,000 NVDA RSUs, quarterly over 4 years from 2026-09-15"
+            placeholder={tr('equity.addGrant.pastePlaceholder')}
             rows={3}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            aria-label="Grant letter text"
+            aria-label={tr('equity.addGrant.pasteLabel')}
           />
           <div className="equity-add-paste__foot">
             <Button
@@ -314,33 +322,29 @@ export function AddGrantModal({ onClose, onDone }: Props) {
               onClick={handleFillFromText}
               disabled={!pasteText.trim()}
             >
-              Fill from text
+              {tr('equity.addGrant.fillFromText')}
             </Button>
             {parsedNote && (
-              <Text
-                as="span"
-                size="sm"
-                tone={parsedNote.startsWith("Couldn't") ? 'faint' : undefined}
-              >
-                {parsedNote}
+              <Text as="span" size="sm" tone={parsedNote.failed ? 'faint' : undefined}>
+                {parsedNote.text}
               </Text>
             )}
           </div>
         </div>
 
         <div className="equity-add-or" aria-hidden>
-          or fill in manually
+          {tr('equity.addGrant.orManual')}
         </div>
 
         <FormField
-          label="Instrument / ticker"
+          label={tr('equity.addGrant.instrument')}
           htmlFor="grant-symbol"
           required
           error={symbolError ?? undefined}
         >
           <TextField
             id="grant-symbol"
-            placeholder="e.g. ONWAI"
+            placeholder={tr('equity.addGrant.instrumentPlaceholder')}
             value={symbol}
             onChange={(e) => {
               setSymbol(e.target.value)
@@ -354,13 +358,13 @@ export function AddGrantModal({ onClose, onDone }: Props) {
         {/* ── Mode segmented control ── */}
         <div>
           <Text as="p" size="sm" weight={600} style={{ marginBottom: 'var(--space-2)' }}>
-            Schedule
+            {tr('equity.addGrant.schedule')}
           </Text>
           <SegmentedControl
-            ariaLabel="Schedule entry mode"
+            ariaLabel={tr('equity.addGrant.scheduleMode')}
             options={[
-              { value: 'schedule', label: 'Schedule generator' },
-              { value: 'manual', label: 'Manual tranches' },
+              { value: 'schedule', label: tr('equity.addGrant.scheduleGenerator') },
+              { value: 'manual', label: tr('equity.addGrant.manualTranches') },
             ]}
             value={mode}
             onChange={(v) => setMode(v as Mode)}
@@ -371,7 +375,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
         {mode === 'schedule' && (
           <div className="equity-sched">
             <Cluster gap="--space-3" align="end" wrap>
-              <FormField label="Total units" htmlFor="sched-total">
+              <FormField label={tr('equity.addGrant.totalUnits')} htmlFor="sched-total">
                 <NumberField
                   id="sched-total"
                   value={schedTotalUnits}
@@ -380,19 +384,19 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                   onChange={(e) => setSchedTotalUnits(e.target.value)}
                 />
               </FormField>
-              <FormField label="Frequency" htmlFor="sched-freq">
+              <FormField label={tr('equity.addGrant.frequency')} htmlFor="sched-freq">
                 <Select
                   id="sched-freq"
                   value={schedFreq}
                   onChange={(e) => setSchedFreq(e.target.value as Frequency)}
                   options={[
-                    { value: 'monthly', label: 'Monthly' },
-                    { value: 'quarterly', label: 'Quarterly' },
-                    { value: 'annual', label: 'Annual' },
+                    { value: 'monthly', label: tr('equity.addGrant.monthly') },
+                    { value: 'quarterly', label: tr('equity.addGrant.quarterly') },
+                    { value: 'annual', label: tr('equity.addGrant.annual') },
                   ]}
                 />
               </FormField>
-              <FormField label="Over (years)" htmlFor="sched-years">
+              <FormField label={tr('equity.addGrant.overYears')} htmlFor="sched-years">
                 <NumberField
                   id="sched-years"
                   value={schedYears}
@@ -402,7 +406,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                   onChange={(e) => setSchedYears(e.target.value)}
                 />
               </FormField>
-              <FormField label="First vest" htmlFor="sched-first-vest">
+              <FormField label={tr('equity.addGrant.firstVest')} htmlFor="sched-first-vest">
                 <TextField
                   id="sched-first-vest"
                   type="date"
@@ -421,10 +425,12 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                   {schedSummary}
                 </Text>
                 <Button variant="ghost" size="sm" onClick={() => setSchedPreviewOpen((o) => !o)}>
-                  {schedPreviewOpen ? 'Hide preview' : 'Preview'}
+                  {schedPreviewOpen
+                    ? tr('equity.addGrant.hidePreview')
+                    : tr('equity.grantForm.preview')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={handleEditManually}>
-                  Edit manually
+                  {tr('equity.addGrant.editManually')}
                 </Button>
               </div>
             )}
@@ -437,7 +443,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                       {fDate(t.vest_date, 'short', 'always')}
                     </Text>
                     <Text as="span" size="sm" tone="faint">
-                      {t.units.toLocaleString()} units
+                      {tr('equity.addGrant.unitsCount', { units: t.units.toLocaleString() })}
                     </Text>
                   </div>
                 ))}
@@ -450,12 +456,15 @@ export function AddGrantModal({ onClose, onDone }: Props) {
         {mode === 'manual' && (
           <div className="equity-tranches">
             <Text as="h3" size="sm" weight={600} className="equity-tranches__heading">
-              Tranches
+              {tr('equity.addGrant.tranches')}
             </Text>
             <Stack gap="--space-3">
               {tranches.map((t) => (
                 <Cluster key={t._key} gap="--space-2" align="end">
-                  <FormField label="Vest date" htmlFor={`tranche-date-${t._key}`}>
+                  <FormField
+                    label={tr('equity.grantForm.vestDate')}
+                    htmlFor={`tranche-date-${t._key}`}
+                  >
                     <TextField
                       id={`tranche-date-${t._key}`}
                       type="date"
@@ -463,7 +472,10 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                       onChange={(e) => updateTranche(t._key, { vest_date: e.target.value })}
                     />
                   </FormField>
-                  <FormField label="Units" htmlFor={`tranche-units-${t._key}`}>
+                  <FormField
+                    label={tr('equity.markVest.units')}
+                    htmlFor={`tranche-units-${t._key}`}
+                  >
                     <NumberField
                       id={`tranche-units-${t._key}`}
                       value={t.units || ''}
@@ -474,7 +486,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                       }
                     />
                   </FormField>
-                  <FormField label="Kind" htmlFor={`tranche-kind-${t._key}`}>
+                  <FormField label={tr('equity.addGrant.kind')} htmlFor={`tranche-kind-${t._key}`}>
                     <Select
                       id={`tranche-kind-${t._key}`}
                       value={t.kind}
@@ -482,8 +494,8 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                         updateTranche(t._key, { kind: e.target.value as TrancheKind })
                       }
                       options={[
-                        { value: 'time', label: 'Standard' },
-                        { value: 'performance', label: 'Performance' },
+                        { value: 'time', label: tr('equity.addGrant.kindStandard') },
+                        { value: 'performance', label: tr('equity.addGrant.kindPerformance') },
                       ]}
                     />
                   </FormField>
@@ -492,7 +504,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                       variant="ghost"
                       size="sm"
                       onClick={() => removeTranche(t._key)}
-                      aria-label="Remove tranche"
+                      aria-label={tr('equity.addGrant.removeTranche')}
                     >
                       <X size={14} aria-hidden="true" />
                     </Button>
@@ -507,7 +519,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
               onClick={addTranche}
               className="equity-tranches__add"
             >
-              Add tranche row
+              {tr('equity.addGrant.addTranche')}
             </Button>
           </div>
         )}
@@ -523,12 +535,12 @@ export function AddGrantModal({ onClose, onDone }: Props) {
             <span className="equity-add-advanced__chevron" aria-hidden>
               {advancedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
-            Advanced
+            {tr('equity.addGrant.advanced')}
           </button>
 
           {advancedOpen && (
             <Stack gap="--space-4" className="equity-add-advanced__body">
-              <FormField label="Grant date" htmlFor="grant-date" required>
+              <FormField label={tr('equity.grantForm.grantDate')} htmlFor="grant-date" required>
                 <TextField
                   id="grant-date"
                   type="date"
@@ -538,9 +550,9 @@ export function AddGrantModal({ onClose, onDone }: Props) {
               </FormField>
 
               <FormField
-                label="Price at grant (per unit)"
+                label={tr('equity.grantForm.grantPrice')}
                 htmlFor="grant-price-per-unit"
-                help="Optional — for reference and since-grant performance. Not used for tax."
+                help={tr('equity.grantForm.grantPriceHelp')}
               >
                 <TextField
                   id="grant-price-per-unit"
@@ -555,7 +567,7 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                 />
               </FormField>
 
-              <FormField label="Grant type" htmlFor="grant-type" required>
+              <FormField label={tr('equity.addGrant.grantType')} htmlFor="grant-type" required>
                 <Select
                   id="grant-type"
                   value={grantTypeUi}
@@ -563,35 +575,35 @@ export function AddGrantModal({ onClose, onDone }: Props) {
                   options={[
                     { value: 'rsu', label: 'RSU' },
                     { value: 'esow', label: 'ESOW' },
-                    { value: 'ltip', label: 'LTIP (performance)' },
+                    { value: 'ltip', label: tr('equity.addGrant.ltip') },
                   ]}
                 />
               </FormField>
 
-              <FormField label="Tax event" htmlFor="grant-tax-event" required>
+              <FormField label={tr('equity.grantForm.taxEvent')} htmlFor="grant-tax-event" required>
                 <Select
                   id="grant-tax-event"
                   value={taxEvent}
                   onChange={(e) => setTaxEvent(e.target.value as TaxEvent)}
                   options={[
-                    { value: 'at_vest', label: 'Tax at vest — Singapore / US / Germany' },
-                    { value: 'deferred', label: 'Tax deferred — Vietnam and others' },
+                    { value: 'at_vest', label: tr('equity.grantForm.taxAtVest') },
+                    { value: 'deferred', label: tr('equity.grantForm.taxDeferred') },
                   ]}
                 />
               </FormField>
 
               <FormField
-                label="Share delivery"
+                label={tr('equity.grantForm.shareDelivery')}
                 htmlFor="grant-release-required"
-                help="Choose delayed when your plan hands the shares over some time AFTER the vest date — a broker settlement lag, a blackout window, or country delivery rules. Vested units then count in your net worth but stay unsellable until you mark them released."
+                help={tr('equity.addGrant.shareDeliveryHelp')}
               >
                 <Select
                   id="grant-release-required"
                   value={releaseRequired ? 'delayed' : 'at_vest'}
                   onChange={(e) => setReleaseRequired(e.target.value === 'delayed')}
                   options={[
-                    { value: 'at_vest', label: 'Sellable at vest — the usual case' },
-                    { value: 'delayed', label: 'Delivered later — released after vest' },
+                    { value: 'at_vest', label: tr('equity.grantForm.sellableAtVest') },
+                    { value: 'delayed', label: tr('equity.grantForm.deliveredLater') },
                   ]}
                 />
               </FormField>
@@ -600,10 +612,10 @@ export function AddGrantModal({ onClose, onDone }: Props) {
         </div>
 
         <FormField
-          label="Account"
+          label={tr('equity.grantForm.account')}
           htmlFor="grant-account"
           required
-          help="Custodian or brokerage account where unvested units and vest transactions are tracked."
+          help={tr('equity.grantForm.accountHelp')}
         >
           <Select
             id="grant-account"
@@ -613,15 +625,15 @@ export function AddGrantModal({ onClose, onDone }: Props) {
               if (e.target.value !== NEW_ACCOUNT_SENTINEL) setNewAccountName('')
             }}
             options={[
-              { value: '', label: 'Select an account…' },
+              { value: '', label: tr('equity.grantForm.selectAccount') },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
-              { value: NEW_ACCOUNT_SENTINEL, label: '+ New account…' },
+              { value: NEW_ACCOUNT_SENTINEL, label: tr('equity.grantForm.newAccount') },
             ]}
           />
           {accountId === NEW_ACCOUNT_SENTINEL && (
             <TextField
               id="grant-new-account-name"
-              placeholder="Account name (e.g. JP Morgan)"
+              placeholder={tr('equity.grantForm.newAccountPlaceholder')}
               value={newAccountName}
               onChange={(e) => setNewAccountName(e.target.value)}
               style={{ marginTop: 'var(--space-2)' }}

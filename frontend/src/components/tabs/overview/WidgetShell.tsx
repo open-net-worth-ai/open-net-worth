@@ -14,6 +14,7 @@ import { Panel } from '../../ui'
 import { KebabMenu } from '../planning/KebabMenu'
 import { ChartToggleMenu } from './ChartToggleMenu'
 import { useGridItemContext } from './gridItemContext'
+import { useT } from '../../../i18n'
 
 export interface WidgetChartToggle<T extends string = string> {
   value: T
@@ -66,6 +67,7 @@ function WidgetTitle({
   placeholder?: string
   onCommit?: (value: string | undefined) => void
 }) {
+  const t = useT()
   const [renaming, setRenaming] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -84,7 +86,7 @@ function WidgetTitle({
         className="ov-title-edit"
         defaultValue={typeof text === 'string' ? text : ''}
         placeholder={placeholder}
-        aria-label="Widget title"
+        aria-label={t('dashboard.widgetShell.titleInput')}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
@@ -100,7 +102,7 @@ function WidgetTitle({
     <span
       className={editable ? 'ov-widget-title-rename' : undefined}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}
-      title={editable ? 'Double-click to rename' : undefined}
+      title={editable ? t('dashboard.widgetShell.renameHint') : undefined}
       onDoubleClick={
         editable
           ? (e) => {
@@ -156,6 +158,7 @@ export function WidgetShell({
   subhead,
   children,
 }: WidgetShellProps) {
+  const t = useT()
   const ctx = useGridItemContext()
   // Default lead = the widget's own def icon (item 10) — a widget that passes
   // its own `lead` explicitly (e.g. the daily briefing's Lucius spark) wins.
@@ -173,18 +176,22 @@ export function WidgetShell({
     />
   )
   // Compact dropdown, not SegmentedControl — never wraps onto its own line.
-  const toggle = chart ? <ChartToggleMenu ariaLabel="Chart type" {...chart} /> : null
+  const toggle = chart ? (
+    <ChartToggleMenu ariaLabel={t('dashboard.widgetShell.chartType')} {...chart} />
+  ) : null
   const mobileMenuItems =
     ctx && !ctx.editing
       ? [
           ...(ctx.primaryMenuItems || []),
           ...(ctx.onOpenFullscreen
-            ? [{ label: 'Full screen', onClick: ctx.onOpenFullscreen }]
+            ? [{ label: t('dashboard.widgetShell.fullScreen'), onClick: ctx.onOpenFullscreen }]
             : []),
           ...(ctx.onToggleCollapse
             ? [
                 {
-                  label: ctx.collapsed ? 'Expand' : 'Collapse',
+                  label: ctx.collapsed
+                    ? t('dashboard.widgetShell.expand')
+                    : t('dashboard.widgetShell.collapse'),
                   onClick: ctx.onToggleCollapse,
                 },
               ]
@@ -199,7 +206,7 @@ export function WidgetShell({
         <KebabMenu
           portal
           items={mobileMenuItems}
-          label="Widget options"
+          label={t('dashboard.widgetShell.options')}
           icon={<MoreVertical size={16} strokeWidth={1.8} aria-hidden="true" />}
         />
       </span>

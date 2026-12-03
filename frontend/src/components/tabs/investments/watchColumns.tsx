@@ -5,12 +5,14 @@ import type { ReactNode } from 'react'
 import type { WatchQuoteRow } from '../../../types/watchlistQuotes'
 import type { WatchSortKey } from './useWatchlistBoard'
 import { fBase, fCompact, fDate, fPct, fPrice, fUnitPrice } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 export type WatchColumnGroup = 'Prices' | 'High / Low / Volume' | 'Fundamentals' | 'Position & P&L'
 
 export interface WatchColumn {
   key: string
-  label: string
+  /** Catalog key of the column's heading. */
+  labelKey: string
   group: WatchColumnGroup
   width: number
   sortKey?: WatchSortKey
@@ -53,8 +55,11 @@ function rangeBar(r: WatchQuoteRow): ReactNode {
   return (
     <span
       className="mk-wrange"
-      title={`52w ${px(r, r.week52_low)} – ${px(r, r.week52_high)}`}
-      aria-label={`${Math.round(r.range_pos * 100)}% of the 52-week range`}
+      title={t('investments.watchColumns.rangeTitle', {
+        low: px(r, r.week52_low),
+        high: px(r, r.week52_high),
+      })}
+      aria-label={t('investments.watchColumns.rangeAria', { pct: Math.round(r.range_pos * 100) })}
     >
       <span className="mk-wrange-track">
         <span className="mk-wrange-dot" style={{ left: `${r.range_pos * 100}%` }} />
@@ -66,7 +71,7 @@ function rangeBar(r: WatchQuoteRow): ReactNode {
 export const WATCH_COLUMNS: WatchColumn[] = [
   {
     key: 'last',
-    label: 'Last',
+    labelKey: 'investments.watchColumns.last',
     group: 'Prices',
     width: 96,
     sortKey: 'price',
@@ -74,7 +79,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'change',
-    label: 'Change',
+    labelKey: 'investments.watchColumns.change',
     group: 'Prices',
     width: 84,
     sortKey: 'change',
@@ -82,7 +87,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'change_pct',
-    label: 'Change %',
+    labelKey: 'investments.watchColumns.changePct',
     group: 'Prices',
     width: 84,
     sortKey: 'change_pct',
@@ -90,28 +95,28 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'prev_close',
-    label: 'Prev close',
+    labelKey: 'investments.watchColumns.prevClose',
     group: 'Prices',
     width: 90,
     cell: (r) => px(r, r.prev_close),
   },
   {
     key: 'open',
-    label: 'Open',
+    labelKey: 'investments.watchColumns.open',
     group: 'Prices',
     width: 84,
     cell: (r) => px(r, r.open),
   },
   {
     key: 'ccy',
-    label: 'Cur',
+    labelKey: 'investments.watchColumns.ccy',
     group: 'Prices',
     width: 56,
     cell: (r) => r.currency ?? '—',
   },
   {
     key: 'volume',
-    label: 'Volume',
+    labelKey: 'investments.watchColumns.volume',
     group: 'High / Low / Volume',
     width: 84,
     sortKey: 'volume',
@@ -119,7 +124,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'avg_volume',
-    label: 'Avg volume',
+    labelKey: 'investments.watchColumns.avgVolume',
     group: 'High / Low / Volume',
     width: 90,
     sortKey: 'avg_volume',
@@ -127,14 +132,14 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'volume_ratio',
-    label: 'Vol / avg',
+    labelKey: 'investments.watchColumns.volumeRatio',
     group: 'High / Low / Volume',
     width: 76,
     cell: (r) => (r.volume_ratio == null ? '—' : `${r.volume_ratio.toFixed(2)}×`),
   },
   {
     key: 'day_range',
-    label: 'Day range',
+    labelKey: 'investments.watchColumns.dayRange',
     group: 'High / Low / Volume',
     width: 132,
     cell: (r) =>
@@ -142,7 +147,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'range52',
-    label: '52w range',
+    labelKey: 'investments.watchColumns.range52',
     group: 'High / Low / Volume',
     width: 110,
     sortKey: 'range_pos',
@@ -150,21 +155,21 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'week52_low',
-    label: '52w low',
+    labelKey: 'investments.watchColumns.week52Low',
     group: 'High / Low / Volume',
     width: 84,
     cell: (r) => px(r, r.week52_low),
   },
   {
     key: 'week52_high',
-    label: '52w high',
+    labelKey: 'investments.watchColumns.week52High',
     group: 'High / Low / Volume',
     width: 84,
     cell: (r) => px(r, r.week52_high),
   },
   {
     key: 'market_cap',
-    label: 'Mkt cap',
+    labelKey: 'investments.watchColumns.marketCap',
     group: 'Fundamentals',
     width: 90,
     sortKey: 'market_cap',
@@ -172,7 +177,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'pe',
-    label: 'P/E',
+    labelKey: 'investments.watchColumns.pe',
     group: 'Fundamentals',
     width: 64,
     sortKey: 'trailing_pe',
@@ -180,14 +185,14 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'earnings',
-    label: 'Earnings',
+    labelKey: 'investments.watchColumns.earnings',
     group: 'Fundamentals',
     width: 96,
     cell: (r) => (r.earnings_at ? fDate(r.earnings_at) : '—'),
   },
   {
     key: 'pos',
-    label: 'Position',
+    labelKey: 'investments.watchColumns.pos',
     group: 'Position & P&L',
     width: 84,
     mask: true,
@@ -195,7 +200,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'value',
-    label: 'Mkt value',
+    labelKey: 'investments.watchColumns.value',
     group: 'Position & P&L',
     width: 100,
     mask: true,
@@ -203,7 +208,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'day_pl',
-    label: 'Daily P&L',
+    labelKey: 'investments.watchColumns.dayPl',
     group: 'Position & P&L',
     width: 100,
     sortKey: 'day_pl',
@@ -212,7 +217,7 @@ export const WATCH_COLUMNS: WatchColumn[] = [
   },
   {
     key: 'unrealized',
-    label: 'Unrealized P&L',
+    labelKey: 'investments.watchColumns.unrealized',
     group: 'Position & P&L',
     width: 116,
     sortKey: 'unrealized',
@@ -221,6 +226,14 @@ export const WATCH_COLUMNS: WatchColumn[] = [
       r.position ? colored(r.position.unrealized, fSignedBase(r.position.unrealized)) : '',
   },
 ]
+
+/** Catalog key of each group's heading in Manage Columns. */
+export const WATCH_GROUP_KEYS: Record<WatchColumnGroup, string> = {
+  Prices: 'investments.watchColumns.group.prices',
+  'High / Low / Volume': 'investments.watchColumns.group.highLowVolume',
+  Fundamentals: 'investments.watchColumns.group.fundamentals',
+  'Position & P&L': 'investments.watchColumns.group.positionPl',
+}
 
 export const WATCH_COLUMN_GROUPS: WatchColumnGroup[] = [
   'Prices',

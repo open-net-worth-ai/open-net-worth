@@ -3,6 +3,7 @@ import { Archive, Check } from '../../ui/icons'
 import { fDateTime, timeAgo } from '../../utils/format'
 import { QUEUE_META, QUEUE_ORDER, type QueueStatus } from './signalQueue'
 import type { StoryArc } from './storyMeta'
+import { useT } from '../../i18n'
 
 /** "Mark all read" + the Archive toggle for one tab's stories — the ticker desks' status bar and
  *  the Topics & macro feed bar share it. */
@@ -12,7 +13,7 @@ export function FeedTools({
   showArchive,
   onToggleArchive,
   onMarkAllRead,
-  backLabel = 'Back',
+  backLabel,
   children,
 }: {
   unread: StoryArc[]
@@ -24,6 +25,7 @@ export function FeedTools({
   /** Shown before the two tools (a sort menu, the last-scan note). */
   children?: ReactNode
 }) {
+  const t = useT()
   return (
     <div className="intel-feed-tools">
       {children}
@@ -32,10 +34,10 @@ export function FeedTools({
           type="button"
           className="intel-feed-tool"
           onClick={() => onMarkAllRead(unread.map((s) => s.id))}
-          title="Mark every story here read"
+          title={t('intel.feed.markAllReadTitle')}
         >
           <Check size={13} />
-          Mark all read
+          {t('intel.feed.markAllRead')}
           <span className="intel-feed-tool-count intel-feed-tool-count--accent">
             {unread.length}
           </span>
@@ -46,10 +48,10 @@ export function FeedTools({
         className={`intel-feed-tool intel-feed-tool--archive${showArchive ? ' intel-feed-tool--active' : ''}`}
         onClick={onToggleArchive}
         disabled={!archiveCount && !showArchive}
-        title="Dismissed and auto-resolved stories"
+        title={t('intel.feed.archiveTitle')}
       >
         <Archive size={13} />
-        {showArchive ? backLabel : 'View archived'}
+        {showArchive ? (backLabel ?? t('intel.feed.back')) : t('intel.feed.viewArchived')}
         <span className="intel-feed-tool-count">{archiveCount}</span>
       </button>
     </div>
@@ -57,16 +59,13 @@ export function FeedTools({
 }
 
 function ScanNote({ at }: { at: string | null }) {
+  const t = useT()
   return (
     <span
       className="intel-desk-scan"
-      title={
-        at
-          ? `Last news scan: ${fDateTime(at)}`
-          : 'No news scan has run yet — press Scan, or wait for the schedule.'
-      }
+      title={at ? t('intel.desk.lastScan', { when: fDateTime(at) }) : t('intel.desk.noScanYet')}
     >
-      {at ? `News scanned ${timeAgo(at)}` : 'News not scanned yet'}
+      {at ? t('intel.desk.newsScanned', { ago: timeAgo(at) }) : t('intel.desk.notScanned')}
     </span>
   )
 }
@@ -93,6 +92,7 @@ export function DeskStatusBar({
   newsScannedAt?: string | null
   toolbar?: ReactNode
 }) {
+  const t = useT()
   return (
     <div className="intel-desk-bar">
       <div className="intel-desk-status">
@@ -103,20 +103,20 @@ export function DeskStatusBar({
               type="button"
               className="intel-desk-status-btn"
               onClick={() => onFocusStory(counts[k][0]!.id)}
-              title={`Jump to the first "${QUEUE_META[k].label}" story`}
+              title={t('intel.desk.jumpTo', { status: t(QUEUE_META[k].labelKey) })}
             >
               <span
                 className="intel-desk-line-dot"
                 style={{ background: QUEUE_META[k].color }}
                 aria-hidden
               />
-              {counts[k].length} {QUEUE_META[k].label.toLowerCase()}
+              {t(QUEUE_META[k].countKey, { count: counts[k].length })}
             </button>
           ) : null,
         )}
         {counts.action_needed.length === 0 && (
           <span className="intel-desk-calm">
-            <Check size={12} aria-hidden /> Nothing needs a decision
+            <Check size={12} aria-hidden /> {t('intel.desk.nothingToDecide')}
           </span>
         )}
       </div>

@@ -1,6 +1,7 @@
 // Values and validation behind the create wizard's steps — and behind the asset page's section
 // editors, which reuse the same step components verbatim. Pure: no React, no requests.
 import type { OwnedAsset } from '../../../types/assets'
+import { t } from '../../../i18n'
 import { AssetsApiError, type CreateAssetBody, type NewLoan } from './api'
 
 /** Is it all yours, and is a loan secured against it. `loanId` is '' for no loan, a loan
@@ -46,31 +47,30 @@ export const DEFAULT_SHARED_PCT = 50
 
 export function nameValueErrors(name: string, value: number | null): NameValueErrors {
   const errors: NameValueErrors = {}
-  if (!name.trim()) errors.name = 'Enter a name.'
-  if (value == null) errors.value = "Enter what it's worth today."
-  else if (value <= 0) errors.value = 'Enter a value greater than 0.'
+  if (!name.trim()) errors.name = t('assets.forms.enterName')
+  if (value == null) errors.value = t('assets.forms.enterWorth')
+  else if (value <= 0) errors.value = t('assets.forms.valuePositive')
   return errors
 }
 
 export function ownershipErrors(v: OwnershipValue): OwnershipErrors {
   if (!v.shared) return {}
   const pct = v.sharePct
-  return pct == null || pct < 0 || pct > 100 ? { share_pct: 'Enter a share from 0 to 100.' } : {}
+  return pct == null || pct < 0 || pct > 100 ? { share_pct: t('assets.forms.shareRange') } : {}
 }
 
 /** `today` is the local ISO date — a purchase can't be dated after it. */
 export function purchaseErrors(v: PurchaseValue, today: string): PurchaseErrors {
   const errors: PurchaseErrors = {}
-  if (v.cost != null && v.cost <= 0)
-    errors.cost = 'Enter a value greater than 0, or leave it blank.'
-  if (v.costDate && v.costDate > today) errors.cost_date = "Pick a date that isn't in the future."
+  if (v.cost != null && v.cost <= 0) errors.cost = t('assets.forms.costPositive')
+  if (v.costDate && v.costDate > today) errors.cost_date = t('assets.forms.notFuture')
   return errors
 }
 
 export function newLoanErrors(name: string, owed: number | null): NewLoanErrors {
   const errors: NewLoanErrors = {}
-  if (!name.trim()) errors.name = 'Enter a name for this loan.'
-  if (owed == null || owed <= 0) errors.owed = 'Enter an amount greater than 0.'
+  if (!name.trim()) errors.name = t('assets.forms.loanName')
+  if (owed == null || owed <= 0) errors.owed = t('assets.forms.amountPositive')
   return errors
 }
 
@@ -126,12 +126,14 @@ export function purchaseFromAsset(a: OwnedAsset): PurchaseValue {
 }
 
 /** Shown when a save fails without a reason the server put into words. */
-export const CREATE_FAILED = "We couldn't add this asset. Check the details and try again."
+export function createFailed(): string {
+  return t('assets.forms.createFailed')
+}
 
 /** A refused staged loan (POST /api/accounts), beside the loan field it names — its name, its
  *  amount, or else the loan picker itself. */
 export function stagedLoanErrors(err: unknown): OwnershipErrors {
-  const message = err instanceof AssetsApiError ? err.message : CREATE_FAILED
+  const message = err instanceof AssetsApiError ? err.message : createFailed()
   const field = err instanceof AssetsApiError ? err.field : null
   if (field === 'name') return { loan_name: message }
   if (field === 'initial_balance') return { loan_owed: message }

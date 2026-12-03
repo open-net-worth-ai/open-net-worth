@@ -7,6 +7,7 @@ import { fBase } from '../../../../../utils/format'
 import { amountTotals, amountsPayload, initialAmountEdits, parseAmount } from './amountRows'
 import type { AmountEdits } from './amountRows'
 import type { EnvelopeDraftRow } from '../types'
+import { useT } from '../../../../../i18n'
 
 export interface AmountReviewCopy {
   /** The question this list answers, above the rows. */
@@ -42,6 +43,7 @@ export function AmountReview({
   onApply: (picked: { envelope_id: string; amount: number }[]) => void
   onCancel: () => void
 }) {
+  const t = useT()
   const [edits, setEdits] = useState<AmountEdits>(() => initialAmountEdits(rows, preselected))
 
   function toggle(envelopeId: string) {
@@ -78,7 +80,7 @@ export function AmountReview({
             disabled={busy || totals.count === rows.length}
             onClick={() => setEdits(initialAmountEdits(rows, true))}
           >
-            Select all
+            {t('plan.lens.review.selectAll')}
           </Button>
           <Button
             variant="ghost"
@@ -86,16 +88,14 @@ export function AmountReview({
             disabled={busy || totals.count === 0}
             onClick={() => setEdits(initialAmountEdits(rows, false))}
           >
-            Clear
+            {t('plan.lens.review.clear')}
           </Button>
         </span>
       </div>
 
       <div className="bgl-review-list">
         {rows.length === 0 ? (
-          <p className="bgl-review-list__empty">
-            No envelopes yet — create one in your budget first, then come back.
-          </p>
+          <p className="bgl-review-list__empty">{t('plan.lens.amounts.empty')}</p>
         ) : (
           rows.map((row) => {
             const edit = edits[row.envelope_id]
@@ -117,7 +117,7 @@ export function AmountReview({
                   {row.low_confidence && (
                     <span
                       className="bgl-review-row__lowconf"
-                      title="Not enough steady history to size this — check the amount"
+                      title={t('plan.lens.amounts.lowConfTitle')}
                     >
                       {copy.lowConfidence}
                     </span>
@@ -141,14 +141,22 @@ export function AmountReview({
 
       <div className="bgl-review__footer">
         <span className="bgl-review__recap">
-          {totals.count} of {rows.length} {copy.unit} • {fBase(totals.total)} a month
+          {t('plan.lens.amounts.recap', {
+            n: totals.count,
+            total: rows.length,
+            unit: copy.unit,
+            amount: fBase(totals.total),
+          })}
           {totals.unfunded > 0 && (
-            <span className="bgl-review__warn"> • {totals.unfunded} with no amount yet</span>
+            <span className="bgl-review__warn">
+              {' • '}
+              {t('plan.lens.amounts.unfunded', { n: totals.unfunded })}
+            </span>
           )}
         </span>
         <span className="bgl-review__actions">
           <Button variant="secondary" size="dense" disabled={busy} onClick={onCancel}>
-            Cancel
+            {t('plan.lens.switch.cancel')}
           </Button>
           <Button
             variant="primary"
@@ -156,7 +164,7 @@ export function AmountReview({
             disabled={busy || totals.count === 0}
             onClick={() => onApply(amountsPayload(rows, edits))}
           >
-            {busy ? 'Applying…' : 'Apply'}
+            {busy ? t('plan.lens.review.applying') : t('plan.lens.review.apply')}
           </Button>
         </span>
       </div>

@@ -29,7 +29,7 @@ function renderRich(message: string, values: Record<string, RichValue>): ReactNo
   return out
 }
 
-/** `<Trans k="assets.empty" values={{ link: (c) => <a href="/docs">{c}</a>, count: 3 }} />` */
+/** `<Trans k="area.screen.message" values={{ link: (c) => <a href="/docs">{c}</a>, count: 3 }} />` */
 export function Trans({ k, values = {} }: { k: MessageKey; values?: Record<string, RichValue> }) {
   const t = useT()
   const plain: Record<string, string | number> = {}

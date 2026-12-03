@@ -13,10 +13,12 @@ import { Btn, Panel, Toggle, row, useSectionBack, useSectionBusy } from '../ds'
 import { MemoryBrowser } from '../MemoryBrowser'
 import { MemoryImport } from '../MemoryImport'
 import type { SectionProps } from '../ds'
+import { useT } from '../../../../i18n'
 
 type Key = keyof MemorySettings
 
 export function MemorySection({ toast }: SectionProps) {
+  const t = useT()
   const memory = useCachedFetchState(MEMORY_SETTINGS_KEY, getMemorySettings, { staleTime: 0 })
   const settings = memory.data
   const [importing, setImporting] = useState(false)
@@ -33,13 +35,13 @@ export function MemorySection({ toast }: SectionProps) {
         body: JSON.stringify({ [key]: value }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.memory.saveFailed', { status: r.status }))
         return
       }
       void memory.refresh()
       toast(done)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.memory.unreachable'))
     }
   }
 
@@ -47,9 +49,9 @@ export function MemorySection({ toast }: SectionProps) {
     setExporting(true)
     try {
       await downloadMemoryExport()
-      toast('Memory exported')
+      toast(t('settings.memory.exported'))
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not export. Try again.')
+      toast(e instanceof Error ? e.message : t('settings.memory.exportFailed'))
     } finally {
       setExporting(false)
     }
@@ -72,40 +74,40 @@ export function MemorySection({ toast }: SectionProps) {
         placeBack={placeBack}
         disabled={settings?.enabled === false}
         header={
-          <Panel sub="What Lucius remembers about you between conversations">
+          <Panel sub={t('settings.memory.sub')}>
             {row(
-              'Search and reference chats',
-              'Let Lucius search your past conversations for relevant details. Even when this is off, he can still read them with a SQL query.',
-              toggle('search_chats', 'Search and reference chats', (on) =>
-                on ? 'Lucius can search your past chats' : 'Lucius won’t search your past chats',
+              t('settings.memory.searchChats'),
+              t('settings.memory.searchChats.help'),
+              toggle('search_chats', t('settings.memory.searchChats'), (on) =>
+                on ? t('settings.memory.searchChats.on') : t('settings.memory.searchChats.off'),
               ),
             )}
             {row(
-              'Generate memory from chats',
-              'Let Lucius remember useful details from your conversations and automations, and use them in replies.',
-              toggle('enabled', 'Generate memory from chats', (on) =>
-                on ? 'Memory on' : 'Memory off — nothing is extracted or recalled',
+              t('settings.memory.generate'),
+              t('settings.memory.generate.help'),
+              toggle('enabled', t('settings.memory.generate'), (on) =>
+                on ? t('settings.memory.generate.on') : t('settings.memory.generate.off'),
               ),
             )}
             {row(
-              'Include sensitive topics in memory',
-              'Let Lucius save details about sensitive topics like health conditions or religious beliefs.',
-              toggle('sensitive_topics', 'Include sensitive topics in memory', (on) =>
-                on ? 'Sensitive topics can be remembered' : 'Sensitive topics won’t be remembered',
+              t('settings.memory.sensitive'),
+              t('settings.memory.sensitive.help'),
+              toggle('sensitive_topics', t('settings.memory.sensitive'), (on) =>
+                on ? t('settings.memory.sensitive.on') : t('settings.memory.sensitive.off'),
               ),
             )}
             {row(
-              'Import memory from other AI providers',
-              'Bring relevant context and data from another AI provider to Lucius. We’ll provide a prompt you can use to fetch the memory from your other account.',
+              t('settings.memory.import'),
+              t('settings.memory.import.help'),
               <Btn size="xs" onClick={() => setImporting(true)}>
-                Start import
+                {t('settings.memory.import.start')}
               </Btn>,
             )}
             {row(
-              'Export memory',
-              'Download your memory as a .zip of Markdown files.',
+              t('settings.memory.export'),
+              t('settings.memory.export.help'),
               <Btn size="xs" disabled={exporting} onClick={() => void exportMemory()}>
-                {exporting ? 'Exporting…' : 'Export'}
+                {exporting ? t('settings.memory.exporting') : t('settings.memory.export.button')}
               </Btn>,
             )}
           </Panel>

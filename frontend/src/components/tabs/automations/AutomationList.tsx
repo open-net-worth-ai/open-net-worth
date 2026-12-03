@@ -10,6 +10,8 @@ import { TemplateGallery } from './TemplateGallery'
 import { Cluster, EmptyState } from '../../ui'
 import { Workflow } from '../../../ui/icons'
 import { LuciusCta } from '../../intro/LuciusCta'
+import { useT, type MessageKey } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const NEW_AUTOMATION_PROMPT =
   'Draft a new automation for me. Ask what it should do and when it should run, then show me the completed draft before creating it.'
@@ -20,11 +22,11 @@ const FIRST_AUTOMATION_MESSAGE =
 
 export type AutomationSort = 'next' | 'recent' | 'cost' | 'name'
 
-const SORT_LABELS: Record<AutomationSort, string> = {
-  next: 'Next run',
-  recent: 'Recently run',
-  cost: 'Cost this month',
-  name: 'Name',
+const SORT_LABELS: Record<AutomationSort, MessageKey> = {
+  next: 'automations.list.sort.next',
+  recent: 'automations.list.sort.recent',
+  cost: 'automations.list.sort.cost',
+  name: 'automations.list.sort.name',
 }
 
 function parkedRank(automation: Automation): number {
@@ -105,6 +107,7 @@ export function AutomationList({
   onTemplate: (template: AutomationDraft) => void
   onClearFinished: () => void
 }) {
+  const t = useT()
   const visible = filterAndSortAutomations(automations, query, sort, options)
   const live = visible.filter((automation) => automation.status !== 'completed')
   const finished = visible
@@ -115,18 +118,18 @@ export function AutomationList({
       <div className="a3-toolbar" data-od-id="list-toolbar">
         <label className="a3-search">
           <Search size={15} strokeWidth={1.6} aria-hidden="true" />
-          <span className="ui-visually-hidden">Search automations</span>
+          <span className="ui-visually-hidden">{t('automations.list.searchLabel')}</span>
           <input
             type="search"
             value={query}
-            placeholder="Search automations…"
+            placeholder={t('automations.list.searchPlaceholder')}
             onChange={(event) => onQueryChange(event.target.value)}
           />
         </label>
         <span className="grow" />
         <AutomationMenu
           triggerClassName="a3-sort"
-          label="Sort automations"
+          label={t('automations.list.sortLabel')}
           trigger={
             <>
               <ArrowUpDown
@@ -136,7 +139,10 @@ export function AutomationList({
                 aria-hidden="true"
               />
               <span className="a3-toolbar-label">
-                Sort by <b>{SORT_LABELS[sort]}</b>
+                <Trans
+                  k="automations.list.sortBy"
+                  values={{ label: t(SORT_LABELS[sort]), b: (c) => <b>{c}</b> }}
+                />
               </span>
               <ChevronDown
                 className="a3-toolbar-chevron"
@@ -147,7 +153,7 @@ export function AutomationList({
             </>
           }
           items={(Object.keys(SORT_LABELS) as AutomationSort[]).map((key) => ({
-            label: SORT_LABELS[key],
+            label: t(SORT_LABELS[key]),
             checked: sort === key,
             onSelect: () => onSortChange(key),
           }))}
@@ -155,11 +161,11 @@ export function AutomationList({
         <AutomationMenu
           triggerClassName="a3-new-button"
           popoverClassName="a3-new-pop"
-          label="New automation"
+          label={t('automations.list.new')}
           trigger={
             <>
               <Plus className="a3-toolbar-ic" size={14} aria-hidden="true" />
-              <span className="a3-toolbar-label">New automation</span>
+              <span className="a3-toolbar-label">{t('automations.list.new')}</span>
               <ChevronDown
                 className="a3-toolbar-chevron"
                 size={12}
@@ -170,7 +176,7 @@ export function AutomationList({
           }
           items={[
             {
-              label: 'Create with Lucius',
+              label: t('automations.list.createWithLucius'),
               icon: (
                 <span className="a3-menu-ic lucius">
                   <LuciusMark size={13} aria-hidden="true" />
@@ -179,7 +185,7 @@ export function AutomationList({
               onSelect: () => onAskLucius(NEW_AUTOMATION_PROMPT),
             },
             {
-              label: 'Set up manually',
+              label: t('automations.list.setUpManually'),
               icon: (
                 <span className="a3-menu-ic">
                   <Wrench size={14} aria-hidden="true" />
@@ -197,12 +203,12 @@ export function AutomationList({
         (automations.length === 0 ? (
           <EmptyState
             icon={<Workflow size={28} strokeWidth={1.5} aria-hidden="true" />}
-            title="No automations yet"
-            body="Start from a template below."
+            title={t('automations.list.emptyTitle')}
+            body={t('automations.list.emptyBody')}
             action={
               <Cluster gap="--space-3" justify="center">
                 <LuciusCta
-                  label="Set up with Lucius"
+                  label={t('automations.list.setUpWithLucius')}
                   message={FIRST_AUTOMATION_MESSAGE}
                   onAskLucius={onAskLucius}
                 />
@@ -211,11 +217,18 @@ export function AutomationList({
           />
         ) : (
           <div className="a3-empty">
-            <span>Nothing matches “{query}”</span>.{' '}
-            <button type="button" className="a3-linkbtn" onClick={() => onQueryChange('')}>
-              Clear the search
-            </button>
-            , or start from a template below.
+            <Trans
+              k="automations.list.noMatch"
+              values={{
+                query,
+                q: (c) => <span>{c}</span>,
+                link: (c) => (
+                  <button type="button" className="a3-linkbtn" onClick={() => onQueryChange('')}>
+                    {c}
+                  </button>
+                ),
+              }}
+            />
           </div>
         ))}
       {live.length > 0 && (

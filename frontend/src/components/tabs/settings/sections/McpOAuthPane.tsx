@@ -9,6 +9,7 @@ import type { Toast } from '../ds'
 import { ConnectedApps, ConnectorAddress, Credentials, PublicUrl } from './McpOAuthPanel'
 import { BLOCKERS, REASONS } from './mcpOAuth'
 import type { OAuthStatus } from './mcpOAuth'
+import { useT, type TFunction } from '../../../../i18n'
 
 interface Step {
   done: boolean
@@ -17,12 +18,12 @@ interface Step {
   fix?: { label: string; section: string }
 }
 
-function steps(status: OAuthStatus | null): Step[] {
+function steps(status: OAuthStatus | null, t: TFunction): Step[] {
   const flag: Step = {
     done: status !== null,
-    label: 'OAuth is switched on',
-    hint: 'An experimental switch, under Developer → Experimental.',
-    fix: { label: 'Open Developer', section: 'developer' },
+    label: t('settings.mcp.step.flag'),
+    hint: t('settings.mcp.step.flagHint'),
+    fix: { label: t('settings.mcp.step.openDeveloper'), section: 'developer' },
   }
   if (!status) return [flag]
   const r = new Set(status.reasons)
@@ -30,22 +31,22 @@ function steps(status: OAuthStatus | null): Step[] {
     flag,
     {
       done: !r.has('no_password') && !r.has('auth_disabled'),
-      label: 'A password is set, and sign-in is on',
-      hint: 'You type it to approve each app.',
-      fix: { label: 'Open Security', section: 'security' },
+      label: t('settings.mcp.step.password'),
+      hint: t('settings.mcp.step.passwordHint'),
+      fix: { label: t('settings.mcp.step.openSecurity'), section: 'security' },
     },
     {
       done: !r.has('loopback_trusted'),
-      label: 'The password is always required',
-      hint: 'Turn off "Don\'t ask for the password on this computer": behind a proxy, visitors from the internet count as this computer.',
-      fix: { label: 'Open Security', section: 'security' },
+      label: t('settings.mcp.step.always'),
+      hint: t('settings.mcp.step.alwaysHint'),
+      fix: { label: t('settings.mcp.step.openSecurity'), section: 'security' },
     },
     {
       done: !r.has('no_public_url') && !r.has('invalid_public_url'),
-      label: 'A public HTTPS address is saved',
+      label: t('settings.mcp.step.publicUrl'),
       hint: r.has('invalid_public_url')
-        ? 'The saved address must be https:// and reachable from the internet.'
-        : 'Enter it below.',
+        ? t('settings.mcp.step.publicUrlInvalid')
+        : t('settings.mcp.step.publicUrlHint'),
     },
   ]
 }
@@ -61,13 +62,14 @@ export function OAuthPane({
   toast: Toast
   openSection?: (key: string) => void
 }) {
+  const t = useT()
   const blockers = status ? status.reasons.filter((r) => BLOCKERS.has(r)) : []
   if (blockers.length) {
     return (
-      <Panel title="OAuth isn't available here">
+      <Panel title={t('settings.mcp.pane.unavailable')}>
         <ul className="mcp-hosted-list">
           {blockers.map((r) => (
-            <li key={r}>{REASONS[r] ?? r}</li>
+            <li key={r}>{REASONS[r] ? t(REASONS[r]) : r}</li>
           ))}
         </ul>
       </Panel>
@@ -75,9 +77,9 @@ export function OAuthPane({
   }
   return (
     <>
-      <Panel title="Set up" sub="What an online app needs before it can connect">
+      <Panel title={t('settings.mcp.pane.setUp')} sub={t('settings.mcp.pane.setUpSub')}>
         <ul className="mcp-check">
-          {steps(status).map((step) => (
+          {steps(status, t).map((step) => (
             <li key={step.label} className={'mcp-check__item' + (step.done ? ' done' : '')}>
               <span className="mcp-check__mark" aria-hidden="true">
                 {step.done ? <CircleCheck size={17} /> : <Circle size={17} />}
@@ -85,7 +87,10 @@ export function OAuthPane({
               <span className="mcp-check__text">
                 {step.label}
                 {step.hint && !step.done ? (
-                  <InfoPopover text={step.hint} label={`Why: ${step.label}`} />
+                  <InfoPopover
+                    text={step.hint}
+                    label={t('settings.mcp.pane.why', { label: step.label })}
+                  />
                 ) : null}
               </span>
               {!step.done && step.fix && openSection ? (
@@ -99,16 +104,13 @@ export function OAuthPane({
         {status ? <PublicUrl status={status} refresh={refresh} toast={toast} /> : null}
       </Panel>
       {status?.available ? (
-        <Panel
-          title="Connect"
-          sub="Paste the address into the app, then approve with your password"
-        >
+        <Panel title={t('settings.mcp.pane.connect')} sub={t('settings.mcp.pane.connectSub')}>
           <ConnectorAddress mcpUrl={status.mcp_url} toast={toast} />
         </Panel>
       ) : null}
       {status ? <OtherApps status={status} refresh={refresh} toast={toast} /> : null}
       {status ? (
-        <Panel title="Connected apps">
+        <Panel title={t('settings.mcp.pane.connectedApps')}>
           <ConnectedApps apps={status.apps} refresh={refresh} toast={toast} />
         </Panel>
       ) : null}
@@ -125,9 +127,10 @@ function OtherApps({
   refresh: () => void
   toast: Toast
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return (
-    <Panel title="Client ID and secret">
+    <Panel title={t('settings.mcp.pane.credentials')}>
       <Credentials
         clients={status.clients}
         refresh={refresh}

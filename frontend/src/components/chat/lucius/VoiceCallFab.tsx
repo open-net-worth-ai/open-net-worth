@@ -8,6 +8,7 @@ import { VoiceCallStage } from './VoiceCallStage'
 import { VoiceOrb } from './VoiceOrb'
 import { expandCall, minimizeCall, useVoiceCall } from './voiceCall'
 import { callStatus, orbState, useCallClock } from './voiceCallStatus'
+import { useT } from '../../../i18n'
 
 // A phone's call away from the Lucius tab (`voice_calls` flag). The chat is only mounted on that
 // tab, so anywhere else a live call had nothing on screen: no status and no way to hang up (owner,
@@ -16,11 +17,17 @@ import { callStatus, orbState, useCallClock } from './voiceCallStatus'
 // on instead: trouble turns the orb amber and says so. Tapping it opens the full call screen in place.
 
 function ActiveCallPill() {
+  const t = useT()
   const call = useVoiceCall()
   const now = useCallClock(call)
   const status = callStatus(call, now, call.luciusWorking)
   return (
-    <button type="button" className="lx-call-fab" aria-label="Open call" onClick={expandCall}>
+    <button
+      type="button"
+      className="lx-call-fab"
+      aria-label={t('chat.voice.openCall')}
+      onClick={expandCall}
+    >
       <VoiceOrb state={orbState(call, call.luciusWorking)} muted={call.muted} />
       <span className="lx-call-fab-text" role="status">
         {status.short}

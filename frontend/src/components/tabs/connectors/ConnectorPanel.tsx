@@ -9,6 +9,7 @@ import { ConnectorDetail } from './ConnectorDetail'
 import { removeNativeConnector, setConnectorEnabled } from './connectorActions'
 import { savePermissions } from './permissions'
 import { useToast } from './primitives'
+import { useT } from '../../../i18n'
 import { CONNECTORS_KEY, useConnectors } from './useConnectors'
 import type { PermissionLevel } from './model'
 
@@ -32,6 +33,7 @@ export function ConnectorPanel({
   onClose: () => void
 }) {
   const { connectors, entries, refresh } = useConnectors()
+  const t = useT()
   const [toast, toastNode] = useToast()
   const composer = useChatComposerOptional()
   const navigate = useNavigate()
@@ -96,9 +98,7 @@ export function ConnectorPanel({
           void navigate({ to: '/connectors', search: { connector: connectorId } } as never)
         }
         onEditConnection={() => undefined}
-        onRefreshTools={() =>
-          toast('Built-in connectors have a fixed set of tools — nothing to rediscover.')
-        }
+        onRefreshTools={() => toast(t('connectors.connectorPanel.fixedTools'))}
         removable={wire?.pausable !== false}
         alwaysOn={wire?.pausable === false}
         onRemove={remove}
@@ -112,7 +112,7 @@ export function ConnectorPanel({
         configureOnOpen={configure.on}
         formFirst={formFirst}
         onConfigClosed={() => void reload()}
-        onSaved={() => toast('Configuration saved')}
+        onSaved={() => toast(t('connectors.connectorPanel.configSaved'))}
       />
       {toastNode}
     </div>

@@ -13,6 +13,15 @@ import { catOf, compositionView, fmt, fmtOrDash, gainPctOf, pct, sharePct } from
 import { Icons } from './icons'
 import { photoUrl } from './api'
 import { EntityRow } from '../../../lucius/EntityRow'
+import { useT, type TFunction } from '../../../i18n'
+
+/** A breakdown row's label: the server names each row by a stable `key` and an English
+ *  `label`; a known key reads in the interface language, an unknown one as the server wrote it. */
+function rowLabel(t: TFunction, r: { key: string; label: string }): string {
+  const key = `assets.breakdown.${r.key}`
+  const text = t(key)
+  return text === key ? r.label : text
+}
 
 // Field mapping shared by every EntityRow wrapping an OwnedAsset — mirrors the backend's
 // "asset" mention descriptor (backend/services/mentions/descriptors/new_types.py) verbatim so
@@ -39,22 +48,23 @@ export interface SummaryStripProps {
 }
 
 export function SummaryStrip({ summary }: SummaryStripProps) {
+  const t = useT()
   return (
     <div className="as-sum">
       <div>
-        <div className="as-sum-k">Everything you own</div>
+        <div className="as-sum-k">{t('assets.summary.own')}</div>
         <div className="as-sum-v money">{fmt(summary.own)}</div>
       </div>
       <div>
-        <div className="as-sum-k">What you owe</div>
+        <div className="as-sum-k">{t('assets.summary.owe')}</div>
         <div className="as-sum-v money">{'−' + fmt(summary.owe)}</div>
       </div>
       <div className="hi">
-        <div className="as-sum-k">Net worth</div>
+        <div className="as-sum-k">{t('assets.summary.netWorth')}</div>
         <div className="as-sum-v money">{fmt(summary.net_worth)}</div>
       </div>
       <div>
-        <div className="as-sum-k">Unrealized</div>
+        <div className="as-sum-k">{t('assets.detail.unrealized')}</div>
         <div className={'as-sum-v money ' + (summary.unrealized >= 0 ? 'pos' : 'neg')}>
           {(summary.unrealized >= 0 ? '+' : '') + fmt(summary.unrealized)}
         </div>
@@ -73,6 +83,7 @@ export interface FilterBarProps {
 // Categories only. Cash, Investments and Retirement are one card each, always first on All —
 // a chip for a single card pushed the category chips off a phone's row (owner, 2026-10-03).
 export function FilterBar({ list, cats, cat, setCat }: FilterBarProps) {
+  const t = useT()
   const counts: Record<string, number> = {}
   list.forEach((a) => {
     counts[a.category] = (counts[a.category] || 0) + 1
@@ -95,7 +106,7 @@ export function FilterBar({ list, cats, cat, setCat }: FilterBarProps) {
     <div className="as-bar">
       <div className="as-bar-wrap" ref={wrap}>
         <button className={'as-chip' + (cat === 'all' ? ' on' : '')} onClick={() => setCat('all')}>
-          All <em>{list.length}</em>
+          {t('assets.filter.all')} <em>{list.length}</em>
         </button>
         {cats
           .filter((c) => counts[c.key])
@@ -129,6 +140,7 @@ export interface ThumbProps {
 }
 
 export function Thumb({ a, cats, size, editable, onPhoto }: ThumbProps) {
+  const t = useT()
   const c = catOf(cats, a.category)
   const Ic = Icons[a.category] ?? Icons.other!
   const s = size || 46
@@ -190,7 +202,7 @@ export function Thumb({ a, cats, size, editable, onPhoto }: ThumbProps) {
     <label
       className="as-thumb editable"
       style={{ ...wrapStyle, cursor: 'pointer' }}
-      title={photoSrc ? 'Replace photo' : 'Add a photo'}
+      title={photoSrc ? t('assets.photo.replace') : t('assets.photo.add')}
     >
       {body}
       <span className="as-thumb-edit">{Icons.pencil!({ width: 13, height: 13 })}</span>
@@ -213,6 +225,7 @@ export interface AssetCardProps {
 }
 
 export function AssetCard({ a, cats, onOpen }: AssetCardProps) {
+  const t = useT()
   const c = catOf(cats, a.category)
   const gp = gainPctOf(a)
   return (
@@ -235,7 +248,9 @@ export function AssetCard({ a, cats, onOpen }: AssetCardProps) {
           {/* A jointly-owned card says so beside its category, so it agrees with the
               composition rail, which counts only your share. */}
           <div className="as-card-sub">
-            {a.share_pct < 100 ? `${c.label} · Your ${sharePct(a.share_pct)}%` : c.label}
+            {a.share_pct < 100
+              ? t('assets.card.labelShare', { label: c.label, pct: sharePct(a.share_pct) })
+              : c.label}
           </div>
         </div>
       </div>
@@ -257,6 +272,7 @@ export interface ClassCardProps {
 }
 
 export function ClassCard({ c, onNav }: ClassCardProps) {
+  const t = useT()
   const Ic = Icons[c.key]!
   const showRows = c.rows != null && c.rows.length >= 2
   // Investments nulls its own card-level gainPct once it has rows (Positions vs.
@@ -301,7 +317,7 @@ export function ClassCard({ c, onNav }: ClassCardProps) {
         <div className="as-card-rows">
           {c.rows!.map((r) => (
             <div key={r.key} className="as-card-brow">
-              <span className="as-card-brow-lbl">{r.label}</span>
+              <span className="as-card-brow-lbl">{rowLabel(t, r)}</span>
               <span className={'as-card-brow-val money' + (r.value < 0 ? ' neg' : '')}>
                 {fmt(r.value)}
               </span>
@@ -329,6 +345,7 @@ const DEBT_COLOR: Record<string, string> = {
 }
 
 export function Rail({ cats, classes, summary }: RailProps) {
+  const t = useT()
   // The server builds these from the same net-worth breakdown as "Everything you own" — each
   // owned asset at your share, in the base currency — and hands back whole percentages that
   // sum to 100. Recomputing them here from full asset values was the "Property 151%" bug.
@@ -336,7 +353,7 @@ export function Rail({ cats, classes, summary }: RailProps) {
   return (
     <aside className="as-rail">
       <div className="as-rcard">
-        <div className="as-rk">Asset Composition</div>
+        <div className="as-rk">{t('assets.rail.assetComposition')}</div>
         <div className="as-comp">
           {rows.map((r) => (
             <div className="as-comp-row" key={r.key}>
@@ -358,11 +375,11 @@ export function Rail({ cats, classes, summary }: RailProps) {
           one-row card repeating the "What you owe" KPI. */}
       {summary.debt && (
         <div className="as-rcard">
-          <div className="as-rk">Debt Composition</div>
+          <div className="as-rk">{t('assets.rail.debtComposition')}</div>
           <div className="as-comp">
             {summary.debt.map((r) => (
               <div className="as-comp-row" key={r.key}>
-                <span>{r.label}</span>
+                <span>{rowLabel(t, r)}</span>
                 <span className="as-comp-bar">
                   <i
                     style={{

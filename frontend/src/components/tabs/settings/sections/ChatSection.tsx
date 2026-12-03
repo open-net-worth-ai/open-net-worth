@@ -12,16 +12,22 @@ import { authFetch } from '../../../../api/client'
 import { setCachedQueryData, useCachedFetchState } from '../../../../state/queryCache'
 import { Panel, SegTabs, Toggle, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
+import { useT, type MessageKey } from '../../../../i18n'
 
 type ResponseDetail = 'brief' | 'normal' | 'detailed'
 
-const RESPONSE_DETAIL_OPTIONS: readonly { value: ResponseDetail; label: string }[] = [
-  { value: 'brief', label: 'Brief' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'detailed', label: 'Detailed' },
+const RESPONSE_DETAIL_OPTIONS: readonly { value: ResponseDetail; labelKey: MessageKey }[] = [
+  { value: 'brief', labelKey: 'settings.chat.detail.brief' },
+  { value: 'normal', labelKey: 'settings.chat.detail.normal' },
+  { value: 'detailed', labelKey: 'settings.chat.detail.detailed' },
 ]
 
 export function ChatSection({ toast }: SectionProps) {
+  const t = useT()
+  const detailOptions = RESPONSE_DETAIL_OPTIONS.map((o) => ({
+    value: o.value,
+    label: t(o.labelKey),
+  }))
   // Follow-up suggestion chips. The control existed in Settings → Appearance before the port
   // (ChatSuggestionsPanel) and was dropped; the profile field, the hook and ChatPanel's consumer
   // all survived, so only the switch was missing.
@@ -56,15 +62,15 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ chat_cost_visible: visible }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       const body = (await r.json()) as { profile?: unknown }
       setCachedQueryData(PROFILE_KEY, body.profile ?? body)
       window.dispatchEvent(new Event(CHAT_COST_VISIBLE_CHANGED_EVENT))
-      toast(visible ? 'Cost shown on each turn' : 'Cost hidden')
+      toast(visible ? t('settings.chat.cost.shown') : t('settings.chat.cost.hidden'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
@@ -76,7 +82,7 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ chat_suggestions_enabled: enabled }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       // PUT /api/profile answers {ok, profile} — caching the WRAPPER under PROFILE_KEY would
@@ -85,9 +91,9 @@ export function ChatSection({ toast }: SectionProps) {
       setCachedQueryData(PROFILE_KEY, body.profile ?? body)
       // An already-open chat panel listens for this and reacts without a reload.
       window.dispatchEvent(new Event(CHAT_SUGGESTIONS_CHANGED_EVENT))
-      toast(enabled ? 'Follow-up suggestions on' : 'Follow-up suggestions off')
+      toast(enabled ? t('settings.chat.suggestions.on') : t('settings.chat.suggestions.off'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
@@ -99,7 +105,7 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ screen_awareness_default: enabled }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       const body = (await r.json()) as { profile?: unknown }
@@ -107,12 +113,10 @@ export function ChatSection({ toast }: SectionProps) {
       // This device follows at once, dropping any choice it made with the switch.
       window.dispatchEvent(new Event(SCREEN_AWARENESS_DEFAULT_CHANGED_EVENT))
       toast(
-        enabled
-          ? 'Always send screen context: on by default'
-          : 'Always send screen context: off by default',
+        enabled ? t('settings.chat.screen.onByDefault') : t('settings.chat.screen.offByDefault'),
       )
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
@@ -124,15 +128,15 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ chat_thinking_grouped: grouped }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       const body = (await r.json()) as { profile?: unknown }
       setCachedQueryData(PROFILE_KEY, body.profile ?? body)
       window.dispatchEvent(new Event(CHAT_THINKING_GROUPED_CHANGED_EVENT))
-      toast(grouped ? 'Reasoning shown as one block' : 'Reasoning shown step by step')
+      toast(grouped ? t('settings.chat.grouped.on') : t('settings.chat.grouped.off'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
@@ -144,15 +148,15 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ chat_multi_turn_enabled: enabled }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       const body = (await r.json()) as { profile?: unknown }
       setCachedQueryData(PROFILE_KEY, body.profile ?? body)
       window.dispatchEvent(new Event(CHAT_MULTI_TURN_CHANGED_EVENT))
-      toast(enabled ? 'Multi-turn chat on' : 'One turn at a time')
+      toast(enabled ? t('settings.chat.multiTurn.on') : t('settings.chat.multiTurn.off'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
@@ -164,109 +168,102 @@ export function ChatSection({ toast }: SectionProps) {
         body: JSON.stringify({ chat_response_detail: detail }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.chat.saveFailed', { status: r.status }))
         return
       }
       const body = (await r.json()) as { profile?: unknown }
       setCachedQueryData(PROFILE_KEY, body.profile ?? body)
-      toast(`Response detail: ${detail}`)
+      const label = RESPONSE_DETAIL_OPTIONS.find((o) => o.value === detail)?.labelKey
+      toast(t('settings.chat.detail.saved', { detail: label ? t(label).toLowerCase() : detail }))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.chat.unreachable'))
     }
   }
 
   return (
-    <Panel title="Chat" sub="How the assistant behaves in the chat panel">
+    <Panel title={t('settings.chat.title')} sub={t('settings.chat.sub')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Follow-up suggestions</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.suggestions')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            The suggested next questions under a reply. Off means none are generated — which also
-            stops the model call that writes them.
+            {t('settings.chat.suggestions.help')}
           </div>
         </div>
         <Toggle
           on={suggestions.data?.chat_suggestions_enabled === true}
           disabled={!suggestions.data}
           onChange={(v) => void putSuggestionsEnabled(v)}
-          label="Follow-up suggestions"
+          label={t('settings.chat.suggestions')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Always send screen context</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.screen')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            Off (the default): your screen isn't sent, but Lucius can still look when you ask. On:
-            your screen is always sent with your message, which can use more tokens. The switch
-            above the message box changes it on that device.
+            {t('settings.chat.screen.help')}
           </div>
         </div>
         <Toggle
           on={suggestions.data?.screen_awareness_default === true}
           disabled={!suggestions.data}
           onChange={(v) => void putScreenAwarenessDefault(v)}
-          label="Always send screen context"
+          label={t('settings.chat.screen')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Show cost per turn</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.cost')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            The token counts, price and model under each reply. Hiding it changes nothing about what
-            is spent or recorded — the session total and Cost panel still show it.
+            {t('settings.chat.cost.help')}
           </div>
         </div>
         <Toggle
           on={suggestions.data?.chat_cost_visible !== false}
           disabled={!suggestions.data}
           onChange={(v) => void putCostVisible(v)}
-          label="Show cost per turn"
+          label={t('settings.chat.cost')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Group reasoning into one block</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.grouped')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            Off: each round of reasoning appears where it happened, between the tool calls it led
-            to. On: the whole turn's reasoning is merged into one block above the answer.
-            Presentation only — the transcript records the rounds separately either way.
+            {t('settings.chat.grouped.help')}
           </div>
         </div>
         <Toggle
           on={suggestions.data?.chat_thinking_grouped === true}
           disabled={!suggestions.data}
           onChange={(v) => void putThinkingGrouped(v)}
-          label="Group reasoning into one block"
+          label={t('settings.chat.grouped')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Response detail</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.detail')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            How much detail Lucius puts in an answer. Brief: the answer and the key figures.
-            Detailed: the reasoning too.
+            {t('settings.chat.detail.help')}
           </div>
         </div>
         <SegTabs
-          options={RESPONSE_DETAIL_OPTIONS}
+          options={detailOptions}
           value={suggestions.data?.chat_response_detail ?? 'normal'}
           onChange={(v) => void putResponseDetail(v)}
-          ariaLabel="Response detail"
+          ariaLabel={t('settings.chat.detail')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600 }}>Multi-turn chat</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.multiTurn')}</div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
-            Off: Send is disabled until Lucius finishes answering. On: you can send while Lucius is
-            still answering, and it's woven into that same reply.
+            {t('settings.chat.multiTurn.help')}
           </div>
         </div>
         <Toggle
           on={suggestions.data?.chat_multi_turn_enabled === true}
           disabled={!suggestions.data}
           onChange={(v) => void putMultiTurnEnabled(v)}
-          label="Multi-turn chat"
+          label={t('settings.chat.multiTurn')}
         />
       </div>
     </Panel>

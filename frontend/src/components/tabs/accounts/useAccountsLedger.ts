@@ -46,6 +46,7 @@ import type {
   ReconcileData,
   ReconcileResult,
 } from './types'
+import { t as tr } from '../../../i18n'
 
 /** A created transaction plus any non-blocking tracking-start warnings from the write. */
 export type CreatedTxn = Txn & { warnings?: TxnWarning[] | null }
@@ -510,7 +511,7 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
       setHasLoaded(true)
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load accounts')
+      setError(e instanceof Error ? e.message : tr('accounts.ledger.loadAccountsFailed'))
     } finally {
       setLoading(false)
     }
@@ -554,7 +555,7 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
           url,
           async () => {
             const res = await authFetch(url)
-            if (!res.ok) throw new Error('Failed to load transactions')
+            if (!res.ok) throw new Error(tr('accounts.ledger.loadTransactionsFailed'))
             return res.json()
           },
           // A post-write reload MUST force: fetchCachedQuery hands back the cached entry while
@@ -583,7 +584,7 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
         // A deliberate abort (this request was superseded) is not a real error — surfacing it would
         // flash an error toast every time the user changes a filter while a fetch is still in flight.
         if (ac.signal.aborted) return
-        setError(e instanceof Error ? e.message : 'Failed to load transactions')
+        setError(e instanceof Error ? e.message : tr('accounts.ledger.loadTransactionsFailed'))
       } finally {
         if (!ac.signal.aborted) {
           setLoadingTxns(false)
@@ -1024,13 +1025,13 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
             // (security review 2026-09-06, second pass finding #2).
             if (typeof d.transaction_count === 'number') {
               throw new AccountDeleteConflictError(
-                d.message || 'Account still has transactions',
+                d.message || tr('accounts.ledger.stillHasTransactions'),
                 d.transaction_count,
                 Array.isArray(d.other_accounts) ? d.other_accounts : [],
               )
             }
             throw new AccountDeleteBlockedError(
-              d.message || 'Account cannot be deleted',
+              d.message || tr('accounts.ledger.cannotDelete'),
               Array.isArray(d.linked_asset_ids) ? d.linked_asset_ids : [],
               typeof d.open_position_count === 'number' ? d.open_position_count : 0,
               typeof d.open_lot_count === 'number' ? d.open_lot_count : 0,
@@ -1038,11 +1039,13 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
             )
           }
           throw new AccountDeleteBlockedError(
-            typeof detail === 'string' && detail ? detail : 'Account still has transactions',
+            typeof detail === 'string' && detail
+              ? detail
+              : tr('accounts.ledger.stillHasTransactions'),
           )
         }
         const message = typeof detail === 'string' ? detail : ''
-        throw new Error(message || `Delete failed (${res.status})`)
+        throw new Error(message || tr('accounts.ledger.deleteFailedStatus', { status: res.status }))
       }
       setAccounts((prev) => prev.filter((a) => a.id !== id))
       fireMutate()
@@ -1092,7 +1095,11 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
         } catch {
           detail = undefined
         }
-        throw new Error(typeof detail === 'string' && detail ? detail : `Failed (${res.status})`)
+        throw new Error(
+          typeof detail === 'string' && detail
+            ? detail
+            : tr('accounts.ledger.failedStatus', { status: res.status }),
+        )
       }
       await refreshAccount(id)
       if (accept) {

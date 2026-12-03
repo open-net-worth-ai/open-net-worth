@@ -5,6 +5,7 @@
 // FirstRun.tsx on 2026-09-25) — the setup screens still use it.
 import type { ReactElement } from 'react'
 import { Meter } from '../../../ui'
+import { useT } from '../../../../i18n'
 
 // ── Diagrams — illustrative only, obviously-round numbers ──────────────────────────────
 
@@ -37,22 +38,33 @@ function DiagramRow({
 /** One pool (Ready to Assign) drained near-empty, feeding fully-funded categories — the
  *  readable idea is "the pool must reach zero". */
 function ZeroBasedDiagram() {
+  const t = useT()
   return (
     <div className="bgl-intro-diagram">
       <DiagramRow
-        label="To Assign"
+        label={t('plan.lens.explainer.toAssign')}
         value={4}
         tone="neutral"
-        ariaLabel="Ready to Assign pool, drained down to zero"
+        ariaLabel={t('plan.lens.explainer.toAssignAria')}
       />
       <div className="bgl-intro-diagram__divider" aria-hidden="true" />
-      <DiagramRow label="Rent" value={100} tone="good" ariaLabel="Rent category, fully assigned" />
-      <DiagramRow label="Food" value={100} tone="good" ariaLabel="Food category, fully assigned" />
       <DiagramRow
-        label="Save"
+        label={t('plan.lens.explainer.rent')}
+        value={100}
+        tone="good"
+        ariaLabel={t('plan.lens.explainer.rentAria')}
+      />
+      <DiagramRow
+        label={t('plan.lens.explainer.food')}
+        value={100}
+        tone="good"
+        ariaLabel={t('plan.lens.explainer.foodAria')}
+      />
+      <DiagramRow
+        label={t('plan.lens.explainer.save')}
         value={90}
         tone="good"
-        ariaLabel="Savings category, fully assigned"
+        ariaLabel={t('plan.lens.explainer.saveAria')}
       />
     </div>
   )
@@ -60,33 +72,44 @@ function ZeroBasedDiagram() {
 
 /** One bar split by proportion — the idea is "one income, three shares". */
 function ProportionalDiagram() {
+  const t = useT()
   return (
     <div className="bgl-intro-diagram bgl-intro-diagram--proportional">
       <Meter
         variant="linear"
         size="sm"
         segments={[
-          { id: 'needs', pct: 50, className: 'bgl-seg-needs', ariaLabel: 'Needs, 50% of income' },
-          { id: 'wants', pct: 30, className: 'bgl-seg-wants', ariaLabel: 'Wants, 30% of income' },
+          {
+            id: 'needs',
+            pct: 50,
+            className: 'bgl-seg-needs',
+            ariaLabel: t('plan.lens.explainer.needsAria'),
+          },
+          {
+            id: 'wants',
+            pct: 30,
+            className: 'bgl-seg-wants',
+            ariaLabel: t('plan.lens.explainer.wantsAria'),
+          },
           {
             id: 'savings',
             pct: 20,
             className: 'bgl-seg-savings-pos',
-            ariaLabel: 'Savings, 20% of income',
+            ariaLabel: t('plan.lens.explainer.savingsAria'),
           },
         ]}
-        ariaLabel="One income, split 50% needs, 30% wants, 20% savings"
-        valueText="50% needs, 30% wants, 20% savings"
+        ariaLabel={t('plan.lens.explainer.barAria')}
+        valueText={t('plan.lens.explainer.barValue')}
       />
       <div className="bgl-hero__legend bgl-intro-diagram__legend">
         {[
-          { id: 'needs', label: 'Needs', dotClass: 'bgl-seg-needs' },
-          { id: 'wants', label: 'Wants', dotClass: 'bgl-seg-wants' },
-          { id: 'savings', label: 'Savings', dotClass: 'bgl-seg-savings-pos' },
+          { id: 'needs', labelKey: 'plan.lens.card.needs', dotClass: 'bgl-seg-needs' },
+          { id: 'wants', labelKey: 'plan.lens.card.wants', dotClass: 'bgl-seg-wants' },
+          { id: 'savings', labelKey: 'plan.lens.card.savings', dotClass: 'bgl-seg-savings-pos' },
         ].map((l) => (
           <div key={l.id} className="bgl-hero__legend-item">
             <span className={`bgl-hero__dot ${l.dotClass}`} aria-hidden="true" />
-            <span className="bgl-hero__legend-label">{l.label}</span>
+            <span className="bgl-hero__legend-label">{t(l.labelKey)}</span>
           </div>
         ))}
       </div>
@@ -100,21 +123,21 @@ const DIAGRAM_BY_ID: Record<string, () => ReactElement> = {
 }
 
 interface Guidance {
-  forWhom: string
-  strength: string
-  cost: string
+  forWhomKey: string
+  strengthKey: string
+  costKey: string
 }
 
 const GUIDANCE: Record<string, Guidance> = {
   zero_based: {
-    forWhom: 'You want every dollar accounted for and will maintain it.',
-    strength: 'Nothing is unplanned — overspending is visible immediately and must be resolved.',
-    cost: 'Highest upkeep; an overspend forces you to move money from somewhere else.',
+    forWhomKey: 'plan.lens.explainer.zeroBased.forWhom',
+    strengthKey: 'plan.lens.explainer.zeroBased.strength',
+    costKey: 'plan.lens.explainer.zeroBased.cost',
   },
   proportional: {
-    forWhom: 'You want to know if your spending shape is healthy without managing categories.',
-    strength: 'Almost no upkeep; tells you immediately if proportions have drifted.',
-    cost: 'No per-category control — it will not stop you overspending, only report it afterwards.',
+    forWhomKey: 'plan.lens.explainer.proportional.forWhom',
+    strengthKey: 'plan.lens.explainer.proportional.strength',
+    costKey: 'plan.lens.explainer.proportional.cost',
   },
 }
 
@@ -127,6 +150,7 @@ const GUIDANCE: Record<string, Guidance> = {
  *  user has chosen to look at a method and there is nothing else on the page competing for
  *  attention — and reusing this means the setup screen can never drift from the comparison. */
 export function MethodExplainer({ engineId }: { engineId: string }) {
+  const t = useT()
   const Diagram = DIAGRAM_BY_ID[engineId]
   const guidance = GUIDANCE[engineId]
   if (!Diagram && !guidance) return null
@@ -143,16 +167,16 @@ export function MethodExplainer({ engineId }: { engineId: string }) {
       {guidance && (
         <dl className="bgl-explainer__guidance">
           <div className="bgl-explainer__row">
-            <dt>For</dt>
-            <dd>{guidance.forWhom}</dd>
+            <dt>{t('plan.lens.explainer.for')}</dt>
+            <dd>{t(guidance.forWhomKey)}</dd>
           </div>
           <div className="bgl-explainer__row">
-            <dt>Strength</dt>
-            <dd>{guidance.strength}</dd>
+            <dt>{t('plan.lens.explainer.strength')}</dt>
+            <dd>{t(guidance.strengthKey)}</dd>
           </div>
           <div className="bgl-explainer__row">
-            <dt>Honest cost</dt>
-            <dd>{guidance.cost}</dd>
+            <dt>{t('plan.lens.explainer.cost')}</dt>
+            <dd>{t(guidance.costKey)}</dd>
           </div>
         </dl>
       )}

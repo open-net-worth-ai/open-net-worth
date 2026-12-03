@@ -13,6 +13,9 @@ import { Btn, Mono } from './primitives'
 import { Icons } from './icons'
 import { skipsPreview, type DirectoryRow } from './catalog'
 import { CATEGORY_HUE, type ConnectorCategory } from './model'
+import { catalogText, categoryLabel } from './catalogText'
+import { tagLabel } from './adapter'
+import { useT } from '../../../i18n'
 
 export interface DirectoryCardProps {
   d: DirectoryRow
@@ -37,6 +40,8 @@ export function DirectoryCard({
   suggested = false,
   onCategory,
 }: DirectoryCardProps): JSX.Element {
+  const t = useT()
+  const name = catalogText(t, d.id, 'name', d.name)
   // Clicking the card body ALWAYS opens the entry's landing page — installed or not. Only the
   // action ON that page differs (Add vs. the installed entry's route-to-settings), so browsing
   // is one consistent gesture and an installed connector is still readable before you act on
@@ -72,17 +77,17 @@ export function DirectoryCard({
         <Mono icon={d.icon} hue={d.hue} logo={d.logo} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="cn-dircard-name">
-            {d.name}
+            {name}
             {d.verification === 'verified' ? (
-              <span className="cn-verified-tag">Verified</span>
+              <span className="cn-verified-tag">{t('connectors.directoryCard.verified')}</span>
             ) : null}
-            {d.tag ? <span className="cn-tag">{d.tag}</span> : null}
+            {d.tag ? <span className="cn-tag">{tagLabel(t, d.tag)}</span> : null}
           </div>
         </div>
         {d.installed ? (
           <Btn
             size="xs"
-            aria-label={'Configure ' + d.name}
+            aria-label={t('connectors.directoryCard.configure', { name })}
             onClick={(e) => {
               e.stopPropagation()
               onConfigure(d)
@@ -94,7 +99,7 @@ export function DirectoryCard({
           <Btn
             size="xs"
             variant="primary"
-            aria-label={'Add ' + d.name}
+            aria-label={t('connectors.directoryCard.add', { name })}
             onClick={(e) => {
               e.stopPropagation()
               onAdd(d)
@@ -104,7 +109,7 @@ export function DirectoryCard({
           </Btn>
         )}
       </div>
-      <div className="cn-dircard-desc">{d.sub}</div>
+      <div className="cn-dircard-desc">{catalogText(t, d.id, 'sub', d.sub)}</div>
       {d.categories.length > 0 ? (
         <CategoryChips categories={d.categories} onPick={onCategory} />
       ) : null}
@@ -122,6 +127,7 @@ export function CategoryChips({
   categories: readonly ConnectorCategory[]
   onPick?: (category: ConnectorCategory) => void
 }): JSX.Element {
+  const t = useT()
   return (
     <span className="cn-cats">
       {categories.map((c) => {
@@ -132,18 +138,20 @@ export function CategoryChips({
             type="button"
             className="cn-cat pick"
             style={style}
-            aria-label={`Show ${c} connectors`}
+            aria-label={t('connectors.directoryCard.showCategory', {
+              category: categoryLabel(t, c),
+            })}
             onClick={(e) => {
               e.stopPropagation()
               onPick(c)
             }}
             onKeyDown={(e) => e.stopPropagation()}
           >
-            {c}
+            {categoryLabel(t, c)}
           </button>
         ) : (
           <span key={c} className="cn-cat" style={style}>
-            {c}
+            {categoryLabel(t, c)}
           </span>
         )
       })}

@@ -22,8 +22,10 @@ import {
 import type { GroupActions, RowHandlers } from './propCells'
 import { openOnRowClick } from './rowClick'
 import type { PropEnvelope } from './propApi'
+import { useT } from '../../../../../i18n'
 
 export function PropCard({ e, h }: { e: PropEnvelope; h: RowHandlers }) {
+  const t = useT()
   return (
     <div
       className="pt-mrow"
@@ -35,22 +37,22 @@ export function PropCard({ e, h }: { e: PropEnvelope; h: RowHandlers }) {
         <button
           type="button"
           className="pt-ename"
-          aria-label={'Edit ' + e.label}
+          aria-label={t('plan.lens.rows.edit', { name: e.label })}
           onClick={() => h.onEdit(e.id)}
         >
           {e.label}
         </button>
         <CatsChip e={e} h={h} />
         <span className="pt-mrow-left">
-          <span className="pt-mk">Left</span>
+          <span className="pt-mk">{t('plan.lens.table.colLeft')}</span>
           <LeftCell e={e} />
         </span>
       </div>
       <CapBar e={e} />
       <div className="pt-mrow-sub">
-        <span className="pt-mk">Cap</span>
+        <span className="pt-mk">{t('plan.lens.table.colCap')}</span>
         <CapCell e={e} h={h} />
-        <span className="pt-mk">Activity</span>
+        <span className="pt-mk">{t('plan.lens.table.colActivity')}</span>
         <ActivityFor e={e} h={h} />
       </div>
     </div>
@@ -72,6 +74,7 @@ export function PropCardGroup({
   actions: GroupActions
   h: RowHandlers
 }) {
+  const t = useT()
   const [naming, setNaming] = useState(false)
   const { g, rows: list } = f
   const { ct, hasCaps, left } = groupFigures(list)
@@ -110,8 +113,8 @@ export function PropCardGroup({
             <button
               type="button"
               className="pl-gadd"
-              title={'Add an envelope to ' + g.name}
-              aria-label="Add envelope"
+              title={t('plan.lens.rows.addEnvelopeTo', { name: g.name })}
+              aria-label={t('plan.lens.table.addEnvelope')}
               onClick={() => actions.onAddEnvelope(g.id, g.name)}
             >
               <Plus />
@@ -121,15 +124,15 @@ export function PropCardGroup({
         </div>
         <div className="pt-mgstats">
           <span>
-            <em>Cap</em>
+            <em>{t('plan.lens.table.colCap')}</em>
             <b className="mask">{ct ? fBase(ct) : '—'}</b>
           </span>
           <span>
-            <em>Activity</em>
+            <em>{t('plan.lens.table.colActivity')}</em>
             <b className="mask">{fBase(f.spent ? -f.spent : 0)}</b>
           </span>
           <span>
-            <em>Left</em>
+            <em>{t('plan.lens.table.colLeft')}</em>
             <b className={'mask' + (hasCaps ? (left < 0 ? ' bad' : left > 0 ? ' good' : '') : '')}>
               {hasCaps ? fBase(left) : '—'}
             </b>

@@ -11,6 +11,7 @@ import { ArrowUpRight, ChevronRight } from '../../../ui/icons'
 import { Tooltip } from '../../ui/Tooltip'
 import type { Follow, FollowPerformance } from '../../../api/followedPortfolios'
 import { COPY } from './following.copy'
+import { useT } from '../../../i18n'
 import { shortDate, signedPct, toneOf } from './following.format'
 import { CopyTradeButton } from './CopyTradeButton'
 import {
@@ -202,14 +203,14 @@ const amountColumn = (max: number): Column<ActivityRow> => ({
     </span>
   ),
 })
-const sharesColumn: Column<ActivityRow> = {
+const sharesColumn = (): Column<ActivityRow> => ({
   key: 'shares',
   label: COPY.colShares,
   wide: true,
   sortValue: (r) => r.shares,
   className: (r) => (r.up ? 'up' : 'down'),
   cell: (r) => r.sharesText,
-}
+})
 const dateColumn = (label: string): Column<ActivityRow> => ({
   key: 'date',
   label,
@@ -230,7 +231,7 @@ function columns(
   const amountColumnFor = amountColumn(max)
   const nameCol = nameColumn(held, exchanges)
   if (set === 'changes' || set === 'all')
-    return [nameCol, dateColumn(COPY.colDate), amountColumnFor, sharesColumn]
+    return [nameCol, dateColumn(COPY.colDate), amountColumnFor, sharesColumn()]
   if (member)
     return [
       nameCol,
@@ -249,7 +250,7 @@ function columns(
     nameCol,
     dateColumn(COPY.colDate),
     amountColumnFor,
-    sharesColumn,
+    sharesColumn(),
     {
       key: 'price',
       label: COPY.colAvgPrice,
@@ -283,6 +284,7 @@ function Table({
   /** At the toolbar's right end, on the chips' line: the page's range (owner, 2026-11-13). */
   tools?: ReactNode
 }) {
+  const t = useT()
   const [filter, setFilter] = useState<ActivityFilter>('all')
   const options = filtersFor(set)
   const shown = rows.filter((r) => matches(set, r, filter))
@@ -305,7 +307,7 @@ function Table({
             onChange={(v) => setFilter(v as ActivityFilter)}
             options={options.map((o) => ({
               value: o.value,
-              label: o.label,
+              label: t(o.labelKey),
               count: rows.filter((r) => matches(set, r, o.value as ActivityFilter)).length,
             }))}
           />

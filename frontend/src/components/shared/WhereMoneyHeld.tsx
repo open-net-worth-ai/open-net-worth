@@ -2,6 +2,7 @@ import type { ComputedRow } from '../../types/portfolio'
 import { fBase, fPct } from '../../utils/format'
 import { paletteColor } from '../../utils/constants'
 import { EmptyState, Money } from '../ui'
+import { useT } from '../../i18n'
 
 // ── Where money is held ─────────────────────────────────────────────────────
 // A net-worth-by-VENUE breakdown across the WHOLE book (cash + receivables + property +
@@ -13,13 +14,15 @@ import { EmptyState, Money } from '../ui'
 // venue) holds debt, not money, so it has no place in a "where money is held" view;
 // percentages stay anchored to total net worth.
 export function WhereMoneyHeld({ rows, total }: { rows: ComputedRow[]; total: number }) {
+  const t = useT()
   const venues: Record<string, number> = {}
   const venueColors: Record<string, string> = {}
   rows.forEach((r) => {
     // Group by institution so Vantage Brokerage-USD + Vantage Brokerage-SGD merge under "Vantage Brokerage".
     // Fall back to account name (category) then 'Unassigned'. The `??` guard
     // handles rows where institution may be missing on the type (e.g. cash rows).
-    const key = ((r.institution ?? '') || r.category || '').trim() || 'Unassigned'
+    const key =
+      ((r.institution ?? '') || r.category || '').trim() || t('shared.whereHeld.unassigned')
     venues[key] = (venues[key] || 0) + r._base
     if (r.color && !venueColors[key]) venueColors[key] = r.color
   })
@@ -30,10 +33,7 @@ export function WhereMoneyHeld({ rows, total }: { rows: ComputedRow[]; total: nu
 
   if (!sorted.length || total <= 0) {
     return (
-      <EmptyState
-        title="No venue breakdown yet."
-        body="Add accounts or holdings and they'll roll up here by where they're held."
-      />
+      <EmptyState title={t('shared.whereHeld.emptyTitle')} body={t('shared.whereHeld.emptyBody')} />
     )
   }
 

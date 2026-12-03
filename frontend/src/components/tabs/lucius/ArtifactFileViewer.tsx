@@ -16,9 +16,11 @@ import { formatSize } from '../../vault/vaultFormat'
 import { Button, ErrorState } from '../../ui'
 import { Download, ExternalLink, Maximize2, Minimize2, X } from '../../../ui/icons'
 import type { ArtifactExpandState } from './ArtifactViewer'
+import { useT } from '../../../i18n'
 import './artifact-viewer.css'
 
 function useFileActions(artifact: ArtifactRef) {
+  const t = useT()
   const [busy, setBusy] = useState<'download' | 'open' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const run = async (kind: 'download' | 'open', fn: (a: ArtifactRef) => Promise<void>) => {
@@ -27,7 +29,9 @@ function useFileActions(artifact: ArtifactRef) {
     try {
       await fn(artifact)
     } catch {
-      setError(kind === 'open' ? 'Could not open the file.' : 'Could not download the file.')
+      setError(
+        kind === 'open' ? t('lucius.artifact.openFailed') : t('lucius.artifact.downloadFailed'),
+      )
     } finally {
       setBusy(null)
     }
@@ -41,6 +45,7 @@ function useFileActions(artifact: ArtifactRef) {
 }
 
 function CsvTable({ text }: { text: string }) {
+  const t = useT()
   const { head, body, total } = useMemo(() => {
     const rows = parseCsv(text)
     return {
@@ -49,7 +54,8 @@ function CsvTable({ text }: { text: string }) {
       total: Math.max(rows.length - 1, 0),
     }
   }, [text])
-  if (head.length === 0) return <p className="artifact-file-note">This table is empty.</p>
+  if (head.length === 0)
+    return <p className="artifact-file-note">{t('lucius.artifact.csvEmpty')}</p>
   return (
     <div className="artifact-csv">
       <div className="artifact-csv-scroll">
@@ -74,7 +80,7 @@ function CsvTable({ text }: { text: string }) {
       </div>
       {total > body.length && (
         <p className="artifact-file-note">
-          Showing the first {body.length} of {total} rows — download the file for the rest.
+          {t('lucius.artifact.csvTruncated', { shown: body.length, total })}
         </p>
       )}
     </div>
@@ -84,12 +90,15 @@ function CsvTable({ text }: { text: string }) {
 export function ArtifactFilePanel({ artifact }: { artifact: ArtifactRef }) {
   const { busy, error, download, open } = useFileActions(artifact)
   const size = formatSize(artifact.sizeBytes)
+  const t = useT()
   return (
     <div className="artifact-file-panel">
       <span className="artifact-file-icon" aria-hidden="true">
         <ArtifactTypeIcon type={artifact.artifactType} size={32} />
       </span>
-      <div className="artifact-file-title">{artifact.title || 'Artifact'}</div>
+      <div className="artifact-file-title">
+        {artifact.title || t('lucius.artifact.fallbackTitle')}
+      </div>
       <div className="artifact-file-meta">
         {[artifact.filename, size].filter(Boolean).join(' • ')}
       </div>
@@ -100,7 +109,7 @@ export function ArtifactFilePanel({ artifact }: { artifact: ArtifactRef }) {
           loading={busy === 'download'}
           onClick={download}
         >
-          Download
+          {t('lucius.artifact.download')}
         </Button>
         {artifact.artifactType === 'pdf' && (
           <Button
@@ -108,7 +117,7 @@ export function ArtifactFilePanel({ artifact }: { artifact: ArtifactRef }) {
             loading={busy === 'open'}
             onClick={open}
           >
-            Open
+            {t('lucius.artifact.open')}
           </Button>
         )}
       </div>
@@ -133,11 +142,14 @@ export function ArtifactFileViewer({
   const isCsv = artifact.artifactType === 'csv'
   const { raw, failed, retry } = useArtifactContent(artifact.id, artifact.artifactType)
   const { busy, download } = useFileActions(artifact)
+  const t = useT()
   return (
     <div className="artifact-viewer">
       <div className="artifact-viewer-head">
         <div className="artifact-viewer-title">
-          <span className="artifact-viewer-title-t">{artifact.title || 'Artifact'}</span>
+          <span className="artifact-viewer-title-t">
+            {artifact.title || t('lucius.artifact.fallbackTitle')}
+          </span>
           <span className="artifact-viewer-title-meta"> • {extLabel(artifact.artifactType)}</span>
         </div>
         <div className="artifact-viewer-actions">
@@ -146,8 +158,8 @@ export function ArtifactFileViewer({
             className="artifact-viewer-icon-btn"
             onClick={download}
             disabled={busy === 'download'}
-            aria-label={`Save as ${extLabel(artifact.artifactType)}`}
-            title={`Save as ${extLabel(artifact.artifactType)}`}
+            aria-label={t('lucius.artifact.saveAs', { format: extLabel(artifact.artifactType) })}
+            title={t('lucius.artifact.saveAs', { format: extLabel(artifact.artifactType) })}
           >
             <Download size={15} strokeWidth={1.6} />
           </button>
@@ -156,8 +168,12 @@ export function ArtifactFileViewer({
               type="button"
               className="artifact-viewer-icon-btn"
               onClick={expandState.onToggle}
-              aria-label={expandState.fullscreen ? 'Minimize' : 'Expand'}
-              title={expandState.fullscreen ? 'Minimize' : 'Expand'}
+              aria-label={
+                expandState.fullscreen ? t('lucius.artifact.minimize') : t('lucius.artifact.expand')
+              }
+              title={
+                expandState.fullscreen ? t('lucius.artifact.minimize') : t('lucius.artifact.expand')
+              }
             >
               {expandState.fullscreen ? (
                 <Minimize2 size={15} strokeWidth={1.6} />
@@ -170,8 +186,8 @@ export function ArtifactFileViewer({
             type="button"
             className="artifact-viewer-icon-btn"
             onClick={onClose}
-            aria-label="Close"
-            title="Close"
+            aria-label={t('lucius.artifact.close')}
+            title={t('lucius.artifact.close')}
           >
             <X size={18} strokeWidth={1.6} />
           </button>
@@ -182,8 +198,8 @@ export function ArtifactFileViewer({
           <ArtifactFilePanel artifact={artifact} />
         ) : failed ? (
           <ErrorState
-            title="Could not load artifact"
-            message="The file may have been removed."
+            title={t('lucius.artifact.loadFailedTitle')}
+            message={t('lucius.artifact.loadFailedMessage')}
             onRetry={retry}
           />
         ) : raw === null ? (

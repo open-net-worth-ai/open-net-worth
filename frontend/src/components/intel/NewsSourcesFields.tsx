@@ -1,6 +1,7 @@
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { FormField, TextField } from '../ui'
 import { X, Plus } from '../../ui/icons'
+import { t, useT } from '../../i18n'
 
 const MAX_FEEDS = 5
 
@@ -9,8 +10,8 @@ const MAX_FEEDS = 5
 // editor (both halves) and the ticker editor (feeds only, linked always 0).
 export function advancedSourcesBadge(linkedCount: number, feedsCount: number): string {
   const parts: string[] = []
-  if (linkedCount > 0) parts.push(`${linkedCount} linked`)
-  if (feedsCount > 0) parts.push(`${feedsCount} feed${feedsCount === 1 ? '' : 's'}`)
+  if (linkedCount > 0) parts.push(t('intel.newsSources.badge.linked', { count: linkedCount }))
+  if (feedsCount > 0) parts.push(t('intel.priceAlerts.feeds.count', { count: feedsCount }))
   return parts.join(' • ')
 }
 
@@ -25,6 +26,7 @@ interface CustomFeedsFieldProps {
 
 /** The Custom news feeds row-list, shared verbatim by the topic and ticker editors. */
 export function CustomFeedsField({ urls, onChange, error, invalidUrl }: CustomFeedsFieldProps) {
+  const tr = useT()
   const setAt = (i: number, v: string) => onChange(urls.map((u, j) => (j === i ? v : u)))
   const removeAt = (i: number) => onChange(urls.filter((_, j) => j !== i))
   const addRow = () => {
@@ -56,16 +58,14 @@ export function CustomFeedsField({ urls, onChange, error, invalidUrl }: CustomFe
 
   return (
     <FormField
-      label="Custom news feeds"
+      label={tr('intel.newsSources.fields.label')}
       error={error}
-      help={
-        error
-          ? undefined
-          : 'Headlines from these feeds are watched every ~2 minutes. Up to 5, http(s) only.'
-      }
+      help={error ? undefined : tr('intel.newsSources.fields.help')}
     >
       <div className="intel-pa-rows">
-        {urls.length === 0 && <div className="intel-pa-empty">No custom feeds yet.</div>}
+        {urls.length === 0 && (
+          <div className="intel-pa-empty">{tr('intel.newsSources.fields.empty')}</div>
+        )}
         {urls.map((u, i) => (
           <div key={i} className="intel-td-feed-row">
             <TextField
@@ -79,7 +79,7 @@ export function CustomFeedsField({ urls, onChange, error, invalidUrl }: CustomFe
             <button
               type="button"
               className="intel-pa-row-remove"
-              title="Remove this feed"
+              title={tr('intel.newsSources.row.remove')}
               onClick={() => removeAt(i)}
             >
               <X size={11} />
@@ -88,10 +88,10 @@ export function CustomFeedsField({ urls, onChange, error, invalidUrl }: CustomFe
         ))}
         {urls.length < MAX_FEEDS ? (
           <button type="button" className="intel-pa-add" onClick={addRow}>
-            <Plus size={12} aria-hidden="true" /> Add feed URL
+            <Plus size={12} aria-hidden="true" /> {tr('intel.newsSources.fields.add')}
           </button>
         ) : (
-          <p className="ui-field__help">Maximum 5 feeds.</p>
+          <p className="ui-field__help">{tr('intel.newsSources.fields.max')}</p>
         )}
       </div>
     </FormField>

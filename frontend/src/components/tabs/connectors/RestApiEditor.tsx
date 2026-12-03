@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useT } from '../../../i18n'
 import { Trash2 } from '../../../ui/icons'
 import { useConnectorSave } from './formSave'
 import { Icons } from './icons'
@@ -18,20 +19,20 @@ import type { RestApi, RestApiDraft, RestAuthType, RestHeaderDraft } from './res
 // the MCP server form uses. `data-ctx-secret` on the form keeps every field of it out of the
 // screen snapshot Lucius can read: the base URL is a credential, and so may a path or a note be.
 
-const AUTH_OPTIONS: { value: RestAuthType; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'bearer', label: 'Bearer token' },
-  { value: 'header', label: 'API key in a header' },
-  { value: 'query', label: 'API key in the URL' },
-  { value: 'basic', label: 'Username and password' },
+const AUTH_OPTIONS: { value: RestAuthType; labelKey: string }[] = [
+  { value: 'none', labelKey: 'connectors.restApiEditor.authNone' },
+  { value: 'bearer', labelKey: 'connectors.restApiEditor.authBearer' },
+  { value: 'header', labelKey: 'connectors.restApiEditor.authHeader' },
+  { value: 'query', labelKey: 'connectors.restApiEditor.authQuery' },
+  { value: 'basic', labelKey: 'connectors.restApiEditor.authBasic' },
 ]
 
-const VALUE_LABEL: Record<RestAuthType, string> = {
-  none: '',
-  bearer: 'Token',
-  header: 'API key',
-  query: 'API key',
-  basic: 'Password',
+const VALUE_LABEL_KEY: Record<RestAuthType, string | null> = {
+  none: null,
+  bearer: 'connectors.restApiEditor.valueToken',
+  header: 'connectors.restApiEditor.valueApiKey',
+  query: 'connectors.restApiEditor.valueApiKey',
+  basic: 'connectors.restApiEditor.valuePassword',
 }
 
 interface ImportBoxProps {
@@ -39,6 +40,7 @@ interface ImportBoxProps {
 }
 
 function ImportBox({ onRead }: ImportBoxProps) {
+  const t = useT()
   const [source, setSource] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null)
@@ -50,7 +52,10 @@ function ImportBox({ onRead }: ImportBoxProps) {
       setMessage({ bad: false, text: await onRead(source) })
       setSource('')
     } catch (e) {
-      setMessage({ bad: true, text: e instanceof Error ? e.message : 'Could not import it.' })
+      setMessage({
+        bad: true,
+        text: e instanceof Error ? e.message : t('connectors.restApiEditor.importItFailed'),
+      })
     } finally {
       setBusy(false)
     }
@@ -58,21 +63,21 @@ function ImportBox({ onRead }: ImportBoxProps) {
 
   return (
     <RestField
-      label="OpenAPI document (optional)"
+      label={t('connectors.restApiEditor.specLabel')}
       htmlFor="rest-spec"
-      help="If the API publishes an OpenAPI or Swagger document, importing it fills in the address, the sign-in type and the endpoints. You can change anything afterwards."
+      help={t('connectors.restApiEditor.specHelp')}
     >
       <textarea
         id="rest-spec"
         className="rd-textarea cn-pastebox"
         rows={2}
-        placeholder="https://api.example.com/openapi.json — or paste the document"
+        placeholder={t('connectors.restApiEditor.specPlaceholder')}
         value={source}
         onChange={(e) => setSource(e.target.value)}
       />
       <div className="rest-inline">
         <Btn disabled={busy || !source.trim()} onClick={read}>
-          {busy ? 'Importing…' : 'Import'}
+          {busy ? t('connectors.restApiEditor.importing') : t('connectors.restApiEditor.import')}
         </Btn>
         {message && (
           <span className={'rd-help' + (message.bad ? ' rd-help--bad' : '')} role="status">
@@ -90,34 +95,39 @@ interface HeadersProps {
 }
 
 function Headers({ headers, onChange }: HeadersProps) {
+  const t = useT()
   const set = (i: number, patch: Partial<RestHeaderDraft>) =>
     onChange(headers.map((h, j) => (j === i ? { ...h, ...patch } : h)))
   return (
     <RestField
-      label="Extra headers (optional)"
-      help="Sent with every request — an API version header, for example. Lucius cannot see or change them."
+      label={t('connectors.restApiEditor.headersLabel')}
+      help={t('connectors.restApiEditor.headersHelp')}
     >
       {headers.map((header, i) => (
         <div key={i} className="rest-header-row">
           <input
             className="rd-input"
-            aria-label="Header name"
-            placeholder="X-Api-Version"
+            aria-label={t('connectors.restApiEditor.headerName')}
+            placeholder="X-Api-Version" // i18n-ignore
             value={header.name}
             disabled={header.saved}
             onChange={(e) => set(i, { name: e.target.value })}
           />
           <SecretInput
-            aria-label="Header value"
-            placeholder={header.saved ? '•••••••• (saved)' : 'value'}
+            aria-label={t('connectors.restApiEditor.headerValue')}
+            placeholder={
+              header.saved
+                ? t('connectors.restApiEditor.headerValueSaved')
+                : t('connectors.restApiEditor.headerValuePlaceholder')
+            }
             value={header.value}
             onChange={(value) => set(i, { value })}
           />
           <button
             type="button"
             className="rest-ep-icon rest-ep-icon--remove"
-            title="Remove"
-            aria-label={`Remove header ${header.name}`}
+            title={t('connectors.common.remove')}
+            aria-label={t('connectors.restApiEditor.removeHeader', { name: header.name })}
             onClick={() => onChange(headers.filter((_, j) => j !== i))}
           >
             <Trash2 size={15} aria-hidden />
@@ -126,7 +136,7 @@ function Headers({ headers, onChange }: HeadersProps) {
       ))}
       <div>
         <Btn onClick={() => onChange([...headers, { name: '', value: '', saved: false }])}>
-          <Icons.plus /> Add a header
+          <Icons.plus /> {t('connectors.restApiEditor.addHeader')}
         </Btn>
       </div>
     </RestField>
@@ -144,11 +154,12 @@ export interface RestApiEditorProps {
 }
 
 export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorProps) {
+  const t = useT()
   const [draft, setDraft] = useState<RestApiDraft>(initial)
   const [saving, setSaving] = useState(false)
   const [saveErr, setSaveErr] = useState<string | null>(null)
   const baseline = useMemo(() => initial, [initial])
-  const problem = draftProblem(draft)
+  const problem = draftProblem(draft, t)
 
   const set = <K extends keyof RestApiDraft>(key: K, value: RestApiDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
@@ -160,7 +171,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
       onSaved(await saveRestApi(draft))
       return true
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Could not save the API.'
+      const message = e instanceof Error ? e.message : t('connectors.restApi.saveFailed')
       setSaveErr(message)
       onSaveError?.(message)
       return false
@@ -182,36 +193,28 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
     const spec = await readRestSpec(source)
     setDraft((d) => applySpec(d, spec))
     const count = spec.endpoints.length
-    return [`Imported ${count} endpoint${count === 1 ? '' : 's'}.`, spec.note]
-      .filter(Boolean)
-      .join(' ')
+    return [t('connectors.restApiEditor.imported', { count }), spec.note].filter(Boolean).join(' ')
   }
 
   const auth = draft.auth_type
   const customId = !draft.id && draft.custom_id !== null
   return (
     <div className="rd-formgrid rest-form" data-ctx-secret="">
-      {!draft.id && (
-        <span className="rd-help full">
-          Add an API by its address and key. Lucius can then request data from it and record what it
-          finds. Requests only ever go to the address you save, and the key is added by the app and
-          never shown to Lucius. Each API you add is its own connector.
-        </span>
-      )}
+      {!draft.id && <span className="rd-help full">{t('connectors.restApiEditor.intro')}</span>}
 
       {/* First, where it is seen: what Lucius is told about this API in every conversation
           (owner, 2026-11-11). */}
       <RestField
-        label="Instructions for Lucius"
+        label={t('connectors.restApiEditor.notesLabel')}
         htmlFor="rest-notes"
-        help="Given to Lucius in every conversation while this API is on, like an MCP server's own instructions. Tell him what the endpoints don't: which one to use for what, what to call first, how paging and dates work, units and signs, and which of your accounts the data is for."
+        help={t('connectors.restApiEditor.notesHelp')}
       >
         <textarea
           id="rest-notes"
           maxLength={8000}
           className="rd-textarea"
           rows={3}
-          placeholder="Call GET /accounts first for an account id. Transactions are paged with ?page= and dated YYYY-MM-DD. Amounts are in cents; negative is money out. This is my Acme Bank checking account."
+          placeholder={t('connectors.restApiEditor.notesPlaceholder')}
           value={draft.notes}
           onChange={(e) => set('notes', e.target.value)}
         />
@@ -220,7 +223,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
       <ImportBox onRead={readSpec} />
 
       <RestField
-        label="Name"
+        label={t('connectors.restApiEditor.name')}
         htmlFor="rest-name"
         required
         help={
@@ -235,7 +238,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
         <input
           id="rest-name"
           className="rd-input"
-          placeholder="My bank's API"
+          placeholder={t('connectors.restApiEditor.namePlaceholder')}
           value={draft.name}
           onChange={(e) => set('name', e.target.value)}
         />
@@ -250,10 +253,10 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
       )}
 
       <RestField
-        label="Base URL"
+        label={t('connectors.restApiEditor.baseUrl')}
         htmlFor="rest-base"
         required
-        help="Every request goes to an address that starts with this. Lucius chooses only what comes after it."
+        help={t('connectors.restApiEditor.baseUrlHelp')}
       >
         <input
           id="rest-base"
@@ -264,7 +267,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
         />
       </RestField>
 
-      <RestField label="Authentication" htmlFor="rest-auth">
+      <RestField label={t('connectors.restApiEditor.authentication')} htmlFor="rest-auth">
         <select
           id="rest-auth"
           className="rd-select"
@@ -279,7 +282,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
         >
           {AUTH_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.labelKey)}
             </option>
           ))}
         </select>
@@ -287,14 +290,18 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
 
       {(auth === 'header' || auth === 'query') && (
         <RestField
-          label={auth === 'header' ? 'Header name' : 'Parameter name'}
+          label={
+            auth === 'header'
+              ? t('connectors.restApiEditor.headerName')
+              : t('connectors.restApiEditor.paramName')
+          }
           htmlFor="rest-auth-name"
           required
         >
           <input
             id="rest-auth-name"
             className="rd-input"
-            placeholder={auth === 'header' ? 'X-API-Key' : 'api_key'}
+            placeholder={auth === 'header' ? 'X-API-Key' : 'api_key'} // i18n-ignore
             value={draft.auth_name}
             onChange={(e) => set('auth_name', e.target.value)}
           />
@@ -302,7 +309,7 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
       )}
 
       {auth === 'basic' && (
-        <RestField label="Username" htmlFor="rest-auth-user" required>
+        <RestField label={t('connectors.restApiEditor.username')} htmlFor="rest-auth-user" required>
           <input
             id="rest-auth-user"
             className="rd-input"
@@ -315,13 +322,13 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
 
       {auth !== 'none' && (
         <RestField
-          label={VALUE_LABEL[auth]}
+          label={VALUE_LABEL_KEY[auth] ? t(VALUE_LABEL_KEY[auth]) : ''}
           htmlFor="rest-auth-value"
           required
           help={
             draft.auth_saved
-              ? 'Saved. Leave blank to keep it, or type a new one to replace it.'
-              : 'Added to each request by the app. Lucius never sees it.'
+              ? t('connectors.restApiEditor.valueSavedHelp')
+              : t('connectors.restApiEditor.valueHelp')
           }
         >
           <SecretInput
@@ -336,8 +343,8 @@ export function RestApiEditor({ initial, onSaved, onSaveError }: RestApiEditorPr
       <Headers headers={draft.headers} onChange={(next) => set('headers', next)} />
 
       <RestField
-        label="Endpoints"
-        help="Each endpoint becomes a tool Lucius can call, with its own permission. These are all he can call on this API."
+        label={t('connectors.restApiEditor.endpoints')}
+        help={t('connectors.restApiEditor.endpointsHelp')}
       >
         <RestEndpointsEditor
           endpoints={draft.endpoints}

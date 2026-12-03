@@ -13,6 +13,7 @@ import { useQueryCache } from '../state/queryCache'
 import { getTickerMarketAlways, subscribeTicker } from '../tickerPref'
 import { Sunrise, Sunset } from '../ui/icons'
 import type { ComputedRow } from '../types/portfolio'
+import { useT } from '../i18n'
 
 export interface TickerItem {
   key: string
@@ -76,6 +77,7 @@ function fmtPrice(v: number): string {
 }
 
 function Item({ item, onOpen }: { item: TickerItem; onOpen: (sym: string) => void }) {
+  const t = useT()
   const pct = item.changePct
   const dir = pct == null ? 'flat' : pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'
   // An FX pair's label already names both currencies ("USD/SGD"), so repeating the unit is
@@ -87,7 +89,9 @@ function Item({ item, onOpen }: { item: TickerItem; onOpen: (sym: string) => voi
       {item.session && (
         <span
           className="ticker-item-session"
-          title={item.session === 'pre' ? 'Pre-market' : 'After hours'}
+          title={
+            item.session === 'pre' ? t('shell.ticker.preMarket') : t('shell.ticker.afterHours')
+          }
         >
           {item.session === 'pre' ? <Sunrise size={11} /> : <Sunset size={11} />}
         </span>
@@ -111,7 +115,7 @@ function Item({ item, onOpen }: { item: TickerItem; onOpen: (sym: string) => voi
       type="button"
       className="ticker-item ticker-item--tap"
       onClick={() => onOpen(sym)}
-      title={`Open ${item.label}`}
+      title={t('shell.ticker.open', { label: item.label })}
     >
       {body}
     </button>
@@ -141,6 +145,7 @@ function useFollowsATicker(enabled: boolean): boolean {
 }
 
 export function TickerStrip({ rows, priceStatus, asOf, asOfLong }: TickerStripProps) {
+  const t = useT()
   const held = useMemo(() => holdingItems(rows), [rows])
   const [always, setAlways] = useState(getTickerMarketAlways)
   useEffect(() => subscribeTicker(() => setAlways(getTickerMarketAlways())), [])
@@ -205,7 +210,7 @@ export function TickerStrip({ rows, priceStatus, asOf, asOfLong }: TickerStripPr
   const seconds = Math.max(20, items.length * 3.2)
 
   return (
-    <div className="ticker" aria-label="Market prices">
+    <div className="ticker" aria-label={t('shell.ticker.label')}>
       <span className="ticker-head" title={asOfLong} aria-label={asOfLong}>
         <span
           className="ticker-dot"

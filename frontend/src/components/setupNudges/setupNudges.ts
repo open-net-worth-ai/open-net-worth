@@ -16,6 +16,7 @@
 // cadence is the same on every device and survives a reload.
 import type { Automation } from '../../api/automations'
 import type { Connector } from '../tabs/connectors/types'
+import { t as moduleT, type TFunction } from '../../i18n'
 
 export type NudgeCase =
   | 'telegram-error'
@@ -106,70 +107,77 @@ const tpl = (label: string, key: string): NudgeAction => ({
 export function eligibleNudges(
   connectors: readonly Connector[],
   automations: readonly Automation[],
+  t: TFunction = moduleT,
 ): Nudge[] {
   const telegram = health(connectors, 'telegram')
   const email = health(connectors, 'email')
-  const where = telegram === 'working' ? 'on Telegram' : 'here in chat'
+  const where =
+    telegram === 'working' ? t('onboarding.nudge.whereTelegram') : t('onboarding.nudge.whereChat')
   const out: Nudge[] = []
 
   if (telegram === 'error')
     out.push({
       case: 'telegram-error',
-      title: 'Telegram stopped working',
-      body: "Lucius can't reach you there right now, so briefings and alerts aren't arriving.",
-      primary: tg('Fix Telegram'),
+      title: t('onboarding.nudge.telegramError.title'),
+      body: t('onboarding.nudge.telegramError.body'),
+      primary: tg(t('onboarding.nudge.telegramError.action')),
     })
   if (email === 'error')
     out.push({
       case: 'email-error',
-      title: 'Email stopped syncing',
-      body: "Lucius can't read your inbox right now, so bank and card mail isn't being logged.",
-      primary: mail('Fix email'),
+      title: t('onboarding.nudge.emailError.title'),
+      body: t('onboarding.nudge.emailError.body'),
+      primary: mail(t('onboarding.nudge.emailError.action')),
     })
   if (telegram === 'missing')
     out.push({
       case: 'telegram',
-      title: 'Take Lucius with you',
-      body: 'Chat with Lucius from Telegram, and get your briefings and alerts on your phone.',
-      primary: tg('Set up Telegram'),
+      title: t('onboarding.nudge.telegram.title'),
+      body: t('onboarding.nudge.telegram.body'),
+      primary: tg(t('onboarding.nudge.telegram.action')),
     })
   if (email === 'missing')
     out.push({
       case: 'gmail',
-      title: 'Let Lucius read your money mail',
-      body: 'Connect Gmail and Lucius logs bank, card and trade emails, and flags bills and failed payments.',
-      primary: mail('Connect Gmail'),
+      title: t('onboarding.nudge.gmail.title'),
+      body: t('onboarding.nudge.gmail.body'),
+      primary: mail(t('onboarding.nudge.gmail.action')),
     })
   if (!hasAutomation(automations, 'daily briefing', 'morning briefing'))
     out.push({
       case: 'daily-briefing',
-      title: 'Get a morning briefing',
-      body: `A short update on yesterday's money and investments, every morning ${where}.`,
-      primary: tpl('Add daily briefing', 'daily-briefing'),
+      title: t('onboarding.nudge.briefing.title'),
+      body: t('onboarding.nudge.briefing.body', { where }),
+      primary: tpl(t('onboarding.nudge.briefing.action'), 'daily-briefing'),
     })
   if (email === 'working' && !hasAutomation(automations, 'email finance digest'))
     out.push({
       case: 'mail-digest',
-      title: 'Turn your inbox into a digest',
-      body: `Twice a day Lucius logs your bank and card mail and tells you what needs you, ${where}.`,
-      primary: tpl('Add email digest', 'mail_digest'),
+      title: t('onboarding.nudge.digest.title'),
+      body: t('onboarding.nudge.digest.body', { where }),
+      primary: tpl(t('onboarding.nudge.digest.action'), 'mail_digest'),
     })
   const weekly = !hasAutomation(automations, 'weekly report')
   const monthly = !hasAutomation(automations, 'monthly report')
   if (weekly || monthly) {
     const actions = [
-      weekly ? tpl('Add weekly report', 'weekly-report') : null,
-      monthly ? tpl('Add monthly report', 'monthly-report') : null,
+      weekly ? tpl(t('onboarding.nudge.reports.addWeekly'), 'weekly-report') : null,
+      monthly ? tpl(t('onboarding.nudge.reports.addMonthly'), 'monthly-report') : null,
     ].filter((a): a is NudgeAction => a !== null)
     out.push({
       case: 'reports',
       title:
         weekly && monthly
-          ? 'Weekly and monthly reports'
+          ? t('onboarding.nudge.reports.bothTitle')
           : weekly
-            ? 'A weekly report'
-            : 'A monthly report',
-      body: `How the ${weekly && monthly ? 'week and month' : weekly ? 'week' : 'month'} went — spending, bills and investments — ${where}.`,
+            ? t('onboarding.nudge.reports.weeklyTitle')
+            : t('onboarding.nudge.reports.monthlyTitle'),
+      body:
+        weekly && monthly
+          ? t('onboarding.nudge.reports.bothBody', { where })
+          : weekly
+            ? t('onboarding.nudge.reports.weeklyBody', { where })
+            : t('onboarding.nudge.reports.monthlyBody', { where }),
       primary: actions[0]!,
       secondary: actions[1],
     })

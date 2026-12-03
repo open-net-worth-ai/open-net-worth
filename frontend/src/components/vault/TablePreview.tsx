@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { fetchVaultTable, type VaultItem, type VaultTable } from '../../api/vault'
 import { NoPreview } from './NoPreview'
 import { PreviewLoading } from './PreviewLoading'
+import { t as translateNow, useT } from '../../i18n'
 
 function columnLetter(index: number): string {
   let n = index + 1
@@ -39,13 +40,21 @@ const fromPage = (key: string, t: VaultTable): Grid => ({
 const LOAD_AHEAD_PX = 240
 
 function note(grid: Grid, more: 'idle' | 'loading' | 'failed'): string | null {
+  // Called at render time, so the module-level translate reads the current language.
   const shown = grid.rows.length.toLocaleString()
-  const of = grid.total ? ` of ${grid.total.toLocaleString()}` : ''
-  if (more === 'failed') return 'Couldn’t load more rows — scroll to try again.'
-  if (grid.hasMore)
-    return `Rows 1–${shown}${of}${more === 'loading' ? ' — loading more…' : ' — scroll for more'}`
-  if (grid.moreColumns)
-    return `Showing the first ${grid.columns} columns — download it for the rest.`
+  if (more === 'failed') return translateNow('vault.table.moreFailed')
+  if (grid.hasMore) {
+    const loading = more === 'loading'
+    if (grid.total) {
+      const total = grid.total.toLocaleString()
+      return translateNow(loading ? 'vault.table.rowsOfLoading' : 'vault.table.rowsOfMore', {
+        shown,
+        total,
+      })
+    }
+    return translateNow(loading ? 'vault.table.rowsLoading' : 'vault.table.rowsMore', { shown })
+  }
+  if (grid.moreColumns) return translateNow('vault.table.moreColumns', { columns: grid.columns })
   return null
 }
 
@@ -58,6 +67,7 @@ function note(grid: Grid, more: 'idle' | 'loading' | 'failed'): string | null {
  *  statement row came from (owner, 2026-10-26: "scroll or review the files … before making
  *  decisions"). */
 export function TablePreview({ item, highlightRow }: { item: VaultItem; highlightRow?: number }) {
+  const tr = useT()
   const [sheet, setSheet] = useState<string | undefined>(undefined)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle')
@@ -182,7 +192,7 @@ export function TablePreview({ item, highlightRow }: { item: VaultItem; highligh
         </table>
       </div>
       {shown.sheets.length > 1 && (
-        <div className="vault-sheet-tabs" role="group" aria-label="Sheets">
+        <div className="vault-sheet-tabs" role="group" aria-label={tr('vault.table.sheets')}>
           {shown.sheets.map((name) => (
             <button
               key={name}

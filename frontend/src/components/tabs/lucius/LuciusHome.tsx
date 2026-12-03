@@ -21,6 +21,7 @@ import { usePointerResize } from '../../../hooks/usePointerResize'
 import { useSessionState } from '../../../hooks/useSessionState'
 import type { ArtifactRef } from '../../../types/chat'
 import { lazyChunk } from '../../../lazyChunk'
+import { useT } from '../../../i18n'
 import './lucius-home.css'
 
 import { MemorySheetFallback } from '../../chat/MemorySheetFallback'
@@ -89,6 +90,7 @@ export function LuciusHome({
   // Forwarded to ChatPanel: only one mounted panel may send the welcome.
   claimOnboarding?: () => boolean
 }) {
+  const t = useT()
   const {
     conversations,
     activeId,
@@ -390,7 +392,7 @@ export function LuciusHome({
             className="lucius-home-side-resizer"
             onPointerDown={onSidebarResizePointerDown}
             onDoubleClick={resetSidebarWidth}
-            title="Drag to resize (double-click to reset)"
+            title={t('lucius.home.dragToResize')}
           />
         </div>
       )}
@@ -432,8 +434,8 @@ export function LuciusHome({
                   cancelScheduledClose()
                   setPeekingHistory(true)
                 }}
-                aria-label="Show chat history"
-                title="Show chat history"
+                aria-label={t('lucius.home.showHistory')}
+                title={t('lucius.home.showHistory')}
               >
                 <ChevronRight size={14} />
               </button>
@@ -464,8 +466,8 @@ export function LuciusHome({
               type="button"
               className="lucius-home-reopen"
               onClick={startFresh}
-              aria-label="New conversation"
-              title="New conversation"
+              aria-label={t('lucius.home.newConversation')}
+              title={t('lucius.home.newConversation')}
             >
               <SquarePen size={14} />
             </button>
@@ -476,21 +478,21 @@ export function LuciusHome({
             type="button"
             className="lucius-home-vault-btn"
             onClick={memory.show}
-            title="What Lucius remembers about you"
+            title={t('lucius.home.memoryTitle')}
           >
             <Brain size={15} strokeWidth={1.6} />
-            Memory
+            {t('lucius.home.memory')}
           </button>
           <button
             type="button"
             className={`lucius-home-vault-btn${vaultOpen && !openArtifact ? ' is-on' : ''}`}
             onClick={toggleVault}
             aria-pressed={vaultOpen && !openArtifact}
-            title="Your documents, statements, receipts and saved artifacts"
+            title={t('lucius.home.documentsTitle')}
             data-tour="lucius-documents"
           >
             <FolderLock size={15} strokeWidth={1.6} />
-            Documents
+            {t('lucius.home.documents')}
           </button>
         </div>
         {memory.open && (
@@ -520,7 +522,7 @@ export function LuciusHome({
             className="lucius-home-artifact-resizer"
             onPointerDown={onArtifactResizePointerDown}
             onDoubleClick={resetArtifactPanelWidth}
-            title="Drag to resize (double-click to reset)"
+            title={t('lucius.home.dragToResize')}
           />
           {openArtifact ? (
             <ArtifactSidePanel

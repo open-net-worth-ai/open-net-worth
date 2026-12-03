@@ -1,3 +1,5 @@
+import { t } from '../../../i18n'
+
 /** How much of a name is held directly and inside which funds (flag `fund_lookthrough`).
  *  Every figure is the server's (`investments_book._with_fund_holdings`, funds largest first);
  *  this only words it. */
@@ -18,18 +20,32 @@ export function splitLine(s: RiskSplit): string {
   const rest = s.funds.slice(SHOWN_FUNDS)
   const direct = s.directPct >= 0.05
   const parts = [
-    ...(direct ? [`${pct1(s.directPct)} direct`] : []),
-    ...shown.map((f) => (direct ? `${pct1(f.pct)} via ${f.symbol}` : `${pct1(f.pct)} ${f.symbol}`)),
+    ...(direct ? [t('investments.riskSplit.direct', { pct: pct1(s.directPct) })] : []),
+    ...shown.map((f) =>
+      direct
+        ? t('investments.riskSplit.via', { pct: pct1(f.pct), fund: f.symbol })
+        : `${pct1(f.pct)} ${f.symbol}`,
+    ),
   ]
-  if (rest.length) parts.push(`+${rest.length} more ${pct1(rest.reduce((t, f) => t + f.pct, 0))}`)
-  return direct ? parts.join(' · ') : `all via funds: ${parts.join(' · ')}`
+  if (rest.length)
+    parts.push(
+      t('investments.riskSplit.more', {
+        count: rest.length,
+        pct: pct1(rest.reduce((sum, f) => sum + f.pct, 0)),
+      }),
+    )
+  return direct
+    ? parts.join(' · ')
+    : t('investments.riskSplit.allViaFunds', { parts: parts.join(' · ') })
 }
 
 /** Every fund, one per line — the tooltip behind a capped line. */
 export function splitDetail(s: RiskSplit): string {
   return [
-    ...(s.directPct >= 0.05 ? [`${pct1(s.directPct)} held directly`] : []),
-    ...s.funds.map((f) => `${pct1(f.pct)} inside ${f.symbol}`),
-    "Counted from each fund's top 10 holdings — at least this much.",
+    ...(s.directPct >= 0.05
+      ? [t('investments.riskSplit.heldDirectly', { pct: pct1(s.directPct) })]
+      : []),
+    ...s.funds.map((f) => t('investments.riskSplit.inside', { pct: pct1(f.pct), fund: f.symbol })),
+    t('investments.riskSplit.countedFrom'),
   ].join('\n')
 }

@@ -18,15 +18,17 @@ import {
 } from 'lucide-react'
 import { Badge, Meter, Money, Panel, Tag, Text } from '../ui'
 import { Sparkline } from '../ui/Sparkline'
+import { useT } from '../../i18n'
 import './intro.css'
 
 function Preview({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   // Labelled: on a first visit these sample figures sat beside the user's real ones and
   // were read as theirs ("NET WORTH S$412,800 — whose money is that?", persona QA 2026-10-13).
+  const t = useT()
   return (
     <>
       <span className="fi-pv-example">
-        <Tag tone="muted">Example</Tag>
+        <Tag tone="muted">{t('onboarding.preview.example')}</Tag>
       </span>
       <div className={'fi-pv' + (wide ? ' fi-pv--wide' : '')} aria-hidden="true">
         {children}
@@ -61,26 +63,33 @@ const ICON = { size: 13, strokeWidth: 2 } as const
 // does: bank, card and email all land in one ledger, already categorised.
 // Each category wears its own colour, as categories do across the app.
 const LEDGER = [
-  ['bank', 'Salary', 'Income', 'var(--good)', '+6,200.00'],
-  ['card', 'Grab', 'Transport', 'var(--primary)', '−12.40'],
-  ['mail', 'Netflix', 'Subscriptions', 'var(--cat-watch)', '−19.98'],
-  ['card', 'NTUC', 'Groceries', 'var(--cat-metal)', '−84.15'],
+  [
+    'bank',
+    'onboarding.preview.accounts.salary',
+    'onboarding.preview.accounts.income',
+    'var(--good)',
+    '+6,200.00',
+  ],
+  ['card', 'Grab', 'onboarding.preview.accounts.transport', 'var(--primary)', '−12.40'],
+  ['mail', 'Netflix', 'onboarding.preview.accounts.subscriptions', 'var(--cat-watch)', '−19.98'],
+  ['card', 'NTUC', 'onboarding.preview.accounts.groceries', 'var(--cat-metal)', '−84.15'],
 ] as const
 
 export function AccountsPreview() {
+  const t = useT()
   return (
     <Preview>
       <div className="fi-pv-sources">
         {(
           [
-            ['bank', 'Bank'],
-            ['card', 'Card'],
-            ['mail', 'Email'],
+            ['bank', 'onboarding.preview.accounts.bank'],
+            ['card', 'onboarding.preview.accounts.card'],
+            ['mail', 'onboarding.preview.accounts.email'],
           ] as const
         ).map(([kind, label]) => (
           <div key={kind} className="fi-pv-source">
             <SourceIcon kind={kind} />
-            <Text size="xs">{label}</Text>
+            <Text size="xs">{t(label)}</Text>
           </div>
         ))}
       </div>
@@ -94,10 +103,10 @@ export function AccountsPreview() {
           <Row key={payee}>
             <SourceIcon kind={kind} />
             <Text size="xs" weight={500}>
-              {payee}
+              {payee.startsWith('onboarding.') ? t(payee) : payee}
             </Text>
             <span className="fi-pv-cat" style={{ '--cc': color } as CSSProperties}>
-              {cat}
+              {t(cat)}
             </span>
             <Money className={'fi-pv-amt' + (amt.startsWith('+') ? ' fi-pv-pos' : '')}>{amt}</Money>
           </Row>
@@ -108,35 +117,69 @@ export function AccountsPreview() {
 }
 
 const SPLIT = [
-  { id: 'needs', label: 'Needs', amount: 'S$3,100', pct: 50, color: 'var(--primary)' },
-  { id: 'wants', label: 'Wants', amount: 'S$1,860', pct: 30, color: 'var(--cat-watch)' },
-  { id: 'save', label: 'Save', amount: 'S$1,240', pct: 20, color: 'var(--good)' },
+  {
+    id: 'needs',
+    labelKey: 'onboarding.preview.budget.needs',
+    amount: 'S$3,100',
+    pct: 50,
+    color: 'var(--primary)',
+  },
+  {
+    id: 'wants',
+    labelKey: 'onboarding.preview.budget.wants',
+    amount: 'S$1,860',
+    pct: 30,
+    color: 'var(--cat-watch)',
+  },
+  {
+    id: 'save',
+    labelKey: 'onboarding.preview.budget.save',
+    amount: 'S$1,240',
+    pct: 20,
+    color: 'var(--good)',
+  },
 ] as const
 
 export function BudgetPreview() {
+  const t = useT()
   return (
     <Preview wide>
       <div className="fi-pv-pair">
         <Panel title="50/30/20">
           <Meter
-            ariaLabel="Needs, wants and savings"
+            ariaLabel={t('onboarding.preview.budget.meter')}
             size="lg"
             segments={SPLIT.map(({ id, pct, color }) => ({ id, pct, color }))}
           />
           {SPLIT.map((p) => (
             <Row key={p.id}>
               <span className="fi-pv-swatch" style={{ background: p.color }} />
-              <Text size="xs">{p.label}</Text>
+              <Text size="xs">{t(p.labelKey)}</Text>
               <Money>{p.amount}</Money>
             </Row>
           ))}
         </Panel>
-        <Panel title="Envelopes">
+        <Panel title={t('onboarding.preview.budget.envelopes')}>
           {(
             [
-              ['Groceries', '320 of 400', 80, 'good'],
-              ['Dining', '45 over', 100, 'bad'],
-              ['Rent', 'Funded', 100, 'accent'],
+              [
+                t('onboarding.preview.accounts.groceries'),
+                t('onboarding.preview.budget.groceriesNote'),
+                80,
+                'good',
+              ],
+              [
+                t('onboarding.preview.budget.dining'),
+                t('onboarding.preview.budget.diningNote'),
+                100,
+                'bad',
+              ],
+              [
+                t('onboarding.preview.budget.rent'),
+                t('onboarding.preview.budget.funded'),
+                100,
+                'accent',
+              ],
             ] as const
           ).map(([name, note, value, tone]) => (
             <div key={name} className="fi-pv-env">
@@ -159,9 +202,13 @@ export function BudgetPreview() {
 const CASH_PATH = 'M0 62 H30 V22 H82 V60 H132 V86 H170 V40 H222 V74 H272 V78 H300'
 
 export function CashFlowPreview() {
+  const t = useT()
   return (
     <Preview>
-      <Panel title="Next 6 weeks" badge={<Badge tone="warn">Low point Oct 24</Badge>}>
+      <Panel
+        title={t('onboarding.preview.cashflow.title')}
+        badge={<Badge tone="warn">{t('onboarding.preview.cashflow.low')}</Badge>}
+      >
         <svg className="fi-pv-chart" viewBox="0 0 300 100" preserveAspectRatio="none">
           <path d={CASH_PATH} className="fi-pv-line" />
           <circle cx="30" cy="22" r="3.5" className="fi-pv-dot fi-pv-dot--good" />
@@ -171,10 +218,10 @@ export function CashFlowPreview() {
         </svg>
         <div className="fi-pv-legend">
           <Text size="2xs" tone="good">
-            Payday
+            {t('onboarding.preview.cashflow.payday')}
           </Text>
           <Text size="2xs" tone="bad">
-            Rent, card bill
+            {t('onboarding.preview.cashflow.bills')}
           </Text>
         </div>
       </Panel>
@@ -183,15 +230,16 @@ export function CashFlowPreview() {
 }
 
 export function OutlookPreview() {
+  const t = useT()
   return (
     <Preview>
-      <Panel title="Your financial future">
+      <Panel title={t('onboarding.preview.outlook.title')}>
         <div className="fi-pv-stat">
           <Text size="2xl" weight={700} tone="good">
             92%
           </Text>
           <Text size="xs" tone="muted">
-            chance your money lasts to 90, retiring at 60
+            {t('onboarding.preview.outlook.chance')}
           </Text>
         </div>
         <svg className="fi-pv-chart" viewBox="0 0 300 90" preserveAspectRatio="none">
@@ -210,7 +258,7 @@ export function OutlookPreview() {
 // The three things the screen does at a glance: what you hold, how it has done against the
 // market, and what you are watching.
 const HOLDINGS = [
-  ['VWRA', 'World ETF', 'S$48,200', '+0.6%', 'accent'],
+  ['VWRA', 'onboarding.preview.investments.worldEtf', 'S$48,200', '+0.6%', 'accent'],
   ['NVDA', 'Nvidia', 'S$21,940', '−2.1%', 'watch'],
   ['BTC', 'Bitcoin', 'S$9,310', '+1.4%', 'warn'],
 ] as const
@@ -219,14 +267,19 @@ const PERF = [100, 101, 100.5, 104, 103.6, 107, 106.8, 110, 112.4]
 const BENCH = [100, 100.6, 101.4, 102, 103.1, 104.2, 105.6, 107.3, 109.1]
 
 export function InvestmentsPreview() {
+  const t = useT()
   return (
     <Preview>
-      <Panel title="Holdings" actions={<Money className="fi-pv-amt">S$86,500</Money>} flush>
+      <Panel
+        title={t('onboarding.preview.investments.holdings')}
+        actions={<Money className="fi-pv-amt">S$86,500</Money>}
+        flush
+      >
         {HOLDINGS.map(([sym, name, value, move, hue]) => (
           <Row key={sym}>
             <span className={`fi-pv-tk fi-pv-tk--${hue}`}>{sym}</span>
             <Text size="xs" weight={500}>
-              {name}
+              {name.startsWith('onboarding.') ? t(name) : name}
             </Text>
             <Money className="fi-pv-amt">{value}</Money>
             <Text size="2xs" tone={move.startsWith('+') ? 'good' : 'bad'} className="fi-pv-move">
@@ -238,27 +291,30 @@ export function InvestmentsPreview() {
       <div className="fi-pv-pair">
         <Panel>
           <Text size="2xs" tone="muted">
-            This year
+            {t('onboarding.preview.investments.thisYear')}
           </Text>
           <Text size="lg" weight={700} tone="good">
             +12.4%
           </Text>
           <Sparkline values={PERF} compare={BENCH} up fluid className="fi-pv-spark" />
           <Text size="2xs" tone="muted">
+            {/* i18n-ignore */}
             S&amp;P 500 +9.1%
           </Text>
         </Panel>
         <Panel>
           <Text size="2xs" tone="muted">
-            Watchlist
+            {t('onboarding.preview.investments.watchlist')}
           </Text>
           <Row>
+            {/* i18n-ignore */}
             <Text size="xs">TSLA</Text>
             <Text size="xs" tone="bad">
               −4.8%
             </Text>
           </Row>
           <Row>
+            {/* i18n-ignore */}
             <Text size="xs">AAPL</Text>
             <Text size="xs" tone="good">
               +0.9%
@@ -267,7 +323,7 @@ export function InvestmentsPreview() {
           <div className="fi-pv-alert">
             <Bell {...ICON} />
             <Text size="2xs" tone="warn">
-              TSLA hit your alert
+              {t('onboarding.preview.investments.alert')}
             </Text>
           </div>
         </Panel>
@@ -277,6 +333,7 @@ export function InvestmentsPreview() {
 }
 
 export function IntelPreview() {
+  const t = useT()
   return (
     <Preview>
       <div className="fi-pv-alerts">
@@ -286,7 +343,7 @@ export function IntelPreview() {
               <TrendingDown {...ICON} />
             </span>
             <Text size="xs" weight={600}>
-              NVDA down 6% today
+              {t('onboarding.preview.intel.down')}
             </Text>
             <Badge tone="neg">−S$1,480</Badge>
           </Row>
@@ -297,9 +354,9 @@ export function IntelPreview() {
               <CalendarDays {...ICON} />
             </span>
             <Text size="xs" weight={600}>
-              Rate decision on Wednesday
+              {t('onboarding.preview.intel.rate')}
             </Text>
-            <Tag tone="muted">Your bonds</Tag>
+            <Tag tone="muted">{t('onboarding.preview.intel.bonds')}</Tag>
           </Row>
         </Panel>
         <Panel>
@@ -308,7 +365,7 @@ export function IntelPreview() {
               <Coins {...ICON} />
             </span>
             <Text size="xs" weight={600}>
-              Dividend paid
+              {t('onboarding.preview.intel.dividend')}
             </Text>
             <Badge tone="pos">+S$212</Badge>
           </Row>
@@ -319,13 +376,26 @@ export function IntelPreview() {
 }
 
 export function CommitmentsPreview() {
+  const t = useT()
   return (
     <Preview>
-      <Panel title="Coming up" flush>
+      <Panel title={t('onboarding.preview.commitments.title')} flush>
         {(
           [
-            ['New car', 'Mar 2027', 'S$18,000', 60, 'good'],
-            ['Wedding', 'Nov 2027', 'S$40,000', 25, 'warn'],
+            [
+              t('onboarding.preview.commitments.car'),
+              t('onboarding.preview.commitments.carWhen'),
+              'S$18,000',
+              60,
+              'good',
+            ],
+            [
+              t('onboarding.preview.commitments.wedding'),
+              t('onboarding.preview.commitments.weddingWhen'),
+              'S$40,000',
+              25,
+              'warn',
+            ],
           ] as const
         ).map(([name, when, amount, funded, tone]) => (
           <div key={name} className="fi-pv-goal">
@@ -340,7 +410,7 @@ export function CommitmentsPreview() {
             </Row>
             <Meter ariaLabel={name} value={funded} tone={tone} size="sm" />
             <Text size="2xs" tone="muted">
-              {funded}% funded
+              {t('onboarding.preview.commitments.funded', { pct: funded })}
             </Text>
           </div>
         ))}
@@ -350,19 +420,20 @@ export function CommitmentsPreview() {
 }
 
 export function DashboardPreview() {
+  const t = useT()
   return (
     <Preview wide>
       <div className="fi-pv-widgets">
-        <Panel title="Net worth">
+        <Panel title={t('onboarding.preview.dashboard.netWorth')}>
           <Money className="fi-pv-big">S$412,800</Money>
           <Sparkline values={[310, 318, 316, 335, 348, 362, 371, 389, 402, 413]} up fluid />
         </Panel>
-        <Panel title="Spent this month">
+        <Panel title={t('onboarding.preview.dashboard.spent')}>
           <Money className="fi-pv-big">S$2,940</Money>
         </Panel>
-        <Panel title="Next bill">
+        <Panel title={t('onboarding.preview.dashboard.nextBill')}>
           <Text size="sm" weight={600}>
-            Card, Friday
+            {t('onboarding.preview.dashboard.nextBillWhen')}
           </Text>
         </Panel>
       </div>
@@ -373,12 +444,23 @@ export function DashboardPreview() {
 // An automation is Lucius acting on a trigger: a price, a date, an email. The first one acts on
 // a market move, so the picture shows more than a reminder.
 const AUTOMATIONS = [
-  [Crosshair, '', 'Buy AAPL under $180', 'When price hits'],
-  [CalendarDays, 'fi-pv-icon--good', 'Monthly portfolio report', '1st, 9:00'],
-  [Mail, 'fi-pv-icon--mail', 'Log transactions from email', 'On new mail'],
+  [Crosshair, '', 'onboarding.preview.automations.buy', 'onboarding.preview.automations.buyWhen'],
+  [
+    CalendarDays,
+    'fi-pv-icon--good',
+    'onboarding.preview.automations.report',
+    'onboarding.preview.automations.reportWhen',
+  ],
+  [
+    Mail,
+    'fi-pv-icon--mail',
+    'onboarding.preview.automations.log',
+    'onboarding.preview.automations.logWhen',
+  ],
 ] as const
 
 export function AutomationsPreview() {
+  const t = useT()
   return (
     <Preview>
       <Panel flush>
@@ -388,10 +470,10 @@ export function AutomationsPreview() {
               <Icon {...ICON} />
             </span>
             <Text size="xs" weight={500}>
-              {name}
+              {t(name)}
             </Text>
             <Text size="2xs" tone="muted">
-              {when}
+              {t(when)}
             </Text>
           </Row>
         ))}
@@ -401,12 +483,13 @@ export function AutomationsPreview() {
 }
 
 const SKILLS = [
-  ['monthly-report', 'Your report, laid out your way'],
-  ['import-bank-pdf', 'Reads your bank’s statement'],
-  ['trip-budget', 'Plans a trip from your envelopes'],
+  ['monthly-report', 'onboarding.preview.skills.report'],
+  ['import-bank-pdf', 'onboarding.preview.skills.import'],
+  ['trip-budget', 'onboarding.preview.skills.trip'],
 ] as const
 
 export function SkillsPreview() {
+  const t = useT()
   return (
     <Preview>
       <Panel flush>
@@ -417,7 +500,7 @@ export function SkillsPreview() {
               {name}
             </Text>
             <Text size="2xs" tone="muted">
-              {what}
+              {t(what)}
             </Text>
           </Row>
         ))}
@@ -428,13 +511,29 @@ export function SkillsPreview() {
 
 // A connector gives Lucius something new: data to read, a way to reach you, a tool to use.
 const CONNECTORS = [
-  [Landmark, 'fi-pv-icon--good', 'Bank feed', 'Reads your transactions'],
-  [Send, '', 'Telegram', 'Messages you anywhere'],
-  [Globe, 'fi-pv-icon--mail', 'Web search', 'Looks things up'],
-  [Plug, 'fi-pv-icon--card', 'Any MCP server', 'Adds its tools'],
+  [
+    Landmark,
+    'fi-pv-icon--good',
+    'onboarding.preview.connectors.bank',
+    'onboarding.preview.connectors.bankGives',
+  ],
+  [Send, '', 'Telegram', 'onboarding.preview.connectors.telegramGives'],
+  [
+    Globe,
+    'fi-pv-icon--mail',
+    'onboarding.preview.connectors.web',
+    'onboarding.preview.connectors.webGives',
+  ],
+  [
+    Plug,
+    'fi-pv-icon--card',
+    'onboarding.preview.connectors.mcp',
+    'onboarding.preview.connectors.mcpGives',
+  ],
 ] as const
 
 export function ConnectorsPreview() {
+  const t = useT()
   return (
     <Preview>
       <Panel flush>
@@ -444,10 +543,10 @@ export function ConnectorsPreview() {
               <Icon {...ICON} />
             </span>
             <Text size="xs" weight={500}>
-              {name}
+              {name.startsWith('onboarding.') ? t(name) : name}
             </Text>
             <Text size="2xs" tone="muted">
-              {gives}
+              {t(gives)}
             </Text>
           </Row>
         ))}

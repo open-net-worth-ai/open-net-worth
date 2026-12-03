@@ -4,20 +4,21 @@
 
 import { fCurrency, fDate, moneyClass } from '../../../utils/format'
 import type { ActivityRow } from './useActivityView'
+import { useT } from '../../../i18n'
 
 // ── Type metadata ─────────────────────────────────────────────────────────────
 
 const TYPE_LABEL: Record<string, string> = {
-  buy: 'Buy',
-  sell: 'Sell',
-  dividend: 'Dividend',
-  coupon: 'Coupon',
-  interest: 'Interest',
-  deposit: 'Deposit',
-  withdrawal: 'Withdrawal',
-  transfer: 'Transfer',
-  vest: 'Vest',
-  fee: 'Fee',
+  buy: 'investments.activityRows.type.buy',
+  sell: 'investments.activityRows.type.sell',
+  dividend: 'investments.activityRows.type.dividend',
+  coupon: 'investments.activityRows.type.coupon',
+  interest: 'investments.activityRows.type.interest',
+  deposit: 'investments.activityRows.type.deposit',
+  withdrawal: 'investments.activityRows.type.withdrawal',
+  transfer: 'investments.activityRows.type.transfer',
+  vest: 'investments.activityRows.type.vest',
+  fee: 'investments.activityRows.type.fee',
 }
 
 // Maps an activity type → pill variant class suffix (matches prototype ACT_PILL)
@@ -63,14 +64,14 @@ function amountColor(type: string): string {
 }
 
 function TypePill({ type }: { type: string }) {
-  return (
-    <span className={'act-pill ' + (TYPE_PILL[type] ?? 'sell')}>{TYPE_LABEL[type] ?? type}</span>
-  )
+  const t = useT()
+  const key = TYPE_LABEL[type]
+  return <span className={'act-pill ' + (TYPE_PILL[type] ?? 'sell')}>{key ? t(key) : type}</span>
 }
 
 // ── Row renderers ─────────────────────────────────────────────────────────────
 
-const EMPTY_MSG = 'No activity in this range. Try a wider range or clear filters.'
+const EMPTY_MSG = 'investments.activityRows.empty'
 
 interface RowsProps {
   rows: ActivityRow[]
@@ -79,16 +80,17 @@ interface RowsProps {
 
 /** Wide layout: the five-column ledger table (scrolls horizontally inside its card). */
 export function ActivityRows({ rows, baseCurrency }: RowsProps) {
+  const t = useT()
   return (
     <div style={{ overflowX: 'auto', paddingTop: 4 }}>
       <table className="act-tbl">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Type</th>
-            <th>Details</th>
-            <th>Account</th>
-            <th className="num">Amount</th>
+            <th>{t('investments.activityRows.date')}</th>
+            <th>{t('investments.activityRows.type')}</th>
+            <th>{t('investments.activityRows.details')}</th>
+            <th>{t('investments.activityRows.account')}</th>
+            <th className="num">{t('investments.activityRows.amount')}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,7 +118,7 @@ export function ActivityRows({ rows, baseCurrency }: RowsProps) {
                 colSpan={5}
                 style={{ textAlign: 'center', color: 'var(--faint)', padding: '28px' }}
               >
-                {EMPTY_MSG}
+                {t(EMPTY_MSG)}
               </td>
             </tr>
           )}
@@ -129,9 +131,10 @@ export function ActivityRows({ rows, baseCurrency }: RowsProps) {
 /** Phone layout: one two-line card per event, nothing to scroll sideways. Line 1 is what
  * happened (symbol + type pill) and how much; line 2 the trade detail and when/where. */
 export function ActivityCards({ rows, baseCurrency }: RowsProps) {
-  if (rows.length === 0) return <div className="act-cards-empty">{EMPTY_MSG}</div>
+  const t = useT()
+  if (rows.length === 0) return <div className="act-cards-empty">{t(EMPTY_MSG)}</div>
   return (
-    <ul className="act-cards" aria-label="Activity">
+    <ul className="act-cards" aria-label={t('investments.activityRows.listAria')}>
       {rows.map((r) => {
         // A row with no symbol (a cash movement) leads with its name; the detail line then
         // stays free for the figure rather than repeating that name. With neither (an

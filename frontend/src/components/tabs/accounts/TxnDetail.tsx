@@ -38,29 +38,32 @@ import { ConfirmModal } from './ConfirmModal'
 import { Checkbox } from '../../ui/Checkbox'
 import { InfoPopover } from '../../ui/InfoPopover'
 import { KIND_LABEL } from './transactionReview'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Activity field-diff formatting (what changed per edit) ─────────────────────
+// Values are catalog keys, translated where the diff renders.
 const CHANGE_FIELD_LABEL: Record<string, string> = {
-  from_amount: 'Amount',
-  to_amount: 'Amount',
-  base_amount: 'Base amount',
-  category: 'Category',
-  payee_id: 'Payee',
-  note: 'Note',
-  description: 'Description',
-  memo: 'Memo',
-  date: 'Date',
-  cleared: 'Cleared',
-  hidden: 'Hidden',
-  kind: 'Type',
-  tags: 'Tags',
-  from_account_id: 'From account',
-  to_account_id: 'To account',
-  from_currency: 'Currency',
-  to_currency: 'Currency',
-  original_amount: 'Original amount',
-  original_currency: 'Original currency',
-  splits: 'Split',
+  from_amount: 'accounts.txnDetail.field.amount',
+  to_amount: 'accounts.txnDetail.field.amount',
+  base_amount: 'accounts.txnDetail.field.baseAmount',
+  category: 'accounts.txnDetail.field.category',
+  payee_id: 'accounts.txnDetail.field.payee',
+  note: 'accounts.txnDetail.field.note',
+  description: 'accounts.txnDetail.field.description',
+  memo: 'accounts.txnDetail.field.memo',
+  date: 'accounts.txnDetail.field.date',
+  cleared: 'accounts.txnDetail.field.cleared',
+  hidden: 'accounts.txnDetail.field.hidden',
+  kind: 'accounts.txnDetail.field.type',
+  tags: 'accounts.txnDetail.field.tags',
+  from_account_id: 'accounts.txnDetail.field.fromAccount',
+  to_account_id: 'accounts.txnDetail.field.toAccount',
+  from_currency: 'accounts.txnDetail.field.currency',
+  to_currency: 'accounts.txnDetail.field.currency',
+  original_amount: 'accounts.txnDetail.field.originalAmount',
+  original_currency: 'accounts.txnDetail.field.originalCurrency',
+  splits: 'accounts.txnDetail.field.split',
 }
 // Internal bookkeeping fields that are never meaningful in a user-facing diff.
 // needs_review renders as its own verb (Approved / Flagged for review), never as a field edit.
@@ -69,15 +72,17 @@ interface ChangeCtx {
   acctMap: Record<string, Account>
   catMap: Record<string, Category>
   payeeMap: Record<string, string>
+  tr: TFunction
 }
 function fmtChangeVal(field: string, v: unknown, ctx: ChangeCtx): string {
   if (v == null || v === '') return '—'
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No'
+  if (typeof v === 'boolean') return ctx.tr(v ? 'accounts.txnDetail.yes' : 'accounts.txnDetail.no')
   // Resolve ids to human labels; fall back to the raw id when unresolvable (e.g. deleted) —
   // EXCEPT category, whose id is an opaque `cat_xxx` that must never paint to the user.
   if (field.endsWith('account_id')) return ctx.acctMap[String(v)]?.name ?? String(v)
   if (field === 'payee_id') return ctx.payeeMap[String(v)] ?? String(v)
-  if (field === 'category') return ctx.catMap[String(v)]?.label ?? 'Uncategorized'
+  if (field === 'category')
+    return ctx.catMap[String(v)]?.label ?? ctx.tr('accounts.txnDetail.uncategorized')
   if (Array.isArray(v)) return v.length ? v.map((x) => fmtChangeItem(x, ctx)).join(', ') : '—'
   if (typeof v === 'number') return v.toLocaleString(undefined, { maximumFractionDigits: 2 })
   if (typeof v === 'object') return JSON.stringify(v)
@@ -90,8 +95,8 @@ function fmtChangeItem(x: unknown, ctx: ChangeCtx): string {
   const o = x as { category?: unknown; amount?: unknown; memo?: unknown }
   if (!('category' in o) && !('amount' in o)) return JSON.stringify(x)
   const label = o.category
-    ? (ctx.catMap[String(o.category)]?.label ?? 'Uncategorized')
-    : 'Uncategorized'
+    ? (ctx.catMap[String(o.category)]?.label ?? ctx.tr('accounts.txnDetail.uncategorized'))
+    : ctx.tr('accounts.txnDetail.uncategorized')
   const amt =
     typeof o.amount === 'number'
       ? ' ' +
@@ -283,7 +288,18 @@ function ActorIcon({ type }: { type: string }) {
 }
 // The badge classifies a NAMED actor ("Transaction & Trade Logger" → Agent). When the name
 // already is the type ("Automation", "System"), it would only repeat itself — so it stays out.
+const ACTOR_BADGE_KEY: Record<string, string> = {
+  lucius: 'accounts.txnDetail.badge.ai',
+  automation: 'accounts.txnDetail.badge.automation',
+  agent: 'accounts.txnDetail.badge.agent',
+  bank: 'accounts.txnDetail.badge.sync',
+  import: 'accounts.txnDetail.badge.import',
+  system: 'accounts.txnDetail.badge.system',
+  opening: 'accounts.txnDetail.badge.startingBalance',
+}
 function ActorBadge({ type, name }: { type: string; name?: string }) {
+  const tr = useT()
+  // English, as the server names actors: a name equal to its type is not badged.
   const L: Record<string, string> = {
     lucius: 'AI',
     automation: 'Automation',
@@ -295,7 +311,7 @@ function ActorBadge({ type, name }: { type: string; name?: string }) {
   }
   const label = L[type]
   if (!label || (name && name.trim().toLowerCase() === label.toLowerCase())) return null
-  return <span className={`acct-detail-badge ${type}`}>{label}</span>
+  return <span className={`acct-detail-badge ${type}`}>{tr(ACTOR_BADGE_KEY[type] ?? label)}</span>
 }
 function DRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -361,6 +377,7 @@ function EditBody({
   seed,
   onDirtyChange,
 }: EditBodyProps) {
+  const tr = useT()
   const isInc0 = txn.kind === 'income'
   // The kind's own leg first, but whichever leg HAS the money if not: an income stored on the
   // from-leg (written before the ledger refused that shape) opened as amount 0 with no
@@ -554,7 +571,7 @@ function EditBody({
     // so a refused save read as a tap that did nothing.
     setSaveError(null)
     void Promise.resolve(onSave(txn.id, patch)).catch((error: unknown) =>
-      setSaveError(error instanceof Error ? error.message : 'Couldn’t save the transaction'),
+      setSaveError(error instanceof Error ? error.message : tr('accounts.txnDetail.saveFailed')),
     )
   }
 
@@ -580,18 +597,21 @@ function EditBody({
   const splitError = !splitMode
     ? ''
     : splits.some((l) => !l.category)
-      ? 'Each split line needs a category'
+      ? tr('accounts.txnDetail.splitNeedsCategory')
       : splits.some((l) => (parseFloat(l.amount) || 0) <= 0)
-        ? 'Each split line needs an amount above 0'
+        ? tr('accounts.txnDetail.splitNeedsAmount')
         : Math.abs(splitRemaining) > 0.01
-          ? `Lines must sum to ${fCur(splitTotal, ccy, { cents: true })}`
+          ? tr('accounts.txnDetail.splitMustSum', {
+              amount: fCur(splitTotal, ccy, { cents: true }),
+            })
           : ''
   return (
     <>
       <div className="acct-edit-body">
         {isAdjustment ? (
           <div className="acct-edit-adjbadge">
-            Balance adjustment<span>corrects this account's balance</span>
+            {tr('accounts.txnDetail.balanceAdjustment')}
+            <span>{tr('accounts.txnDetail.correctsBalance')}</span>
           </div>
         ) : (
           <div className="acct-edit-seg">
@@ -601,19 +621,19 @@ function EditBody({
                 className={`acct-edit-seg-btn${f.kind === k ? ` on ${k}` : ''}`}
                 onClick={() => switchKind(k)}
               >
-                {k === 'investment' ? 'Invest' : k.charAt(0).toUpperCase() + k.slice(1)}
+                {tr(KIND_SEG_KEY[k])}
               </button>
             ))}
           </div>
         )}
-        <Field label="Amount">
+        <Field label={tr('accounts.txnDetail.amount')}>
           <div className="acct-edit-amt">
             {isAdjustment ? (
               <button
                 type="button"
                 className={`acct-edit-sign tog ${dir === 'increase' ? 'pos' : 'neg'}`}
                 onClick={() => setDir((d) => (d === 'increase' ? 'decrease' : 'increase'))}
-                title="Switch raise / lower"
+                title={tr('accounts.txnDetail.switchRaiseLower')}
               >
                 <SignGlyph positive={dir === 'increase'} />
               </button>
@@ -622,8 +642,10 @@ function EditBody({
                 type="button"
                 className={`acct-edit-sign tog ${investSell ? 'pos' : 'neg'}`}
                 onClick={() => setInvestSell((v) => !v)}
-                title={investSell ? 'Sell — switch to buy' : 'Buy — switch to sell'}
-                aria-label="Switch buy / sell"
+                title={tr(
+                  investSell ? 'accounts.txnDetail.sellSwitch' : 'accounts.txnDetail.buySwitch',
+                )}
+                aria-label={tr('accounts.txnDetail.switchBuySell')}
               >
                 <SignGlyph positive={investSell} />
               </button>
@@ -645,8 +667,8 @@ function EditBody({
         </Field>
         {(ccy !== baseCurrency || (isTransfer && toCcy !== baseCurrency)) && !isAdjustment && (
           <Field
-            label={`Value in ${baseCurrency}`}
-            hint="The value you actually transacted at — locked, not auto-converted at today's rate"
+            label={tr('accounts.txnDetail.valueIn', { currency: baseCurrency })}
+            hint={tr('accounts.txnDetail.valueInHint')}
           >
             <div className="acct-edit-amt">
               <span className="acct-edit-ccy">{baseCurrency}</span>
@@ -662,7 +684,10 @@ function EditBody({
           </Field>
         )}
         {!isTransfer && !isAdjustment && (
-          <Field label="Original charge" hint="If you were billed in another currency">
+          <Field
+            label={tr('accounts.txnDetail.originalCharge')}
+            hint={tr('accounts.txnDetail.originalChargeHint')}
+          >
             <div className="acct-edit-orig">
               <input
                 className="acct-edit-in"
@@ -678,8 +703,8 @@ function EditBody({
         )}
         {isTransfer && f.toAccount && toCcy !== ccy && (
           <Field
-            label={`Received (${toCcy})`}
-            hint="Amount that arrived, in the destination currency"
+            label={tr('accounts.txnDetail.receivedIn', { currency: toCcy })}
+            hint={tr('accounts.txnDetail.receivedHint')}
           >
             <input
               className="acct-edit-in"
@@ -691,7 +716,7 @@ function EditBody({
             />
           </Field>
         )}
-        <Field label="Date">
+        <Field label={tr('accounts.txnDetail.date')}>
           <AddDateField
             value={f.date}
             onChange={(v: string) => set('date', v)}
@@ -705,7 +730,7 @@ function EditBody({
                   resetting toAmount to mirror the current Amount keeps the (possibly
                   newly-revealed) Received field from silently carrying over a number from the
                   OLD currency pairing under a new currency label. */}
-              <Field label="From">
+              <Field label={tr('accounts.txnDetail.from')}>
                 <AddAccountSelect
                   accounts={accounts}
                   value={f.account}
@@ -713,7 +738,7 @@ function EditBody({
                   advance={() => {}}
                 />
               </Field>
-              <Field label="To">
+              <Field label={tr('accounts.txnDetail.to')}>
                 <AddAccountSelect
                   accounts={accounts}
                   value={f.toAccount}
@@ -725,8 +750,8 @@ function EditBody({
               </Field>
             </div>
             <Field
-              label="Category (optional)"
-              hint="Label — affects the budget only when one side is off-budget"
+              label={tr('accounts.txnDetail.categoryOptional')}
+              hint={tr('accounts.txnDetail.transferCategoryHint')}
             >
               <AddCategoryField
                 value={f.category}
@@ -739,7 +764,7 @@ function EditBody({
             </Field>
           </>
         ) : isAdjustment ? (
-          <Field label="Account">
+          <Field label={tr('accounts.txnDetail.account')}>
             <AddAccountSelect
               accounts={accounts}
               value={f.account}
@@ -749,7 +774,7 @@ function EditBody({
           </Field>
         ) : splitMode ? (
           <>
-            <Field label="Account">
+            <Field label={tr('accounts.txnDetail.account')}>
               <AddAccountSelect
                 accounts={accounts}
                 value={f.account}
@@ -769,7 +794,7 @@ function EditBody({
           </>
         ) : (
           <div className="acct-edit-grid2">
-            <Field label="Account">
+            <Field label={tr('accounts.txnDetail.account')}>
               <AddAccountSelect
                 accounts={accounts}
                 value={f.account}
@@ -777,7 +802,7 @@ function EditBody({
                 advance={() => {}}
               />
             </Field>
-            <Field label="Category (optional)">
+            <Field label={tr('accounts.txnDetail.categoryOptional')}>
               <AddCategoryField
                 value={f.category}
                 options={catOpts}
@@ -788,7 +813,7 @@ function EditBody({
               />
               {canSplit && (
                 <button type="button" className="acct-edit-splitlink" onClick={enterSplit}>
-                  Split into multiple categories
+                  {tr('accounts.txnDetail.splitInto')}
                 </button>
               )}
             </Field>
@@ -796,8 +821,10 @@ function EditBody({
         )}
         {!isTransfer && !isAdjustment && (
           <Field
-            label="Payee"
-            hint={isInvestment ? 'The broker or platform' : 'Who you paid / who paid you'}
+            label={tr('accounts.txnDetail.payee')}
+            hint={tr(
+              isInvestment ? 'accounts.txnDetail.payeeHintBroker' : 'accounts.txnDetail.payeeHint',
+            )}
           >
             <AddPayeeField
               value={f.payee}
@@ -821,37 +848,34 @@ function EditBody({
         )}
         <hr className="acct-edit-divider" />
         <Field
-          label="Description"
-          hint="The merchant / bank text. Used for matching, rules & payees — keep it the stable merchant name."
+          label={tr('accounts.txnDetail.description')}
+          hint={tr('accounts.txnDetail.descriptionHint')}
         >
           <textarea
             className="acct-edit-in acct-note-area"
             value={f.description}
             onChange={(e) => set('description', e.target.value)}
-            placeholder="Merchant or bank description"
+            placeholder={tr('accounts.txnDetail.descriptionPlaceholder')}
             rows={2}
           />
         </Field>
-        <Field
-          label="Memo"
-          hint="A personal note for this transaction — what you ordered, who you were with. Never affects matching."
-        >
+        <Field label={tr('accounts.txnDetail.memo')} hint={tr('accounts.txnDetail.memoHint')}>
           <textarea
             className="acct-edit-in acct-note-area"
             value={f.memo}
             onChange={(e) => set('memo', e.target.value)}
-            placeholder="e.g. 2 lattes + croissant"
+            placeholder={tr('accounts.txnDetail.memoPlaceholder')}
             rows={2}
           />
         </Field>
-        <Field label="Tags" hint="Pick a tag you've used before, or type a new one to create it.">
+        <Field label={tr('accounts.txnDetail.tags')} hint={tr('accounts.txnDetail.tagsHint')}>
           <TagField
             value={normalizeTags(f.tags)}
             onChange={(tags) => set('tags', tags.join(', '))}
-            placeholder="japan-trip, reimbursable"
+            placeholder={tr('accounts.txnDetail.tagsPlaceholder')}
           />
         </Field>
-        <Field label="Cleared">
+        <Field label={tr('accounts.txnDetail.cleared')}>
           <ClearedCheck cleared={cleared} locked={txn.source === 'opening'} onChange={setCleared} />
         </Field>
       </div>
@@ -863,10 +887,10 @@ function EditBody({
           </span>
         )}
         <button className="acct-detail-edit" onClick={save} disabled={!!splitError}>
-          Save changes
+          {tr('accounts.txnDetail.saveChanges')}
         </button>
         <button className="acct-detail-del ghost" onClick={onCancel}>
-          Cancel
+          {tr('accounts.txnDetail.cancel')}
         </button>
       </div>
     </>
@@ -879,9 +903,18 @@ function sourceEntryKey(entry: SourceEntry, index: number): string {
     : `${entry.provider}:${entry.unavailable ? index : entry.providerAccountId}`
 }
 
-function unlinkLabel(entry: SourceEntry, count: number): string {
-  if (count === 1) return 'Unlink source'
-  return entry.kind === 'email' ? 'Unlink email' : `Unlink ${entry.providerLabel}`
+function unlinkLabel(entry: SourceEntry, count: number, tr: TFunction): string {
+  if (count === 1) return tr('accounts.txnDetail.unlinkSource')
+  return entry.kind === 'email'
+    ? tr('accounts.txnDetail.unlinkEmail')
+    : tr('accounts.txnDetail.unlinkProvider', { provider: entry.providerLabel })
+}
+
+const KIND_SEG_KEY: Record<'expense' | 'income' | 'transfer' | 'investment', string> = {
+  expense: 'accounts.txnDetail.kindExpense',
+  income: 'accounts.txnDetail.kindIncome',
+  transfer: 'accounts.txnDetail.kindTransfer',
+  investment: 'accounts.txnDetail.kindInvest',
 }
 
 // ── View mode ─────────────────────────────────────────────────────────────────
@@ -940,7 +973,8 @@ function ViewBody({
   pending = false,
   actionError,
 }: ViewBodyProps) {
-  const changeCtx: ChangeCtx = { acctMap, catMap, payeeMap }
+  const tr = useT()
+  const changeCtx: ChangeCtx = { acctMap, catMap, payeeMap, tr }
   // Bound once: noUncheckedIndexedAccess makes [0] possibly-undefined, and the resolver
   // already sorts the covering statement first (the cycle this row genuinely belongs to).
   const primaryStatement = statementLinks[0]
@@ -984,12 +1018,14 @@ function ViewBody({
   let reviewReason: string
   if (flagEvent) {
     const faName = flagEvent.actorName || (actors ?? {})[flagEvent.actor]?.name || flagEvent.actor
-    reviewReason = faName + ' flagged this' + (flagEvent.note ? ' — ' + flagEvent.note : '')
-  } else if (creatorType === 'lucius') reviewReason = "Lucius suggested this — confirm it's right."
+    reviewReason = flagEvent.note
+      ? tr('accounts.txnDetail.flaggedWithNote', { name: faName, note: flagEvent.note })
+      : tr('accounts.txnDetail.flagged', { name: faName })
+  } else if (creatorType === 'lucius') reviewReason = tr('accounts.txnDetail.reasonLucius')
   else if (creatorType === 'agent')
-    reviewReason = creator.name + " added this automatically — confirm it's right."
-  else if (creatorType === 'import') reviewReason = "Imported automatically — confirm it's right."
-  else reviewReason = 'Confirm the details are right.'
+    reviewReason = tr('accounts.txnDetail.reasonAgent', { name: creator.name })
+  else if (creatorType === 'import') reviewReason = tr('accounts.txnDetail.reasonImport')
+  else reviewReason = tr('accounts.txnDetail.reasonConfirm')
 
   const isIncome = txn.kind === 'income',
     isTransfer = txn.kind === 'transfer' || txn.kind === 'adjustment'
@@ -1102,10 +1138,10 @@ function ViewBody({
         </div>
         <div className="acct-detail-foot">
           <button className="acct-detail-edit" disabled>
-            Edit transaction
+            {tr('accounts.txnDetail.editTransaction')}
           </button>
           <button className="acct-detail-del" disabled>
-            Delete
+            {tr('accounts.txnDetail.delete')}
           </button>
         </div>
       </>
@@ -1120,13 +1156,20 @@ function ViewBody({
           <span className="acct-detail-skel acct-detail-skel--date" />
         </div>
         <div className="acct-detail-rows">
-          {['Type', 'Account', 'Category', 'Source'].map((label) => (
-            <DRow key={label} label={label}>
+          {(
+            [
+              'accounts.txnDetail.type',
+              'accounts.txnDetail.account',
+              'accounts.txnDetail.category',
+              'accounts.txnDetail.source',
+            ] as const
+          ).map((key) => (
+            <DRow key={key} label={tr(key)}>
               <span className="acct-detail-skel" />
             </DRow>
           ))}
         </div>
-        <div className="acct-detail-sec">Activity</div>
+        <div className="acct-detail-sec">{tr('accounts.txnDetail.activity')}</div>
         <div className="acct-detail-timeline-skel">
           {[0, 1].map((i) => (
             <div key={i} className="acct-detail-skel-row">
@@ -1137,10 +1180,10 @@ function ViewBody({
         </div>
         <div className="acct-detail-foot">
           <button className="acct-detail-edit" disabled>
-            Edit transaction
+            {tr('accounts.txnDetail.editTransaction')}
           </button>
           <button className="acct-detail-del" disabled>
-            Delete
+            {tr('accounts.txnDetail.delete')}
           </button>
         </div>
       </>
@@ -1173,15 +1216,15 @@ function ViewBody({
                 className="acct-detail-base"
                 title={
                   locked
-                    ? `Locked at the transaction-date rate • ${todayStr} at today's rate`
-                    : (fx.est ?? '') + ' • reporting rate, ≈ today'
+                    ? tr('accounts.txnDetail.lockedRateTitle', { amount: todayStr })
+                    : tr('accounts.txnDetail.reportingRateTitle', { estimate: fx.est ?? '' })
                 }
               >
                 ≈ <span className="mask l">{fCur(shown, baseCurrency, { cents: true })}</span>
                 <span className="acct-detail-base-sub">
                   {' '}
-                  in {baseCurrency}
-                  {locked ? '' : ' • today'}
+                  {tr('accounts.txnDetail.inCurrency', { currency: baseCurrency })}
+                  {locked ? '' : tr('accounts.txnDetail.todaySuffix')}
                 </span>
               </div>
             )
@@ -1190,19 +1233,19 @@ function ViewBody({
           txn.toCurrency &&
           txn.toCurrency !== currency &&
           txn.toAmount != null && (
-            <div
-              className="acct-detail-base"
-              title="Amount that arrived, in the destination currency"
-            >
+            <div className="acct-detail-base" title={tr('accounts.txnDetail.receivedHint')}>
               →{' '}
               <span className="mask l">{fCur(txn.toAmount, txn.toCurrency, { cents: true })}</span>
-              <span className="acct-detail-base-sub"> received in {txn.toCurrency}</span>
+              <span className="acct-detail-base-sub">
+                {' '}
+                {tr('accounts.txnDetail.receivedInCurrency', { currency: txn.toCurrency })}
+              </span>
             </div>
           )}
         <div className="acct-detail-payee">
           {isTransfer ? (
             txn.kind === 'adjustment' ? (
-              'Balance adjustment'
+              tr('accounts.txnDetail.balanceAdjustment')
             ) : (
               <span>
                 {from ? from.name : '—'}
@@ -1219,25 +1262,25 @@ function ViewBody({
       {txn.needsReview && (
         <div className="acct-detail-review">
           <div className="acct-detail-review-t">
-            <b>Needs your review</b>
+            <b>{tr('accounts.txnDetail.needsReview')}</b>
             <span>{reviewReason}</span>
           </div>
           <div className="acct-detail-review-actions">
             <button className="acct-detail-review-btn reject" onClick={() => onDelete(txn)}>
-              Reject
+              {tr('accounts.txnDetail.reject')}
             </button>
             <button className="acct-detail-review-btn approve" onClick={() => onMarkReviewed(txn)}>
-              Approve
+              {tr('accounts.txnDetail.approve')}
             </button>
           </div>
         </div>
       )}
       <div className="acct-detail-rows">
-        <DRow label="Type">
+        <DRow label={tr('accounts.txnDetail.type')}>
           <span className={`acct-detail-kind ${txn.kind}`}>{KIND_LABEL[txn.kind] ?? txn.kind}</span>
         </DRow>
-        <DRow label="Account">{chip(acct)}</DRow>
-        <DRow label="Cleared">
+        <DRow label={tr('accounts.txnDetail.account')}>{chip(acct)}</DRow>
+        <DRow label={tr('accounts.txnDetail.cleared')}>
           <ClearedCheck
             cleared={txn.cleared}
             locked={isStartingBalance || !onToggleCleared || pending}
@@ -1245,11 +1288,12 @@ function ViewBody({
           />
         </DRow>
         {txn.kind !== 'adjustment' && (
-          <DRow label="Category">
+          <DRow label={tr('accounts.txnDetail.category')}>
             {isSplit ? (
               <span className="acct-detail-splitcat">
                 <span className="acct-detail-splithead">
-                  {splitGlyph}Split across {txn.splits.length} categories
+                  {splitGlyph}
+                  {tr('accounts.txnDetail.splitAcross', { count: txn.splits.length })}
                 </span>
                 <SplitLines
                   splits={txn.splits}
@@ -1265,25 +1309,22 @@ function ViewBody({
                 {cat.label ?? txn.category}
               </span>
             ) : txn.kind === 'investment' || txn.kind === 'transfer' ? (
-              <span className="acct-payee-sub">None</span>
+              <span className="acct-payee-sub">{tr('accounts.txnDetail.none')}</span>
             ) : (
-              <span
-                className="acct-unsorted"
-                title="No category — this won't count toward any budget envelope"
-              >
-                Uncategorized
+              <span className="acct-unsorted" title={tr('accounts.txnDetail.noCategoryTitle')}>
+                {tr('accounts.txnDetail.uncategorized')}
               </span>
             )}
           </DRow>
         )}
-        <DRow label="Description">
+        <DRow label={tr('accounts.txnDetail.description')}>
           {description ? (
             <span style={{ whiteSpace: 'pre-wrap' }}>{description}</span>
           ) : (
             <span className="acct-payee-sub">—</span>
           )}
         </DRow>
-        <DRow label="Memo">
+        <DRow label={tr('accounts.txnDetail.memo')}>
           {memo ? (
             <span style={{ whiteSpace: 'pre-wrap' }}>{memo}</span>
           ) : (
@@ -1291,7 +1332,7 @@ function ViewBody({
           )}
         </DRow>
         {/* Always shown, like Memo — an empty row is how people learn tags exist. */}
-        <DRow label="Tags">
+        <DRow label={tr('accounts.txnDetail.tags')}>
           {txn.tags.length > 0 ? (
             <span className="acct-detail-tags">
               {txn.tags.map((tg) => (
@@ -1305,10 +1346,13 @@ function ViewBody({
           )}
         </DRow>
         {txn.origCurrency && txn.origCurrency !== currency && (
-          <DRow label="Original charge">
+          <DRow label={tr('accounts.txnDetail.originalCharge')}>
             <span className="mask l">{fCur(txn.origAmount ?? 0, txn.origCurrency)}</span>
             {fx.fact && (
-              <span className="acct-detail-fxfact" title="Your card's actual settled rate">
+              <span
+                className="acct-detail-fxfact"
+                title={tr('accounts.txnDetail.settledRateTitle')}
+              >
                 {' '}
                 • {fx.fact}
               </span>
@@ -1316,7 +1360,11 @@ function ViewBody({
           </DRow>
         )}
         {txn.kind === 'income' && isRefundTxn(txn.kind, txn.category, catMap) && (
-          <DRow label="Refund">Returned to {cat?.label ?? 'budget'} envelope</DRow>
+          <DRow label={tr('accounts.txnDetail.refund')}>
+            {tr('accounts.txnDetail.refundReturned', {
+              name: cat?.label ?? tr('accounts.txnDetail.budget'),
+            })}
+          </DRow>
         )}
       </div>
       {/* key={txn.id}: the drawer never unmounts on a row switch (this component's own
@@ -1325,52 +1373,57 @@ function ViewBody({
           next one instead of resetting. The hook's own list re-fetches on txnId regardless;
           keying just makes the WHOLE section (local state included) start fresh per row. */}
       <ReceiptsSection key={txn.id} txnId={txn.id} />
-      <div className="acct-detail-sec">Provenance</div>
+      <div className="acct-detail-sec">{tr('accounts.txnDetail.provenance')}</div>
       <div className="acct-detail-rows">
-        <DRow label="ID">
+        <DRow label={tr('accounts.txnDetail.id')}>
           <button
             type="button"
             className={`acct-detail-id${idCopied ? ' copied' : ''}`}
-            aria-label={`Copy transaction ID ${txn.id}`}
-            title="Copy transaction ID"
+            aria-label={tr('accounts.txnDetail.copyIdLabel', { id: txn.id })}
+            title={tr('accounts.txnDetail.copyId')}
             onClick={copyTransactionId}
           >
-            {idCopied ? 'Copied' : txn.id}
+            {idCopied ? tr('accounts.txnDetail.copied') : txn.id}
           </button>
         </DRow>
-        <DRow label="Source">
+        <DRow label={tr('accounts.txnDetail.source')}>
           <span className="acct-detail-src">
             <DSourceIcon source={txn.source} />
             {meta.label}
           </span>
         </DRow>
-        <DRow label="Added by">
+        <DRow label={tr('accounts.txnDetail.addedBy')}>
           {loading ? (
             <span className="acct-detail-skel" />
           ) : (
             <span className="acct-detail-src">
               <span>
                 {creator.name}
-                {activity?.via && <span className="acct-detail-via"> • via {activity.via}</span>}
+                {activity?.via && (
+                  <span className="acct-detail-via">
+                    {' • '}
+                    {tr('accounts.txnDetail.via', { via: activity.via })}
+                  </span>
+                )}
               </span>
               <ActorBadge type={creator.type} name={creator.name} />
             </span>
           )}
         </DRow>
         {activity?.import?.filename && (
-          <DRow label="From">
+          <DRow label={tr('accounts.txnDetail.from')}>
             <span className="acct-detail-src">
               <button
                 type="button"
                 className="acct-detail-stmt"
-                title="View the statement"
+                title={tr('accounts.txnDetail.viewStatement')}
                 onClick={() => setViewStatementId(activity.import!.statementId!)}
               >
                 {activity.import.filename}
               </button>
               <span className="acct-payee-sub">
-                {' '}
-                • batch {activity.import.batchId.slice(0, 12)}…
+                {' • '}
+                {tr('accounts.txnDetail.batch', { id: activity.import.batchId.slice(0, 12) })}
               </span>
             </span>
           </DRow>
@@ -1379,33 +1432,36 @@ function ViewBody({
           <DRow
             label={
               statementLinks.length > 1
-                ? `On statements (${statementLinks.length})`
-                : 'On statement'
+                ? tr('accounts.txnDetail.onStatements', { count: statementLinks.length })
+                : tr('accounts.txnDetail.onStatement')
             }
           >
             <span className="acct-detail-src">
               <button
                 type="button"
                 className="acct-detail-stmt"
-                title="View the statement"
+                title={tr('accounts.txnDetail.viewStatement')}
                 onClick={() => setViewStatementId(primaryStatement.statementId)}
               >
                 {primaryStatement.label}
               </button>
               {primaryStatement.reference && (
-                <span className="acct-payee-sub"> • ref {primaryStatement.reference}</span>
+                <span className="acct-payee-sub">
+                  {' • '}
+                  {tr('accounts.txnDetail.ref', { ref: primaryStatement.reference })}
+                </span>
               )}
             </span>
           </DRow>
         )}
-        <DRow label="Created">{fmtDateTime(txn.createdAt)}</DRow>
-        <DRow label="Last edited">
+        <DRow label={tr('accounts.txnDetail.created')}>{fmtDateTime(txn.createdAt)}</DRow>
+        <DRow label={tr('accounts.txnDetail.lastEdited')}>
           {loading ? (
             <span className="acct-detail-skel" />
           ) : edited ? (
             fmtDateTime(activity?.updatedAt)
           ) : (
-            <span className="acct-payee-sub">Never edited</span>
+            <span className="acct-payee-sub">{tr('accounts.txnDetail.neverEdited')}</span>
           )}
         </DRow>
       </div>
@@ -1413,15 +1469,15 @@ function ViewBody({
         <>
           <div className="acct-detail-sec">
             {source.status === 'ok' && source.data.length > 1
-              ? `Source (${source.data.length})`
-              : 'Source'}
+              ? tr('accounts.txnDetail.sourceCount', { count: source.data.length })
+              : tr('accounts.txnDetail.source')}
           </div>
           {source.status === 'loading' && (
             <div className="acct-detail-rows">
-              <DRow label="Provider">
+              <DRow label={tr('accounts.txnDetail.provider')}>
                 <span className="acct-detail-skel" />
               </DRow>
-              <DRow label="Fetched">
+              <DRow label={tr('accounts.txnDetail.fetched')}>
                 <span className="acct-detail-skel" />
               </DRow>
             </div>
@@ -1446,19 +1502,22 @@ function ViewBody({
                     <div className="acct-detail-source-block">
                       {entry.unavailable ? (
                         <div className="acct-detail-email-empty">
-                          Snapshot unavailable — this transaction was booked from email before
-                          snapshots were kept (or the original message is no longer stored).
+                          {tr('accounts.txnDetail.emailSnapshotUnavailable')}
                         </div>
                       ) : (
                         <>
                           <div className="acct-detail-rows">
-                            <DRow label="Subject">
+                            <DRow label={tr('accounts.txnDetail.subject')}>
                               {entry.subject || (
-                                <span className="acct-payee-sub">(no subject)</span>
+                                <span className="acct-payee-sub">
+                                  {tr('accounts.txnDetail.noSubject')}
+                                </span>
                               )}
                             </DRow>
-                            <DRow label="From">{entry.from}</DRow>
-                            <DRow label="Received">{fmtDateTime(entry.receivedAt)}</DRow>
+                            <DRow label={tr('accounts.txnDetail.from')}>{entry.from}</DRow>
+                            <DRow label={tr('accounts.txnDetail.received')}>
+                              {fmtDateTime(entry.receivedAt)}
+                            </DRow>
                           </div>
                           <button
                             type="button"
@@ -1467,7 +1526,11 @@ function ViewBody({
                             aria-controls={`src-email-body-${key}`}
                             onClick={toggle}
                           >
-                            {open ? 'Hide full email' : 'Show full email'}{' '}
+                            {tr(
+                              open
+                                ? 'accounts.txnDetail.hideEmail'
+                                : 'accounts.txnDetail.showEmail',
+                            )}{' '}
                             {open ? (
                               <ChevronUp size={12} aria-hidden="true" />
                             ) : (
@@ -1486,12 +1549,12 @@ function ViewBody({
                               onClick={() => setPendingUnlink({ entry, key })}
                             >
                               {unlinkingKey === key
-                                ? 'Unlinking…'
-                                : unlinkLabel(entry, unlinkableSources.length)}
+                                ? tr('accounts.txnDetail.unlinking')
+                                : unlinkLabel(entry, unlinkableSources.length, tr)}
                             </button>
                             {unlinkErrorKey === key && (
                               <span className="acct-detail-unlink-error">
-                                Couldn't unlink this source.
+                                {tr('accounts.txnDetail.unlinkFailed')}
                               </span>
                             )}
                           </div>
@@ -1506,22 +1569,25 @@ function ViewBody({
               const acctName =
                 acctMap[txn.fromAccountId ?? '']?.name ??
                 acctMap[txn.toAccountId ?? '']?.name ??
-                `${entry.providerLabel} account`
+                tr('accounts.txnDetail.providerAccountFallback', { provider: entry.providerLabel })
               return (
                 <Fragment key={key}>
                   {i > 0 && <div className="acct-detail-email-div" />}
                   <div className="acct-detail-source-block">
                     {entry.unavailable ? (
                       <div className="acct-detail-email-empty">
-                        Snapshot unavailable — this transaction was booked before evidence was kept
-                        (or the original record is no longer stored).
+                        {tr('accounts.txnDetail.connectorSnapshotUnavailable')}
                       </div>
                     ) : (
                       <>
                         <div className="acct-detail-rows">
-                          <DRow label="Provider">{entry.providerLabel}</DRow>
-                          <DRow label="Provider account">{acctName}</DRow>
-                          <DRow label="Fetched">{fmtDateTime(entry.fetchedAt)}</DRow>
+                          <DRow label={tr('accounts.txnDetail.provider')}>
+                            {entry.providerLabel}
+                          </DRow>
+                          <DRow label={tr('accounts.txnDetail.providerAccount')}>{acctName}</DRow>
+                          <DRow label={tr('accounts.txnDetail.fetched')}>
+                            {fmtDateTime(entry.fetchedAt)}
+                          </DRow>
                         </div>
                         <button
                           type="button"
@@ -1530,7 +1596,7 @@ function ViewBody({
                           aria-controls={`src-raw-${key}`}
                           onClick={toggle}
                         >
-                          {open ? 'Hide raw fields' : 'Show raw fields'}{' '}
+                          {tr(open ? 'accounts.txnDetail.hideRaw' : 'accounts.txnDetail.showRaw')}{' '}
                           {open ? (
                             <ChevronUp size={12} aria-hidden="true" />
                           ) : (
@@ -1555,12 +1621,12 @@ function ViewBody({
                             onClick={() => setPendingUnlink({ entry, key })}
                           >
                             {unlinkingKey === key
-                              ? 'Unlinking…'
-                              : unlinkLabel(entry, unlinkableSources.length)}
+                              ? tr('accounts.txnDetail.unlinking')
+                              : unlinkLabel(entry, unlinkableSources.length, tr)}
                           </button>
                           {unlinkErrorKey === key && (
                             <span className="acct-detail-unlink-error">
-                              Couldn't unlink this source.
+                              {tr('accounts.txnDetail.unlinkFailed')}
                             </span>
                           )}
                         </div>
@@ -1572,9 +1638,9 @@ function ViewBody({
             })}
           {source.status === 'error' && (
             <div className="acct-detail-email-empty">
-              Couldn't load the source details.{' '}
+              {tr('accounts.txnDetail.sourceLoadFailed')}{' '}
               <button type="button" className="acct-detail-stmt" onClick={onRetrySource}>
-                Retry
+                {tr('accounts.txnDetail.retry')}
               </button>
             </div>
           )}
@@ -1582,7 +1648,7 @@ function ViewBody({
       )}
       {loading && (
         <>
-          <div className="acct-detail-sec">Activity</div>
+          <div className="acct-detail-sec">{tr('accounts.txnDetail.activity')}</div>
           <div className="acct-detail-timeline-skel">
             {[0, 1].map((i) => (
               <div key={i} className="acct-detail-skel-row">
@@ -1595,7 +1661,7 @@ function ViewBody({
       )}
       {!loading && events.length > 0 && (
         <>
-          <div className="acct-detail-sec">Activity</div>
+          <div className="acct-detail-sec">{tr('accounts.txnDetail.activity')}</div>
           <ol className="acct-detail-timeline">
             {events.map((e, i) => {
               // Server resolves actor TYPE (icon/badge) + display name; `actors` is a legacy fallback.
@@ -1613,21 +1679,27 @@ function ViewBody({
                       </span>
                       <span className="acct-detail-tl-actor">
                         {actorName}
-                        {e.via ? ' • via ' + e.via : ''}
+                        {e.via ? ' • ' + tr('accounts.txnDetail.via', { via: e.via }) : ''}
                       </span>
                       <ActorBadge type={actorType} name={actorName} />
                     </div>
                     {e.import?.filename ? (
                       <div className="acct-detail-tl-note">
-                        from{' '}
-                        <button
-                          type="button"
-                          className="acct-detail-stmt"
-                          title="View the statement"
-                          onClick={() => setViewStatementId(e.import!.statementId!)}
-                        >
-                          {e.import.filename}
-                        </button>
+                        <Trans
+                          k="accounts.txnDetail.fromFile"
+                          values={{
+                            file: (
+                              <button
+                                type="button"
+                                className="acct-detail-stmt"
+                                title={tr('accounts.txnDetail.viewStatement')}
+                                onClick={() => setViewStatementId(e.import!.statementId!)}
+                              >
+                                {e.import.filename}
+                              </button>
+                            ),
+                          }}
+                        />
                       </div>
                     ) : e.import?.description ? (
                       <div className="acct-detail-tl-note">{e.import.description}</div>
@@ -1641,7 +1713,11 @@ function ViewBody({
                           <ul className="acct-detail-tl-changes">
                             {chs.map((c, j) => (
                               <li key={j}>
-                                <span className="f">{CHANGE_FIELD_LABEL[c.field] ?? c.field}</span>{' '}
+                                <span className="f">
+                                  {CHANGE_FIELD_LABEL[c.field]
+                                    ? tr(CHANGE_FIELD_LABEL[c.field]!)
+                                    : c.field}
+                                </span>{' '}
                                 <span className="from">
                                   {fmtChangeVal(c.field, c.from, changeCtx)}
                                 </span>
@@ -1668,16 +1744,16 @@ function ViewBody({
           </span>
         )}
         <button className="acct-detail-edit" onClick={onEdit}>
-          Edit transaction
+          {tr('accounts.txnDetail.editTransaction')}
         </button>
         {onCreateRule && (
           <button
             className="acct-detail-hide"
             disabled={pending}
             onClick={() => onCreateRule(txn)}
-            title="Make a rule that labels transactions like this one"
+            title={tr('accounts.txnDetail.createRuleTitle')}
           >
-            Create rule…
+            {tr('accounts.txnDetail.createRule')}
           </button>
         )}
         {onToggleHidden && (
@@ -1686,9 +1762,7 @@ function ViewBody({
             disabled={pending}
             onClick={() => onToggleHidden(txn, !txn.hidden)}
             title={
-              txn.hidden
-                ? 'Show this transaction in the register again'
-                : 'Hide from the register. It still counts in every balance, budget and report.'
+              txn.hidden ? tr('accounts.txnDetail.unhideTitle') : tr('accounts.txnDetail.hideTitle')
             }
           >
             {txn.hidden ? (
@@ -1696,7 +1770,7 @@ function ViewBody({
             ) : (
               <EyeOff size={14} aria-hidden="true" />
             )}
-            {txn.hidden ? 'Unhide' : 'Hide'}
+            {tr(txn.hidden ? 'accounts.txnDetail.unhide' : 'accounts.txnDetail.hide')}
           </button>
         )}
         <button
@@ -1704,7 +1778,7 @@ function ViewBody({
           disabled={isStartingBalance}
           onClick={() => onDelete(txn)}
         >
-          Delete
+          {tr('accounts.txnDetail.delete')}
         </button>
       </div>
       {viewStatementId && (
@@ -1712,9 +1786,9 @@ function ViewBody({
       )}
       <ConfirmModal
         open={!!pendingUnlink}
-        title="Unlink source?"
-        body="This removes the source link from this transaction. The transaction itself will not be deleted."
-        confirmLabel="Unlink source"
+        title={tr('accounts.txnDetail.unlinkConfirmTitle')}
+        body={tr('accounts.txnDetail.unlinkConfirmBody')}
+        confirmLabel={tr('accounts.txnDetail.unlinkSource')}
         danger
         onClose={() => setPendingUnlink(null)}
         onConfirm={() => {
@@ -1740,8 +1814,6 @@ function isStackedOnDrawer(drawer: Element | null, target: EventTarget | null): 
 
 // ── Main component ────────────────────────────────────────────────────────────
 // What "cleared" means — asked often enough that the checkbox carries its own explanation.
-const CLEARED_EXPLAINER =
-  'Tick this once your bank shows the transaction as posted, not pending. It helps you check that your balance matches the bank’s.'
 
 // Cleared checkbox. The Starting Balance is always cleared (the ledger refuses unclearing it).
 function ClearedCheck({
@@ -1753,19 +1825,20 @@ function ClearedCheck({
   locked: boolean
   onChange: (cleared: boolean) => void
 }) {
+  const tr = useT()
   return (
     <span className="acct-detail-cleared">
       <Checkbox
         checked={cleared}
         disabled={locked}
-        label={<span className="sr-only">Cleared</span>}
+        label={<span className="sr-only">{tr('accounts.txnDetail.cleared')}</span>}
         onChange={(e) => onChange(e.target.checked)}
       />
       {/* The bank's own words for the two states. */}
       <span className={cleared ? undefined : 'acct-detail-pending'}>
-        {cleared ? 'Posted' : 'Pending'}
+        {tr(cleared ? 'accounts.txnDetail.posted' : 'accounts.txnDetail.pending')}
       </span>
-      <InfoPopover text={CLEARED_EXPLAINER} width={210} />
+      <InfoPopover text={tr('accounts.txnDetail.clearedExplainer')} width={210} />
     </span>
   )
 }
@@ -1811,6 +1884,7 @@ export default function TxnDetail({
   loading = false,
   actionError = null,
 }: TxnDetailProps) {
+  const tr = useT()
   // Opened by id: the phone sheet sizes to its content, and a skeleton is shorter than the
   // filled drawer, so the sheet grew — its top edge jumping up — when the row landed. A
   // drawer that opened pending keeps the sheet's full height for its whole life instead
@@ -2097,13 +2171,15 @@ export default function TxnDetail({
               className={`acct-detail-wrap${isMobile ? ' sheet' : ''}${liftAboveModal ? ' above-modal' : ''}`}
               onClick={editing ? undefined : handleBackdropClick}
             >
-              <Dialog.Title className="ui-visually-hidden">Transaction details</Dialog.Title>
+              <Dialog.Title className="ui-visually-hidden">
+                {tr('accounts.txnDetail.dialogTitle')}
+              </Dialog.Title>
               {!isMobile && (
                 <div
                   className="acct-detail-resize"
                   style={{ right: `calc(var(--chat-width, 0px) + ${width}px)` }}
                   onPointerDown={onResizePointerDown}
-                  title="Drag to resize"
+                  title={tr('accounts.txnDetail.dragToResize')}
                 />
               )}
               <aside
@@ -2123,9 +2199,17 @@ export default function TxnDetail({
                 )}
                 <div className="acct-detail-top" {...DRAG_SURFACE_PROPS}>
                   <span className="acct-detail-kicker">
-                    {editing ? 'Edit transaction' : 'Transaction'}
+                    {tr(
+                      editing
+                        ? 'accounts.txnDetail.editTransaction'
+                        : 'accounts.txnDetail.transaction',
+                    )}
                   </span>
-                  <button className="acct-detail-x" onClick={dismiss} aria-label="Close">
+                  <button
+                    className="acct-detail-x"
+                    onClick={dismiss}
+                    aria-label={tr('accounts.txnDetail.close')}
+                  >
                     <X size={18} strokeWidth={1.6} aria-hidden="true" />
                   </button>
                 </div>
@@ -2190,9 +2274,9 @@ export default function TxnDetail({
       </Dialog.Root>
       <ConfirmModal
         open={confirmDiscard !== null}
-        title="Discard your changes?"
-        body="The edits you made here haven't been saved."
-        confirmLabel="Discard"
+        title={tr('accounts.txnDetail.discardTitle')}
+        body={tr('accounts.txnDetail.discardBody')}
+        confirmLabel={tr('accounts.txnDetail.discard')}
         danger
         onClose={() => setConfirmDiscard(null)}
         onConfirm={() => {

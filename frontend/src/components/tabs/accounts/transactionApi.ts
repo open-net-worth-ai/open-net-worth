@@ -5,6 +5,7 @@
 // so every view that watches the ledger — the register, the counts, Lucius's landing — refetches.
 
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import { emitDataChanged } from '../../../lucius/bus'
 import { invalidateQueryCache } from '../../../state/queryCache'
 import { fromApiSourceEntry, fromApiStatementLink, fromApiTxn } from './data'
@@ -64,7 +65,7 @@ export async function updateTransaction(id: string, data: TransactionUpdate): Pr
     method: 'PUT',
     body: JSON.stringify(data),
   })
-  if (!res.ok) throw await failed(res, 'Update failed')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.updateFailed'))
   const txn = fromApiTxn((await res.json()) as ApiTxn)
   announceLedgerWrite()
   return txn
@@ -76,7 +77,7 @@ export async function setTransactionCleared(id: string, cleared: boolean): Promi
     method: 'PATCH',
     body: JSON.stringify({ cleared }),
   })
-  if (!res.ok) throw await failed(res, 'Update failed')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.updateFailed'))
   const txn = fromApiTxn((await res.json()) as ApiTxn)
   announceLedgerWrite()
   return txn
@@ -88,7 +89,7 @@ export async function setTransactionHidden(id: string, hidden: boolean): Promise
     method: 'PATCH',
     body: JSON.stringify({ hidden }),
   })
-  if (!res.ok) throw await failed(res, 'Update failed')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.updateFailed'))
   const txn = fromApiTxn((await res.json()) as ApiTxn)
   announceLedgerWrite()
   return txn
@@ -113,7 +114,7 @@ export async function previewDeleteEffects(ids: string[]): Promise<string[]> {
 
 export async function deleteTransaction(id: string): Promise<void> {
   const res = await authFetch(`/api/transactions/${id}`, { method: 'DELETE' })
-  if (!res.ok) throw await failed(res, 'Delete failed')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.deleteFailed'))
   announceLedgerWrite()
 }
 
@@ -126,7 +127,7 @@ export async function detachTransactionSourceRef(
     method: 'POST',
     body: JSON.stringify({ source, ref }),
   })
-  if (!res.ok) throw await failed(res, 'Could not unlink the source')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.unlinkSourceFailed'))
   const body = (await res.json()) as {
     external_refs?: Array<{ source?: string | null; ref: string }>
   }
@@ -177,7 +178,7 @@ export async function resolveOrCreatePayeeId(
     method: 'POST',
     body: JSON.stringify({ name: trimmed }),
   })
-  if (!res.ok) throw await failed(res, 'Could not create the payee')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.createPayeeFailed'))
   const created = (await res.json()) as { id: string }
   announceLedgerWrite(['payees'])
   return created.id
@@ -197,7 +198,7 @@ export async function createCategory(
       color: CATEGORY_PALETTE[existingCount % CATEGORY_PALETTE.length],
     }),
   })
-  if (!res.ok) throw await failed(res, 'Failed to add category')
+  if (!res.ok) throw await failed(res, t('accounts.transactionSurfaces.addCategoryFailed'))
   const category = (await res.json()) as Category
   announceLedgerWrite(['categories'])
   return category

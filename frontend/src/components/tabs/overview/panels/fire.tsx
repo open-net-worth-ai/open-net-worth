@@ -10,6 +10,7 @@ import { WidgetPlaceholder } from '../WidgetPlaceholder'
 import { OvChart, TICK, GRID, amountsHidden, areaFill, kTick, resolveColor } from '../charts'
 import type { FireResult } from '../../../../hooks/useFire'
 import type { PanelDefinition, PanelViewProps } from './panel'
+import { useT, type TFunction } from '../../../../i18n'
 
 export type FirePanel =
   | { state: 'no_net_worth' | 'no_spending' }
@@ -30,7 +31,7 @@ function HeadStat({ value, label, color }: { value: ReactNode; label: string; co
   )
 }
 
-function chartConfig(data: FireResult) {
+function chartConfig(t: TFunction, data: FireResult) {
   const ACC = resolveColor('var(--accent)')
   const WARN = resolveColor('var(--warn)')
   return {
@@ -39,7 +40,7 @@ function chartConfig(data: FireResult) {
       labels: data.trajectory.map((p) => String(p.age ?? p.year)),
       datasets: [
         {
-          label: 'Net worth',
+          label: t('dashboard.widgets.cashflowPlanning.netWorth'),
           data: data.trajectory.map((p) => p.nw),
           borderColor: ACC,
           backgroundColor: areaFill(ACC),
@@ -49,7 +50,7 @@ function chartConfig(data: FireResult) {
           fill: true,
         },
         {
-          label: 'FIRE number',
+          label: t('dashboard.widgets.cashflowPlanning.fireNumber'),
           data: data.trajectory.map((p) => p.target),
           borderColor: WARN,
           borderWidth: 1.2,
@@ -69,7 +70,7 @@ function chartConfig(data: FireResult) {
           callbacks: {
             title: (items: Array<{ dataIndex: number }>) => {
               const age = data.trajectory[items[0]?.dataIndex ?? 0]?.age
-              return age != null ? `Age ${age}` : ''
+              return age != null ? t('dashboard.widgets.cashflowPlanning.age', { age }) : ''
             },
             label: (ctx: { dataset: { label?: string }; raw: unknown }) =>
               `${ctx.dataset.label}: ${amountsHidden() ? '***' : fBaseCompact(Number(ctx.raw))}`,
@@ -85,6 +86,7 @@ function chartConfig(data: FireResult) {
 }
 
 function FireView({ instance, def, data, loading, error }: PanelViewProps<FirePanel>) {
+  const t = useT()
   if (loading) {
     return (
       <WidgetShell title={instance.title} base={def.title} fill bodyClass="ov-ins-body">
@@ -98,8 +100,8 @@ function FireView({ instance, def, data, loading, error }: PanelViewProps<FirePa
         <WidgetPlaceholder
           detail={
             data?.state === 'no_net_worth'
-              ? 'A projection needs a net worth above zero.'
-              : 'Set your monthly retirement spending in Plan to see a projection.'
+              ? t('dashboard.panels.fire.needsNetWorth')
+              : t('dashboard.widgets.cashflowPlanning.setRetirementSpending')
           }
         />
       </WidgetShell>
@@ -112,28 +114,38 @@ function FireView({ instance, def, data, loading, error }: PanelViewProps<FirePa
       base={def.title}
       fill
       bodyClass="ov-ins-body"
-      meta={data.fi_age_rounded != null ? `FI ~${data.fi_age_rounded}` : 'FI —'}
+      meta={
+        data.fi_age_rounded != null
+          ? t('dashboard.widgets.cashflowPlanning.fiAge', { age: data.fi_age_rounded })
+          : t('dashboard.widgets.cashflowPlanning.fiUnknown')
+      }
     >
       <div className="ov-ins-headrow">
         <HeadStat
           value={<Money as="span">{fBaseCompact(data.fire_number)}</Money>}
-          label="FIRE number"
+          label={t('dashboard.widgets.cashflowPlanning.fireNumber')}
         />
         <HeadStat
-          value={years === 0 ? '0 yrs' : years != null ? `${fCompact(years, 1)} yrs` : '50+ yrs'}
-          label="to independence"
+          value={
+            years === 0
+              ? t('dashboard.widgets.cashflowPlanning.zeroYears')
+              : years != null
+                ? t('dashboard.widgets.cashflowPlanning.years', { n: fCompact(years, 1) })
+                : t('dashboard.widgets.cashflowPlanning.fiftyPlusYears')
+          }
+          label={t('dashboard.widgets.cashflowPlanning.toIndependence')}
           color="var(--good)"
         />
       </div>
       {data.current_age != null ? (
         <OvChart
-          config={chartConfig(data)}
+          config={chartConfig(t, data)}
           sig={`${data.trajectory.length}|${data.fire_number}`}
           minHeight={110}
         />
       ) : (
         <Text as="p" size="sm" tone="faint">
-          Add your date of birth in Profile to see ages
+          {t('dashboard.widgets.cashflowPlanning.addDob')}
         </Text>
       )}
     </WidgetShell>

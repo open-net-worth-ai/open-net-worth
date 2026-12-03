@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Cluster, Modal, Select } from '../ui'
 import { ArrowRight } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 export interface WriteTarget {
   positionId: string
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function WhichAccountModal({ targets, onPick, onClose }: Props) {
+  const tr = useT()
   const only = targets[0]
   const [chosen, setChosen] = useState(targets.length === 1 && only ? only.positionId : '')
   const selected = targets.find((t) => t.positionId === chosen)
@@ -22,12 +24,12 @@ export function WhichAccountModal({ targets, onPick, onClose }: Props) {
     <Modal
       open
       onClose={onClose}
-      title="Which account?"
+      title={tr('shared.whichAccount.title')}
       size="sm"
       footer={
         <Cluster justify="end">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancel
+            {tr('shared.whichAccount.cancel')}
           </Button>
           <Button
             variant="primary"
@@ -35,19 +37,17 @@ export function WhichAccountModal({ targets, onPick, onClose }: Props) {
             disabled={!selected}
             onClick={() => selected && onPick(selected)}
           >
-            Continue
+            {tr('shared.whichAccount.continue')}
             <ArrowRight size={14} aria-hidden="true" />
           </Button>
         </Cluster>
       }
     >
-      <p className="ui-confirm-body">
-        This holding spans multiple accounts. Choose the one to record against.
-      </p>
+      <p className="ui-confirm-body">{tr('shared.whichAccount.body')}</p>
       <label className="disposal-deposit">
-        Account
+        {tr('shared.whichAccount.account')}
         <Select
-          placeholder="Choose account…"
+          placeholder={tr('shared.whichAccount.choose')}
           options={targets.map((t) => ({ value: t.positionId, label: t.accountName }))}
           value={chosen}
           onChange={(e) => setChosen(e.target.value)}

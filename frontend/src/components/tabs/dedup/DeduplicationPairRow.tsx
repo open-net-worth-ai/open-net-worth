@@ -12,6 +12,7 @@ import {
 import { swapCanonical, forgetMatchDecision } from '../../../api/matches'
 import type { MatchReview, MatchTxn } from '../../../api/matches'
 import { fDate } from '../../../utils/format'
+import { useT } from '../../../i18n'
 
 interface DeduplicationPairRowProps {
   review: MatchReview
@@ -40,6 +41,7 @@ interface AltCandidateProps {
 }
 
 function AltCandidate({ alt, reviewId, accountNames, disabled, onSwapped }: AltCandidateProps) {
+  const t = useT()
   const [swapping, setSwapping] = useState(false)
   const [swapError, setSwapError] = useState<string | null>(null)
 
@@ -53,7 +55,7 @@ function AltCandidate({ alt, reviewId, accountNames, disabled, onSwapped }: AltC
       await swapCanonical(reviewId, alt.id)
       onSwapped()
     } catch (e) {
-      setSwapError(e instanceof Error ? e.message : 'Could not swap canonical.')
+      setSwapError(e instanceof Error ? e.message : t('dedup.row.swapFailed'))
       setSwapping(false)
     }
   }
@@ -80,7 +82,7 @@ function AltCandidate({ alt, reviewId, accountNames, disabled, onSwapped }: AltC
             disabled={disabled && !swapping}
             onClick={() => void handleSwap()}
           >
-            Use this as existing
+            {t('dedup.row.useAsExisting')}
           </Button>
           {swapError && (
             <Text tone="bad" size="xs">
@@ -103,6 +105,7 @@ export function DeduplicationPairRow({
   onUndo,
   onReload,
 }: DeduplicationPairRowProps) {
+  const t = useT()
   const [rowStatus, setRowStatus] = useState<RowStatus>('pending')
   const [accepting, setAccepting] = useState(false)
   const [dismissing, setDismissing] = useState(false)
@@ -119,16 +122,13 @@ export function DeduplicationPairRow({
       <Panel className="dedup-pair-row">
         <Stack gap="--space-3">
           <Cluster gap="--space-2" align="center">
-            <Badge tone="muted">Already resolved</Badge>
+            <Badge tone="muted">{t('dedup.row.alreadyResolved')}</Badge>
           </Cluster>
-          <ErrorState
-            title="This review can no longer be actioned."
-            message="One or both transactions were deleted or merged elsewhere. Dismiss this item to clear it."
-          />
+          <ErrorState title={t('dedup.row.goneTitle')} message={t('dedup.row.goneMessage')} />
           {rowStatus === 'dismissed' ? (
             <Cluster gap="--space-2" align="center">
               <Text size="xs" tone="muted">
-                Dismissed — remembered as different.
+                {t('dedup.row.dismissed')}
               </Text>
               <Button
                 variant="ghost"
@@ -146,7 +146,7 @@ export function DeduplicationPairRow({
                   })()
                 }}
               >
-                Undo
+                {t('dedup.row.undo')}
               </Button>
             </Cluster>
           ) : (
@@ -168,7 +168,7 @@ export function DeduplicationPairRow({
                 })()
               }}
             >
-              Dismiss
+              {t('dedup.row.dismiss')}
             </Button>
           )}
           {error && (
@@ -245,13 +245,17 @@ export function DeduplicationPairRow({
         <Cluster justify="between" align="start" gap="--space-3">
           <Cluster gap="--space-2" align="center">
             {review.klass === 'near_duplicate' ? (
-              <Badge tone="warn">Near duplicate</Badge>
+              <Badge tone="warn">{t('dedup.row.nearDuplicate')}</Badge>
             ) : (
-              <Badge tone="neutral">Transfer pair</Badge>
+              <Badge tone="neutral">{t('dedup.row.transferPair')}</Badge>
             )}
-            <Badge tone="muted">{Math.round(review.score * 100)}% match</Badge>
-            {hasAlts && <Badge tone="warn">Ambiguous match</Badge>}
-            {review.become_transfer && <Badge tone="pos">Will become transfer</Badge>}
+            <Badge tone="muted">
+              {t('dedup.row.matchScore', { score: Math.round(review.score * 100) })}
+            </Badge>
+            {hasAlts && <Badge tone="warn">{t('dedup.row.ambiguous')}</Badge>}
+            {review.become_transfer && (
+              <Badge tone="pos">{t('dedup.row.willBecomeTransfer')}</Badge>
+            )}
           </Cluster>
 
           {rowStatus === 'pending' && (
@@ -262,9 +266,12 @@ export function DeduplicationPairRow({
                 loading={accepting}
                 disabled={actionsDisabled}
                 onClick={() => void handleAccept()}
-                aria-label={`Accept: ${incoming.description} / ${canonical.description}`}
+                aria-label={t('dedup.row.acceptAria', {
+                  incoming: incoming.description,
+                  existing: canonical.description,
+                })}
               >
-                Accept
+                {t('dedup.row.accept')}
               </Button>
               <Button
                 variant="ghost"
@@ -272,9 +279,12 @@ export function DeduplicationPairRow({
                 loading={dismissing}
                 disabled={actionsDisabled}
                 onClick={() => void handleDismiss()}
-                aria-label={`Dismiss: ${incoming.description} / ${canonical.description}`}
+                aria-label={t('dedup.row.dismissAria', {
+                  incoming: incoming.description,
+                  existing: canonical.description,
+                })}
               >
-                Dismiss
+                {t('dedup.row.dismiss')}
               </Button>
             </Cluster>
           )}
@@ -282,10 +292,12 @@ export function DeduplicationPairRow({
           {rowStatus === 'accepted' && (
             <Cluster gap="--space-2" align="center">
               <Text size="xs" tone="good">
-                Merged into {mergedIntoDescription || 'the existing transaction'}.
+                {mergedIntoDescription
+                  ? t('dedup.row.mergedInto', { description: mergedIntoDescription })
+                  : t('dedup.row.mergedIntoExisting')}
               </Text>
               <Button variant="ghost" size="sm" loading={undoing} onClick={() => void handleUndo()}>
-                Undo
+                {t('dedup.row.undo')}
               </Button>
             </Cluster>
           )}
@@ -293,10 +305,10 @@ export function DeduplicationPairRow({
           {rowStatus === 'dismissed' && (
             <Cluster gap="--space-2" align="center">
               <Text size="xs" tone="muted">
-                Dismissed — remembered as different.
+                {t('dedup.row.dismissed')}
               </Text>
               <Button variant="ghost" size="sm" loading={undoing} onClick={() => void handleUndo()}>
-                Undo
+                {t('dedup.row.undo')}
               </Button>
               <Button
                 variant="ghost"
@@ -310,14 +322,14 @@ export function DeduplicationPairRow({
                       await forgetMatchDecision(review.signature)
                       setRowStatus('forgotten')
                     } catch (e) {
-                      setForgetError(e instanceof Error ? e.message : 'Could not forget decision.')
+                      setForgetError(e instanceof Error ? e.message : t('dedup.row.forgetFailed'))
                     } finally {
                       setForgetting(false)
                     }
                   })()
                 }}
               >
-                Forget
+                {t('dedup.row.forget')}
               </Button>
               {forgetError && (
                 <Text tone="bad" size="xs">
@@ -329,7 +341,7 @@ export function DeduplicationPairRow({
 
           {rowStatus === 'forgotten' && (
             <Text size="xs" tone="faint">
-              Dismissed. Decision cleared — the engine will re-evaluate this pair if seen again.
+              {t('dedup.row.forgotten')}
             </Text>
           )}
         </Cluster>
@@ -339,7 +351,7 @@ export function DeduplicationPairRow({
           {/* Incoming */}
           <Stack gap="--space-2">
             <Text size="xs" tone="muted" weight={600}>
-              Incoming
+              {t('dedup.row.incoming')}
             </Text>
             <Text size="sm" tone="faint">
               {fDate(incoming.date, 'numeric')}
@@ -358,7 +370,7 @@ export function DeduplicationPairRow({
           {/* Existing / canonical */}
           <Stack gap="--space-2">
             <Text size="xs" tone="muted" weight={600}>
-              Existing
+              {t('dedup.row.existing')}
             </Text>
             <Text size="sm" tone="faint">
               {fDate(canonical.date, 'numeric')}
@@ -385,22 +397,21 @@ export function DeduplicationPairRow({
         {/* UX-4: tie hint — shown when alternatives exist but section is collapsed */}
         {hasAlts && !altOpen && (
           <Text size="xs" tone="warn" as="p">
-            Two candidates matched equally — expand below to choose before accepting.
+            {t('dedup.row.tieHint')}
           </Text>
         )}
 
         {/* F20: alternatives disclosure */}
         {hasAlts && (
           <CollapsibleSection
-            title={`${altCount} alternative match${altCount > 1 ? 'es' : ''} at the same score`}
+            title={t('dedup.row.alternatives', { count: altCount })}
             defaultOpen={false}
             open={altOpen}
             onOpenChange={setAltOpen}
           >
             <Stack gap="--space-3">
               <Text as="p" size="xs" tone="warn">
-                A second transaction matched with equal confidence. Choose which existing
-                transaction is the duplicate before accepting.
+                {t('dedup.row.alternativesHelp')}
               </Text>
               {review.alternatives!.map((alt) => (
                 <AltCandidate

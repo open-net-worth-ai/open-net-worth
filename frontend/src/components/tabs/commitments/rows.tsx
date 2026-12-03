@@ -19,6 +19,9 @@ import {
 import { getBaseCurrency } from '../../../utils/format'
 import { CheckIcon, ChevIcon, DocIcon, KIND_ICON, TargetIcon } from './icons'
 import { EntityRow } from '../../../lucius/EntityRow'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+import { kindLabel } from './labels'
 
 export type CommitmentFilter = 'all' | 'risk' | 'goals' | 'done'
 export type CommitmentSort = 'next' | 'risk' | 'remaining'
@@ -30,6 +33,7 @@ interface FilterEmptyProps {
 }
 
 function FilterEmpty({ filter, onClear }: FilterEmptyProps) {
+  const tr = useT()
   const map: Record<
     CommitmentFilter,
     {
@@ -44,33 +48,33 @@ function FilterEmpty({ filter, onClear }: FilterEmptyProps) {
     risk: {
       Icon: CheckIcon,
       tone: 'good',
-      t: 'Nothing at risk',
-      d: 'Every active commitment has funding lined up for its payments — no shortfalls in the current outlook.',
-      cta: 'View all active',
+      t: tr('commitments.rows.empty.riskTitle'),
+      d: tr('commitments.rows.empty.riskBody'),
+      cta: tr('commitments.rows.empty.riskCta'),
       target: 'all',
     },
     goals: {
       Icon: TargetIcon,
       tone: '',
-      t: 'No savings goals',
-      d: 'Goals track progress toward a target with regular contributions.',
-      cta: 'View all active',
+      t: tr('commitments.rows.empty.goalsTitle'),
+      d: tr('commitments.rows.empty.goalsBody'),
+      cta: tr('commitments.rows.empty.goalsCta'),
       target: 'all',
     },
     done: {
       Icon: DocIcon,
       tone: '',
-      t: 'Nothing completed yet',
-      d: 'Commitments you finish or cancel are archived here — nothing has landed here so far.',
-      cta: 'View active',
+      t: tr('commitments.rows.empty.doneTitle'),
+      d: tr('commitments.rows.empty.doneBody'),
+      cta: tr('commitments.rows.empty.doneCta'),
       target: 'all',
     },
     all: {
       Icon: DocIcon,
       tone: '',
-      t: 'No active commitments',
-      d: 'Every commitment is completed or cancelled. Check the archive or start a new one.',
-      cta: 'View completed',
+      t: tr('commitments.rows.empty.allTitle'),
+      d: tr('commitments.rows.empty.allBody'),
+      cta: tr('commitments.rows.empty.allCta'),
       target: 'done',
     },
   }
@@ -100,29 +104,36 @@ function Row({
   fx: Record<string, number>
   onOpen: (id: string) => void
 }) {
+  const t = useT()
   const rs = riskState(c)
   const Icon = KIND_ICON[c.kind] || DocIcon
   const pct = paidPct(c)
   const remB = remainingBase(c, fx)
   const ni = nextInstallment(c)
   const base = getBaseCurrency()
-  let nextEl: ReactElement = <b>All paid</b>
-  if (c.status === 'cancelled') nextEl = <b>Cancelled</b>
+  let nextEl: ReactElement = <b>{t('commitments.rows.allPaid')}</b>
+  if (c.status === 'cancelled') nextEl = <b>{t('commitments.rows.cancelled')}</b>
   else if (ni) {
     const days = daysUntil(ni.due_date)
     const when =
       days < 0
-        ? `${-days}d overdue`
+        ? t('commitments.rows.daysOverdue', { days: -days })
         : days === 0
-          ? 'today'
+          ? t('commitments.detail.today')
           : days <= 14
-            ? `in ${days}d`
+            ? t('commitments.rows.inDays', { days })
             : fmtDate(ni.due_date)
     const nextCls = days < 0 ? 'od' : days <= 14 ? 'soon' : ''
     nextEl = (
       <>
-        Next <b className={moneyClass()}>{fDual(ni.amount, c.currency, fx)}</b> •{' '}
-        <span className={nextCls}>{when}</span>
+        <Trans
+          k="commitments.rows.next"
+          values={{
+            amount: fDual(ni.amount, c.currency, fx),
+            money: (ch) => <b className={moneyClass()}>{ch}</b>,
+          }}
+        />{' '}
+        • <span className={nextCls}>{when}</span>
       </>
     )
   }
@@ -158,16 +169,16 @@ function Row({
       </span>
       <span className="c2-row-main">
         <span className="c2-row-name">
-          {c.name || '(unnamed)'}
+          {c.name || t('commitments.rows.unnamed')}
           {c.currency !== base && <span className="c3-ccy">{c.currency}</span>}
         </span>
         <span className="c2-row-meta" style={{ display: 'block' }}>
-          {KIND_LABELS[c.kind]} • {nextEl}
+          {kindLabel(t, c.kind)} • {nextEl}
         </span>
       </span>
       <span className="c2-row-prog">
         <span className="lbl">
-          {paidN} of {c.installments.length} paid
+          {t('commitments.rows.paidOf', { paid: paidN, total: c.installments.length })}
         </span>
         <span className="c2-meter">
           <i className={c.kind === 'goal' ? 'goal' : ''} style={{ width: pct + '%' }} />
@@ -176,16 +187,23 @@ function Row({
       <span className="c2-row-chip">
         {rs === 'risk' && (
           <span className="c2-chip short">
-            <span className="money">{fDual(c.coverage?.shortfall_base ?? 0, base, fx)}</span>{' '}
-            unfunded
+            <Trans
+              k="commitments.rows.unfunded"
+              values={{
+                amount: fDual(c.coverage?.shortfall_base ?? 0, base, fx),
+                money: (ch) => <span className="money">{ch}</span>,
+              }}
+            />
           </span>
         )}
-        {rs === 'ok' && <span className="c2-chip ok">Funded</span>}
-        {rs === 'track' && <span className="c2-chip track">On track</span>}
-        {rs === 'behind' && <span className="c2-chip behind">Behind</span>}
+        {rs === 'ok' && <span className="c2-chip ok">{t('commitments.rows.funded')}</span>}
+        {rs === 'track' && <span className="c2-chip track">{t('commitments.rows.onTrack')}</span>}
+        {rs === 'behind' && <span className="c2-chip behind">{t('commitments.rows.behind')}</span>}
         {rs === 'off' && (
           <span className="c2-chip track">
-            {c.status === 'cancelled' ? 'Cancelled' : 'Completed'}
+            {c.status === 'cancelled'
+              ? t('commitments.rows.cancelled')
+              : t('commitments.rows.completed')}
           </span>
         )}
       </span>
@@ -194,14 +212,17 @@ function Row({
           {fDual(remB, base, fx)}
         </span>
         <span className="u" style={{ display: 'block' }}>
-          {c.currency !== base && (
-            <>
-              <span className="money">
-                {fDual(remainingTotal(c), c.currency, fx).split(' • ')[0]}
-              </span>{' '}
-            </>
+          {c.currency !== base ? (
+            <Trans
+              k="commitments.rows.leftNative"
+              values={{
+                amount: fDual(remainingTotal(c), c.currency, fx).split(' • ')[0] ?? '',
+                money: (ch) => <span className="money">{ch}</span>,
+              }}
+            />
+          ) : (
+            t('commitments.rows.left')
           )}
-          left
         </span>
       </span>
       <span className="c2-row-chev">
@@ -237,6 +258,7 @@ export function CommitmentRows({
   setSort,
   onHeightChange,
 }: CommitmentRowsProps) {
+  const t = useT()
   const cardRef = useRef<HTMLDivElement>(null)
 
   // Measured with useLayoutEffect, not useEffect+ResizeObserver — a filter switch shrinks this
@@ -294,37 +316,37 @@ export function CommitmentRows({
     <section>
       <div className="c2-sec-head">
         <span className="c2-sec-title">
-          Commitments{' '}
+          {t('commitments.page.title')}{' '}
           <span className="c2-sec-count">
-            {rows.length} of {list.length}
+            {t('commitments.rows.countOf', { shown: rows.length, total: list.length })}
           </span>
         </span>
         <div className="c2-sec-tools">
           <div className="c2-seg">
-            {seg('all', 'Active')}
-            {seg('risk', 'At risk', riskCount)}
-            {seg('goals', 'Goals')}
-            {seg('done', 'Completed', doneCount > 0 ? doneCount : null)}
+            {seg('all', t('commitments.rows.segActive'))}
+            {seg('risk', t('commitments.rows.segRisk'), riskCount)}
+            {seg('goals', t('commitments.rows.segGoals'))}
+            {seg('done', t('commitments.rows.segCompleted'), doneCount > 0 ? doneCount : null)}
           </div>
           <select
             className="c2-select c2-select--sort"
             value={sort}
             onChange={(e) => setSort(e.target.value as CommitmentSort)}
-            aria-label="Sort commitments"
+            aria-label={t('commitments.rows.sortLabel')}
           >
-            <option value="next">Sort: Next payment</option>
-            <option value="risk">Sort: Most at risk</option>
-            <option value="remaining">Sort: Remaining</option>
+            <option value="next">{t('commitments.rows.sortNext')}</option>
+            <option value="risk">{t('commitments.rows.sortRisk')}</option>
+            <option value="remaining">{t('commitments.rows.sortRemaining')}</option>
           </select>
         </div>
       </div>
       <div className="c2-card" style={{ marginTop: 10 }} ref={cardRef}>
         <div className="c2-thead" aria-hidden="true">
           <span />
-          <span>Commitment</span>
-          <span>Progress</span>
-          <span className="r">Status</span>
-          <span className="r">Remaining</span>
+          <span>{t('commitments.rows.colCommitment')}</span>
+          <span>{t('commitments.rows.colProgress')}</span>
+          <span className="r">{t('commitments.actions.status')}</span>
+          <span className="r">{t('commitments.detail.remaining')}</span>
           <span />
         </div>
         {rows.length === 0 && (

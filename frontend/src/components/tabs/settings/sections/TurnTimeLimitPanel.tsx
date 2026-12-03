@@ -4,14 +4,26 @@ import {
   TURN_TIME_LIMIT_KEY,
   getTurnTimeLimit,
   setTurnTimeLimit,
-  turnTimeLimitLabel,
 } from '../../../../api/turnTimeLimit'
 import type { TurnTimeLimit } from '../../../../api/turnTimeLimit'
+import { useT, type TFunction } from '../../../../i18n'
 import { setCachedQueryData, useCachedFetchState } from '../../../../state/queryCache'
 import { Field, Panel, Select } from '../ds'
 import type { SectionProps } from '../ds'
 
+/** api/turnTimeLimit's turnTimeLimitLabel, in the interface language. */
+function limitLabel(t: TFunction, seconds: number, defaultSeconds?: number): string {
+  if (seconds <= 0) return t('settings.turnLimit.noLimit')
+  const minutes = Math.round(seconds / 60)
+  const text =
+    minutes >= 60 && minutes % 60 === 0
+      ? t('settings.turnLimit.hours', { count: minutes / 60 })
+      : t('settings.turnLimit.minutes', { count: minutes })
+  return seconds === defaultSeconds ? t('settings.turnLimit.withDefault', { label: text }) : text
+}
+
 export function TurnTimeLimitPanel({ toast }: Pick<SectionProps, 'toast'>) {
+  const t = useT()
   const { data: loaded, error } = useCachedFetchState<TurnTimeLimit>(
     TURN_TIME_LIMIT_KEY,
     getTurnTimeLimit,
@@ -30,22 +42,19 @@ export function TurnTimeLimitPanel({ toast }: Pick<SectionProps, 'toast'>) {
     setCachedQueryData<TurnTimeLimit>(TURN_TIME_LIMIT_KEY, { ...before, seconds })
     try {
       await setTurnTimeLimit(seconds)
-      toast('Turn time limit: ' + turnTimeLimitLabel(seconds))
+      toast(t('settings.turnLimit.saved', { label: limitLabel(t, seconds) }))
     } catch {
       setCachedQueryData<TurnTimeLimit>(TURN_TIME_LIMIT_KEY, before)
-      toast('Could not save — still ' + turnTimeLimitLabel(before.seconds))
+      toast(t('settings.turnLimit.saveFailed', { label: limitLabel(t, before.seconds) }))
     }
   }
 
   return (
-    <Panel
-      title="Turn time limit"
-      sub="How long Lucius may work on one reply or Automation run before it is stopped"
-    >
+    <Panel title={t('settings.turnLimit.title')} sub={t('settings.turnLimit.sub')}>
       <div className="rd-formgrid">
         <Field
-          label="Stop a turn after"
-          help="Raise this if a slow model keeps getting stopped mid-task. With no limit, a turn runs until it finishes or you press Stop."
+          label={t('settings.turnLimit.stopAfter')}
+          help={t('settings.turnLimit.stopAfter.help')}
         >
           {data ? (
             <Select
@@ -54,13 +63,13 @@ export function TurnTimeLimitPanel({ toast }: Pick<SectionProps, 'toast'>) {
             >
               {data.choices.map((s) => (
                 <option key={s} value={String(s)}>
-                  {turnTimeLimitLabel(s, data.default_seconds)}
+                  {limitLabel(t, s, data.default_seconds)}
                 </option>
               ))}
             </Select>
           ) : (
             <span className="rd-help">
-              {error ? 'Couldn’t load — reload the page' : 'Loading…'}
+              {error ? t('settings.turnLimit.loadFailed') : t('settings.turnLimit.loading')}
             </span>
           )}
         </Field>

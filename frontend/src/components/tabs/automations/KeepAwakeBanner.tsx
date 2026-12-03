@@ -8,6 +8,7 @@ import {
 } from '../../../platform/desktop'
 import { setCachedQueryData, useQueryCache } from '../../../state/queryCache'
 import { Switch } from '../../ui'
+import { useT } from '../../../i18n'
 
 /** Automations stop while their computer sleeps. Inside the desktop app with a local book the
  *  app holds the switch; anywhere else the server does, where its machine supports it. */
@@ -25,12 +26,13 @@ export function useKeepAwakeSettled(): boolean {
 }
 
 function DesktopKeepAwake() {
+  const t = useT()
   const bridge = desktopBridge()!
   const settings = useQueryCache(DESKTOP_SETTINGS_KEY, fetchDesktopSettings)
   if (!settings.data) return null
   return (
     <KeepAwakeRow
-      text="Automations only run while this computer is awake."
+      text={t('automations.keepAwake.desktop')}
       on={settings.data.keepAwake}
       save={async (on) =>
         setCachedQueryData(DESKTOP_SETTINGS_KEY, await bridge.updateSettings({ keepAwake: on }))
@@ -40,11 +42,12 @@ function DesktopKeepAwake() {
 }
 
 function ServerKeepAwake() {
+  const t = useT()
   const state = useQueryCache(KEEP_AWAKE_KEY, getKeepAwake)
   if (!state.data?.supported) return null
   return (
     <KeepAwakeRow
-      text="Automations only run while the server is awake."
+      text={t('automations.keepAwake.server')}
       on={state.data.enabled}
       save={setKeepAwake}
     />
@@ -60,6 +63,7 @@ function KeepAwakeRow({
   on: boolean
   save: (on: boolean) => Promise<unknown>
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
 
@@ -78,17 +82,15 @@ function KeepAwakeRow({
   return (
     <div className="a3-awake" data-od-id="automations-keep-awake">
       <Info className="a3-awake-ic" size={15} strokeWidth={1.7} aria-hidden="true" />
-      <span className="a3-awake-text">
-        {error ? 'Could not change Keep awake. Try again.' : text}
-      </span>
+      <span className="a3-awake-text">{error ? t('automations.keepAwake.error') : text}</span>
       <span className="a3-awake-ctl">
         <span className="a3-awake-label" aria-hidden="true">
           <Sun className="a3-awake-ic" size={15} strokeWidth={1.7} />
-          Keep awake
+          {t('automations.keepAwake.label')}
         </span>
         <Switch
           className="a3-awake-switch"
-          aria-label="Keep computer awake"
+          aria-label={t('automations.keepAwake.aria')}
           checked={on}
           disabled={busy}
           onChange={(event) => void change(event.target.checked)}

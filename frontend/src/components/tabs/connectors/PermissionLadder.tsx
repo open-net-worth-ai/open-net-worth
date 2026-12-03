@@ -14,8 +14,10 @@ import { useState, type JSX } from 'react'
 import { Badge } from './primitives'
 import { Icons } from './icons'
 import { GroupLevelMenu, LevelSeg } from './PermissionControls'
+import { useT } from '../../../i18n'
 import {
   LEVELS,
+  TOOL_GROUP_LABEL_KEYS,
   deriveGroupLevel,
   toolPermission,
   type PermissionLevel,
@@ -54,6 +56,7 @@ export function PermissionLadder({
   // default read as hiding real tool names behind an extra click). A later refresh that
   // lengthens a group still does not re-collapse it under the user, and their own toggles
   // always win — this only changes the seed, not the mechanism.
+  const tr = useT()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -91,7 +94,9 @@ export function PermissionLadder({
                 >
                   <Icons.chev />
                 </span>
-                {g.name}
+                {TOOL_GROUP_LABEL_KEYS[g.name]
+                  ? tr(TOOL_GROUP_LABEL_KEYS[g.name] ?? g.name)
+                  : g.name}
                 <Badge>{g.tools.length}</Badge>
               </span>
               <GroupLevelMenu

@@ -8,11 +8,14 @@
  */
 
 import { useState, useMemo, useRef, useEffect } from 'react'
+import { monthWord } from '../../../utils/format'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useBreakpoint } from '../../../hooks/useBreakpoint'
 import { useSheetDragToDismiss } from '../../../hooks/useSheetDragToDismiss'
 import { FilterCombo, IconPlus, scrollHiIntoView } from './pickers'
 import { ColumnsPicker, type ColumnVisibility } from './columns'
+import { t, useLocale, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -43,32 +46,45 @@ export interface FilterState {
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
-const FMONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// [preset, label key] — translated where it renders.
 const DATE_PRESETS: [string, string][] = [
-  ['this_month', 'This month'],
-  ['last_3', 'Last 3 months'],
-  ['this_year', 'This year'],
-  ['last_3y', 'Last 3 years'],
-  ['all', 'All time'],
+  ['this_month', 'accounts.search.preset.thisMonth'],
+  ['last_3', 'accounts.search.preset.last3'],
+  ['this_year', 'accounts.search.preset.thisYear'],
+  ['last_3y', 'accounts.search.preset.last3y'],
+  ['all', 'accounts.search.preset.all'],
 ]
-const TYPE_OPTS: [string, string][] = [
-  ['expense', 'Expense'],
-  ['income', 'Income'],
-  ['transfer', 'Transfer'],
-  ['adjustment', 'Adjustment'],
-  ['investment', 'Investment'],
+// [value, English filter word, label key]. The English word stays part of the filter
+// syntax (`type:expense`), so typing it works in every language beside the shown label.
+const TYPE_OPTS: [string, string, string][] = [
+  ['expense', 'Expense', 'accounts.search.type.expense'],
+  ['income', 'Income', 'accounts.search.type.income'],
+  ['transfer', 'Transfer', 'accounts.search.type.transfer'],
+  ['adjustment', 'Adjustment', 'accounts.search.type.adjustment'],
+  ['investment', 'Investment', 'accounts.search.type.investment'],
 ]
+const typeMatches = (word: string, key: string, q: string) =>
+  word.toLowerCase().includes(q) || t(key).toLowerCase().includes(q)
 
+/** `match` is the English filter word (syntax, `source:bank sync`); `labelKey` is shown. */
 export const SOURCE_OPTS = [
-  { value: '', label: 'Any source' },
-  { value: 'manual', label: 'Manual entry' },
-  { value: 'bank', label: 'Bank sync' },
-  { value: 'import', label: 'Imported (file)' },
-  { value: 'ai', label: 'Lucius (AI)' },
-  { value: 'agent', label: 'Agent' },
-  { value: 'automation', label: 'Automation' },
-  { value: 'reconcile', label: 'Reconcile adjustment' },
+  { value: '', match: 'Any source', labelKey: 'accounts.search.source.any' },
+  { value: 'manual', match: 'Manual entry', labelKey: 'accounts.search.source.manual' },
+  { value: 'bank', match: 'Bank sync', labelKey: 'accounts.search.source.bank' },
+  { value: 'import', match: 'Imported (file)', labelKey: 'accounts.search.source.import' },
+  { value: 'ai', match: 'Lucius (AI)', labelKey: 'accounts.search.source.ai' },
+  { value: 'agent', match: 'Agent', labelKey: 'accounts.search.source.agent' },
+  { value: 'automation', match: 'Automation', labelKey: 'accounts.search.source.automation' },
+  {
+    value: 'reconcile',
+    match: 'Reconcile adjustment',
+    labelKey: 'accounts.search.source.reconcile',
+  },
 ]
+const sourceMatches = (o: (typeof SOURCE_OPTS)[number], q: string, exact: boolean) => {
+  const words = [o.match.toLowerCase(), t(o.labelKey).toLowerCase()]
+  return words.some((w) => (exact ? w === q : w.includes(q)))
+}
 
 // ── Date parsing (smart / unambiguous — never MM/DD vs DD/MM) ───────────────
 // Accepts ISO (2026-06-01, 2026-06), month names (Jun / June 2026 / Jun 6 / 6 Jun 2026),
@@ -114,7 +130,7 @@ export interface ParsedDate {
 }
 const _pad = (n: number) => String(n).padStart(2, '0')
 const _lastDay = (y: number, m1: number) => new Date(y, m1, 0).getDate() // m1 = 1-based month
-const _fmtDay = (y: number, m0: number, d: number) => `${FMONTHS[m0]} ${d}, ${y}`
+const _fmtDay = (y: number, m0: number, d: number) => `${monthWord(m0 + 1, 'short')} ${d}, ${y}`
 
 function monthIndexFromWord(w: string): number | null {
   const lw = w.toLowerCase()
@@ -133,7 +149,7 @@ function _monthParsed(y: number, m0: number): ParsedDate {
     prefix: `${y}-${_pad(m1)}`,
     start: `${y}-${_pad(m1)}-01`,
     end: `${y}-${_pad(m1)}-${_pad(ld)}`,
-    display: `${FMONTHS[m0]} ${y}`,
+    display: `${monthWord(m0 + 1, 'short')} ${y}`,
     displayStart: _fmtDay(y, m0, 1),
     displayEnd: _fmtDay(y, m0, ld),
   }
@@ -216,36 +232,31 @@ export function dateSuggestions(
   pd: ParsedDate,
   mode: 'any' | 'on' | 'before' | 'after',
 ): DateRow[] {
-  const onLabel = (pd.kind === 'day' ? 'On ' : 'In ') + pd.display
+  const onLabel = t(pd.kind === 'day' ? 'accounts.search.date.on' : 'accounts.search.date.in', {
+    date: pd.display,
+  })
+  const pre = t('accounts.search.pre.date')
   const rows: DateRow[] = []
   if (mode === 'any' || mode === 'on')
-    rows.push({ field: 'date_on', value: pd.prefix, label: onLabel, pre: 'Date', disp: onLabel })
-  if (mode === 'any' || mode === 'after')
-    rows.push({
-      field: 'date_after',
-      value: pd.start,
-      label: 'On or after ' + pd.displayStart,
-      pre: 'Date',
-      disp: 'On or after ' + pd.displayStart,
-    })
-  if (mode === 'any' || mode === 'before')
-    rows.push({
-      field: 'date_before',
-      value: pd.end,
-      label: 'On or before ' + pd.displayEnd,
-      pre: 'Date',
-      disp: 'On or before ' + pd.displayEnd,
-    })
+    rows.push({ field: 'date_on', value: pd.prefix, label: onLabel, pre, disp: onLabel })
+  if (mode === 'any' || mode === 'after') {
+    const label = t('accounts.search.date.onOrAfter', { date: pd.displayStart })
+    rows.push({ field: 'date_after', value: pd.start, label, pre, disp: label })
+  }
+  if (mode === 'any' || mode === 'before') {
+    const label = t('accounts.search.date.onOrBefore', { date: pd.displayEnd })
+    rows.push({ field: 'date_before', value: pd.end, label, pre, disp: label })
+  }
   return rows
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-const UNCATEGORIZED_TOKEN: FilterToken = {
+const uncategorizedToken = (): FilterToken => ({
   field: 'uncategorized',
   value: true,
-  label: 'Uncategorized',
-}
+  label: t('accounts.search.status.uncategorized'),
+})
 
 /** A blank category — a category condition, not a status. "unsorted" is the label it
  * carried before 2026-10-06; "none" only under `category:`, where it can't be mistaken
@@ -259,16 +270,37 @@ function isUncategorizedWord(q: string, inCategoryScope: boolean): boolean {
 }
 
 /** Offered the moment the empty search box is focused — one click, no syntax. */
-const QUICK_PICKS: (FilterToken & { pre: string; disp: string })[] = [
-  { ...UNCATEGORIZED_TOKEN, pre: 'Category', disp: 'Uncategorized' },
-  { field: 'cleared', value: false, label: 'Uncleared', pre: 'Status', disp: 'Uncleared' },
-  { field: 'review', value: true, label: 'Needs review', pre: 'Status', disp: 'Needs review' },
+const statusPick = (
+  field: string,
+  value: boolean,
+  key: string,
+): FilterToken & { pre: string; disp: string } => {
+  const label = t(key)
+  return { field, value, label, pre: t('accounts.search.pre.status'), disp: label }
+}
+const quickPicks = (): (FilterToken & { pre: string; disp: string })[] => [
+  {
+    ...uncategorizedToken(),
+    pre: t('accounts.search.pre.category'),
+    disp: t('accounts.search.status.uncategorized'),
+  },
+  statusPick('cleared', false, 'accounts.search.status.uncleared'),
+  statusPick('review', true, 'accounts.search.status.needsReview'),
 ]
 
-export function amountLabel(t: FilterToken, symStr: string): string {
-  const dirWord = t.dir === 'out' ? 'Outflow' : t.dir === 'in' ? 'Inflow' : 'Amount'
-  const opWord = t.op === '=' ? '=' : t.op === '<=' ? '≤' : '≥'
-  return dirWord + ' ' + opWord + ' ' + symStr + t.value
+const dirWordOf = (dir: string | undefined) =>
+  t(
+    dir === 'out'
+      ? 'accounts.search.dir.outflow'
+      : dir === 'in'
+        ? 'accounts.search.dir.inflow'
+        : 'accounts.search.dir.amount',
+  )
+
+export function amountLabel(tok: FilterToken, symStr: string): string {
+  const dirWord = dirWordOf(tok.dir)
+  const opWord = tok.op === '=' ? '=' : tok.op === '<=' ? '≤' : '≥'
+  return dirWord + ' ' + opWord + ' ' + symStr + tok.value
 }
 
 export function parseSegment(
@@ -293,46 +325,82 @@ export function parseSegment(
       if (f === 'category') {
         const c = suggest.categories.find((c) => c.label.toLowerCase() === val.toLowerCase())
         if (c)
-          return { field: 'category', value: c.id, label: 'Category: ' + c.label, dot: c.color }
-        if (isUncategorizedWord(val, true)) return UNCATEGORIZED_TOKEN
-        return { field: 'textcategory', value: val, label: 'Category: "' + val + '"' }
+          return {
+            field: 'category',
+            value: c.id,
+            label: t('accounts.search.label.category', { name: c.label }),
+            dot: c.color,
+          }
+        if (isUncategorizedWord(val, true)) return uncategorizedToken()
+        return {
+          field: 'textcategory',
+          value: val,
+          label: t('accounts.search.label.categoryText', { text: val }),
+        }
       }
       if (f === 'payee') {
         const p = suggest.payees.find((p) => p.name.toLowerCase() === val.toLowerCase())
-        return { field: 'payee', value: p ? p.name : val, label: 'Payee: ' + (p ? p.name : val) }
+        return {
+          field: 'payee',
+          value: p ? p.name : val,
+          label: t('accounts.search.label.payee', { name: p ? p.name : val }),
+        }
       }
       if (f === 'account') {
         const a = suggest.accounts.find((a) => a.name.toLowerCase() === val.toLowerCase())
-        if (a) return { field: 'account', value: a.id, label: 'Account: ' + a.name }
+        if (a)
+          return {
+            field: 'account',
+            value: a.id,
+            label: t('accounts.search.label.account', { name: a.name }),
+          }
       }
       if (f === 'tag') {
         const tg = val.replace(/^#/, '')
         return { field: 'tag', value: tg, label: '#' + tg }
       }
       if (f === 'source') {
-        const o = SOURCE_OPTS.find((o) => o.value && o.label.toLowerCase() === val.toLowerCase())
-        if (o) return { field: 'source', value: o.value, label: 'Source: ' + o.label }
+        const o = SOURCE_OPTS.find((o) => o.value && sourceMatches(o, val.toLowerCase(), true))
+        if (o)
+          return {
+            field: 'source',
+            value: o.value,
+            label: t('accounts.search.label.source', { name: t(o.labelKey) }),
+          }
       }
       if (f === 'type') {
-        const o = TYPE_OPTS.find(([, l]) => l.toLowerCase() === val.toLowerCase())
-        if (o) return { field: 'type', value: o[0], label: 'Type: ' + o[1] }
+        const lv = val.toLowerCase()
+        const o = TYPE_OPTS.find(([, w, k]) => w.toLowerCase() === lv || t(k).toLowerCase() === lv)
+        if (o)
+          return {
+            field: 'type',
+            value: o[0],
+            label: t('accounts.search.label.type', { name: t(o[2]) }),
+          }
       }
       if (f === 'note' || f === 'memo')
-        return { field: 'textnote', value: val, label: 'Note: "' + val + '"' }
+        return {
+          field: 'textnote',
+          value: val,
+          label: t('accounts.search.label.noteText', { text: val }),
+        }
       if (f === 'status' || f === 'cleared') {
         const lv = val.toLowerCase()
-        if (lv.startsWith('unclear')) return { field: 'cleared', value: false, label: 'Uncleared' }
-        if (lv.startsWith('clear')) return { field: 'cleared', value: true, label: 'Cleared' }
+        if (lv.startsWith('unclear'))
+          return { field: 'cleared', value: false, label: t('accounts.search.status.uncleared') }
+        if (lv.startsWith('clear'))
+          return { field: 'cleared', value: true, label: t('accounts.search.status.cleared') }
         if (lv.startsWith('need') || lv.startsWith('review'))
-          return { field: 'review', value: true, label: 'Needs review' }
-        if (lv.startsWith('hid')) return { field: 'hidden', value: true, label: 'Hidden' }
+          return { field: 'review', value: true, label: t('accounts.search.status.needsReview') }
+        if (lv.startsWith('hid'))
+          return { field: 'hidden', value: true, label: t('accounts.search.status.hidden') }
       }
       if (f === 'amount') {
         const n = parseFloat(val.replace(/[^0-9.]/g, ''))
         if (!isNaN(n)) {
           const op = /</.test(val) ? '<=' : /=/.test(val) ? '=' : '>='
-          const t = { field: 'amount', value: n, op, dir: 'any', label: '' }
-          return { ...t, label: amountLabel(t, symStr) }
+          const tok = { field: 'amount', value: n, op, dir: 'any', label: '' }
+          return { ...tok, label: amountLabel(tok, symStr) }
         }
       }
     }
@@ -343,7 +411,7 @@ export function parseSegment(
     const pd = parseDateInput(s)
     if (pd) return dateSuggestions(pd, 'on')[0] ?? null
   }
-  return { field: 'text', value: s, label: '"' + s + '"' }
+  return { field: 'text', value: s, label: t('accounts.search.label.text', { text: s }) }
 }
 
 export function buildSuggestions(
@@ -352,7 +420,7 @@ export function buildSuggestions(
   symStr: string,
 ): (FilterToken & { pre?: string; disp?: React.ReactNode })[] {
   const raw = (draft || '').trim()
-  if (!raw) return QUICK_PICKS
+  if (!raw) return quickPicks()
   let scope: string | null = null,
     q = raw
   let dateMode: 'any' | 'on' | 'before' | 'after' = 'any'
@@ -391,49 +459,34 @@ export function buildSuggestions(
   const want = (f: string) => !scope || scope === f
   if (!scope && q.trim()) {
     const qt = q.trim()
+    const qb = <b>{qt}</b>
     out.push({
       field: 'text',
       value: qt,
-      label: '"' + qt + '"',
+      label: t('accounts.search.label.text', { text: qt }),
       pre: '',
-      disp: (
-        <>
-          Find "<b>{qt}</b>" in any field
-        </>
-      ),
+      disp: <Trans k="accounts.search.find.any" values={{ q: qb }} />,
     })
     out.push({
       field: 'textpayee',
       value: qt,
-      label: 'Payee: "' + qt + '"',
-      pre: 'Payee',
-      disp: (
-        <>
-          Find "<b>{qt}</b>" in the Payee
-        </>
-      ),
+      label: t('accounts.search.label.payeeText', { text: qt }),
+      pre: t('accounts.search.pre.payee'),
+      disp: <Trans k="accounts.search.find.payee" values={{ q: qb }} />,
     })
     out.push({
       field: 'textcategory',
       value: qt,
-      label: 'Category: "' + qt + '"',
-      pre: 'Category',
-      disp: (
-        <>
-          Find "<b>{qt}</b>" in the Category
-        </>
-      ),
+      label: t('accounts.search.label.categoryText', { text: qt }),
+      pre: t('accounts.search.pre.category'),
+      disp: <Trans k="accounts.search.find.category" values={{ q: qb }} />,
     })
     out.push({
       field: 'textnote',
       value: qt,
-      label: 'Note: "' + qt + '"',
-      pre: 'Note',
-      disp: (
-        <>
-          Find "<b>{qt}</b>" in the Note
-        </>
-      ),
+      label: t('accounts.search.label.noteText', { text: qt }),
+      pre: t('accounts.search.pre.note'),
+      disp: <Trans k="accounts.search.find.note" values={{ q: qb }} />,
     })
   }
   if (want('date')) {
@@ -441,8 +494,14 @@ export function buildSuggestions(
     if (pd) dateSuggestions(pd, scope === 'date' ? dateMode : 'any').forEach((r) => out.push(r))
   }
   if (want('type'))
-    TYPE_OPTS.filter(([, l]) => l.toLowerCase().includes(ql)).forEach(([v, l]) =>
-      out.push({ field: 'type', value: v, label: 'Type: ' + l, pre: 'Type', disp: l }),
+    TYPE_OPTS.filter(([, w, k]) => typeMatches(w, k, ql)).forEach(([v, , k]) =>
+      out.push({
+        field: 'type',
+        value: v,
+        label: t('accounts.search.label.type', { name: t(k) }),
+        pre: t('accounts.search.pre.type'),
+        disp: t(k),
+      }),
     )
   if (want('status')) {
     // A bare `status:` lists every status; `status:cleared` narrows like any other scope —
@@ -452,32 +511,24 @@ export function buildSuggestions(
       scope === 'status'
         ? 'needs review'.startsWith(ql) || 'review'.startsWith(ql)
         : 'needs review'.includes(ql)
-    if (all || reviewHit)
-      out.push({
-        field: 'review',
-        value: true,
-        label: 'Needs review',
-        pre: 'Status',
-        disp: 'Needs review',
-      })
+    if (all || reviewHit) out.push(statusPick('review', true, 'accounts.search.status.needsReview'))
     if (all || (ql && 'cleared'.startsWith(ql)))
-      out.push({ field: 'cleared', value: true, label: 'Cleared', pre: 'Status', disp: 'Cleared' })
+      out.push(statusPick('cleared', true, 'accounts.search.status.cleared'))
     if (all || (ql && 'uncleared'.startsWith(ql)))
-      out.push({
-        field: 'cleared',
-        value: false,
-        label: 'Uncleared',
-        pre: 'Status',
-        disp: 'Uncleared',
-      })
+      out.push(statusPick('cleared', false, 'accounts.search.status.uncleared'))
     if (all || (ql && (scope === 'status' ? 'hidden'.startsWith(ql) : 'hidden'.includes(ql))))
-      out.push({ field: 'hidden', value: true, label: 'Hidden', pre: 'Status', disp: 'Hidden' })
+      out.push(statusPick('hidden', true, 'accounts.search.status.hidden'))
   }
   const uncatHit =
     scope === 'category'
       ? !ql || isUncategorizedWord(ql, true)
       : !scope && isUncategorizedWord(ql, false)
-  if (uncatHit) out.push({ ...UNCATEGORIZED_TOKEN, pre: 'Category', disp: 'Uncategorized' })
+  if (uncatHit)
+    out.push({
+      ...uncategorizedToken(),
+      pre: t('accounts.search.pre.category'),
+      disp: t('accounts.search.status.uncategorized'),
+    })
   if (want('amount')) {
     const n = parseFloat(ql.replace(/[^0-9.]/g, ''))
     if (!isNaN(n) && /[0-9]/.test(ql)) {
@@ -493,14 +544,14 @@ export function buildSuggestions(
           label: amountLabel({ field: 'amount', value: n, op, dir, label: '' }, symStr),
         })
       }
-      mk('any', '>=', 'Amount')
-      mk('any', '<=', 'Amount')
-      mk('out', '=', 'Outflow')
-      mk('out', '>=', 'Outflow')
-      mk('out', '<=', 'Outflow')
-      mk('in', '=', 'Inflow')
-      mk('in', '>=', 'Inflow')
-      mk('in', '<=', 'Inflow')
+      mk('any', '>=', dirWordOf('any'))
+      mk('any', '<=', dirWordOf('any'))
+      mk('out', '=', dirWordOf('out'))
+      mk('out', '>=', dirWordOf('out'))
+      mk('out', '<=', dirWordOf('out'))
+      mk('in', '=', dirWordOf('in'))
+      mk('in', '>=', dirWordOf('in'))
+      mk('in', '<=', dirWordOf('in'))
     }
   }
   if (want('account'))
@@ -511,8 +562,8 @@ export function buildSuggestions(
         out.push({
           field: 'account',
           value: a.id,
-          label: 'Account: ' + a.name,
-          pre: 'Account',
+          label: t('accounts.search.label.account', { name: a.name }),
+          pre: t('accounts.search.pre.account'),
           disp: a.name,
         }),
       )
@@ -524,8 +575,8 @@ export function buildSuggestions(
         out.push({
           field: 'category',
           value: c.id,
-          label: 'Category: ' + c.label,
-          pre: 'Category',
+          label: t('accounts.search.label.category', { name: c.label }),
+          pre: t('accounts.search.pre.category'),
           disp: c.label,
           dot: c.color,
         }),
@@ -538,28 +589,34 @@ export function buildSuggestions(
         out.push({
           field: 'payee',
           value: p.name,
-          label: 'Payee: ' + p.name,
-          pre: 'Payee',
+          label: t('accounts.search.label.payee', { name: p.name }),
+          pre: t('accounts.search.pre.payee'),
           disp: p.name,
         }),
       )
   if (want('tag'))
     suggest.tags
-      .filter((t) => t.toLowerCase().includes(ql))
+      .filter((tg) => tg.toLowerCase().includes(ql))
       .slice(0, 6)
-      .forEach((t) =>
-        out.push({ field: 'tag', value: t, label: '#' + t, pre: 'Tag', disp: '#' + t }),
+      .forEach((tg) =>
+        out.push({
+          field: 'tag',
+          value: tg,
+          label: '#' + tg,
+          pre: t('accounts.search.pre.tag'),
+          disp: '#' + tg,
+        }),
       )
   if (want('source'))
-    SOURCE_OPTS.filter((o) => o.value && o.label.toLowerCase().includes(ql))
+    SOURCE_OPTS.filter((o) => o.value && sourceMatches(o, ql, false))
       .slice(0, 6)
       .forEach((o) =>
         out.push({
           field: 'source',
           value: o.value,
-          label: 'Source: ' + o.label,
-          pre: 'Source',
-          disp: o.label,
+          label: t('accounts.search.label.source', { name: t(o.labelKey) }),
+          pre: t('accounts.search.pre.source'),
+          disp: t(o.labelKey),
         }),
       )
   return out.slice(0, 22)
@@ -584,6 +641,7 @@ export function SearchFilter({
   suggest,
   sym,
 }: SearchFilterProps) {
+  const tr = useT()
   const [draft, setDraft] = useState('')
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(-1)
@@ -676,9 +734,7 @@ export function SearchFilter({
         className="acct-search"
         type="text"
         placeholder={
-          tokens.length
-            ? 'Add another filter…'
-            : 'Search or filter — payee, category, amount, #tag…'
+          tokens.length ? tr('accounts.search.placeholderMore') : tr('accounts.search.placeholder')
         }
         value={draft}
         onChange={onChange}
@@ -689,7 +745,7 @@ export function SearchFilter({
       {(draft || tokens.length > 0) && (
         <button
           className="acct-search-clear"
-          aria-label="Clear"
+          aria-label={tr('accounts.search.clear')}
           onMouseDown={(e) => {
             e.preventDefault()
             setDraft('')
@@ -773,6 +829,8 @@ export function Filters({
   showHidden,
   onToggleShowHidden,
 }: FiltersProps) {
+  const tr = useT()
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -804,7 +862,11 @@ export function Filters({
       document.removeEventListener('keydown', onKey)
     }
   }, [open, isMobileBp])
-  const monthOpts = FMONTHS.map((m, i) => ({ value: String(i + 1), label: m }))
+  // The custom-range month names follow the interface language; the values stay 1..12.
+  const pickerMonths = Array.from({ length: 12 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { month: 'short' }).format(new Date(2024, i, 1)),
+  )
+  const monthOpts = pickerMonths.map((m, i) => ({ value: String(i + 1), label: m }))
   const yearOpts = [2026, 2025, 2024, 2023, 2022, 2021].map((y) => ({
     value: String(y),
     label: String(y),
@@ -812,9 +874,11 @@ export function Filters({
   const dateActive = filter.preset !== 'all'
   const dateLabel =
     filter.preset === 'custom'
-      ? `${FMONTHS[filter.cfM - 1]} ${filter.cfY} – ${FMONTHS[filter.ctM - 1]} ${filter.ctY}`
-      : (DATE_PRESETS.find(([v]) => v === filter.preset) ||
-          (['all', 'All time'] as [string, string]))[1]
+      ? `${pickerMonths[filter.cfM - 1]} ${filter.cfY} – ${pickerMonths[filter.ctM - 1]} ${filter.ctY}`
+      : tr(
+          (DATE_PRESETS.find(([v]) => v === filter.preset) ||
+            (['all', 'accounts.search.preset.all'] as [string, string]))[1],
+        )
   // MOBILE: a native <select>, not FilterCombo. The combo opens a floating listbox, which
   // inside a bottom sheet covered the whole sheet and spilled above it (owner, 2026-08-24).
   // A native control hands the job to the platform picker — no overlay to position, and it
@@ -870,7 +934,7 @@ export function Filters({
     <>
       <div className="acct-advbody">
         <div className="acct-advgroup">
-          <div className="acct-advsec">Date range</div>
+          <div className="acct-advsec">{tr('accounts.search.dateRange')}</div>
           <div className="acct-advpresets">
             {DATE_PRESETS.map(([v, l]) => (
               <button
@@ -879,7 +943,7 @@ export function Filters({
                 className={'acct-preset' + (filter.preset === v ? ' on' : '')}
                 onClick={() => setPreset(v)}
               >
-                {l}
+                {tr(l)}
               </button>
             ))}
             <button
@@ -887,7 +951,7 @@ export function Filters({
               className={'acct-preset' + (filter.preset === 'custom' ? ' on' : '')}
               onClick={() => setPreset('custom')}
             >
-              Custom
+              {tr('accounts.search.custom')}
             </button>
           </div>
           {/* Always visible, not gated on preset === 'custom' — picking a month/year here IS
@@ -895,23 +959,23 @@ export function Filters({
             row behind its own result read backwards: you'd have to select "Custom" before you
             could even see what it meant (owner, 2026-08-24). */}
           <div className="acct-advrow">
-            <span className="acct-advlbl">From</span>
-            {monthYear(vFromM, monthOpts, 'cfM', 'Month', 148)}
-            {monthYear(vFromY, yearOpts, 'cfY', 'Year', 120)}
+            <span className="acct-advlbl">{tr('accounts.search.from')}</span>
+            {monthYear(vFromM, monthOpts, 'cfM', tr('accounts.search.month'), 148)}
+            {monthYear(vFromY, yearOpts, 'cfY', tr('accounts.search.year'), 120)}
           </div>
           <div className="acct-advrow">
-            <span className="acct-advlbl">To</span>
-            {monthYear(vToM, monthOpts, 'ctM', 'Month', 148)}
-            {monthYear(vToY, yearOpts, 'ctY', 'Year', 120)}
+            <span className="acct-advlbl">{tr('accounts.search.to')}</span>
+            {monthYear(vToM, monthOpts, 'ctM', tr('accounts.search.month'), 148)}
+            {monthYear(vToY, yearOpts, 'ctY', tr('accounts.search.year'), 120)}
           </div>
         </div>
       </div>
       <div className="acct-advfoot">
         <button className="acct-advclear" onClick={() => setPreset('all')}>
-          Reset dates
+          {tr('accounts.search.resetDates')}
         </button>
         <button className="acct-advdone" onClick={() => setOpen(false)}>
-          Done
+          {tr('accounts.search.done')}
         </button>
       </div>
     </>
@@ -933,8 +997,8 @@ export function Filters({
           onClick={() => setOpen((o) => !o)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`Date range: ${dateLabel}`}
-          title={`Date range: ${dateLabel}`}
+          aria-label={tr('accounts.search.dateRangeAria', { range: dateLabel })}
+          title={tr('accounts.search.dateRangeAria', { range: dateLabel })}
         >
           <svg
             className="acct-viewcal"
@@ -992,14 +1056,20 @@ export function Filters({
                     <span className="mb-sheet-handle" />
                   </div>
                   <div className="mb-sheet-head">
-                    <Dialog.Title className="mb-sheet-title">Date range</Dialog.Title>
+                    <Dialog.Title className="mb-sheet-title">
+                      {tr('accounts.search.dateRange')}
+                    </Dialog.Title>
                   </div>
                   {dateBody}
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
           ) : (
-            <div className="acct-advpop acct-viewpop" role="dialog" aria-label="View options">
+            <div
+              className="acct-advpop acct-viewpop"
+              role="dialog"
+              aria-label={tr('accounts.search.viewOptions')}
+            >
               {dateBody}
             </div>
           ))}
@@ -1012,10 +1082,14 @@ export function Filters({
         showHidden={showHidden}
         onToggleShowHidden={onToggleShowHidden}
       />
-      <button className="acct-filter-add" onClick={onAddTxn} aria-label="Add transaction">
+      <button
+        className="acct-filter-add"
+        onClick={onAddTxn}
+        aria-label={tr('accounts.search.addTransaction')}
+      >
         <IconPlus size={12} />
-        <span className="acct-filter-add-full">Add transaction</span>
-        <span className="acct-filter-add-short">Add</span>
+        <span className="acct-filter-add-full">{tr('accounts.search.addTransaction')}</span>
+        <span className="acct-filter-add-short">{tr('accounts.search.add')}</span>
       </button>
     </div>
   )
@@ -1032,6 +1106,7 @@ export interface ActiveChipsProps {
 }
 
 export function ActiveChips({ filter, removeToken, clearAll }: ActiveChipsProps) {
+  const tr = useT()
   const chips = filter.tokens.map((t, i) => ({
     label: t.label,
     dot: t.dot,
@@ -1044,7 +1119,11 @@ export function ActiveChips({ filter, removeToken, clearAll }: ActiveChipsProps)
         <span className="acct-chip" key={i}>
           {c.dot && <i className="acct-chip-dot" style={{ background: c.dot }} />}
           <span className="acct-chip-label">{c.label}</span>
-          <button className="acct-chip-x" onClick={c.clear} aria-label={`Remove ${c.label} filter`}>
+          <button
+            className="acct-chip-x"
+            onClick={c.clear}
+            aria-label={tr('accounts.search.removeFilter', { label: c.label })}
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -1058,7 +1137,7 @@ export function ActiveChips({ filter, removeToken, clearAll }: ActiveChipsProps)
         </span>
       ))}
       <button className="acct-chip-clear" onClick={clearAll}>
-        Clear all
+        {tr('accounts.search.clearAll')}
       </button>
     </div>
   )

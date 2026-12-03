@@ -7,6 +7,8 @@ import type { UntrackedExcluded } from '../../../types/aggregates'
 import { fBase } from '../../../utils/format'
 import { Money } from '../../ui/Money'
 import { untrackedWhere } from './untracked'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 interface Props {
   onAddHolding?: () => void
@@ -15,33 +17,42 @@ interface Props {
   untracked?: UntrackedExcluded | null
 }
 
-const HOLDINGS_MESSAGE =
-  'Help me add my investments. Ask which brokers I use; I can send a screenshot or statement ' +
-  'of my holdings instead of typing. Ask me one thing at a time.'
+const HOLDINGS_MESSAGE = 'investments.emptyHoldings.addPrompt'
 
 export function EmptyHoldings({ onAddHolding, onAskLucius, untracked }: Props) {
+  const t = useT()
   return (
     <EmptyState
       fill
       icon={<TrendingUp size={28} strokeWidth={1.5} aria-hidden="true" />}
-      title={untracked ? 'No holdings entered yet' : 'No holdings yet'}
+      title={
+        untracked
+          ? t('investments.emptyHoldings.titleUntracked')
+          : t('investments.emptyHoldings.title')
+      }
       body={
         untracked ? (
-          <>
-            <Money>{fBase(untracked.total)}</Money> at {untrackedWhere(untracked)} is counted as
-            invested, but its holdings aren&apos;t entered. Add them to see your allocation, drift
-            and risk.
-          </>
+          <Trans
+            k="investments.emptyHoldings.bodyUntracked"
+            values={{
+              amount: <Money>{fBase(untracked.total)}</Money>,
+              where: untrackedWhere(untracked),
+            }}
+          />
         ) : (
-          'Connect a brokerage or add a position to start tracking your investments. Lucius will build your allocation, drift, and risk views automatically.'
+          t('investments.emptyHoldings.body')
         )
       }
       action={
         <Cluster gap="--space-3" justify="center">
           <Button variant="primary" size="sm" onClick={onAddHolding} data-tour="setup-investments">
-            Add holding
+            {t('investments.emptyHoldings.addHolding')}
           </Button>
-          <LuciusCta label="Add with Lucius" message={HOLDINGS_MESSAGE} onAskLucius={onAskLucius} />
+          <LuciusCta
+            label={t('investments.emptyHoldings.addWithLucius')}
+            message={t(HOLDINGS_MESSAGE)}
+            onAskLucius={onAskLucius}
+          />
         </Cluster>
       }
     />

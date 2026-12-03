@@ -13,6 +13,7 @@ import { SettingMenu } from './SyncBlocks'
 import { bankSyncSend, type BankSyncAccount, type BankSyncStatus } from './bankSync'
 import { everyLabel, type Act } from './bankSyncHelpers'
 import { readState, SIGN_IN, STOPPED } from './bankSyncMarks'
+import { t as translate, useT } from '../../../../i18n'
 
 // Pieces the bank sync's setup steps and its status panel share (ADR 2026-11-13).
 
@@ -39,11 +40,12 @@ export function AccountBoxes({
   busy: string | null
   act: Act
 }) {
+  const t = useT()
   const navigate = useNavigate()
   const p = status.provider
   const banks = new Map<string, BankSyncAccount[]>()
   for (const a of status.accounts ?? []) {
-    const bank = a.bank || 'Other'
+    const bank = a.bank || t('automations.datasync.parts.otherBank')
     banks.set(bank, [...(banks.get(bank) ?? []), a])
   }
   return (
@@ -53,15 +55,15 @@ export function AccountBoxes({
           key={bank}
           className="bs-bank"
           role="group"
-          aria-label={`${bank} accounts to sync`}
+          aria-label={t('automations.datasync.parts.bankAria', { bank })}
         >
           <header className="bs-bank-head">
             <span className="bs-bank-name">{bank}</span>
             <BankStatus status={status} accounts={accounts} />
           </header>
           <div className="bs-acct bs-acct-cols" aria-hidden="true">
-            <span>At the bank</span>
-            <span>In your book</span>
+            <span>{t('automations.datasync.parts.atBank')}</span>
+            <span>{t('automations.datasync.parts.inBook')}</span>
           </div>
           <ul className="bs-bank-accts">
             {accounts.map((a) => (
@@ -89,7 +91,7 @@ export function AccountBoxes({
                   <button
                     type="button"
                     className="bs-acct-book"
-                    title="Open it in Accounts"
+                    title={t('automations.datasync.parts.openInAccounts')}
                     onClick={() =>
                       void navigate({
                         to: '/accounts',
@@ -108,7 +110,7 @@ export function AccountBoxes({
                     <button
                       type="button"
                       className="bs-gap"
-                      title="The bank sent only the credit left on this card, which is not what you owe. Add the card's credit limit to its account, and the balance owed is worked out from it."
+                      title={t('automations.datasync.parts.needsLimitHelp')}
                       onClick={() =>
                         void navigate({
                           to: '/accounts',
@@ -116,7 +118,7 @@ export function AccountBoxes({
                         } as never)
                       }
                     >
-                      Add the card’s credit limit to check its balance
+                      {t('automations.datasync.parts.needsLimit')}
                     </button>
                   )}
                 </div>
@@ -130,13 +132,13 @@ export function AccountBoxes({
 }
 
 function syncLine(a: BankSyncAccount, daily: number | null): string {
-  if (!a.sync) return 'Not synced'
+  if (!a.sync) return translate('automations.datasync.parts.notSynced')
   if (daily === null || a.reads_left === null) return ''
   // The count is noise until it runs out; then it says why Sync now is waiting.
   if (a.reads_left > 0) return ''
   return a.next_read_at
-    ? `No reads left · next ${fScheduleWhen(a.next_read_at)}`
-    : 'No reads left today'
+    ? translate('automations.datasync.parts.noReadsNext', { when: fScheduleWhen(a.next_read_at) })
+    : translate('automations.datasync.parts.noReadsToday')
 }
 
 /** Link the bank's accounts without leaving the sync's page: the connector page's own account
@@ -149,6 +151,7 @@ export function LinkAccountsButton({
   status: BankSyncStatus
   primary?: boolean
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const close = () => {
     setOpen(false)
@@ -159,7 +162,7 @@ export function LinkAccountsButton({
       {primary ? (
         <div>
           <Button size="sm" variant="primary" onClick={() => setOpen(true)}>
-            Link accounts
+            {t('automations.datasync.parts.linkAccounts')}
           </Button>
         </div>
       ) : (
@@ -170,7 +173,7 @@ export function LinkAccountsButton({
             iconLeft={<Plus size={13} aria-hidden="true" />}
             onClick={() => setOpen(true)}
           >
-            Link accounts
+            {t('automations.datasync.parts.linkAccounts')}
           </Button>
         </div>
       )}
@@ -178,12 +181,12 @@ export function LinkAccountsButton({
         <Modal
           open
           size="lg"
-          title={`Link ${status.label} accounts`}
-          subtitle="Add as a new account, or link to one you have."
+          title={t('automations.datasync.parts.linkTitle', { name: status.label })}
+          subtitle={t('automations.datasync.parts.linkSubtitle')}
           onClose={close}
           footer={
             <Button size="sm" variant="primary" onClick={close}>
-              Done
+              {t('automations.datasync.parts.done')}
             </Button>
           }
         >
@@ -205,9 +208,10 @@ export function ScheduleMenu({
   busy: string | null
   act: Act
 }) {
+  const t = useT()
   return (
     <SettingMenu
-      label="How often to sync"
+      label={t('automations.datasync.howOften')}
       icon={<Clock3 size={14} aria-hidden="true" />}
       value={String(status.interval_hours)}
       options={(status.intervals ?? [status.interval_hours]).map((h) => ({
@@ -242,12 +246,13 @@ export function BankLogo({ provider, size }: { provider: string; size?: 'lg' | '
 
 /** The page's title: the provider's mark, its name, and what the page does. */
 export function BankSyncTitle({ provider, label }: { provider: string; label: string }) {
+  const t = useT()
   return (
     <div className="a3-detail-title bs-title">
       <BankLogo provider={provider} size="lg" />
       <div>
         <h1>{label}</h1>
-        <div className="a3-detail-sub">Syncs your bank transactions automatically.</div>
+        <div className="a3-detail-sub">{t('automations.datasync.bankBlurb')}</div>
       </div>
     </div>
   )
@@ -303,6 +308,7 @@ const PILL = {
 /** How a bank stands, top right of its card: a coloured dot and a few words — and, when
  *  something needs you, the one button that fixes it. */
 function BankStatus({ status, accounts }: { status: BankSyncStatus; accounts: BankSyncAccount[] }) {
+  const t = useT()
   const ended = accounts.some((a) => a.access_ended)
   const ends = accounts
     .map((a) => a.access_ends_at)
@@ -314,24 +320,36 @@ function BankStatus({ status, accounts }: { status: BankSyncStatus; accounts: Ba
   const signIn = reads.some((r) => r.status && SIGN_IN.has(r.status))
   const gone = reads.some((r) => r.status === 'account_gone')
   const failed = reads.find((r) => r.status && STOPPED.has(r.status))
+  const lastFailed = !ended && !signIn && !gone && !!failed
+  const renew = t('automations.datasync.parts.renew')
   const problem: [keyof typeof PILL, string, string] | null = ended
-    ? ['bad', 'Access ended', 'Renew']
+    ? ['bad', t('automations.datasync.parts.accessEnded'), renew]
     : signIn
-      ? ['bad', 'Sign-in needed', 'Reconnect']
+      ? [
+          'bad',
+          t('automations.datasync.parts.signInNeeded'),
+          t('automations.datasync.parts.reconnect'),
+        ]
       : gone
-        ? ['bad', 'Account not at the bank', 'Relink']
+        ? [
+            'bad',
+            t('automations.datasync.parts.accountGone'),
+            t('automations.datasync.parts.relink'),
+          ]
         : failed
-          ? ['bad', 'Last sync failed', '']
+          ? ['bad', t('automations.datasync.parts.lastFailed'), '']
           : soon
-            ? ['warn', `Access ends ${fDate(ends!)}`, 'Renew']
+            ? ['warn', t('automations.datasync.parts.accessEnds', { date: fDate(ends!) }), renew]
             : null
-  const until = ends ? `Access until ${fDate(ends)}` : undefined
+  const until = ends
+    ? t('automations.datasync.parts.accessUntil', { date: fDate(ends) })
+    : undefined
   if (problem)
     return (
       <span className="bs-bank-status">
         <span
           className={PILL[problem[0]]}
-          title={problem[1] === 'Last sync failed' || gone ? (failed?.error ?? undefined) : until}
+          title={lastFailed || gone ? (failed?.error ?? undefined) : until}
         >
           <span className="bs-dot" aria-hidden="true" />
           {problem[1]}
@@ -343,8 +361,10 @@ function BankStatus({ status, accounts }: { status: BankSyncStatus; accounts: Ba
   const run = status.last_run
   if (!status.running && !run) return null
   const text = status.running
-    ? 'Syncing now…'
-    : `Synced ${syncedAgo(run!.finished_at || run!.started_at)}`
+    ? t('automations.datasync.syncingNow')
+    : t('automations.datasync.parts.syncedAgo', {
+        ago: syncedAgo(run!.finished_at || run!.started_at),
+      })
   return (
     <span className="bs-bank-status">
       <span className={PILL.ok} title={until}>
@@ -358,7 +378,7 @@ function BankStatus({ status, accounts }: { status: BankSyncStatus; accounts: Ba
 /** "just now" for the first minute, where timeAgo reads "0s ago". */
 function syncedAgo(iso: string): string {
   const ago = timeAgo(iso)
-  return /^\d+s ago$/.test(ago) ? 'just now' : ago
+  return /^\d+s ago$/.test(ago) ? translate('automations.datasync.mark.justNow') : ago
 }
 
 /** The account's book disagrees with its bank: a small pill saying by how much; clicking it
@@ -375,6 +395,7 @@ function BalanceGap({
   busy: string | null
   act: Act
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const money = (n: number) => fCur(n, a.currency || getBaseCurrency(), { cents: true })
   const bank = a.bank_balance ?? 0
@@ -385,18 +406,22 @@ function BalanceGap({
         type="button"
         className="bs-gap"
         disabled={busy !== null}
-        title={`Bank ${money(bank)} · Your book ${money(book)}`}
+        title={t('automations.datasync.parts.gapTitle', { bank: money(bank), book: money(book) })}
         onClick={() => setOpen(true)}
       >
-        {`Off by ${money(Math.abs(bank - book))}`}
+        {t('automations.datasync.parts.offBy', { amount: money(Math.abs(bank - book)) })}
       </button>
       <ConfirmDialog
         data={
           open
             ? {
-                title: 'Match the bank’s balance?',
-                body: `Bank ${money(bank)} · Your book ${money(book)}. Your Starting Balance moves by ${money(bank - book)}; your transactions stay as they are.`,
-                confirmLabel: 'Match the bank',
+                title: t('automations.datasync.parts.matchTitle'),
+                body: t('automations.datasync.parts.matchBody', {
+                  bank: money(bank),
+                  book: money(book),
+                  move: money(bank - book),
+                }),
+                confirmLabel: t('automations.datasync.parts.matchConfirm'),
               }
             : null
         }

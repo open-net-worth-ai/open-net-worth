@@ -7,20 +7,32 @@
 // that rule exists to close).
 
 import type { JSX } from 'react'
+import { useT, type TFunction } from '../../../i18n'
 import { Badge, Btn, Empty } from './primitives'
 import { Icons } from './icons'
 import { ConnectorRow } from './ConnectorRow'
 import { emptyStateFor, FAMILY_BLURB } from './emptyState'
 import { DirectoryCard } from './DirectoryCard'
 import { matchesSearch, type DirectoryRow } from './catalog'
+import { catalogText, categoryLabel } from './catalogText'
 import {
   FAMILY_SECTIONS,
   inFamily,
   type ConnectorEntry,
+  type FamilyKey,
   type FamilySection,
   type FamilyTab,
   type StatusFilter,
 } from './model'
+
+/** A family's "Suggested …" block label, by family. */
+const SUGGESTED_KEYS: Record<FamilyKey, string> = {
+  channels: 'connectors.connectorList.suggestedChannels',
+  data: 'connectors.connectorList.suggestedData',
+  web: 'connectors.connectorList.suggestedWeb',
+  mcp: 'connectors.connectorList.suggestedMcp',
+  apis: 'connectors.connectorList.suggestedApis',
+}
 
 export interface ListFilters {
   query: string
@@ -41,10 +53,17 @@ function passesStatus(entry: ConnectorEntry, statusFilter: StatusFilter): boolea
   return entry.attention
 }
 
-function passesQuery(entry: ConnectorEntry, query: string): boolean {
+/** Matches the English text, and — given `t` — the text as the interface language shows it,
+ *  so a German search finds the German subtitle and category. */
+function passesQuery(entry: ConnectorEntry, query: string, t?: TFunction): boolean {
   const q = query.trim()
   if (!q) return true
-  return matchesSearch(`${entry.name} ${entry.sub} ${(entry.categories ?? []).join(' ')}`, q)
+  const cats = entry.categories ?? []
+  if (matchesSearch(`${entry.name} ${entry.sub} ${cats.join(' ')}`, q)) return true
+  if (!t) return false
+  const name = catalogText(t, entry.id, 'name', entry.name)
+  const sub = catalogText(t, entry.id, 'sub', entry.sub)
+  return matchesSearch(`${name} ${sub} ${cats.map((c) => categoryLabel(t, c)).join(' ')}`, q)
 }
 
 /**
@@ -55,8 +74,9 @@ function passesQuery(entry: ConnectorEntry, query: string): boolean {
 export function visibleSections(
   entries: ConnectorEntry[],
   { query, tab, statusFilter }: ListFilters,
+  t?: TFunction,
 ): VisibleSection[] {
-  const matched = entries.filter((e) => passesQuery(e, query) && passesStatus(e, statusFilter))
+  const matched = entries.filter((e) => passesQuery(e, query, t) && passesStatus(e, statusFilter))
   return FAMILY_SECTIONS.filter((s) => tab === 'all' || s.key === tab)
     .map((section) => ({ section, entries: matched.filter((e) => inFamily(e, section.key)) }))
     .filter((s) => s.entries.length > 0)
@@ -67,8 +87,9 @@ export function visibleSections(
 export function statusCounts(
   entries: ConnectorEntry[],
   { query, tab }: Pick<ListFilters, 'query' | 'tab'>,
+  t?: TFunction,
 ): Record<StatusFilter, number> {
-  const rows = entries.filter((e) => inFamily(e, tab) && passesQuery(e, query))
+  const rows = entries.filter((e) => inFamily(e, tab) && passesQuery(e, query, t))
   const count = (filter: StatusFilter) => rows.filter((e) => passesStatus(e, filter)).length
   return { all: count('all'), connected: count('connected'), attention: count('attention') }
 }
@@ -113,13 +134,16 @@ export function ConnectorList({
   onSuggest,
   sectionSuggestions,
 }: ConnectorListProps): JSX.Element {
-  const sections = visibleSections(entries, filters)
+  const t = useT()
+  const sections = visibleSections(entries, filters, t)
   const notAdded =
     suggestions.length > 0 && onSuggest ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="cn-colhead">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700 }}>Not added yet</span>
+            <span style={{ fontSize: 12.5, fontWeight: 700 }}>
+              {t('connectors.connectorList.notAddedYet')}
+            </span>
             <Badge>{suggestions.length}</Badge>
           </div>
         </div>
@@ -136,7 +160,7 @@ export function ConnectorList({
         </div>
         <div>
           <button className="cn-addlink" onClick={() => onBrowse(filters.tab)}>
-            <Icons.plus /> Browse & add
+            <Icons.plus /> {t('connectors.emptyState.browseAdd')}
           </button>
         </div>
       </div>
@@ -144,7 +168,7 @@ export function ConnectorList({
 
   if (sections.length === 0 && notAdded) return notAdded
   if (sections.length === 0) {
-    const copy = emptyStateFor(filters)
+    const copy = emptyStateFor(filters, t)
     const section = FAMILY_SECTIONS.find((s) => s.key === filters.tab)
     const picks = sectionSuggestions?.[filters.tab]
     // An empty family tab shows a few connectors to start with INSIDE its empty view, under its
@@ -152,11 +176,14 @@ export function ConnectorList({
     // "Nothing here yet" read as two contradicting messages, and as if those few were all there is.
     if (section && onSuggest && picks?.length) {
       return (
-        <Empty title={copy.title} body={FAMILY_BLURB[section.key]}>
+        <Empty title={copy.title} body={t(FAMILY_BLURB[section.key])}>
           <Btn variant="primary" onClick={() => onBrowse(section.key)}>
             {copy.actionLabel}
           </Btn>
-          <div className="cn-emptypicks" aria-label={`Start with ${section.title}`}>
+          <div
+            className="cn-emptypicks"
+            aria-label={t('connectors.connectorList.startWith', { family: t(section.titleKey) })}
+          >
             {picks.map((d) => (
               <DirectoryCard
                 key={d.id}
@@ -186,7 +213,7 @@ export function ConnectorList({
         <div key={section.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="cn-colhead">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>{section.title}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 700 }}>{t(section.titleKey)}</span>
               <Badge>{rows.length}</Badge>
             </div>
           </div>
@@ -205,12 +232,12 @@ export function ConnectorList({
             <SuggestedBlock
               rows={sectionSuggestions?.[section.key]}
               onSuggest={onSuggest}
-              label={`Suggested ${section.title.toLowerCase()}`}
+              label={t(SUGGESTED_KEYS[section.key])}
             />
           ) : null}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <button className="cn-addlink" onClick={() => onBrowse(section.key)}>
-              <Icons.plus /> {section.add}
+              <Icons.plus /> {t(section.addKey)}
             </button>
             {/* Hidden for now (owner request, 2026-08-18) — the institution-search flow
                 itself (InstitutionPickerModal, onAddBank) is left wired so this can come
@@ -220,7 +247,7 @@ export function ConnectorList({
                 still-live mechanism underneath. */}
             {section.key === 'data' ? (
               <button className="cn-addlink" onClick={onAddBank} style={{ display: 'none' }}>
-                <Icons.search /> Find your bank
+                <Icons.search /> {t('connectors.connectorList.findBank')}
               </button>
             ) : null}
           </div>
@@ -230,7 +257,7 @@ export function ConnectorList({
         <SuggestedBlock
           rows={sectionSuggestions?.all}
           onSuggest={onSuggest}
-          label="Suggested connectors"
+          label={t('connectors.connectorList.suggestedAll')}
         />
       ) : null}
       {notAdded}
@@ -249,10 +276,11 @@ function SuggestedBlock({
   onSuggest?: (row: DirectoryRow) => void
   label: string
 }): JSX.Element | null {
+  const t = useT()
   if (!onSuggest || !rows?.length) return null
   return (
     <div className="cn-suggest" aria-label={label}>
-      <div className="cn-suggest-h">Suggested</div>
+      <div className="cn-suggest-h">{t('connectors.connectorList.suggested')}</div>
       <div className="cn-suggestgrid">
         {rows.map((d) => (
           <DirectoryCard

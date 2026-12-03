@@ -17,6 +17,8 @@ export function tradeMarkers(
   pts: { date: string }[],
   trades: { date: string; up: boolean; quarter?: boolean }[],
   color: { buy: string; sell: string; filed: string },
+  /** The markers' words, in the interface language: "B", "S" and "Filed" in English. */
+  text: { buy: string; sell: string; filed: string },
 ): SeriesMarker<Time>[] {
   const out: SeriesMarker<Time>[] = []
   const seen = new Set<string>()
@@ -33,7 +35,7 @@ export function tradeMarkers(
       position: t.up ? 'belowBar' : 'aboveBar',
       shape: t.up ? 'arrowUp' : 'arrowDown',
       color: t.up ? color.buy : color.sell,
-      text: t.up ? 'B' : 'S',
+      text: t.up ? text.buy : text.sell,
     })
   }
   const filed = at(pts, row.filedAt)
@@ -44,7 +46,7 @@ export function tradeMarkers(
       position: 'aboveBar',
       shape: 'circle',
       color: color.filed,
-      text: 'Filed',
+      text: text.filed,
     })
   return out.sort((a, b) => Number(a.time) - Number(b.time))
 }

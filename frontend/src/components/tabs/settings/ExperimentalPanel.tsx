@@ -6,19 +6,26 @@ import { useFeatureFlags } from '../../../hooks/useFlag'
 import type { FeatureFlag } from '../../../hooks/useFlag'
 import { Badge, Btn, Empty, Panel, Toggle, row, useSectionBusy } from './ds'
 import type { SectionProps } from './ds'
+import { useT, type TFunction } from '../../../i18n'
 
-const onOff = (v: boolean) => (v ? 'on' : 'off')
+const onOff = (t: TFunction, v: boolean) =>
+  v ? t('settings.experimental.on') : t('settings.experimental.off')
 
-function stateNote(flag: FeatureFlag, locked: boolean): string {
-  if (locked) return `Fixed at its default (${onOff(flag.default)}) on the public demo.`
+function stateNote(t: TFunction, flag: FeatureFlag, locked: boolean): string {
+  const def = onOff(t, flag.default)
+  if (locked) return t('settings.experimental.note.locked', { state: def })
   if (flag.source === 'env')
-    return `Set to ${onOff(flag.enabled)} by ${flag.env_var} on the server — the switch here has no effect while that is set.`
-  if (flag.source === 'test') return 'Forced by a test.'
-  if (flag.stored !== null) return `Changed — the default is ${onOff(flag.default)}.`
-  return `Default (${onOff(flag.default)}).`
+    return t('settings.experimental.note.env', {
+      state: onOff(t, flag.enabled),
+      envVar: flag.env_var,
+    })
+  if (flag.source === 'test') return t('settings.experimental.note.test')
+  if (flag.stored !== null) return t('settings.experimental.note.changed', { state: def })
+  return t('settings.experimental.note.default', { state: def })
 }
 
 export function ExperimentalPanel({ toast }: SectionProps) {
+  const t = useT()
   const { data, error, initialLoading, refresh } = useFeatureFlags()
   useSectionBusy(initialLoading && !data)
   const locked = data?.locked ?? false
@@ -32,41 +39,38 @@ export function ExperimentalPanel({ toast }: SectionProps) {
         body: JSON.stringify({ enabled }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.experimental.saveFailed', { status: r.status }))
         return
       }
       void refresh()
       toast(
         enabled === null
-          ? `${flag.title} reset to its default`
-          : `${flag.title} turned ${onOff(enabled)}`,
+          ? t('settings.experimental.reset', { title: flag.title })
+          : t('settings.experimental.turned', { title: flag.title, state: onOff(t, enabled) }),
       )
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.experimental.unreachable'))
     }
   }
 
   return (
-    <Panel
-      title="Experimental"
-      sub="Features still being tried out. Off means the app works exactly as it did before."
-    >
+    <Panel title={t('settings.experimental.title')} sub={t('settings.experimental.sub')}>
       {error && !data ? (
         <Empty
-          title="Could not load experimental features"
-          body="The server did not answer."
+          title={t('settings.experimental.loadFailed')}
+          body={t('settings.experimental.noAnswer')}
           action={
             <Btn size="xs" onClick={() => void refresh()}>
-              Retry
+              {t('settings.experimental.retry')}
             </Btn>
           }
         />
       ) : initialLoading && !data ? (
-        <span className="rd-help">Loading…</span>
+        <span className="rd-help">{t('settings.experimental.loading')}</span>
       ) : flags.length === 0 ? (
         <Empty
-          title="No experimental features right now"
-          body="When a new feature ships behind a switch, it appears here at its default and you decide when to turn it on."
+          title={t('settings.experimental.emptyTitle')}
+          body={t('settings.experimental.emptyBody')}
         />
       ) : (
         flags.map((flag) => (
@@ -74,18 +78,22 @@ export function ExperimentalPanel({ toast }: SectionProps) {
             {row(
               <>
                 {flag.title}{' '}
-                {flag.kind === 'kill_switch' ? <Badge tone="warn">Kill switch</Badge> : null}{' '}
-                {flag.stored !== null && !locked ? <Badge tone="accent">Changed</Badge> : null}
+                {flag.kind === 'kill_switch' ? (
+                  <Badge tone="warn">{t('settings.experimental.killSwitch')}</Badge>
+                ) : null}{' '}
+                {flag.stored !== null && !locked ? (
+                  <Badge tone="accent">{t('settings.experimental.changed')}</Badge>
+                ) : null}
               </>,
               <>
                 {flag.description}
                 <br />
-                {stateNote(flag, locked)}
+                {stateNote(t, flag, locked)}
               </>,
               <>
                 {flag.stored !== null && !locked ? (
                   <Btn size="xs" variant="ghost" onClick={() => void save(flag, null)}>
-                    Reset
+                    {t('settings.experimental.resetBtn')}
                   </Btn>
                 ) : null}
                 <Toggle

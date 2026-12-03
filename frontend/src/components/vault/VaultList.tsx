@@ -16,6 +16,7 @@ import {
 } from '../../ui/icons'
 import { ItemActionDialog, type ItemAction } from './ItemActionDialog'
 import { isImage, removalActions, vaultSublabel } from './vaultFormat'
+import { useT } from '../../i18n'
 
 function PhotoThumb({ item, fallback }: { item: VaultItem; fallback: ReactNode }) {
   const [failed, setFailed] = useState(false)
@@ -75,18 +76,22 @@ function vaultFields(item: VaultItem): Record<string, string | number | null | u
  *  its page's Manage opens (owner: "should we have kebab menu for quick delete, rename?"). */
 function RowMenu({ item }: { item: VaultItem }) {
   const [action, setAction] = useState<ItemAction | null>(null)
+  const t = useT()
   return (
     <>
       <ActionMenu
         className="vault-row-menu"
-        label={`More actions for ${item.title}`}
+        label={t('vault.list.moreActions', { title: item.title })}
         title={item.title}
         trigger={<MoreVertical size={18} aria-hidden="true" />}
         items={[
-          { label: 'Rename', onSelect: () => setAction('rename') },
-          { label: item.note ? 'Edit note' : 'Add a note', onSelect: () => setAction('note') },
+          { label: t('vault.detail.rename'), onSelect: () => setAction('rename') },
           {
-            label: item.tags?.length ? 'Edit tags' : 'Add tags',
+            label: item.note ? t('vault.detail.editNote') : t('vault.detail.addNote'),
+            onSelect: () => setAction('note'),
+          },
+          {
+            label: item.tags?.length ? t('vault.detail.editTags') : t('vault.detail.addTags'),
             onSelect: () => setAction('tags'),
           },
           ...removalActions(item).map((removal) => ({
@@ -112,6 +117,7 @@ export function VaultList({
    *  drag has nowhere visible to land, and on iOS it steals the long-press (owner report). */
   draggable?: boolean
 }) {
+  const t = useT()
   return (
     <ul className="vault-list">
       {items.map((item) => (
@@ -136,8 +142,8 @@ export function VaultList({
               <span className="vault-row-sub">{vaultSublabel(item)}</span>
             </span>
             {item.private && (
-              <span className="vault-row-lock" title="Private — Lucius can't read it">
-                <Lock size={14} strokeWidth={1.7} aria-label="Private" />
+              <span className="vault-row-lock" title={t('vault.list.privateTitle')}>
+                <Lock size={14} strokeWidth={1.7} aria-label={t('vault.detail.private')} />
               </span>
             )}
           </EntityRow>
@@ -154,8 +160,9 @@ const SUB_W = [38, 30, 42, 34, 36, 28, 40, 32]
 /** The list while it loads: rows in the list's own shape (icon tile, title, second line), so
  *  the real rows land in the same slots (owner: "we are not having skeleton loading?"). */
 export function VaultListSkeleton({ rows = 8 }: { rows?: number }) {
+  const t = useT()
   return (
-    <div className="vault-list" role="status" aria-label="Loading documents" aria-busy="true">
+    <div className="vault-list" role="status" aria-label={t('vault.list.loading')} aria-busy="true">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="vault-row vault-row--skeleton">
           <Skeleton width={36} height={36} radius="var(--radius-md)" />

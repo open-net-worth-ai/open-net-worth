@@ -5,6 +5,7 @@ import { authFetch } from '../../../../api/client'
 import { useCachedFetchState } from '../../../../state/queryCache'
 import { ChevronDown, Check } from '../../../../ui/icons'
 import { fDate } from '../../../../utils/format'
+import { useT } from '../../../../i18n'
 import { Panel } from '../ds'
 import type { SectionProps } from '../ds'
 import { BackgroundAiHealthPanel } from './BackgroundAiHealthPanel'
@@ -40,13 +41,19 @@ interface CostSummary {
 
 type CostWindow = 'today' | 'yesterday' | '7' | '30' | '0'
 
-const COST_WINDOWS: readonly (readonly [CostWindow, string])[] = [
-  ['today', 'Today'],
-  ['yesterday', 'Yesterday'],
-  ['7', '7 days'],
-  ['30', '30 days'],
-  ['0', 'All time'],
+const COST_WINDOWS: readonly { value: CostWindow; labelKey: string }[] = [
+  { value: 'today', labelKey: 'settings.aiUsage.window.today' },
+  { value: 'yesterday', labelKey: 'settings.aiUsage.window.yesterday' },
+  { value: '7', labelKey: 'settings.aiUsage.window.7' },
+  { value: '30', labelKey: 'settings.aiUsage.window.30' },
+  { value: '0', labelKey: 'settings.aiUsage.window.all' },
 ]
+
+const BREAKDOWNS = [
+  { id: 'surface', headingKey: 'settings.aiUsage.bySurface' },
+  { id: 'provider', headingKey: 'settings.aiUsage.byProvider' },
+  { id: 'model', headingKey: 'settings.aiUsage.byModel' },
+] as const
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await authFetch(path)
@@ -142,6 +149,7 @@ function costTrendPoints(summary: CostSummary, window: CostWindow): TrendPoint[]
 }
 
 function CostTrendChart({ summary, window }: { summary: CostSummary; window: CostWindow }) {
+  const t = useT()
   const points = costTrendPoints(summary, window)
   const [activePoint, setActivePoint] = useState<string | null>(null)
   if (!points.length || summary.total.turns === 0) return null
@@ -150,12 +158,12 @@ function CostTrendChart({ summary, window }: { summary: CostSummary; window: Cos
   const middle = points[Math.floor(points.length / 2)]!
 
   return (
-    <div className="rd-cost-trend" aria-label="Cost trend">
+    <div className="rd-cost-trend" aria-label={t('settings.aiUsage.trend')}>
       <div className="rd-cost-trend-head">
-        <span className="rd-cost-trend-title">Cost trend</span>
+        <span className="rd-cost-trend-title">{t('settings.aiUsage.trend')}</span>
         <span className="rd-cost-trend-values">
-          <span>{trendUsd(average)} avg / turn</span>
-          <span>{trendUsd(peak)} peak</span>
+          <span>{t('settings.aiUsage.avgPerTurn', { amount: trendUsd(average) })}</span>
+          <span>{t('settings.aiUsage.peak', { amount: trendUsd(peak) })}</span>
         </span>
       </div>
       <div
@@ -163,7 +171,7 @@ function CostTrendChart({ summary, window }: { summary: CostSummary; window: Cos
         style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
       >
         {points.map((point, index) => {
-          const detail = `${point.label} · ${trendUsd(point.cost)} · ${point.turns} turn${point.turns === 1 ? '' : 's'}`
+          const detail = `${point.label} · ${trendUsd(point.cost)} · ${t('settings.aiUsage.turns', { count: point.turns })}`
           const tooltipId = `cost-trend-tip-${point.key.replace(/[^a-z0-9]/gi, '-')}`
           const edge = index < 2 ? ' start' : index >= points.length - 2 ? ' end' : ''
           return (
@@ -200,6 +208,7 @@ function CostTrendChart({ summary, window }: { summary: CostSummary; window: Cos
 
 export function AiUsageSection(props: SectionProps) {
   void props
+  const t = useT()
   const [window, setWindow] = useState<CostWindow>('today')
   const [menuOpen, setMenuOpen] = useState(false)
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -223,7 +232,9 @@ export function AiUsageSection(props: SectionProps) {
           ? 30
           : Math.max(1, summary?.window_days || 1)
   const projected = (totalCost / windowDays) * 30
-  const windowLabel = COST_WINDOWS.find(([value]) => value === window)?.[1] ?? 'Today'
+  const windowLabel = t(
+    COST_WINDOWS.find((w) => w.value === window)?.labelKey ?? 'settings.aiUsage.window.today',
+  )
   const bars = (totals: Record<string, Totals> | undefined) =>
     Object.entries(totals ?? {})
       .map(([label, value]) => [label, value.cost_usd, value.turns] as [string, number, number])
@@ -232,11 +243,15 @@ export function AiUsageSection(props: SectionProps) {
 
   return (
     <>
-      <div className="rd-cost-period-toolbar" aria-label="Cost period">
-        <span className="rd-cost-period-label">Period</span>
+      <div className="rd-cost-period-toolbar" aria-label={t('settings.aiUsage.periodLabel')}>
+        <span className="rd-cost-period-label">{t('settings.aiUsage.period')}</span>
         <div className="rd-cost-window">
-          <div className="rd-seg rd-cost-window-segments" role="tablist" aria-label="Cost window">
-            {COST_WINDOWS.map(([value, label]) => (
+          <div
+            className="rd-seg rd-cost-window-segments"
+            role="tablist"
+            aria-label={t('settings.aiUsage.window')}
+          >
+            {COST_WINDOWS.map(({ value, labelKey }) => (
               <button
                 type="button"
                 key={value}
@@ -245,7 +260,7 @@ export function AiUsageSection(props: SectionProps) {
                 className={'rd-seg-b' + (window === value ? ' on' : '')}
                 onClick={() => setWindow(value)}
               >
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>
@@ -253,7 +268,7 @@ export function AiUsageSection(props: SectionProps) {
             <button
               type="button"
               className="rd-cost-filter-button"
-              aria-label={`Cost window: ${windowLabel}`}
+              aria-label={t('settings.aiUsage.windowCurrent', { window: windowLabel })}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
@@ -262,8 +277,12 @@ export function AiUsageSection(props: SectionProps) {
               <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
             </button>
             {menuOpen ? (
-              <div className="rd-cost-filter-menu" role="menu" aria-label="Cost window">
-                {COST_WINDOWS.map(([value, label]) => (
+              <div
+                className="rd-cost-filter-menu"
+                role="menu"
+                aria-label={t('settings.aiUsage.window')}
+              >
+                {COST_WINDOWS.map(({ value, labelKey }) => (
                   <button
                     type="button"
                     key={value}
@@ -274,7 +293,7 @@ export function AiUsageSection(props: SectionProps) {
                       setMenuOpen(false)
                     }}
                   >
-                    <span>{label}</span>
+                    <span>{t(labelKey)}</span>
                     {window === value ? <Check size={12} aria-hidden="true" /> : null}
                   </button>
                 ))}
@@ -284,45 +303,50 @@ export function AiUsageSection(props: SectionProps) {
         </div>
       </div>
 
-      <Panel title="AI spend" sub="Metered per turn across every surface that calls a model">
+      <Panel title={t('settings.aiUsage.title')} sub={t('settings.aiUsage.sub')}>
         <div className="rd-stats rd-cost-stats">
           <div className="rd-stat">
-            <span className="rd-stat-lbl">Total spend</span>
+            <span className="rd-stat-lbl">{t('settings.aiUsage.totalSpend')}</span>
             <span className="rd-stat-val">{usd(totalCost)}</span>
           </div>
           <div className="rd-stat">
-            <span className="rd-stat-lbl">Turns</span>
+            <span className="rd-stat-lbl">{t('settings.aiUsage.turnsLabel')}</span>
             <span className="rd-stat-val">{(summary?.total.turns ?? 0).toLocaleString()}</span>
           </div>
           <div className="rd-stat">
-            <span className="rd-stat-lbl">Tokens in</span>
+            <span className="rd-stat-lbl">{t('settings.aiUsage.tokensIn')}</span>
             <span className="rd-stat-val">{tok(summary?.total.input_tokens ?? 0)}</span>
           </div>
           <div className="rd-stat">
-            <span className="rd-stat-lbl">Tokens out</span>
+            <span className="rd-stat-lbl">{t('settings.aiUsage.tokensOut')}</span>
             <span className="rd-stat-val">{tok(summary?.total.output_tokens ?? 0)}</span>
           </div>
           <div className="rd-stat">
-            <span className="rd-stat-lbl">Cache hits</span>
+            <span className="rd-stat-lbl">{t('settings.aiUsage.cacheHits')}</span>
             <span className="rd-stat-val">{tok(summary?.total.cache_read_tokens ?? 0)}</span>
           </div>
         </div>
         {summary ? <CostTrendChart summary={summary} window={window} /> : null}
-        {(
-          [
-            ['By surface', bars(summary?.by_surface)],
-            ['By provider', bars(summary?.by_provider)],
-            ['By model', bars(summary?.by_model)],
-          ] as [string, [string, number, number][]][]
-        ).map(([heading, list]) => (
-          <div className="rd-bars" key={heading}>
-            <div className="rd-bars-lbl">{heading}</div>
+        {BREAKDOWNS.map(
+          ({ id, headingKey }) =>
+            [
+              id,
+              headingKey,
+              bars(
+                id === 'surface'
+                  ? summary?.by_surface
+                  : id === 'provider'
+                    ? summary?.by_provider
+                    : summary?.by_model,
+              ),
+            ] as const,
+        ).map(([id, headingKey, list]) => (
+          <div className="rd-bars" key={id}>
+            <div className="rd-bars-lbl">{t(headingKey)}</div>
             {list.length ? (
               list.map(([label, value, turns]) => (
                 <div className="rd-bar" key={label}>
-                  <span className={'rd-bar-k' + (heading === 'By model' ? ' rd-mono' : '')}>
-                    {label}
-                  </span>
+                  <span className={'rd-bar-k' + (id === 'model' ? ' rd-mono' : '')}>{label}</span>
                   <span className="rd-bar-track">
                     <span
                       style={{ width: (totalCost ? (value / totalCost) * 100 : 0) + '%' }}
@@ -330,22 +354,22 @@ export function AiUsageSection(props: SectionProps) {
                   </span>
                   <span className="rd-bar-v">
                     {usd(value)}
-                    <em>
-                      {turns} turn{turns === 1 ? '' : 's'}
-                    </em>
+                    <em>{t('settings.aiUsage.turns', { count: turns })}</em>
                   </span>
                 </div>
               ))
             ) : (
-              <span className="rd-help">Nothing metered in this window.</span>
+              <span className="rd-help">{t('settings.aiUsage.empty')}</span>
             )}
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 160 }}>
-            <div style={{ fontSize: 'var(--text-2xs, 12.5px)', fontWeight: 600 }}>Projected</div>
+            <div style={{ fontSize: 'var(--text-2xs, 12.5px)', fontWeight: 600 }}>
+              {t('settings.aiUsage.projected')}
+            </div>
             <div className="rd-help" style={{ marginTop: 3, display: 'block' }}>
-              At this window's rate, extrapolated to 30 days.
+              {t('settings.aiUsage.projected.help')}
             </div>
           </div>
           <b
@@ -355,7 +379,7 @@ export function AiUsageSection(props: SectionProps) {
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {usd(projected)} / month est.
+            {t('settings.aiUsage.perMonth', { amount: usd(projected) })}
           </b>
         </div>
       </Panel>

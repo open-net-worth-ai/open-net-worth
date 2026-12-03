@@ -1,4 +1,5 @@
 import { LuciusMark } from '../../ui/LuciusMark'
+import { t, useT } from '../../i18n'
 
 // "ready" means the genuinely time-sensitive content (key_issues/portfolio_impact — "Lucius's
 // take") has landed — AssetDetailView hides the refreshing banner there instead of waiting for
@@ -16,14 +17,31 @@ export type RefreshStage = 'searching' | 'analysing' | 'ready' | 'retrying'
 // retry can take several minutes total, so this tells a user watching the page real work is
 // still happening instead of the badge silently reverting to a generic fallback.
 // eslint-disable-next-line react-refresh/only-export-components -- shared label lookup, not a component
-export const STAGE_LABELS: Record<RefreshStage, string> = {
-  searching: 'Searching the web for news',
-  analysing: 'Analysing key developments',
-  ready: 'Wrapping up',
-  retrying: 'Retrying — this one needs another pass',
+export const STAGE_LABEL_KEYS: Record<RefreshStage, string> = {
+  searching: 'intel.research.searching',
+  analysing: 'intel.research.analysing',
+  ready: 'intel.research.ready',
+  retrying: 'intel.research.retrying',
 }
 
-const DEFAULT_LABEL = 'Refreshing'
+/** The same labels, translated in the CURRENT language at read time (never frozen at load). */
+// eslint-disable-next-line react-refresh/only-export-components -- shared label lookup, not a component
+export const STAGE_LABELS: Record<RefreshStage, string> = {
+  get searching() {
+    return t(STAGE_LABEL_KEYS.searching)
+  },
+  get analysing() {
+    return t(STAGE_LABEL_KEYS.analysing)
+  },
+  get ready() {
+    return t(STAGE_LABEL_KEYS.ready)
+  },
+  get retrying() {
+    return t(STAGE_LABEL_KEYS.retrying)
+  },
+}
+
+const DEFAULT_LABEL_KEY = 'intel.research.refreshing'
 
 interface Props {
   /** The asset detail response's `refresh_stage` — undefined/null before the first poll
@@ -35,7 +53,8 @@ interface Props {
 /** "Lucius is researching…" caption shown in the news skeleton's header / refreshing
  *  banner — driven by the backend's real refresh_stage instead of a cosmetic cycling loop. */
 export function ResearchingStatus({ stage }: Props) {
-  const label = stage ? STAGE_LABELS[stage] : DEFAULT_LABEL
+  const tr = useT()
+  const label = tr(stage ? STAGE_LABEL_KEYS[stage] : DEFAULT_LABEL_KEY)
   return (
     // key={stage} re-mounts the span on each real transition so the fade-in animation replays.
     <span key={stage ?? 'unknown'} className="asd-research-status" role="status" aria-live="polite">

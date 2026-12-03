@@ -1,3 +1,5 @@
+/* i18n-ignore-file */
+// Test fixtures only (imported by tests, never by the app): their words are data.
 import { vi } from 'vitest'
 import type {
   DirectoryEntry,

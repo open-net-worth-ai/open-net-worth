@@ -15,6 +15,7 @@ import {
   useTourShowing,
   otherModalOpen,
 } from './tourTarget'
+import { useT } from '../../i18n'
 import './intro.css'
 
 export interface IntroPoint {
@@ -55,6 +56,7 @@ function useRecheck(waiting: boolean): void {
 }
 
 export function FeatureIntro({ open, steps, lucius, secondary, onClose }: FeatureIntroProps) {
+  const t = useT()
   const [i, setI] = useState(0)
   // Never on top of a tour or tip, and never a second guide in one visit: it waits, unseen,
   // for a visit where it is the first (see `guidedThisVisit`).
@@ -93,7 +95,7 @@ export function FeatureIntro({ open, steps, lucius, secondary, onClose }: Featur
           {steps.length > 1 && (
             <span className="fi-progress">
               <span className="ui-visually-hidden">
-                Step {i + 1} of {steps.length}
+                {t('onboarding.stepOf', { n: i + 1, total: steps.length })}
               </span>
               {steps.map((s, n) => (
                 <span
@@ -107,7 +109,7 @@ export function FeatureIntro({ open, steps, lucius, secondary, onClose }: Featur
           <span className="fi-actions">
             {i > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setI((n) => n - 1)}>
-                Back
+                {t('onboarding.back')}
               </Button>
             )}
             {last ? (
@@ -128,7 +130,7 @@ export function FeatureIntro({ open, steps, lucius, secondary, onClose }: Featur
               </>
             ) : (
               <Button size="sm" variant="primary" data-autofocus onClick={() => setI((n) => n + 1)}>
-                Next
+                {t('onboarding.next')}
               </Button>
             )}
           </span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { X } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 /** `warn`: a caution about what the chip sits beside (an estimate, a missing report).
  *  `lucius`: something Lucius runs on his own (a paper portfolio's autopilot): solid ink, the
@@ -15,7 +16,8 @@ export interface TagProps {
 }
 
 /** Tag — the pill chip (token-driven mirror of .acct-txn-tag). */
-export function Tag({ children, onRemove, removeLabel = 'Remove tag', tone = 'accent' }: TagProps) {
+export function Tag({ children, onRemove, removeLabel, tone = 'accent' }: TagProps) {
+  const t = useT()
   return (
     <span className={`ui-tag ui-tag--${tone}`}>
       {children}
@@ -24,7 +26,7 @@ export function Tag({ children, onRemove, removeLabel = 'Remove tag', tone = 'ac
           type="button"
           className="ui-tag__remove"
           onClick={onRemove}
-          aria-label={removeLabel}
+          aria-label={removeLabel ?? t('ui.tag.remove')}
         >
           {/* An icon, not the "×" character: fonts set that glyph at the lowercase middle, so it
               sat below the label's centre (owner: "why is the x button not centered"). */}

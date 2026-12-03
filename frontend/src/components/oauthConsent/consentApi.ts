@@ -1,6 +1,7 @@
 // What /oauth/consent shows and sends (see ConsentPage). The request id in the URL names the
 // staged sign-in; approving needs the password typed for THIS request in the last few minutes, so
 // the page signs the owner in first when `signed_in` is false.
+import { t } from '../../i18n'
 import { tooManyAttemptsMessage } from '../../api/rateLimit'
 
 export interface ConsentDetails {
@@ -36,11 +37,11 @@ export async function signIn(request: string, password: string): Promise<SignInR
       body: JSON.stringify({ request, password }),
     })
     if (r.ok) return { ok: true }
-    if (r.status === 401) return { ok: false, message: 'That password is not right.' }
+    if (r.status === 401) return { ok: false, message: t('shell.consent.wrongPassword') }
     if (r.status === 429) return { ok: false, message: tooManyAttemptsMessage(r) }
-    return { ok: false, message: `Sign-in failed (HTTP ${r.status}).` }
+    return { ok: false, message: t('shell.consent.signInFailed', { status: r.status }) }
   } catch {
-    return { ok: false, message: 'Could not reach Open Net Worth. Try again.' }
+    return { ok: false, message: t('shell.consent.unreachable') }
   }
 }
 

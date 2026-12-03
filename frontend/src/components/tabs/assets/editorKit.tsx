@@ -5,6 +5,7 @@
 // field clears what was said beside it. Nothing typed is lost on a refusal.
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Button, Text } from '../../ui'
+import { t, useT } from '../../../i18n'
 import { AssetsApiError } from './api'
 
 export interface EditorSave {
@@ -27,7 +28,7 @@ export interface EditorSave {
 
 function asApiError(e: unknown): AssetsApiError {
   if (e instanceof AssetsApiError) return e
-  const message = e instanceof Error && e.message ? e.message : "That didn't save. Try again."
+  const message = e instanceof Error && e.message ? e.message : t('assets.common.didntSave')
   return new AssetsApiError(message, 0, null, null, null, null)
 }
 
@@ -121,14 +122,15 @@ export interface EditorFooterProps {
 
 export function EditorFooter(props: EditorFooterProps) {
   const { start, saving, label, onCancel, onSave, disabled } = props
+  const tr = useT()
   return (
     <>
       {start}
       <Button variant="ghost" size="sm" onClick={onCancel}>
-        Cancel
+        {tr('assets.common.cancel')}
       </Button>
       <Button variant="primary" size="sm" disabled={saving || disabled} onClick={onSave}>
-        {saving ? 'Saving…' : label}
+        {saving ? tr('assets.common.saving') : label}
       </Button>
     </>
   )

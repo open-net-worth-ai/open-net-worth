@@ -44,6 +44,9 @@ import { OverviewTab } from './detailOverview'
 import { Schedule } from './detailSchedule'
 import { Funding } from './detailFunding'
 import { Actions } from './detailActions'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+import { kindLabel, statusLabel } from './labels'
 
 interface CommitmentDetailProps {
   commitment: Commitment
@@ -64,6 +67,7 @@ export function CommitmentDetail({
   onChanged,
   onOpenCommitment,
 }: CommitmentDetailProps) {
+  const t = useT()
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -174,46 +178,76 @@ export function CommitmentDetail({
             headline number+date is the part worth reading at a glance; the reasoning is what
             tapping "Fix" is for. */}
         <span className="c2-ribbon-core">
-          This plan&apos;s funding runs <b className="money">{fBase(c.coverage.shortfall_base)}</b>{' '}
-          short of its payments by{' '}
-          <b>
-            {c.coverage.earliest_shortfall_date ? fmtDate(c.coverage.earliest_shortfall_date) : ''}
-          </b>
-          {lateDraw && weeks != null
-            ? `. ${lateFundingHint(lateDraw.label, lateDraw.available_date as string, weeks, lateDraw.type === 'asset_sale')}`
-            : '.'}{' '}
-          This counts only funding added to this plan, not your account balances.
+          <Trans
+            k="commitments.detail.ribbonShort"
+            values={{
+              amount: fBase(c.coverage.shortfall_base),
+              date: c.coverage.earliest_shortfall_date
+                ? fmtDate(c.coverage.earliest_shortfall_date)
+                : '',
+              hint:
+                lateDraw && weeks != null
+                  ? `. ${lateFundingHint(lateDraw.label, lateDraw.available_date as string, weeks, lateDraw.type === 'asset_sale', t)}`
+                  : '.',
+              money: (ch) => <b className="money">{ch}</b>,
+              b: (ch) => <b>{ch}</b>,
+            }}
+          />
         </span>
         <span className="c2-ribbon-lite">
-          <b className="money">{fBase(c.coverage.shortfall_base)}</b> unfunded by{' '}
-          <b>
-            {c.coverage.earliest_shortfall_date ? fmtDate(c.coverage.earliest_shortfall_date) : ''}
-          </b>
-          .
+          <Trans
+            k="commitments.detail.ribbonShortLite"
+            values={{
+              amount: fBase(c.coverage.shortfall_base),
+              date: c.coverage.earliest_shortfall_date
+                ? fmtDate(c.coverage.earliest_shortfall_date)
+                : '',
+              money: (ch) => <b className="money">{ch}</b>,
+              b: (ch) => <b>{ch}</b>,
+            }}
+          />
         </span>
       </>
     )
-    insightBtnLabel = 'Fix'
-    insightBtnSuffix = ' with Lucius'
+    insightBtnLabel = t('commitments.detail.fix')
+    insightBtnSuffix = ' ' + t('commitments.detail.withLucius')
     insightPrompt = `The "${c.name}" commitment's funding runs ${fBase(c.coverage.shortfall_base)} short of its payments by ${c.coverage.earliest_shortfall_date ? fmtDate(c.coverage.earliest_shortfall_date) : 'an upcoming date'}${lateDraw && weeks != null ? `. The "${lateDraw.label}" funding does not arrive until about ${weeks} weeks after the payment` : ''}. This counts only the funding sources on this commitment, not my account balances. Help me close this gap.`
   } else if (loan && c.status === 'active') {
     insight = (
       <>
         <span className="c2-ribbon-core">
-          {loan.paidCount} of {loan.term} payments made —{' '}
-          <b className="money">{fBase(loan.balance)}</b> balance at <b>{loan.apr}%</b>. An extra{' '}
-          <b className="money">{fBase(loan.extra)}/mo</b> clears it{' '}
-          <b>~{loan.monthsSaved} months early</b>, saving about{' '}
-          <b className="money">{fBase(loan.interestSaved)}</b> in interest.
+          <Trans
+            k="commitments.detail.ribbonLoan"
+            values={{
+              paid: loan.paidCount,
+              term: loan.term,
+              balance: fBase(loan.balance),
+              apr: loan.apr,
+              extra: fBase(loan.extra),
+              months: loan.monthsSaved,
+              interest: fBase(loan.interestSaved),
+              money: (ch) => <b className="money">{ch}</b>,
+              b: (ch) => <b>{ch}</b>,
+            }}
+          />
         </span>
         <span className="c2-ribbon-lite">
-          {loan.paidCount} of {loan.term} paid — <b className="money">{fBase(loan.balance)}</b> at{' '}
-          <b>{loan.apr}%</b>.
+          <Trans
+            k="commitments.detail.ribbonLoanLite"
+            values={{
+              paid: loan.paidCount,
+              term: loan.term,
+              balance: fBase(loan.balance),
+              apr: loan.apr,
+              money: (ch) => <b className="money">{ch}</b>,
+              b: (ch) => <b>{ch}</b>,
+            }}
+          />
         </span>
       </>
     )
-    insightBtnLabel = 'Draft early payoff'
-    insightBtnSuffix = ' with Lucius'
+    insightBtnLabel = t('commitments.detail.draftPayoff')
+    insightBtnSuffix = ' ' + t('commitments.detail.withLucius')
     insightHot = false
     insightPrompt = `Help me draft an early-payoff plan for my "${c.name}" loan — paying an extra ${fBase(loan.extra)}/mo would clear it about ${loan.monthsSaved} months early and save roughly ${fBase(loan.interestSaved)} in interest.`
   } else {
@@ -222,15 +256,23 @@ export function CommitmentDetail({
       : null
     insight =
       envSource && envelope ? (
-        <>
-          On autopilot — <b className="money">{fBase(envSource.value_base ?? 0)}/mo</b> flows into
-          your <b>{envelope.envelope}</b> target;{' '}
-          <b className="money">{fBase(envelope.accumulated)}</b> saved so far.
-        </>
+        <Trans
+          k="commitments.detail.ribbonAutopilot"
+          values={{
+            amount: fBase(envSource.value_base ?? 0),
+            envelope: envelope.envelope,
+            saved: fBase(envelope.accumulated),
+            money: (ch) => <b className="money">{ch}</b>,
+            b: (ch) => <b>{ch}</b>,
+          }}
+        />
       ) : (
         <>
-          Fully funded — every remaining {tracker ? 'contribution' : 'installment'} is covered by
-          earmarked cash and dated draws.
+          {t(
+            tracker
+              ? 'commitments.detail.ribbonFundedTracker'
+              : 'commitments.detail.ribbonFundedInstallments',
+          )}
         </>
       )
     insightPrompt = `My "${c.name}" commitment looks fully funded. Take a look and let me know if there's anything worth tightening up.`
@@ -267,7 +309,7 @@ export function CommitmentDetail({
               setNameDraft(c.name)
             }}
           >
-            Rename
+            {t('commitments.detail.rename')}
           </button>
           <button
             className="c3-menu-it"
@@ -277,7 +319,7 @@ export function CommitmentDetail({
               setNoteDraft(c.note || '')
             }}
           >
-            {c.note ? 'Edit note' : 'Add note'}
+            {c.note ? t('commitments.detail.editNote') : t('commitments.detail.addNote')}
           </button>
           <button
             className="c3-menu-it"
@@ -287,7 +329,9 @@ export function CommitmentDetail({
               void writes.setStatus(c.status === 'active' ? 'completed' : 'active')
             }}
           >
-            {c.status === 'active' ? 'Mark completed' : 'Reactivate'}
+            {c.status === 'active'
+              ? t('commitments.detail.markCompleted')
+              : t('commitments.detail.reactivate')}
           </button>
           <div className="c3-menu-divider" />
         </>
@@ -302,7 +346,7 @@ export function CommitmentDetail({
             setConfirmDel(false)
           }}
         >
-          Cancel commitment
+          {t('commitments.detail.cancelCommitment')}
         </button>
       )}
       <button
@@ -314,7 +358,7 @@ export function CommitmentDetail({
           setConfirmCancel(false)
         }}
       >
-        Delete commitment
+        {t('commitments.detail.deleteCommitment')}
       </button>
     </>
   )
@@ -322,7 +366,7 @@ export function CommitmentDetail({
   const kebabTrigger = (
     <button
       className={'c3-kebab' + (menu ? ' open' : '')}
-      aria-label="More actions"
+      aria-label={t('commitments.detail.moreActions')}
       aria-expanded={menu}
       onClick={() => setMenu(!menu)}
     >
@@ -361,11 +405,13 @@ export function CommitmentDetail({
   )
 
   return (
+    // i18n-ignore — data-ctx-title is Lucius's screen context, not interface text
     <Container size="wide" data-ctx-region="content" data-ctx-title={'Commitment: ' + c.name}>
       <Stack>
         {/* The open commitment is itself mentionable: data-entity-id makes it right-clickable
             ("Ask Lucius about this") and draggable into the dock, and data-ctx-* puts it in the
             screen snapshot so "this commitment" resolves while the detail is open. */}
+        {/* i18n-ignore — data-screen-label is Lucius's screen context */}
         <section className="c2-det c3-flat" data-screen-label={'Commitment: ' + c.name}>
           <div className="c2-det-pad">
             {/* The commitment identity lives on the HEADER, not the whole section: a
@@ -420,7 +466,7 @@ export function CommitmentDetail({
                     {!narrow && (
                       <button
                         className="c2-iconbtn on"
-                        aria-label="Rename"
+                        aria-label={t('commitments.detail.rename')}
                         onClick={() => setNameDraft(c.name)}
                       >
                         <PencilIcon />
@@ -430,31 +476,34 @@ export function CommitmentDetail({
                   </div>
                 )}
                 <div className="c2-det-tags">
-                  <span className="c2-tag">{KIND_LABELS[c.kind]}</span>
+                  <span className="c2-tag">{kindLabel(t, c.kind)}</span>
                   <span className="c2-tag">{c.currency}</span>
                   {nonBase && nativePerBase != null && (
-                    <span
-                      className="c2-tag c3-fx"
-                      title="Base amounts use today's rate — shortfall verdicts move with FX"
-                    >
+                    <span className="c2-tag c3-fx" title={t('commitments.detail.fxTitle')}>
                       {getCurrencySymbol(c.currency)}
                       {nativePerBase.toLocaleString('en-US', {
                         maximumFractionDigits: nativePerBase >= 100 ? 0 : 2,
                       })}{' '}
-                      / {getCurrencySymbol(base)} • today
+                      / {getCurrencySymbol(base)} • {t('commitments.detail.today')}
                     </span>
                   )}
-                  <span className={`c2-tag status-${c.status}`}>{c.status}</span>
+                  <span className={`c2-tag status-${c.status}`}>{statusLabel(t, c.status)}</span>
                   {atRisk && c.coverage && (
                     <span className="c2-chip short">
-                      <span className="money">{fBase(c.coverage.shortfall_base)}</span> unfunded by{' '}
-                      {c.coverage.earliest_shortfall_date
-                        ? fmtDate(c.coverage.earliest_shortfall_date)
-                        : ''}
+                      <Trans
+                        k="commitments.detail.unfundedBy"
+                        values={{
+                          amount: fBase(c.coverage.shortfall_base),
+                          date: c.coverage.earliest_shortfall_date
+                            ? fmtDate(c.coverage.earliest_shortfall_date)
+                            : '',
+                          money: (ch) => <span className="money">{ch}</span>,
+                        }}
+                      />
                     </span>
                   )}
                   {c.coverage?.assessed && !atRisk && c.status === 'active' && (
-                    <span className="c2-chip ok">On track to fund</span>
+                    <span className="c2-chip ok">{t('commitments.detail.onTrack')}</span>
                   )}
                 </div>
                 {narrow ? (
@@ -467,7 +516,7 @@ export function CommitmentDetail({
                       type="text"
                       value={noteDraft}
                       autoFocus
-                      placeholder="Add a note about this commitment"
+                      placeholder={t('commitments.detail.notePlaceholder')}
                       onChange={(e) => setNoteDraft(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -479,7 +528,7 @@ export function CommitmentDetail({
                     />
                     <div className="c2-edit-btns">
                       <button className="c2-mini-btn" onClick={() => setNoteDraft(null)}>
-                        Cancel
+                        {t('commitments.common.cancel')}
                       </button>
                       <button
                         className="c2-mini-btn pri"
@@ -488,16 +537,18 @@ export function CommitmentDetail({
                           setNoteDraft(null)
                         }}
                       >
-                        Save
+                        {t('commitments.common.save')}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="c2-det-note c2-note-row">
-                    {c.note || <span style={{ fontStyle: 'italic' }}>No note</span>}
+                    {c.note || (
+                      <span style={{ fontStyle: 'italic' }}>{t('commitments.detail.noNote')}</span>
+                    )}
                     <button
                       className="c2-iconbtn on"
-                      aria-label="Edit note"
+                      aria-label={t('commitments.detail.editNote')}
                       onClick={() => setNoteDraft(c.note || '')}
                     >
                       <PencilIcon />
@@ -514,7 +565,9 @@ export function CommitmentDetail({
                       void writes.setStatus(c.status === 'active' ? 'completed' : 'active')
                     }
                   >
-                    {c.status === 'active' ? 'Mark completed' : 'Reactivate'}
+                    {c.status === 'active'
+                      ? t('commitments.detail.markCompleted')
+                      : t('commitments.detail.reactivate')}
                   </Button>
                 )}
                 {!narrow && kebab}
@@ -525,11 +578,11 @@ export function CommitmentDetail({
               <Modal
                 open
                 onClose={() => setNoteDraft(null)}
-                title="Note"
+                title={t('commitments.detail.note')}
                 footer={
                   <>
                     <Button variant="secondary" size="sm" onClick={() => setNoteDraft(null)}>
-                      Cancel
+                      {t('commitments.common.cancel')}
                     </Button>
                     <Button
                       variant="primary"
@@ -539,7 +592,7 @@ export function CommitmentDetail({
                         setNoteDraft(null)
                       }}
                     >
-                      Save
+                      {t('commitments.common.save')}
                     </Button>
                   </>
                 }
@@ -548,7 +601,7 @@ export function CommitmentDetail({
                   className="c2-input c2-note-sheet-textarea"
                   autoFocus
                   rows={4}
-                  placeholder="Add a note about this commitment"
+                  placeholder={t('commitments.detail.notePlaceholder')}
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
                 />
@@ -559,9 +612,9 @@ export function CommitmentDetail({
               <div className="c3-confirmbar">
                 {confirmDel ? (
                   <span className="c2-del-confirm">
-                    Delete "{c.name}"? Its synced budget targets are removed too.
+                    {t('commitments.detail.confirmDelete', { name: c.name })}
                     <button className="c2-mini-btn" onClick={() => setConfirmDel(false)}>
-                      Keep
+                      {t('commitments.detail.keep')}
                     </button>
                     <button
                       className="c2-mini-btn danger"
@@ -569,14 +622,14 @@ export function CommitmentDetail({
                         void writes.deleteCommitment().then(onBack)
                       }}
                     >
-                      Delete
+                      {t('commitments.common.delete')}
                     </button>
                   </span>
                 ) : (
                   <span className="c2-del-confirm">
-                    Cancel "{c.name}"? History is kept; tracking and funding stop.
+                    {t('commitments.detail.confirmCancel', { name: c.name })}
                     <button className="c2-mini-btn" onClick={() => setConfirmCancel(false)}>
-                      Keep
+                      {t('commitments.detail.keep')}
                     </button>
                     <button
                       className="c2-mini-btn danger"
@@ -585,7 +638,7 @@ export function CommitmentDetail({
                         setConfirmCancel(false)
                       }}
                     >
-                      Cancel commitment
+                      {t('commitments.detail.cancelCommitment')}
                     </button>
                   </span>
                 )}
@@ -594,49 +647,76 @@ export function CommitmentDetail({
 
             <div className="c2-exp-figs">
               <div className="c2-stat">
-                <span className="k">{tracker ? 'Contributed' : 'Paid'}</span>
+                <span className="k">
+                  {tracker ? t('commitments.detail.contributed') : t('commitments.detail.paid')}
+                </span>
                 <span className={moneyClass('v')}>{fBase(paidBase(c, fx))}</span>
                 <span className="u">
-                  <span className="money">{fPct(paidPct(c))}</span> of{' '}
-                  <span className="money">{fBase(nativeTotalBase(c, fx))}</span>
+                  <Trans
+                    k="commitments.detail.pctOfTotal"
+                    values={{
+                      pct: fPct(paidPct(c)),
+                      total: fBase(nativeTotalBase(c, fx)),
+                      money: (ch) => <span className="money">{ch}</span>,
+                    }}
+                  />
                 </span>
               </div>
               <div className="c2-stat">
-                <span className="k">Remaining</span>
+                <span className="k">{t('commitments.detail.remaining')}</span>
                 <span className={moneyClass('v')}>{fBase(remB)}</span>
                 <span className="u">
-                  {c.installments.filter((i) => i.status !== 'paid').length} installments left
+                  {t('commitments.detail.installmentsLeft', {
+                    count: c.installments.filter((i) => i.status !== 'paid').length,
+                  })}
                 </span>
               </div>
               <div className="c2-stat">
-                <span className="k">{tracker ? 'Next contribution' : 'Next payment'}</span>
+                <span className="k">
+                  {tracker
+                    ? t('commitments.detail.nextContribution')
+                    : t('commitments.detail.nextPayment')}
+                </span>
                 <span className={moneyClass('v')}>
                   {next ? fBase(toBase(next.amount, c.currency, fx)) : '—'}
                 </span>
-                <span className="u">{next ? fmtDate(next.due_date) : 'Complete'}</span>
+                <span className="u">
+                  {next ? fmtDate(next.due_date) : t('commitments.detail.complete')}
+                </span>
               </div>
               {loan && (
                 <div className="c2-stat">
-                  <span className="k">Loan balance</span>
+                  <span className="k">{t('commitments.detail.loanBalance')}</span>
                   <span className={moneyClass('v')}>{fBase(loan.balance)}</span>
                   <span className="u">
-                    <span className="money">{loan.apr}%</span> APR • {loan.monthsLeft} months left
+                    <Trans
+                      k="commitments.detail.aprMonthsLeft"
+                      values={{
+                        apr: loan.apr,
+                        months: loan.monthsLeft,
+                        money: (ch) => <span className="money">{ch}</span>,
+                      }}
+                    />
                   </span>
                 </div>
               )}
               {!tracker && !loan && (
                 <div className="c2-stat">
-                  <span className="k">Funding lined up</span>
+                  <span className="k">{t('commitments.detail.fundingLinedUp')}</span>
                   <span className={moneyClass('v', fundGap ? 'warn' : undefined)}>
                     {fBase(funded)}
                   </span>
                   <span className="u">
                     {fundGap ? (
-                      <>
-                        <span className="money">{fBase(remB - funded)}</span> short of remaining
-                      </>
+                      <Trans
+                        k="commitments.detail.shortOfRemaining"
+                        values={{
+                          amount: fBase(remB - funded),
+                          money: (ch) => <span className="money">{ch}</span>,
+                        }}
+                      />
                     ) : (
-                      'covers remaining'
+                      t('commitments.detail.coversRemaining')
                     )}
                   </span>
                 </div>
@@ -665,17 +745,26 @@ export function CommitmentDetail({
             {!tracker && c.status === 'active' && <TimelineStrip commitment={c} fx={fx} />}
 
             <div className="c2-seg c3-dettabs" role="tablist">
-              <TabButton k="overview" label="Overview" tab={tab} setTab={pinTab} />
+              <TabButton
+                k="overview"
+                label={t('commitments.detail.tabOverview')}
+                tab={tab}
+                setTab={pinTab}
+              />
               <TabButton
                 k="schedule"
-                label={tracker ? 'Contributions' : 'Schedule'}
+                label={
+                  tracker
+                    ? t('commitments.detail.tabContributions')
+                    : t('commitments.detail.tabSchedule')
+                }
                 n={unpaidN || null}
                 tab={tab}
                 setTab={pinTab}
               />
               <TabButton
                 k="funding"
-                label="Funding"
+                label={t('commitments.detail.tabFunding')}
                 n={srcN || null}
                 dot={fundGap ? 'warn' : null}
                 tab={tab}
@@ -683,7 +772,7 @@ export function CommitmentDetail({
               />
               <TabButton
                 k="actions"
-                label="Actions & events"
+                label={t('commitments.detail.tabActions')}
                 n={pendingActsN || null}
                 dot={actsOverdue ? 'bad' : null}
                 tab={tab}

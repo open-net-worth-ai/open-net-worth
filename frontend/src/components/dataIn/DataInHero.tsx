@@ -4,6 +4,7 @@
 import { Button, Cluster, EmptyState } from '../ui'
 import { Landmark } from '../../ui/icons'
 import { LuciusCta } from '../intro/LuciusCta'
+import { useT } from '../../i18n'
 
 export interface DataInHeroProps {
   title: string
@@ -23,6 +24,7 @@ export function DataInHero({
   luciusMessage,
   onAskLucius,
 }: DataInHeroProps) {
+  const t = useT()
   return (
     <EmptyState
       fill
@@ -32,9 +34,13 @@ export function DataInHero({
       action={
         <Cluster gap="--space-3" justify="center">
           <Button variant="primary" size="sm" onClick={onAddAccount}>
-            Add an account myself
+            {t('shell.dataIn.addMyself')}
           </Button>
-          <LuciusCta label="Add with Lucius" message={luciusMessage} onAskLucius={onAskLucius} />
+          <LuciusCta
+            label={t('shell.dataIn.addWithLucius')}
+            message={luciusMessage}
+            onAskLucius={onAskLucius}
+          />
         </Cluster>
       }
     />

@@ -10,6 +10,7 @@ import { fundingWhen } from './detailFunding'
 import type { CoverageBarSource } from './detailFunding'
 import type { FundingSource, FundingType } from '../../../types/commitments'
 import type { PositionMeta } from './fundingValue'
+import { useT } from '../../../i18n'
 
 interface Props {
   anchorRect: DOMRect
@@ -45,6 +46,7 @@ export function FundingSourcesPopover({
   onMouseEnter,
   onMouseLeave,
 }: Props) {
+  const t = useT()
   const rowsHeight = Math.min(sources.length * ROW_HEIGHT, ROWS_MAX_HEIGHT)
   const estHeight = HEAD_HEIGHT + ROWS_PADDING + rowsHeight
   const placeBelow = anchorRect.bottom + 8 + estHeight < window.innerHeight
@@ -78,7 +80,7 @@ export function FundingSourcesPopover({
               <span className={'c2-fund-dot ' + type} />
               <span className="lbl">
                 {s.label}
-                {f && <span className="sub">{fundingWhen(f, pos)}</span>}
+                {f && <span className="sub">{fundingWhen(f, pos, t)}</span>}
               </span>
               <span className="amt money">{fBase(s.base)}</span>
             </div>

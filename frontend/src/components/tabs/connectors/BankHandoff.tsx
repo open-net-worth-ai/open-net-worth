@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
+import { useT } from '../../../i18n'
 
 // The step after "Link bank": approving access at the bank's own site. It was a line of small
 // print with a link in the middle, read as a footnote — when it is the one thing left to do. So
@@ -21,16 +22,17 @@ export function BankHandoff({
   /** What happens after approving, when it isn't the usual return. */
   children?: ReactNode
 }) {
-  const name = bank || 'your bank'
+  const t = useT()
+  const name = bank || t('connectors.bankHandoff.yourBank')
   return (
     <div className="bank-handoff" role="status">
       <div className="bank-handoff-text">
         <strong>
-          {opened ? `Approve access in the ${name} tab` : `Approve access at ${name}`}
+          {opened
+            ? t('connectors.bankHandoff.approveInTab', { name })
+            : t('connectors.bankHandoff.approveAt', { name })}
         </strong>
-        <span>
-          {children ?? 'When you’re done, you come back here and the link finishes by itself.'}
-        </span>
+        <span>{children ?? t('connectors.bankHandoff.comeBack')}</span>
       </div>
       <a
         className={`ui-btn ui-btn--sm ${opened ? 'btn-secondary' : 'btn-primary'} bank-handoff-go`}
@@ -38,7 +40,9 @@ export function BankHandoff({
         target="_blank"
         rel="noopener noreferrer"
       >
-        {opened ? `Open ${name} again` : `Open ${name}`}
+        {opened
+          ? t('connectors.bankHandoff.openAgain', { name })
+          : t('connectors.bankHandoff.open', { name })}
         <ExternalLink size={13} aria-hidden="true" />
       </a>
     </div>

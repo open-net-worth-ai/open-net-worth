@@ -11,6 +11,7 @@ import { parseMoneyInput } from '../../planData'
 import { Check } from '../MethodCard'
 import { fmt } from './propMath'
 import type { PropEnvelope } from './propApi'
+import { useT } from '../../../../../i18n'
 
 const SWATCH = [
   '#3b86dd',
@@ -80,6 +81,7 @@ export function EnvelopeEditor({
   onDelete: () => void
   onClose: () => void
 }) {
+  const t = useT()
   const [d, setD] = useState<EnvelopeDraft>(() => ({
     label: env.label,
     color: env.color,
@@ -102,35 +104,39 @@ export function EnvelopeEditor({
     .sort((a, b) => Number(!!a.owner) - Number(!!b.owner))
     .map(({ c, owner }) => ({
       id: c.id,
-      label: catLabel(c.id) + (owner ? ' — moves from ' + owner.label : ''),
+      label: owner
+        ? t('plan.lens.editor.movesFrom', { category: catLabel(c.id), envelope: owner.label })
+        : catLabel(c.id),
       color: catColor(c.id),
       kind: 'expense' as const,
-      group: owner ? 'In another envelope' : 'Not in an envelope',
+      group: owner ? t('plan.lens.editor.inAnotherEnvelope') : t('plan.lens.editor.notInEnvelope'),
     }))
   const label = (k: string) => (k.startsWith('__new:') ? k.slice(6) : catLabel(k))
   return (
-    <Modal open onClose={onClose} title="Edit envelope">
+    <Modal open onClose={onClose} title={t('plan.lens.editor.title')}>
       <div className="pt-ed">
         {/* The cap first, set apart: it is the one thing here that belongs to 50/30/20 — the
             rest describes the envelope itself, shared with Zero-Based (owner, 2026-09-25). */}
         <div className="pt-ed-f pt-ed-capsec">
           <div className="pt-ed-caphead">
-            <span>Monthly cap</span>
+            <span>{t('plan.lens.editor.monthlyCap')}</span>
             <small className="pt-ed-hint">
-              {cap.locked ? 'Past months can’t be changed' : `From ${cap.from} onward`}
+              {cap.locked
+                ? t('plan.lens.editor.pastLocked')
+                : t('plan.lens.editor.fromOnward', { month: cap.from })}
             </small>
           </div>
           {cap.locked ? (
-            <div className="pt-ed-ro">{d.cap ? fmt(d.cap) : 'No cap'}</div>
+            <div className="pt-ed-ro">{d.cap ? fmt(d.cap) : t('plan.lens.editor.noCap')}</div>
           ) : (
             <>
               <span className="pt-ed-in pt-ed-cap">
                 <b>{getCurrencySymbol()}</b>
                 <input
                   value={capText}
-                  placeholder="No cap"
+                  placeholder={t('plan.lens.editor.noCap')}
                   inputMode="decimal"
-                  aria-label="Monthly cap"
+                  aria-label={t('plan.lens.editor.monthlyCap')}
                   onChange={(e) => setCapText(e.target.value.replace(/[^0-9.]/g, ''))}
                 />
               </span>
@@ -142,8 +148,8 @@ export function EnvelopeEditor({
                       className="pt-ed-capchip"
                       onClick={() => setCapText(String(Math.round(cap.last)))}
                     >
-                      Last month <b>{fmt(cap.last)}</b>
-                      <span className="pt-ed-capuse">Use</span>
+                      {t('plan.lens.editor.lastMonth')} <b>{fmt(cap.last)}</b>
+                      <span className="pt-ed-capuse">{t('plan.lens.editor.use')}</span>
                     </button>
                   )}
                   {cap.avg > 0 && (
@@ -152,8 +158,8 @@ export function EnvelopeEditor({
                       className="pt-ed-capchip"
                       onClick={() => setCapText(String(Math.round(cap.avg)))}
                     >
-                      3-month average <b>{fmt(cap.avg)}</b>
-                      <span className="pt-ed-capuse">Use</span>
+                      {t('plan.lens.editor.avg3')} <b>{fmt(cap.avg)}</b>
+                      <span className="pt-ed-capuse">{t('plan.lens.editor.use')}</span>
                     </button>
                   )}
                 </div>
@@ -168,23 +174,20 @@ export function EnvelopeEditor({
             type="button"
             role="checkbox"
             aria-checked={d.counted}
-            aria-label="Count in the split"
+            aria-label={t('plan.lens.editor.countInSplit')}
             className={'bo-check' + (d.counted ? ' on' : '')}
             onClick={() => setD({ ...d, counted: !d.counted })}
           >
             {d.counted && <Check size={11} />}
           </button>
           <span>
-            <b>Count in the split</b>
-            <small className="pt-ed-hint">
-              Untick for money you&apos;re paid back for, or a one-off paid from savings — its
-              spending then won&apos;t count against your income or savings.
-            </small>
+            <b>{t('plan.lens.editor.countInSplit')}</b>
+            <small className="pt-ed-hint">{t('plan.lens.editor.countHint')}</small>
           </span>
         </div>
         <div className="pt-ed-pair">
           <label className="pt-ed-f">
-            <span>Name</span>
+            <span>{t('plan.lens.editor.name')}</span>
             <input
               className="pt-ed-in"
               value={d.label}
@@ -194,17 +197,17 @@ export function EnvelopeEditor({
           {/* Picked from the book's groups, never typed (owner, 2026-09-26: "must be shown as a
               drop down") — the one way to move an envelope on a phone; a desktop also drags. */}
           <label className="pt-ed-f">
-            <span>Group</span>
+            <span>{t('plan.lens.editor.group')}</span>
             <span className="pt-ed-selwrap">
               <select
                 className="pt-ed-in"
-                aria-label="Group"
+                aria-label={t('plan.lens.editor.group')}
                 value={groupLocked ? env.group || d.group : d.group}
                 disabled={groupLocked}
                 aria-describedby={groupLocked ? 'pt-ed-grouplock' : undefined}
                 onChange={(e) => setD({ ...d, group: e.target.value })}
               >
-                {!d.group && <option value="">Pick a group</option>}
+                {!d.group && <option value="">{t('plan.lens.editor.pickGroup')}</option>}
                 {(!env.group || groups.includes(env.group) ? groups : [env.group, ...groups]).map(
                   (g) => (
                     <option key={g} value={g}>
@@ -217,19 +220,19 @@ export function EnvelopeEditor({
             </span>
             {groupLocked && (
               <small id="pt-ed-grouplock" className="pt-ed-hint">
-                An envelope with several categories stays in its group
+                {t('plan.lens.editor.groupLocked')}
               </small>
             )}
           </label>
         </div>
         <div className="pt-ed-f">
-          <span>Colour</span>
+          <span>{t('plan.lens.editor.colour')}</span>
           <div className="pt-sw">
             {[...SWATCH, ...(SWATCH.includes(d.color) ? [] : [d.color])].map((c) => (
               <button
                 key={c}
                 type="button"
-                aria-label={'Colour ' + c}
+                aria-label={t('plan.lens.editor.colourSwatch', { color: c })}
                 aria-pressed={d.color === c}
                 className={d.color === c ? 'on' : ''}
                 style={{ background: c }}
@@ -238,11 +241,11 @@ export function EnvelopeEditor({
                 {d.color === c && <Check size={12} />}
               </button>
             ))}
-            <label className="pt-sw-custom" title="Custom colour">
+            <label className="pt-sw-custom" title={t('plan.lens.editor.customColour')}>
               <input
                 type="color"
                 value={d.color}
-                aria-label="Custom colour"
+                aria-label={t('plan.lens.editor.customColour')}
                 onChange={(e) => setD({ ...d, color: e.target.value })}
               />
               <svg
@@ -261,7 +264,7 @@ export function EnvelopeEditor({
           </div>
         </div>
         <div className="pt-ed-f">
-          <span>Categories</span>
+          <span>{t('plan.lens.editor.categories')}</span>
           <div className="pt-ed-cats">
             {d.cats.map((k) => (
               <span
@@ -275,7 +278,7 @@ export function EnvelopeEditor({
                 {label(k)}
                 <button
                   type="button"
-                  aria-label={'Remove ' + label(k)}
+                  aria-label={t('plan.lens.editor.remove', { name: label(k) })}
                   onClick={() => setD({ ...d, cats: d.cats.filter((x) => x !== k) })}
                 >
                   <XIc />
@@ -283,9 +286,7 @@ export function EnvelopeEditor({
               </span>
             ))}
             {!d.cats.length && (
-              <span className="pt-ed-none">
-                No categories — spending won&apos;t land here until you add one.
-              </span>
+              <span className="pt-ed-none">{t('plan.lens.editor.noCategories')}</span>
             )}
           </div>
           {/* The transaction category picker: search, pick, or type a new name to create one
@@ -294,7 +295,7 @@ export function EnvelopeEditor({
             <AddCategoryField
               value=""
               options={options}
-              placeholder="Add a category…"
+              placeholder={t('plan.lens.editor.addCategory')}
               advance={() => {}}
               createNeedsName
               onChange={(k) => k && setD({ ...d, cats: [...d.cats, k] })}
@@ -313,7 +314,7 @@ export function EnvelopeEditor({
             disabled={busy || envs.length < 2}
             onClick={onMerge}
           >
-            Merge into another envelope…
+            {t('plan.lens.editor.merge')}
           </Button>
         </div>
         {error && (
@@ -323,11 +324,11 @@ export function EnvelopeEditor({
         )}
         <div className="pt-ed-foot">
           <button type="button" className="pt-ed-dellink" onClick={onDelete}>
-            Delete envelope…
+            {t('plan.lens.editor.delete')}
           </button>
           <span className="bo-spacer" />
           <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
+            {t('plan.lens.editor.cancel')}
           </Button>
           <Button
             variant="primary"
@@ -339,7 +340,7 @@ export function EnvelopeEditor({
               onSave(cap.locked ? next : { ...next, cap: parseMoneyInput(capText) })
             }}
           >
-            {d.group.trim() ? 'Save' : 'Pick a group'}
+            {d.group.trim() ? t('plan.lens.editor.save') : t('plan.lens.editor.pickGroup')}
           </Button>
         </div>
       </div>

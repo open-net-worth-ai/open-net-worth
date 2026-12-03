@@ -9,6 +9,7 @@
  */
 import type { Account, ApiAccount, ApiValueSync, LinkStatus, ValueSource } from './types'
 import { fDate, getBaseCurrency } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 export interface Valuation {
   source: ValueSource
@@ -94,21 +95,32 @@ export function sidebarLine(account: Account): { text: string; warn: boolean } |
   const v = account.valuation
   if (!v || v.source !== 'total') return null
   const when = shortDate(valueDate(account))
-  if (!isSyncing(v)) return { text: when ? `Entered ${when}` : 'Entered', warn: false }
+  if (!isSyncing(v))
+    return {
+      text: when
+        ? t('accounts.valuation.enteredOn', { date: when })
+        : t('accounts.valuation.entered'),
+      warn: false,
+    }
   switch (v.sync?.status) {
     case 'waiting':
-      return { text: 'Waiting for total', warn: false }
+      return { text: t('accounts.valuation.waiting'), warn: false }
     case 'held_back':
-      return { text: 'Needs your OK', warn: true }
+      return { text: t('accounts.valuation.heldBack'), warn: true }
     case 'reconnect':
-      return { text: 'Reconnect', warn: true }
+      return { text: t('accounts.valuation.reconnect'), warn: true }
     case 'stale':
     case 'error':
     case 'currency_mismatch':
     case 'no_balance':
     case 'not_found':
-      return { text: 'Not updating', warn: true }
+      return { text: t('accounts.valuation.notUpdating'), warn: true }
     default:
-      return { text: when ? `Updated ${when}` : 'Updated', warn: false }
+      return {
+        text: when
+          ? t('accounts.valuation.updatedOn', { date: when })
+          : t('accounts.valuation.updated'),
+        warn: false,
+      }
   }
 }

@@ -3,6 +3,8 @@ import { authFetch } from '../api/client'
 import { tooManyAttemptsMessage } from '../api/rateLimit'
 import { useBrand } from '../brand-context'
 import { PasswordField } from './ui'
+import { Trans } from '../i18n/Trans'
+import { useT } from '../i18n'
 
 // Full-screen pre-app gate (P3-AUTH S3). Rendered by App.tsx INSTEAD of the
 // tabs/sidebar/chat when auth is required and this request isn't authenticated.
@@ -10,6 +12,7 @@ import { PasswordField } from './ui'
 // App.tsx to re-check GET /api/auth/status and render the app.
 
 export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
+  const t = useT()
   const brand = useBrand()
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -27,7 +30,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
         body: JSON.stringify({ password }),
       })
       if (res.status === 401) {
-        setError('Incorrect password')
+        setError(t('shell.login.incorrect'))
         setSubmitting(false)
         return
       }
@@ -37,7 +40,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
         return
       }
       if (!res.ok) {
-        setError(`Login failed (HTTP ${res.status})`)
+        setError(t('shell.login.failed', { status: res.status }))
         setSubmitting(false)
         return
       }
@@ -45,7 +48,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
       setPassword('')
       onAuthenticated()
     } catch {
-      setError('Could not reach the server. Try again.')
+      setError(t('shell.login.unreachable'))
       setSubmitting(false)
     }
   }
@@ -54,7 +57,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">{brand.app_name.toUpperCase()}</div>
-        <p className="login-sub">Enter your password to access this instance.</p>
+        <p className="login-sub">{t('shell.login.sub')}</p>
         <input
           type="text"
           name="username"
@@ -66,7 +69,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
           className="sr-only"
         />
         <label className="form-label" htmlFor="login-password">
-          Password
+          {t('shell.login.password')}
         </label>
         <PasswordField
           id="login-password"
@@ -74,7 +77,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
           value={password}
           autoFocus
           autoComplete="current-password"
-          placeholder="Password"
+          placeholder={t('shell.login.password')}
           onChange={(e) => {
             setPassword(e.target.value)
             if (error) setError(null)
@@ -86,17 +89,21 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
           type="submit"
           disabled={submitting || !password}
         >
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? t('shell.login.signingIn') : t('shell.login.signIn')}
         </button>
         <p className="login-help">
-          Lost your password? In the desktop app, set a new one in Settings → Security. On a server,
-          run <code>onw reset-password</code> on that machine.{' '}
+          <Trans
+            k="shell.login.lostPassword"
+            values={{
+              cmd: <code>onw reset-password</code>, // i18n-ignore — a command
+            }}
+          />{' '}
           <a
             href="https://docs.opennetworth.ai/troubleshooting/lost-password/"
             target="_blank"
             rel="noreferrer"
           >
-            More options
+            {t('shell.login.moreOptions')}
           </a>
         </p>
       </form>

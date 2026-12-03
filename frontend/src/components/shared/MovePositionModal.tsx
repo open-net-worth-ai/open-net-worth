@@ -3,6 +3,7 @@ import type { ComputedRow } from '../../types/portfolio'
 import { authFetch } from '../../api/client'
 import { Modal, FormField, Select, Stack, Button, Badge, ErrorState, Text } from '../ui'
 import type { SelectOptGroup, SelectOption } from '../ui'
+import { t, useT } from '../../i18n'
 
 // A non-archived account the position can be moved to. institution=null means no
 // custodian was set (renders in the "Other" group in the Select).
@@ -48,7 +49,8 @@ export function buildDestinationOptions(accounts: MoveableAccount[]): SelectOptG
   }))
   if (other.length) {
     result.push({
-      group: 'Other',
+      // The display name of the no-institution group; 'Other' above is only the map key.
+      group: t('shared.move.otherGroup'),
       options: other
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` })),
@@ -81,6 +83,7 @@ export function isLastPositionInAccount(row: ComputedRow, allRows: ComputedRow[]
 type MoveState = 'idle' | 'busy' | 'error'
 
 export function MovePositionModal({ open, onClose, row, accounts, onMoved, allRows }: Props) {
+  const tr = useT()
   const [destId, setDestId] = useState('')
   const [state, setState] = useState<MoveState>('idle')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -104,7 +107,7 @@ export function MovePositionModal({ open, onClose, row, accounts, onMoved, allRo
   const noDestOption: SelectOption[] = [
     {
       value: '',
-      label: 'No other accounts — add one in the Accounts tab first.',
+      label: tr('shared.move.noDestinations'),
       disabled: true,
     },
   ]
@@ -130,7 +133,7 @@ export function MovePositionModal({ open, onClose, row, accounts, onMoved, allRo
       handleClose()
     } catch (err) {
       setState('error')
-      setErrorMsg(err instanceof Error ? err.message : 'Unknown error')
+      setErrorMsg(err instanceof Error ? err.message : tr('shared.move.unknownError'))
     }
   }
 
@@ -142,37 +145,43 @@ export function MovePositionModal({ open, onClose, row, accounts, onMoved, allRo
   const footer = (
     <>
       <Button variant="secondary" onClick={handleClose} disabled={state === 'busy'}>
-        Cancel
+        {tr('shared.move.cancel')}
       </Button>
       <Button variant="primary" onClick={submit} disabled={!canMove}>
-        {state === 'busy' ? 'Moving…' : 'Move position'}
+        {state === 'busy' ? tr('shared.move.moving') : tr('shared.move.movePosition')}
       </Button>
     </>
   )
 
   return (
-    <Modal open={open} onClose={handleClose} title="Move position" size="sm" footer={footer}>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title={tr('shared.move.movePosition')}
+      size="sm"
+      footer={footer}
+    >
       <Stack gap="--space-5">
         <div>
           <Text size="base" weight={600}>
             {holdingName} {row.label && row.symbol ? row.label : ''}
           </Text>
           <Text size="sm" tone="muted">
-            from {fromLabel}
+            {tr('shared.move.from', { account: fromLabel })}
           </Text>
         </div>
 
         {state === 'error' && errorMsg && (
-          <ErrorState message={errorMsg ?? 'Could not move position.'} onRetry={submit} />
+          <ErrorState message={errorMsg ?? tr('shared.move.moveError')} onRetry={submit} />
         )}
 
-        <FormField label="Destination account" htmlFor="move-pos-dest">
+        <FormField label={tr('shared.move.destination')} htmlFor="move-pos-dest">
           {hasDestinations ? (
             <Select
               id="move-pos-dest"
               value={destId}
               onChange={(e) => setDestId(e.target.value)}
-              placeholder="— Choose account —"
+              placeholder={tr('shared.move.chooseAccount')}
               options={optgroups}
             />
           ) : (
@@ -198,17 +207,15 @@ export function MovePositionModal({ open, onClose, row, accounts, onMoved, allRo
 
         {isLastPos && (
           <Text size="xs" tone="muted">
-            This is the only position in {sourceAccountName}. The account will remain open with a
-            zero balance.
+            {tr('shared.move.lastPosition', { account: sourceAccountName })}
           </Text>
         )}
 
         {row.vesting_state === 'unvested' && (
           <>
-            <Badge tone="warn">Grant-managed</Badge>
+            <Badge tone="warn">{tr('shared.move.grantManaged')}</Badge>
             <Text size="xs" tone="muted">
-              Grant-managed position — moving this holding may affect lot association. Verify tax
-              treatment.
+              {tr('shared.move.grantManagedNote')}
             </Text>
           </>
         )}

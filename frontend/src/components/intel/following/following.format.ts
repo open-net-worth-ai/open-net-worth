@@ -1,4 +1,5 @@
-import { fCompact, fCompactAmount, fDate } from '../../../utils/format'
+import { fCompact, fCompactAmount, fDate, monthWord } from '../../../utils/format'
+import { t as tr } from '../../../i18n'
 import type {
   FollowModel,
   LastTrade,
@@ -21,11 +22,11 @@ export function exchangeLabel(raw: string | undefined): string | undefined {
 
 export function ageText(days: number | null | undefined): string {
   if (days == null) return ''
-  if (days <= 0) return 'today'
-  if (days === 1) return 'yesterday'
-  if (days < DAYS_LIMIT) return `${days} days ago`
-  if (days < 730) return `${Math.round(days / 30)} months ago`
-  return `${Math.floor(days / 365)} years ago`
+  if (days <= 0) return tr('intel.following.age.today')
+  if (days === 1) return tr('intel.following.age.yesterday')
+  if (days < DAYS_LIMIT) return tr('intel.following.age.days', { n: days })
+  if (days < 730) return tr('intel.following.age.months', { n: Math.round(days / 30) })
+  return tr('intel.following.age.years', { n: Math.floor(days / 365) })
 }
 
 export const shortDate = (d: string) => fDate(d, 'short', 'always')
@@ -33,33 +34,40 @@ export const shortDate = (d: string) => fDate(d, 'short', 'always')
 const usd = (n: number) => fCompactAmount(Math.abs(n), 'USD')
 
 export function tradeLine(t: LastTrade): string {
-  const verb = t.side === 'buy' ? 'Bought' : t.side === 'sell' ? 'Sold' : 'Exchanged'
-  const what = t.option ? ` ${t.option.right}s` : ''
-  return `${verb}${what} ${shortDate(t.date)}, ${usd(t.amount_low)} to ${usd(t.amount_high)}`
+  const side = t.side === 'buy' ? 'buy' : t.side === 'sell' ? 'sell' : 'exchange'
+  const what = t.option ? `${side}.${t.option.right === 'call' ? 'call' : 'put'}` : side
+  return tr(`intel.following.tradeLine.${what}`, {
+    day: shortDate(t.date),
+    low: usd(t.amount_low),
+    high: usd(t.amount_high),
+  })
 }
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** "Call $150 Jan 2027": a contract in a chip. */
 export function contractLabel(c: OptionContract): string {
   const [y, m] = c.expiry.split('-')
-  const right = c.right === 'call' ? 'Call' : 'Put'
-  return `${right} $${c.strike.toLocaleString('en-US')} ${MONTHS[Number(m) - 1] ?? ''} ${y}`
+  return tr(`intel.following.contractLabel.${c.right === 'call' ? 'call' : 'put'}`, {
+    strike: c.strike.toLocaleString('en-US'),
+    month: monthWord(Number(m), 'short'),
+    year: y ?? '',
+  })
 }
 
 /** "20 calls, $150 strike, expiring Jan 15, 2027": the contract in full. */
 export function contractWords(c: OptionContract): string {
-  const n = c.contracts.toLocaleString('en-US')
-  const strike = c.strike.toLocaleString('en-US')
-  const plural = c.contracts === 1 ? '' : 's'
-  return `${n} ${c.right}${plural}, $${strike} strike, expiring ${shortDate(c.expiry)}`
+  return tr(`intel.following.contractWords.${c.right === 'call' ? 'call' : 'put'}`, {
+    count: c.contracts,
+    n: c.contracts.toLocaleString('en-US'),
+    strike: c.strike.toLocaleString('en-US'),
+    expiry: shortDate(c.expiry),
+  })
 }
 
 /** "+12.4%", "−3.1%", or "—" when unknown. `unit` swaps the sign for points ("+3.2 pts"). */
 export function signedPct(n: number | null | undefined, unit: '%' | 'pts' = '%'): string {
   if (n == null || Number.isNaN(n)) return '—'
   const body = Math.abs(n * 100).toFixed(1)
-  return `${n >= 0 ? '+' : '−'}${body}${unit === '%' ? '%' : ' pts'}`
+  return `${n >= 0 ? '+' : '−'}${body}${unit === '%' ? '%' : ` ${tr('intel.following.pts')}`}`
 }
 
 export const toneOf = (n: number | null | undefined): 'up' | 'down' | 'flat' =>
@@ -67,12 +75,17 @@ export const toneOf = (n: number | null | undefined): 'up' | 'down' | 'flat' =>
 
 /** ", 280M shares" for a fund holding; nothing for a member, who reports no share counts. */
 export const sharesText = (h: ModelHolding): string =>
-  h.shares ? `, ${fCompact(h.shares)} shares` : ''
+  h.shares ? `, ${tr('intel.following.sharesCount', { shares: fCompact(h.shares) })}` : ''
 
 /** The position's size in dollars at the quarter-end price the filing implies. */
 export function sharesTitle(h: ModelHolding, model: FollowModel): string | undefined {
   if (!h.shares || !h.price) return undefined
-  return `${fCompact(h.shares)} shares, about ${usd(h.shares * h.price)} at the ${shortDate(model.as_of)} price of ${fCompactAmount(h.price, 'USD')}.`
+  return tr('intel.following.sharesTitle', {
+    shares: fCompact(h.shares),
+    value: usd(h.shares * h.price),
+    day: shortDate(model.as_of),
+    price: fCompactAmount(h.price, 'USD'),
+  })
 }
 
 /** A card move's small figure: a share change ("+45%") or a member's trade day ("Jul 28"). */

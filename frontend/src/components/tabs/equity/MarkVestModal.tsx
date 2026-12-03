@@ -16,6 +16,7 @@ import {
 } from '../../ui'
 import { authFetch } from '../../../api/client'
 import { fCurrency, fDate } from '../../../utils/format'
+import { useT } from '../../../i18n'
 
 interface Props {
   grant: Grant
@@ -27,6 +28,7 @@ interface Props {
 type ModalPhase = 'form' | 'success' | 'error'
 
 export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
+  const t = useT()
   const [units, setUnits] = useState(String(tranche.units))
   const [fmvPerUnit, setFmvPerUnit] = useState('')
   const [fmvCurrency, setFmvCurrency] = useState(grant.currency || 'SGD')
@@ -114,17 +116,20 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
       setResult(r)
       setPhase('success')
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Vest failed. Please try again.')
+      setSubmitError(err instanceof Error ? err.message : t('equity.markVest.failed'))
       setSubmitting(false)
     }
   }
 
-  const title = `Mark vested — ${grant.symbol} • ${fDate(tranche.vest_date, 'short', 'always')} tranche`
+  const title = t('equity.markVest.title', {
+    symbol: grant.symbol,
+    date: fDate(tranche.vest_date, 'short', 'always'),
+  })
 
   const fmvCaption =
     fmvPrefill?.source === 'price_history' && fmvPrefill.as_of
-      ? `Pre-filled from price history on ${fDate(fmvPrefill.as_of, 'short', 'always')}. Edit to match your broker statement.`
-      : 'No price history found for this date. Enter the FMV from your broker statement.'
+      ? t('equity.markVest.fmvPrefilled', { date: fDate(fmvPrefill.as_of, 'short', 'always') })
+      : t('equity.markVest.fmvMissing')
 
   // ── Success body ──────────────────────────────────────────────────────────────
 
@@ -139,28 +144,30 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
         dragToDismiss
         footer={
           <Button variant="primary" onClick={onDone}>
-            Done
+            {t('equity.vest.done')}
           </Button>
         }
       >
         <Stack gap="--space-5">
           <Text as="p" size="base" tone="faint">
-            Vest recorded
+            {t('equity.markVest.recorded')}
           </Text>
           <Text as="p" size="base">
             {needsRelease
-              ? `${unitsNum.toLocaleString()} units are awaiting release — they count in your net worth but are not sellable yet. No cash moved: a vest delivers shares.`
-              : `Lot created at ${fmvCurrency} ${fmvNum.toFixed(2)} • ${unitsNum.toLocaleString()} units moved to liquid. No cash moved: a vest delivers shares.`}
+              ? t('equity.markVest.awaitingRelease', { units: unitsNum.toLocaleString() })
+              : t('equity.markVest.lotCreated', {
+                  currency: fmvCurrency,
+                  price: fmvNum.toFixed(2),
+                  units: unitsNum.toLocaleString(),
+                })}
           </Text>
           {needsRelease && (
             <Text as="p" size="sm" tone="faint">
-              Mark them released when they land in the account — the lot is created then, still at
-              this vest date and price.
+              {t('equity.markVest.markReleasedLater')}
             </Text>
           )}
           <Text as="p" size="sm" tone="faint">
-            To undo, use the Undo button on the grant detail or restore from the checkpoint in
-            Lucius chat.
+            {t('equity.markVest.undoHint')}
           </Text>
         </Stack>
       </Modal>
@@ -172,10 +179,10 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="secondary" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('equity.grantForm.cancel')}
       </Button>
       <Button variant="primary" onClick={handleConfirm} disabled={!canSubmit}>
-        {submitting ? 'Saving…' : 'Confirm vest'}
+        {submitting ? t('equity.grantForm.saving') : t('equity.markVest.confirm')}
       </Button>
     </Cluster>
   )
@@ -192,9 +199,9 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
     >
       <Stack gap="--space-5">
         <FormField
-          label="Units"
+          label={t('equity.markVest.units')}
           htmlFor="vest-units"
-          help={`Max available: ${tranche.units.toLocaleString()} unvested units`}
+          help={t('equity.markVest.maxAvailable', { units: tranche.units.toLocaleString() })}
         >
           <NumberField
             id="vest-units"
@@ -207,12 +214,12 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
         </FormField>
 
         <FormField
-          label="FMV per unit"
+          label={t('equity.markVest.fmv')}
           htmlFor="vest-fmv"
           help={fmvLoading ? undefined : fmvCaption}
         >
           {fmvLoading ? (
-            <Loading label="Loading price history…" />
+            <Loading label={t('equity.markVest.loadingPrice')} />
           ) : (
             <NumberField
               id="vest-fmv"
@@ -225,9 +232,9 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
         </FormField>
 
         <FormField
-          label="Price paid per unit"
+          label={t('equity.markVest.pricePaid')}
           htmlFor="vest-price-paid"
-          help="0 for RSUs — no cost. Set for ESPP or discounted purchase grants."
+          help={t('equity.markVest.pricePaidHelp')}
         >
           <NumberField
             id="vest-price-paid"
@@ -238,7 +245,7 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
           />
         </FormField>
 
-        <FormField label="Currency" htmlFor="vest-currency">
+        <FormField label={t('equity.markVest.currency')} htmlFor="vest-currency">
           <Select
             id="vest-currency"
             value={fmvCurrency}
@@ -254,7 +261,7 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
           />
         </FormField>
 
-        <FormField label="Vest date" htmlFor="vest-date">
+        <FormField label={t('equity.grantForm.vestDate')} htmlFor="vest-date">
           <TextField
             id="vest-date"
             type="date"
@@ -265,9 +272,9 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
 
         {needsRelease && (
           <FormField
-            label="Expected release date"
+            label={t('equity.markVest.expectedRelease')}
             htmlFor="vest-expected-release"
-            help="Optional — when the shares are expected to land in the account. Leave blank if you don't know; it's only used to flag an overdue delivery."
+            help={t('equity.markVest.expectedReleaseHelp')}
           >
             <TextField
               id="vest-expected-release"
@@ -282,10 +289,10 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
         {!fmvLoading && fmvNum > 0 && unitsNum > 0 && (
           <div className="equity-vest-preview">
             <Text as="p" size="sm" weight={600} className="equity-vest-preview__heading">
-              Preview
+              {t('equity.grantForm.preview')}
             </Text>
             <div className="equity-vest-preview__grid">
-              <span className="equity-vest-preview__label">Gross gain</span>
+              <span className="equity-vest-preview__label">{t('equity.markVest.grossGain')}</span>
               <span className="equity-vest-preview__value">
                 <Text as="span" size="md" weight={600}>
                   {fCurrency(grossGain, fmvCurrency)}
@@ -294,29 +301,35 @@ export function MarkVestModal({ grant, tranche, onClose, onDone }: Props) {
                   {unitsNum.toLocaleString()} × ({fmvNum.toFixed(2)} − {pricePaidNum.toFixed(2)})
                 </Text>
               </span>
-              <span className="equity-vest-preview__label">Lot</span>
+              <span className="equity-vest-preview__label">{t('equity.markVest.lot')}</span>
               <span className="equity-vest-preview__value">
                 <Text as="span" size="sm">
-                  {unitsNum.toLocaleString()} units @ {fmvCurrency} {fmvNum.toFixed(2)} • acquired{' '}
-                  {fDate(vestDate, 'short', 'always')}
-                  {needsRelease && ' • created when released'}
+                  {t('equity.markVest.lotLine', {
+                    units: unitsNum.toLocaleString(),
+                    currency: fmvCurrency,
+                    price: fmvNum.toFixed(2),
+                    date: fDate(vestDate, 'short', 'always'),
+                  })}
+                  {needsRelease && t('equity.markVest.createdWhenReleased')}
                 </Text>
               </span>
-              <span className="equity-vest-preview__label">Units</span>
+              <span className="equity-vest-preview__label">{t('equity.markVest.units')}</span>
               <span className="equity-vest-preview__value">
                 <Text as="span" size="sm">
                   {unitsNum.toLocaleString()}{' '}
-                  {needsRelease ? 'locked → awaiting release' : 'locked → liquid'}
+                  {needsRelease
+                    ? t('equity.markVest.lockedToAwaiting')
+                    : t('equity.markVest.lockedToLiquid')}
                 </Text>
               </span>
             </div>
             <div className="equity-vest-preview__badge-row">
               {isDeferred ? (
-                <Badge tone="warn">Tax deferred</Badge>
+                <Badge tone="warn">{t('equity.markVest.taxDeferred')}</Badge>
               ) : (
-                <Badge tone="neutral">Taxed at vest</Badge>
+                <Badge tone="neutral">{t('equity.markVest.taxedAtVest')}</Badge>
               )}
-              {needsRelease && <Badge tone="warn">Not sellable until released</Badge>}
+              {needsRelease && <Badge tone="warn">{t('equity.markVest.notSellable')}</Badge>}
             </div>
           </div>
         )}

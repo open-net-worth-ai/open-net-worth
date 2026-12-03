@@ -2,6 +2,7 @@
 // screen that shows its panel (the Connectors tab, and ConnectorPanel wherever else a
 // connector is set up), so the two can never answer the same click differently.
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import type { ConnectorDetailEntry } from './model'
 
 export type ActionResult = { ok: true; message: string } | { ok: false; error: string }
@@ -16,19 +17,39 @@ export async function setConnectorEnabled(
     method: 'PATCH',
     body: JSON.stringify({ enabled }),
   })
+  // Built at request time, so the module-level `t` reads the current language.
+  const name = entry.name
   if (!res.ok)
-    return { ok: false, error: `Couldn't ${enabled ? 'connect' : 'disconnect'} ${entry.name}` }
+    return {
+      ok: false,
+      error: t(
+        enabled
+          ? 'connectors.connectorActions.connectFailed'
+          : 'connectors.connectorActions.disconnectFailed',
+        { name },
+      ),
+    }
   const body = (await res.json().catch(() => null)) as { reloaded?: boolean } | null
   if (body?.reloaded === false) {
     return {
       ok: true,
-      message:
-        `${entry.name} ${enabled ? 'connected' : 'disconnected'} in settings, but the live ` +
-        `bot didn't confirm the change — it may still be running the old configuration. ` +
-        `Try again, or restart the app.`,
+      message: t(
+        enabled
+          ? 'connectors.connectorActions.connectedUnconfirmed'
+          : 'connectors.connectorActions.disconnectedUnconfirmed',
+        { name },
+      ),
     }
   }
-  return { ok: true, message: `${entry.name} ${enabled ? 'connected' : 'disconnected'}` }
+  return {
+    ok: true,
+    message: t(
+      enabled
+        ? 'connectors.connectorActions.connected'
+        : 'connectors.connectorActions.disconnected',
+      { name },
+    ),
+  }
 }
 
 /** `DELETE /api/connectors/{id}` — the native-connector half of removal. For Telegram, the
@@ -45,7 +66,10 @@ export async function removeNativeConnector(
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: unknown } | null
     const detail = body?.detail
-    const message = typeof detail === 'string' && detail ? detail : `Couldn't remove ${entry.name}`
+    const message =
+      typeof detail === 'string' && detail
+        ? detail
+        : t('connectors.connectorActions.removeFailed', { name: entry.name })
     return { ok: false, error: message }
   }
   return { ok: true }

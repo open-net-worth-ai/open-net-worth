@@ -11,6 +11,7 @@ import 'prismjs/components/prism-json'
 import { useMemo, useState } from 'react'
 import { Check, Copy } from '../../../ui/icons'
 import { stripExternalMcpFence } from '../../../utils/untrusted'
+import { useT } from '../../../i18n'
 
 /** Prism's token classes, namespaced — see the header note. Returns null when the grammar
  *  did not load, so the caller renders plain text rather than nothing. */
@@ -53,12 +54,13 @@ function sizeLabel(text: string): string {
 }
 
 function CopyButton({ text }: { text: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   return (
     <button
       type="button"
       className="msg-toolact__copy"
-      aria-label="Copy"
+      aria-label={t('chat.copy.copy')}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setCopied(true)
@@ -116,6 +118,7 @@ export function ToolDetail({
    *  an expanded failure does not look identical to an expanded success. */
   resultFailed?: boolean
 }) {
+  const t = useT()
   if (loading) {
     return (
       <div className="msg-toolact__detail msg-toolact__detail--running">
@@ -131,10 +134,10 @@ export function ToolDetail({
   if (failedToLoad) {
     return (
       <div className="msg-toolact__detail">
-        <div className="msg-toolact__note">Couldn’t load the full result.</div>
+        <div className="msg-toolact__note">{t('chat.tool.loadFailed')}</div>
         {onRetry && (
           <button type="button" className="msg-toolact__retry" onClick={onRetry}>
-            Retry
+            {t('chat.retry')}
           </button>
         )}
       </div>
@@ -143,18 +146,18 @@ export function ToolDetail({
   if (input === undefined && result === undefined) {
     return (
       <div className="msg-toolact__detail">
-        <div className="msg-toolact__note">No result data.</div>
+        <div className="msg-toolact__note">{t('chat.tool.noData')}</div>
       </div>
     )
   }
   return (
     <div className="msg-toolact__detail">
-      {input !== undefined && <Box title="Request" value={input} />}
+      {input !== undefined && <Box title={t('chat.tool.request')} value={input} />}
       {/* The UNVERIFIED external-MCP fence is stripped for DISPLAY only (2026-08-22) — what
           the model received is byte-for-byte unchanged. */}
       {result !== undefined && (
         <Box
-          title={resultFailed ? 'Error' : 'Result'}
+          title={resultFailed ? t('chat.tool.error') : t('chat.tool.result')}
           value={stripExternalMcpFence(result)}
           tone={resultFailed ? 'error' : undefined}
         />

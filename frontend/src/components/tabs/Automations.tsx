@@ -35,20 +35,18 @@ import {
   missingTriggerFields,
   type AutomationOptions,
 } from './automations/AutomationTriggerSummary'
+import { t as tr, useT, type MessageKey } from '../../i18n'
 import './automations.css'
 
 type AutomationsView = 'lucius' | 'sync' | 'rules'
 
 // The masthead while no data sync is on offer: one list, no Data Sync tab.
-const LUCIUS_ONLY_SUBTITLE =
-  'Run on a schedule or when something happens. Every run is a conversation you can pick back up.'
+const LUCIUS_ONLY_SUBTITLE: MessageKey = 'automations.tab.subtitleLuciusOnly'
 
-const VIEW_SUBTITLES: Record<AutomationsView, string> = {
-  lucius:
-    'Lucius runs these on a schedule or when something happens. Every run is a conversation you can pick back up.',
-  sync: 'Keep this book and your other apps in step, by fixed rules. No AI involved and nothing to pay.',
-  rules:
-    'Label and split transactions by fixed rules, the moment they arrive. No AI involved and nothing to pay.',
+const VIEW_SUBTITLES: Record<AutomationsView, MessageKey> = {
+  lucius: 'automations.tab.subtitleLucius',
+  sync: 'automations.tab.subtitleSync',
+  rules: 'automations.tab.subtitleRules',
 }
 
 interface AutomationsProps {
@@ -57,6 +55,7 @@ interface AutomationsProps {
 }
 
 export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps) {
+  const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
   const search = location.search as {
@@ -151,7 +150,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
           templateFor && template.instructions.includes('[name]')
             ? {
                 ...template,
-                name: `Copy ${templateFor}`,
+                name: tr('automations.tab.copyOf', { name: templateFor }),
                 instructions: template.instructions.replace('[name]', templateFor),
               }
             : template,
@@ -173,9 +172,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       handler: (args) => {
         const draft = commandDraft(args.automation)
         if (!draft) {
-          setActionError(
-            'Lucius’s draft could not be opened because it is incomplete. Ask Lucius to review it again.',
-          )
+          setActionError(tr('automations.tab.draftIncomplete'))
           return
         }
         setActionError(null)
@@ -191,7 +188,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       const response = await listAutomations()
       setAutomations(response.automations)
     } catch (error) {
-      setLoadError(messageOf(error, 'Automations could not be loaded.'))
+      setLoadError(messageOf(error, tr('automations.tab.loadFailed')))
     } finally {
       setLoading(false)
     }
@@ -206,7 +203,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
     try {
       setOptions(await getAutomationOptions())
     } catch (error) {
-      setOptionsError(messageOf(error, 'Automation choices could not be loaded.'))
+      setOptionsError(messageOf(error, tr('automations.tab.optionsFailed')))
     }
   }, [])
 
@@ -239,7 +236,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
         if (current) setRuns(response.runs)
       })
       .catch((error) => {
-        if (current) setRunsError(messageOf(error, 'Run history could not be loaded.'))
+        if (current) setRunsError(messageOf(error, tr('automations.tab.runsFailed')))
       })
       .finally(() => {
         if (current) setRunsLoading(false)
@@ -443,7 +440,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       setAutomations((rows) =>
         rows.map((row) => (row.id === automation.id ? { ...row, status: previous } : row)),
       )
-      setActionError(messageOf(error, 'Automation could not be updated.'))
+      setActionError(messageOf(error, tr('automations.tab.updateFailed')))
     } finally {
       setBusyId(null)
     }
@@ -463,7 +460,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
         setPendingConversation({ automationId: automation.id, runId: run.id })
       }
     } catch (error) {
-      setActionError(messageOf(error, 'Automation could not be started.'))
+      setActionError(messageOf(error, tr('automations.tab.startFailed')))
     } finally {
       setBusyId(null)
     }
@@ -479,12 +476,12 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       if (!result.stopped) {
         setActionError(
           result.reason === 'not_running'
-            ? 'That run had already finished — nothing to stop.'
-            : 'Run could not be stopped.',
+            ? tr('automations.tab.alreadyFinished')
+            : tr('automations.tab.stopFailed'),
         )
       }
     } catch (error) {
-      setActionError(messageOf(error, 'Run could not be stopped.'))
+      setActionError(messageOf(error, tr('automations.tab.stopFailed')))
     }
   }
 
@@ -498,7 +495,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       if (selectedAutomationId === deleteTarget.id) setSelection(null)
       setDeleteTarget(null)
     } catch (error) {
-      setActionError(messageOf(error, 'Automation could not be deleted.'))
+      setActionError(messageOf(error, tr('automations.tab.deleteFailed')))
     } finally {
       setBusyId(null)
     }
@@ -519,7 +516,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       }
       setClearingFinished(false)
     } catch (error) {
-      setActionError(messageOf(error, 'Some finished automations could not be cleared.'))
+      setActionError(messageOf(error, tr('automations.tab.clearFailed')))
     } finally {
       setAutomations((rows) => rows.filter((row) => !cleared.includes(row.id)))
       if (selectedAutomationId && cleared.includes(selectedAutomationId)) setSelection(null)
@@ -550,21 +547,29 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
         >
           <PageHeader
             className="a3-masthead-head"
-            title="Automations"
-            subtitle={tabsOn ? VIEW_SUBTITLES[view] : LUCIUS_ONLY_SUBTITLE}
+            title={t('automations.tab.title')}
+            subtitle={t(tabsOn ? VIEW_SUBTITLES[view] : LUCIUS_ONLY_SUBTITLE)}
           />
           {tabsOn && (
             <PageTabs
               className="a3-views"
-              ariaLabel="Kind of automation"
+              ariaLabel={t('automations.tab.viewsAria')}
               value={view}
               onChange={setView}
               tabs={[
-                { key: 'lucius', label: 'Lucius' },
+                { key: 'lucius', label: 'Lucius' }, // i18n-ignore
                 ...(syncOn
-                  ? [{ key: 'sync' as const, label: 'Data Sync', badge: toReview || undefined }]
+                  ? [
+                      {
+                        key: 'sync' as const,
+                        label: t('automations.tab.viewSync'),
+                        badge: toReview || undefined,
+                      },
+                    ]
                   : []),
-                ...(rulesOn ? [{ key: 'rules' as const, label: 'Rules' }] : []),
+                ...(rulesOn
+                  ? [{ key: 'rules' as const, label: t('automations.tab.viewRules') }]
+                  : []),
               ]}
             />
           )}
@@ -603,12 +608,12 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
         />
       ) : loading || !keepAwakeSettled ? (
         <div className="a3-wrap">
-          <TabSkeleton variant="automations" label="Loading automations…" header={false} />
+          <TabSkeleton variant="automations" label={t('automations.tab.loading')} header={false} />
         </div>
       ) : loadError ? (
         <div className="a3-wrap">
           <ErrorState
-            title="Automations couldn’t load"
+            title={t('automations.tab.loadErrorTitle')}
             message={loadError}
             onRetry={() => void load()}
           />
@@ -616,19 +621,19 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       ) : unknownAutomation ? (
         <div className="a3-wrap">
           <ErrorState
-            title="Automation not found"
-            message="This automation does not exist or is no longer available."
+            title={t('automations.tab.notFoundTitle')}
+            message={t('automations.tab.notFoundBody')}
             onRetry={() => setSelection(null)}
           />
         </div>
       ) : selected && runsLoading ? (
         <div className="a3-wrap">
-          <TabSkeleton variant="automations" label="Loading automation history…" />
+          <TabSkeleton variant="automations" label={t('automations.tab.loadingHistory')} />
         </div>
       ) : selected && runsError ? (
         <div className="a3-wrap">
           <ErrorState
-            title="Run history couldn’t load"
+            title={t('automations.tab.runsErrorTitle')}
             message={runsError}
             onRetry={() => setSelection(selected.id)}
           />
@@ -636,8 +641,8 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       ) : selected && unknownRun ? (
         <div className="a3-wrap">
           <ErrorState
-            title="Run not found"
-            message="This run does not belong to the selected automation or is no longer available."
+            title={t('automations.tab.runNotFoundTitle')}
+            message={t('automations.tab.runNotFoundBody')}
             onRetry={() => setSelection(selected.id)}
           />
         </div>
@@ -675,7 +680,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
               })
               setAutomations((rows) => rows.map((row) => (row.id === saved.id ? saved : row)))
             } catch (error) {
-              setActionError(messageOf(error, 'Permission could not be revoked.'))
+              setActionError(messageOf(error, tr('automations.tab.revokeFailed')))
             } finally {
               setBusyId(null)
             }
@@ -687,7 +692,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
               const saved = await updateAutomation(selected.id, lists)
               setAutomations((rows) => rows.map((row) => (row.id === saved.id ? saved : row)))
             } catch (error) {
-              setActionError(messageOf(error, 'Tool permissions could not be saved.'))
+              setActionError(messageOf(error, tr('automations.tab.toolListsFailed')))
             } finally {
               setBusyId(null)
             }
@@ -714,7 +719,7 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
               seed: {
                 ...automation,
                 status: automation.status === 'completed' ? 'active' : automation.status,
-                name: `${automation.name} (copy)`,
+                name: t('automations.tab.copyName', { name: automation.name }),
               },
             })
           }
@@ -740,43 +745,39 @@ export function Automations({ onOpenChat, onOpenConversation }: AutomationsProps
       />
       <Modal
         open={deleteTarget !== null}
-        title="Delete this automation?"
+        title={t('automations.tab.deleteTitle')}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
-            <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button onClick={() => setDeleteTarget(null)}>{t('automations.tab.cancel')}</Button>
             <Button
               variant="danger"
               loading={busyId === deleteTarget?.id}
               onClick={() => void confirmDelete()}
             >
-              Delete automation
+              {t('automations.tab.deleteConfirm')}
             </Button>
           </>
         }
       >
-        <p>
-          “{deleteTarget?.name}” stops running and its run history goes with it. This can’t be
-          undone.
-        </p>
+        <p>{t('automations.tab.deleteBody', { name: deleteTarget?.name ?? '' })}</p>
       </Modal>
       <Modal
         open={clearingFinished}
-        title={`Clear ${finishedAutomations.length} finished automation${finishedAutomations.length === 1 ? '' : 's'}?`}
+        title={t('automations.tab.clearTitle', { count: finishedAutomations.length })}
         onClose={() => setClearingFinished(false)}
         footer={
           <>
-            <Button onClick={() => setClearingFinished(false)}>Cancel</Button>
+            <Button onClick={() => setClearingFinished(false)}>
+              {t('automations.tab.cancel')}
+            </Button>
             <Button variant="danger" loading={clearBusy} onClick={() => void clearFinished()}>
-              Clear finished
+              {t('automations.tab.clearConfirm')}
             </Button>
           </>
         }
       >
-        <p>
-          These have no runs left on their schedule. Clearing deletes them and their run history.
-          This can’t be undone.
-        </p>
+        <p>{t('automations.tab.clearBody')}</p>
       </Modal>
     </div>
   )

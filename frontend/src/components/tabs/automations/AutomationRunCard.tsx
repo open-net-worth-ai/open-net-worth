@@ -7,6 +7,7 @@ import { TYPE_COLOR, TYPE_ICON, type AccountType } from '../accounts/categories'
 import type { AutomationRun } from '../../../api/automations'
 import { money, tokenCount } from './AutomationCostPanel'
 import { fDateTime } from '../../../utils/format'
+import { useT } from '../../../i18n'
 
 /** Which of the four states a task row is in.
  *
@@ -21,6 +22,7 @@ function stepState(step: { done?: boolean; status?: string }): string {
 }
 
 export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClose: () => void }) {
+  const t = useT()
   const context = contextGroups(run.context ?? {})
   // ONLY the run's own checklist. No fallback to the tool trail: "Fetch emails / List
   // accounts / Set run plan" is a record of mechanics, not progress, and showing it under
@@ -39,17 +41,21 @@ export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClos
     <article
       className={`a3-runcard${run.status === 'failed' ? ' bad' : ''}`}
       data-od-id="open-run"
-      aria-label={`Run ${fDateTime(run.started_at, 'short', 'always')}`}
+      aria-label={t('automations.runCard.aria', {
+        when: fDateTime(run.started_at, 'short', 'always'),
+      })}
     >
       <div className="top">
-        <span className="when">Run • {fDateTime(run.started_at, 'short', 'always')}</span>
+        <span className="when">
+          {t('automations.runCard.when', { when: fDateTime(run.started_at, 'short', 'always') })}
+        </span>
         <span className="grow" />
         <button
           type="button"
           className="a3-iconbtn sm"
           onClick={onClose}
-          aria-label="Close this run"
-          title="Close this run"
+          aria-label={t('automations.runCard.close')}
+          title={t('automations.runCard.close')}
         >
           <X size={14} />
         </button>
@@ -73,7 +79,7 @@ export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClos
         // later and shoving the rest of the card down the page.
         <section className="rsec">
           <div className="rsec-h">
-            <b>Progress</b>
+            <b>{t('automations.runCard.progress')}</b>
           </div>
           <div className="a3-step-ghosts" aria-hidden="true">
             <span className="a3-step-ghost">
@@ -86,14 +92,17 @@ export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClos
             <span className="a3-step-link" />
             <span className="a3-step-ghost a3-step-ghost--pending" />
           </div>
-          <div className="a3-step-hint">Task progress appears here for longer runs.</div>
+          <div className="a3-step-hint">{t('automations.runCard.progressHint')}</div>
         </section>
       ) : (
         <section className="rsec">
           <div className="rsec-h">
-            <b>Progress</b>
+            <b>{t('automations.runCard.progress')}</b>
             <span>
-              {progress.filter((step) => step.done).length} of {progress.length}
+              {t('automations.runCard.progressCount', {
+                done: progress.filter((step) => step.done).length,
+                total: progress.length,
+              })}
             </span>
           </div>
           {progress.map((step, index) => (
@@ -109,7 +118,7 @@ export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClos
       {(run.working_dir || files.length > 0) && (
         <section className="rsec">
           <div className="rsec-h">
-            <b>Working folder</b>
+            <b>{t('automations.runCard.workingFolder')}</b>
           </div>
           {run.working_dir && (
             <div className="a3-file">
@@ -134,68 +143,91 @@ export function AutomationRunCard({ run, onClose }: { run: AutomationRun; onClos
       )}
       <details className="rsec" open>
         <summary className="rsec-h as-btn">
-          <b>Context</b>
+          <b>{t('automations.runCard.context')}</b>
           <ChevronRight size={11} />
         </summary>
         <div className="a3-context-groups">
           {context.hasAny ? (
             <>
               {context.connectors.length > 0 && (
-                <ContextPills label="Connectors" values={context.connectors} brand />
+                <ContextPills
+                  label={t('automations.runCard.connectors')}
+                  values={context.connectors}
+                  brand
+                />
               )}
               {context.accounts.length > 0 && (
-                <ContextPills label="Accounts it read" values={context.accounts} accounts />
+                <ContextPills
+                  label={t('automations.runCard.accountsRead')}
+                  values={context.accounts}
+                  accounts
+                />
               )}
-              {context.skills.length > 0 && <ContextFiles label="Skills" values={context.skills} />}
+              {context.skills.length > 0 && (
+                <ContextFiles label={t('automations.runCard.skills')} values={context.skills} />
+              )}
               {context.remembered.length > 0 && (
-                <ContextFiles label="What it remembered" values={context.remembered} remembered />
+                <ContextFiles
+                  label={t('automations.runCard.remembered')}
+                  values={context.remembered}
+                  remembered
+                />
               )}
             </>
           ) : (
-            <p className="a3-muted">No context recorded.</p>
+            <p className="a3-muted">{t('automations.runCard.noContext')}</p>
           )}
         </div>
       </details>
       <section className="rsec">
         <div className="rsec-h">
-          <b>Cost of this run</b>
+          <b>{t('automations.runCard.costTitle')}</b>
         </div>
         {run.cost_usd == null && run.input_tokens == null && run.output_tokens == null ? (
-          <p className="a3-muted">No cost data yet.</p>
+          <p className="a3-muted">{t('automations.runCard.noCost')}</p>
         ) : (
           <div className="a3-costgrid">
             <RunMetric
-              label={planIncluded ? 'Total (plan-included)' : 'Total'}
+              label={
+                planIncluded ? t('automations.runCard.totalPlan') : t('automations.runCard.total')
+              }
               value={money(run.cost_usd)}
             />
-            <RunMetric label="Tokens in" value={tokenCount(run.input_tokens)} />
-            <RunMetric label="Tokens out" value={tokenCount(run.output_tokens)} />
+            <RunMetric
+              label={t('automations.runCard.tokensIn')}
+              value={tokenCount(run.input_tokens)}
+            />
+            <RunMetric
+              label={t('automations.runCard.tokensOut')}
+              value={tokenCount(run.output_tokens)}
+            />
             {/* Cache is almost the whole story on a long run and was previously hidden, so
                 "42 in / 6.3K out" sat next to $14.20 and read as a billing error. It was
                 2.1M cache reads. */}
             {run.cache_read_tokens != null && (
-              <RunMetric label="Cache read" value={tokenCount(run.cache_read_tokens)} />
+              <RunMetric
+                label={t('automations.runCard.cacheRead')}
+                value={tokenCount(run.cache_read_tokens)}
+              />
             )}
             {run.cache_creation_tokens != null && (
-              <RunMetric label="Cache write" value={tokenCount(run.cache_creation_tokens)} />
+              <RunMetric
+                label={t('automations.runCard.cacheWrite')}
+                value={tokenCount(run.cache_creation_tokens)}
+              />
             )}
             <RunMetric
-              label="Model"
+              label={t('automations.runCard.model')}
               value={
                 [String(run.stats?.model || run.model || ''), titleCase(run.effort)]
                   .filter(Boolean)
                   .join(' • ') || '—'
               }
             />
-            <RunMetric label="Took" value={duration ?? '—'} />
+            <RunMetric label={t('automations.runCard.took')} value={duration ?? '—'} />
           </div>
         )}
-        {planIncluded && (
-          <p className="a3-muted">
-            Your Claude plan already covers this usage — the figure is what it would have cost on
-            API pricing, not a charge.
-          </p>
-        )}
+        {planIncluded && <p className="a3-muted">{t('automations.runCard.planNote')}</p>}
       </section>
     </article>
   )

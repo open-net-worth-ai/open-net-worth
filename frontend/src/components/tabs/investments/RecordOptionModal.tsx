@@ -26,6 +26,7 @@ import {
 } from './optionForm'
 import { ACCOUNTS_KEY, fetchJson } from '../../../hooks/serverState'
 import { fetchCachedQuery } from '../../../state/queryCache'
+import { useT } from '../../../i18n'
 
 interface Props {
   onClose: () => void
@@ -52,6 +53,7 @@ function toLocalISODate(): string {
 }
 
 export function RecordOptionModal({ onClose, onDone }: Props) {
+  const t = useT()
   const [accounts, setAccounts] = useState<AccountLite[]>([])
   const [instruments, setInstruments] = useState<InstrumentLite[]>([])
   const [preset, setPreset] = useState<StrategyPreset>('covered_call')
@@ -132,7 +134,7 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
       onDone()
     } catch (e) {
       setDuplicate(e instanceof DuplicateOptionError)
-      setError(e instanceof Error ? e.message : 'Could not record the option.')
+      setError(e instanceof Error ? e.message : t('investments.recordOptionModal.recordFailed'))
       setSubmitting(false)
     }
   }
@@ -140,53 +142,62 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="ghost" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('investments.recordOptionModal.cancel')}
       </Button>
       <Cluster gap="--space-2">
         {duplicate && (
           <Button variant="secondary" onClick={() => void submit(true)} disabled={submitting}>
-            Record anyway
+            {t('investments.recordOptionModal.recordAnyway')}
           </Button>
         )}
         <Button variant="primary" onClick={() => void submit(false)} loading={submitting}>
-          Record option
+          {t('investments.recordOptionModal.recordOption')}
         </Button>
       </Cluster>
     </Cluster>
   )
 
   return (
-    <Modal open onClose={onClose} title="Record option" size="lg" footer={footer}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t('investments.recordOptionModal.recordOption')}
+      size="lg"
+      footer={footer}
+    >
       <Stack gap="--space-4">
-        <FormField label="Strategy" htmlFor="opt-preset">
+        <FormField label={t('investments.recordOptionModal.strategy')} htmlFor="opt-preset">
           <Select
             id="opt-preset"
             value={preset}
             onChange={(e) => setPreset(e.target.value as StrategyPreset)}
-            options={STRATEGY_PRESETS.map((p) => ({ value: p.value, label: p.label }))}
+            options={STRATEGY_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey) }))}
             data-autofocus
           />
         </FormField>
 
         {preset === 'custom' && (
           <Cluster gap="--space-4">
-            <FormField label="Type">
+            <FormField label={t('investments.recordOptionModal.type')}>
               <SegmentedControl
-                ariaLabel="Option type"
+                ariaLabel={t('investments.recordOptionModal.optionType')}
                 options={[
-                  { value: 'call', label: 'Call' },
-                  { value: 'put', label: 'Put' },
+                  { value: 'call', label: t('investments.recordOptionModal.call') },
+                  { value: 'put', label: t('investments.recordOptionModal.put') },
                 ]}
                 value={optionType}
                 onChange={setOptionType}
               />
             </FormField>
-            <FormField label="Side" help="Short = written/sold (a liability)">
+            <FormField
+              label={t('investments.recordOptionModal.side')}
+              help={t('investments.recordOptionModal.sideHelp')}
+            >
               <SegmentedControl
-                ariaLabel="Side"
+                ariaLabel={t('investments.recordOptionModal.side')}
                 options={[
-                  { value: 'long', label: 'Long' },
-                  { value: 'short', label: 'Short' },
+                  { value: 'long', label: t('investments.recordOptionModal.long') },
+                  { value: 'short', label: t('investments.recordOptionModal.short') },
                 ]}
                 value={side}
                 onChange={setSide}
@@ -195,13 +206,17 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
           </Cluster>
         )}
 
-        <FormField label="Underlying" htmlFor="opt-underlying" required>
+        <FormField
+          label={t('investments.recordOptionModal.underlying')}
+          htmlFor="opt-underlying"
+          required
+        >
           <Select
             id="opt-underlying"
             value={underlyingId}
             onChange={(e) => setUnderlyingId(e.target.value)}
             options={[
-              { value: '', label: 'Select an instrument…' },
+              { value: '', label: t('investments.recordOptionModal.selectInstrument') },
               ...instruments.map((i) => ({
                 value: i.id,
                 label: i.name ? `${i.symbol} — ${i.name}` : i.symbol,
@@ -211,24 +226,28 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
         </FormField>
 
         <FormField
-          label="Account"
+          label={t('investments.recordOptionModal.account')}
           htmlFor="opt-account"
           required
-          help="Securities account holding the contract (custodian model)."
+          help={t('investments.recordOptionModal.accountHelp')}
         >
           <Select
             id="opt-account"
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
             options={[
-              { value: '', label: 'Select an account…' },
+              { value: '', label: t('investments.recordOptionModal.selectAccount') },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
             ]}
           />
         </FormField>
 
         <Cluster gap="--space-4">
-          <FormField label="Strike" htmlFor="opt-strike" required>
+          <FormField
+            label={t('investments.recordOptionModal.strike')}
+            htmlFor="opt-strike"
+            required
+          >
             <NumberField
               id="opt-strike"
               min={0}
@@ -237,7 +256,11 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
               onChange={(e) => setStrike(e.target.value)}
             />
           </FormField>
-          <FormField label="Expiry" htmlFor="opt-expiry" required>
+          <FormField
+            label={t('investments.recordOptionModal.expiry')}
+            htmlFor="opt-expiry"
+            required
+          >
             <TextField
               id="opt-expiry"
               type="date"
@@ -245,7 +268,11 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
               onChange={(e) => setExpiry(e.target.value)}
             />
           </FormField>
-          <FormField label="Contracts" htmlFor="opt-contracts" required>
+          <FormField
+            label={t('investments.recordOptionModal.contracts')}
+            htmlFor="opt-contracts"
+            required
+          >
             <NumberField
               id="opt-contracts"
               min={0}
@@ -254,7 +281,11 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
               onChange={(e) => setContracts(e.target.value)}
             />
           </FormField>
-          <FormField label="Multiplier" htmlFor="opt-multiplier" help="Shares per contract">
+          <FormField
+            label={t('investments.recordOptionModal.multiplier')}
+            htmlFor="opt-multiplier"
+            help={t('investments.recordOptionModal.multiplierHelp')}
+          >
             <NumberField
               id="opt-multiplier"
               min={1}
@@ -267,9 +298,9 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
 
         <Cluster gap="--space-4">
           <FormField
-            label="Premium / share"
+            label={t('investments.recordOptionModal.premiumPerShare')}
             htmlFor="opt-premium"
-            help="OCC quote: 2.50 on 1 contract = 250 cash"
+            help={t('investments.recordOptionModal.premiumHelp')}
           >
             <NumberField
               id="opt-premium"
@@ -279,14 +310,14 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
               onChange={(e) => setPremiumPerShare(e.target.value)}
             />
           </FormField>
-          <FormField label="Currency" htmlFor="opt-ccy">
+          <FormField label={t('investments.recordOptionModal.currency')} htmlFor="opt-ccy">
             <TextField
               id="opt-ccy"
               value={effCurrency}
               onChange={(e) => setPremiumCurrency(e.target.value.toUpperCase())}
             />
           </FormField>
-          <FormField label="Open date" htmlFor="opt-open-date">
+          <FormField label={t('investments.recordOptionModal.openDate')} htmlFor="opt-open-date">
             <TextField
               id="opt-open-date"
               type="date"
@@ -297,12 +328,12 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
         </Cluster>
 
         <FormField
-          label="Book premium cash leg to"
+          label={t('investments.recordOptionModal.bookCashLeg')}
           htmlFor="opt-premium-account"
           help={
             effSide === 'short'
-              ? 'Optional: the wallet the received premium lands in (books an income transaction).'
-              : 'Optional: the wallet the paid premium leaves from (books an expense transaction).'
+              ? t('investments.recordOptionModal.cashLegShortHelp')
+              : t('investments.recordOptionModal.cashLegLongHelp')
           }
         >
           <Select
@@ -310,24 +341,25 @@ export function RecordOptionModal({ onClose, onDone }: Props) {
             value={premiumAccountId}
             onChange={(e) => setPremiumAccountId(e.target.value)}
             options={[
-              { value: '', label: "Don't book a cash leg" },
+              { value: '', label: t('investments.recordOptionModal.noCashLeg') },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
             ]}
           />
         </FormField>
 
-        <FormField label="Note" htmlFor="opt-note">
+        <FormField label={t('investments.recordOptionModal.note')} htmlFor="opt-note">
           <TextArea id="opt-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </FormField>
 
         <p className="opt-form-preview">
-          Total premium:{' '}
+          {t('investments.recordOptionModal.totalPremium')}{' '}
           <b>
             {premiumTotal.toLocaleString()} {effCurrency}
           </b>
           {collateral != null && collateral > 0 && (
             <>
-              {' • '}CSP collateral:{' '}
+              {' • '}
+              {t('investments.recordOptionModal.cspCollateral')}{' '}
               <b>
                 {collateral.toLocaleString()} {effCurrency}
               </b>

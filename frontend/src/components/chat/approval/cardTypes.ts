@@ -3,6 +3,9 @@
 import type { AutomationUpdateDisplay, ProposedChange, ToolPreview } from '../../../types/chat'
 import { fMonth } from '../../../utils/format'
 import { pluralize } from '../../../utils/pluralize'
+// Module-level `t`: these helpers run at RENDER time (never at module load), so the language
+// is read on every call.
+import { t } from '../../../i18n'
 
 export const SKILL_TYPES = ['skill_create', 'skill_update', 'skill_delete'] as const
 
@@ -67,14 +70,18 @@ export const BUDGET_OPERATION_TOOLS = [
   'set_home_budget_engine',
 ] as const
 
-/** The budget methods by the names the Plan tab shows — never the engine ids. */
+/** The budget methods by the names the Plan tab shows — never the engine ids. A value is a
+ * message key, except the literal ratio. */
 export const BUDGET_METHOD_NAMES: Record<string, string> = {
   proportional: '50/30/20',
-  zero_based: 'Zero-Based',
+  zero_based: 'chat.approval.budgetMethod.zeroBased',
 }
 
-export const budgetMethodName = (engineId: string) =>
-  BUDGET_METHOD_NAMES[engineId] ?? humanizeType(engineId)
+export const budgetMethodName = (engineId: string) => {
+  const name = BUDGET_METHOD_NAMES[engineId]
+  if (name == null) return humanizeType(engineId)
+  return name.startsWith('chat.') ? t(name) : name
+}
 
 export function isBudgetOperationGrant(change: ProposedChange): boolean {
   return (BUDGET_OPERATION_TOOLS as readonly string[]).includes(change.grant_tool || '')
@@ -90,11 +97,11 @@ export function budgetOperationHeaderLabel(change: ProposedChange): string {
   const engineId = typeof args.engine_id === 'string' ? args.engine_id : null
   if (change.grant_tool === 'set_home_budget_engine') {
     return engineId
-      ? `Switch home budget lens to ${budgetMethodName(engineId)}`
-      : 'Switch home budget lens'
+      ? t('chat.approval.header.switchLensTo', { method: budgetMethodName(engineId) })
+      : t('chat.approval.header.switchLens')
   }
   const op = budgetOperationOf(args)
-  if (!op) return 'Apply budget change'
+  if (!op) return t('chat.approval.header.applyBudgetChange')
   return engineId ? `${humanizeType(op)} (${budgetMethodName(engineId)})` : humanizeType(op)
 }
 
@@ -105,15 +112,15 @@ export function isTxnChange(change: ProposedChange): boolean {
 // Header label for the three ledger write-confirm types — shared by ChangePreview and
 // ProposedChangeDiff so the two stay in sync (mirrors budgetOpLabel's role for BUDGET_TYPES).
 export function txnHeaderLabel(change: ProposedChange): string {
-  if (change.type === 'txn_create') return 'Book transaction'
-  if (change.type === 'txn_update') return 'Update transaction'
-  return 'Import transactions'
+  if (change.type === 'txn_create') return t('chat.approval.header.bookTransaction')
+  if (change.type === 'txn_update') return t('chat.approval.header.updateTransaction')
+  return t('chat.approval.header.importTransactions')
 }
 
 // Humanize an unknown change type for the generic fallback, e.g. "create_agent" → "Create agent".
 export function humanizeType(type: string): string {
   const words = type.replace(/[_-]+/g, ' ').trim()
-  if (!words) return 'Proposed change'
+  if (!words) return t('chat.approval.header.proposedChange')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
@@ -132,15 +139,15 @@ export function fBudgetMonth(ym: string | null | undefined): string {
 // confirm message so they stay in sync.
 export function budgetOpLabel(change: ProposedChange): string {
   const d = change.display || {}
-  if (change.type === 'assign') return 'Assign budget'
-  if (change.type === 'move_money') return 'Move money'
-  if (change.type === 'set_target') return String(d.op || 'Set target')
-  if (change.type === 'group_create') return 'Create group'
-  if (change.type === 'group_rename') return `Rename group`
-  if (change.type === 'group_reorder') return 'Reorder groups'
-  if (change.type === 'group_delete') return `Delete group`
-  if (change.type === 'move_category') return `Move category`
-  if (change.type === 'reorder_categories') return 'Reorder categories'
+  if (change.type === 'assign') return t('chat.approval.header.assignBudget')
+  if (change.type === 'move_money') return t('chat.approval.header.moveMoney')
+  if (change.type === 'set_target') return String(d.op || t('chat.approval.header.setTarget'))
+  if (change.type === 'group_create') return t('chat.approval.header.createGroup')
+  if (change.type === 'group_rename') return t('chat.approval.header.renameGroup')
+  if (change.type === 'group_reorder') return t('chat.approval.header.reorderGroups')
+  if (change.type === 'group_delete') return t('chat.approval.header.deleteGroup')
+  if (change.type === 'move_category') return t('chat.approval.header.moveCategory')
+  if (change.type === 'reorder_categories') return t('chat.approval.header.reorderCategories')
   return String(d.op || humanizeType(change.type))
 }
 
@@ -303,17 +310,17 @@ export const isRecord = (v: unknown): v is Record<string, unknown> =>
   v != null && typeof v === 'object' && !Array.isArray(v)
 
 export function plainText(v: unknown): string {
-  if (Array.isArray(v)) return v.length ? v.map(plainText).join(', ') : 'none'
+  if (Array.isArray(v)) return v.length ? v.map(plainText).join(', ') : t('chat.approval.none')
   if (isRecord(v)) {
     const pairs = Object.entries(v)
-    if (pairs.length === 0) return 'none'
+    if (pairs.length === 0) return t('chat.approval.none')
     return pairs.map(([k, x]) => `${k.replace(/_/g, ' ')}: ${plainText(x)}`).join(', ')
   }
   return scalarText(v)
 }
 
 export const scalarText = (v: unknown): string => {
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No'
+  if (typeof v === 'boolean') return v ? t('chat.approval.yes') : t('chat.approval.no')
   return v == null || v === '' ? '—' : String(v)
 }
 

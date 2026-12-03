@@ -20,6 +20,9 @@ import { HIDDEN_INTROS, SCREEN_INTROS } from './screenIntros'
 import type { IntroScreen, ScreenIntroConfig } from './screenIntros'
 import { useScreenFill } from './screenState'
 import { useSeenIntro } from './useSeenIntro'
+import { useT } from '../../i18n'
+import type { TourStep } from './PageTour'
+import type { IntroStep } from './FeatureIntro'
 
 /** How a screen meets the user on a first visit: still empty (set it up), already holding
  *  data (Lucius may have filled it during onboarding: explain it), or not yet (null). */
@@ -168,6 +171,7 @@ function Intro({
   mode: Mode | null
   onAskLucius: (text: string) => void
 }) {
+  const t = useT()
   const { unseen, markSeen } = useSeenIntro(screen)
   const [dismissed, setDismissed] = useState(false)
   const [pointing, setPointing] = useState(false)
@@ -182,7 +186,17 @@ function Intro({
     setDismissed(true)
     markSeen()
   }
-  const start = filled ? config.filled?.start : config.start
+  const keyedStart = filled ? config.filled?.start : config.start
+  const start: TourStep | undefined = keyedStart && {
+    target: keyedStart.target,
+    title: t(keyedStart.titleKey),
+    body: t(keyedStart.bodyKey),
+  }
+  const steps: IntroStep[] = config.steps.map((s) => ({
+    title: t(s.titleKey),
+    hero: s.hero,
+    points: s.points.map((p) => ({ title: t(p.titleKey), body: t(p.bodyKey) })),
+  }))
   // "Set up myself" shows where to start, when the screen has that control on show.
   const startHere = () => {
     close()
@@ -192,9 +206,11 @@ function Intro({
   return (
     <FeatureIntro
       open={open}
-      steps={config.steps}
+      steps={steps}
       lucius={{
-        label: filled ? 'Walk me through it' : (config.luciusLabel ?? 'Set up with Lucius'),
+        label: filled
+          ? t('onboarding.intro.walkMeThrough')
+          : t(config.luciusLabelKey ?? 'onboarding.intro.setUpWithLucius'),
         onClick: () => {
           close()
           onAskLucius(
@@ -207,8 +223,11 @@ function Intro({
       }}
       secondary={{
         label: filled
-          ? (config.filled?.label ?? 'Got it')
-          : (config.secondaryLabel ?? (start ? 'Set up myself' : 'Got it')),
+          ? t(config.filled?.labelKey ?? 'onboarding.intro.gotIt')
+          : t(
+              config.secondaryLabelKey ??
+                (start ? 'onboarding.intro.setUpMyself' : 'onboarding.intro.gotIt'),
+            ),
         onClick: startHere,
       }}
       onClose={close}

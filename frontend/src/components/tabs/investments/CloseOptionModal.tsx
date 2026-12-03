@@ -15,6 +15,7 @@ import { fDate } from '../../../utils/format'
 import type { OptionPosition } from './useOptionsView'
 import { ACCOUNTS_KEY, fetchJson } from '../../../hooks/serverState'
 import { fetchCachedQuery } from '../../../state/queryCache'
+import { useT } from '../../../i18n'
 
 interface Props {
   position: OptionPosition
@@ -35,6 +36,7 @@ function toLocalISODate(): string {
 }
 
 export function CloseOptionModal({ position, onClose, onDone }: Props) {
+  const t = useT()
   const [accounts, setAccounts] = useState<AccountLite[]>([])
   const [closedAt, setClosedAt] = useState(toLocalISODate())
   const [pricePerShare, setPricePerShare] = useState('')
@@ -49,16 +51,23 @@ export function CloseOptionModal({ position, onClose, onDone }: Props) {
   }, [])
 
   const isShort = position.side === 'short'
-  const contractLine = `${isShort ? '−' : '+'}${position.contracts} ${position.underlying_symbol} ${position.option_type} @ ${position.strike.toLocaleString()} • exp ${fDate(position.expiry, 'short', 'always')}`
+  const contractLine = t('investments.closeOptionModal.contractLine', {
+    sign: isShort ? '−' : '+',
+    contracts: position.contracts,
+    symbol: position.underlying_symbol,
+    type: position.option_type,
+    strike: position.strike.toLocaleString(),
+    expiry: fDate(position.expiry, 'short', 'always'),
+  })
 
   async function submit() {
     const pps = pricePerShare === '' ? undefined : Number(pricePerShare)
     if (pps !== undefined && (!Number.isFinite(pps) || pps < 0)) {
-      setError('Close price per share cannot be negative.')
+      setError(t('investments.closeOptionModal.errNegative'))
       return
     }
     if (pps !== undefined && pps > 0 && !walletId) {
-      setError('Pick the wallet the cash leg should hit, or clear the close price.')
+      setError(t('investments.closeOptionModal.errWallet'))
       return
     }
     setSubmitting(true)
@@ -71,7 +80,7 @@ export function CloseOptionModal({ position, onClose, onDone }: Props) {
       })
       onDone()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not close the option.')
+      setError(e instanceof Error ? e.message : t('investments.closeOptionModal.closeFailed'))
       setSubmitting(false)
     }
   }
@@ -79,20 +88,26 @@ export function CloseOptionModal({ position, onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="ghost" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('investments.closeOptionModal.cancel')}
       </Button>
       <Button variant="primary" onClick={() => void submit()} loading={submitting}>
-        Close position
+        {t('investments.closeOptionModal.closePosition')}
       </Button>
     </Cluster>
   )
 
   return (
-    <Modal open onClose={onClose} title="Close option" size="md" footer={footer}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t('investments.closeOptionModal.title')}
+      size="md"
+      footer={footer}
+    >
       <Stack gap="--space-4">
         <p className="opt-close-line">{contractLine}</p>
 
-        <FormField label="Close date" htmlFor="opt-close-date">
+        <FormField label={t('investments.closeOptionModal.closeDate')} htmlFor="opt-close-date">
           <TextField
             id="opt-close-date"
             type="date"
@@ -103,12 +118,16 @@ export function CloseOptionModal({ position, onClose, onDone }: Props) {
         </FormField>
 
         <FormField
-          label={isShort ? 'Buyback price / share' : 'Sale price / share'}
+          label={
+            isShort
+              ? t('investments.closeOptionModal.buybackPrice')
+              : t('investments.closeOptionModal.salePrice')
+          }
           htmlFor="opt-close-pps"
           help={
             isShort
-              ? 'Optional: buy-to-close cost per share — books an expense from the wallet below.'
-              : 'Optional: sell-to-close proceeds per share — books income to the wallet below.'
+              ? t('investments.closeOptionModal.buybackHelp')
+              : t('investments.closeOptionModal.saleHelp')
           }
         >
           <NumberField
@@ -120,13 +139,13 @@ export function CloseOptionModal({ position, onClose, onDone }: Props) {
           />
         </FormField>
 
-        <FormField label="Book cash leg to" htmlFor="opt-close-wallet">
+        <FormField label={t('investments.closeOptionModal.bookCashLeg')} htmlFor="opt-close-wallet">
           <Select
             id="opt-close-wallet"
             value={walletId}
             onChange={(e) => setWalletId(e.target.value)}
             options={[
-              { value: '', label: "Don't book a cash leg" },
+              { value: '', label: t('investments.closeOptionModal.noCashLeg') },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
             ]}
           />

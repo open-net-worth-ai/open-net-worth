@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback } from 'react'
 import type { ClaudeSkillMetadata, OpenAISkillMetadata, Skill } from '../types/skills'
 import { authFetch } from '../api/client'
@@ -33,7 +34,7 @@ async function problem(r: Response): Promise<string> {
   } catch {
     /* not JSON */
   }
-  return `Request failed (${r.status})`
+  return t('misc.error.requestFailed', { status: r.status })
 }
 
 /** Fetches /api/skills and exposes the direct (non-LLM) authoring path. */
@@ -42,7 +43,7 @@ export function useSkills(): SkillsState {
     const response = await authFetch('/api/skills')
     if (!response.ok) throw new Error(await problem(response))
     const payload: unknown = await response.json()
-    if (!Array.isArray(payload)) throw new Error('The server returned an invalid skills list.')
+    if (!Array.isArray(payload)) throw new Error(t('misc.skills.invalidList'))
     return payload
   })
   const load = useCallback(async () => {
@@ -62,7 +63,7 @@ export function useSkills(): SkillsState {
         await load()
         return { ok: true }
       } catch {
-        return { ok: false, error: 'Could not reach the server.' }
+        return { ok: false, error: t('misc.error.unreachable') }
       }
     },
     [load],
@@ -81,7 +82,7 @@ export function useSkills(): SkillsState {
         await load()
         return { ok: true }
       } catch {
-        return { ok: false, error: 'Could not reach the server.' }
+        return { ok: false, error: t('misc.error.unreachable') }
       }
     },
     [load],
@@ -96,7 +97,7 @@ export function useSkills(): SkillsState {
         await load()
         return { ok: true }
       } catch {
-        return { ok: false, error: 'Could not reach the server.' }
+        return { ok: false, error: t('misc.error.unreachable') }
       }
     },
     [load],

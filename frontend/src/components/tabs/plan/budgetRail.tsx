@@ -10,6 +10,8 @@ import { Panel } from '../../ui'
 import { stripYear } from './rtaLines'
 import { monthLabel } from '../../../hooks/useBudget'
 import { buildAutoAssignItems, type AutoBudget } from './budgetParts'
+import { autoModeLabel } from './useBudgetModel'
+import { useT } from '../../../i18n'
 
 const { fBase } = PD
 
@@ -31,24 +33,25 @@ function MonthTotalsBlock({
   totalAvailable: number
   totalTargets: number
 }) {
+  const t = useT()
   const leftOver = Math.round((totalAvailable - totalAssigned - totalActivity) * 100) / 100
   const availNeg = totalAvailable < -0.005,
     availZero = Math.abs(totalAvailable) <= 0.005
   return (
     <>
       <div className="pl-rtapop-row">
-        <span className="lbl">Left over from last month</span>
+        <span className="lbl">{t('plan.budgetRail.leftOver')}</span>
         <span className="val mask">{fBase(leftOver)}</span>
       </div>
       <div className="pl-rtapop-row">
         {/* Not "Assigned in September" — the panel's own title already says whose month
             this is (owner ask, 2026-09-15). Every row here is about that one month; naming
             it again on each line is noise. */}
-        <span className="lbl">Assigned</span>
+        <span className="lbl">{t('plan.budgetRail.assigned')}</span>
         <span className="val mask">{fBase(totalAssigned)}</span>
       </div>
       <div className="pl-rtapop-row">
-        <span className="lbl">Activity</span>
+        <span className="lbl">{t('plan.budgetRail.activity')}</span>
         <span className="val mask">{fBase(totalActivity)}</span>
       </div>
       <div className="pl-rtapop-div" />
@@ -58,7 +61,7 @@ function MonthTotalsBlock({
           (availZero ? ' zero' : availNeg ? ' neg' : ' pos')
         }
       >
-        <span className="lbl">Available</span>
+        <span className="lbl">{t('plan.budgetRail.available')}</span>
         <span className="val mask">{fBase(totalAvailable)}</span>
       </div>
       {/* Real YNAB's "Cost to Be Me" figure (owner ask, 2026-09-15) — what fully funding every
@@ -68,7 +71,7 @@ function MonthTotalsBlock({
           twice. Always rendered, $0.00 included — a book with no targets should say so. */}
       <div className="pl-rtapop-div pl-rtapop-div--targets" />
       <div className="pl-rtapop-row pl-rtapop-row--targets">
-        <span className="lbl">This month's targets</span>
+        <span className="lbl">{t('plan.budgetRail.targets')}</span>
         <span className="val mask">{fBase(totalTargets)}</span>
       </div>
     </>
@@ -90,15 +93,20 @@ type BudgetSummaryTerms = {
   totalTargets: number
 }
 export function BudgetSummaryPanel(terms: BudgetSummaryTerms) {
+  const t = useT()
   return (
     // Titled the way real YNAB titles its own card — "September's Summary", the month named
     // rather than "this month" (owner ask, 2026-09-15). stripYear keeps it to the bare month,
     // the same convention the rows below and the RTA popover already use.
-    <Panel collapsible defaultCollapsed={false} title={`${stripYear(terms.monthLabel)}'s Summary`}>
+    <Panel
+      collapsible
+      defaultCollapsed={false}
+      title={t('plan.budgetRail.summary', { month: stripYear(terms.monthLabel) })}
+    >
       {/* Data isn't ready yet — same guard RtaHero uses, so a half-loaded month looks
           loading rather than an empty/broken breakdown. */}
       {terms.onBudgetCash == null ? (
-        <div className="pl-budget-rail-loading">Loading…</div>
+        <div className="pl-budget-rail-loading">{t('plan.budgetRail.loading')}</div>
       ) : (
         <MonthTotalsBlock
           totalAssigned={terms.totalAssigned}
@@ -121,13 +129,14 @@ export function BudgetFutureAssignedPanel({
 }: {
   data: Array<{ month: string; amount: number }>
 }) {
+  const t = useT()
   if (!data.length) return null
   const total = Math.round(data.reduce((sum, d) => sum + d.amount, 0) * 100) / 100
   return (
     <Panel
       collapsible
       defaultCollapsed={false}
-      title="Assigned in Future Months"
+      title={t('plan.budgetRail.futureMonths')}
       badge={<span className="mask">{fBase(total)}</span>}
     >
       <div className="pl-budget-rail-pills">
@@ -153,9 +162,10 @@ export function BudgetAutoAssignPanel({
   onPick: (label: string) => void
   b: AutoBudget
 }) {
+  const t = useT()
   const items = buildAutoAssignItems(b)
   return (
-    <Panel collapsible defaultCollapsed={false} title="Auto-Assign">
+    <Panel collapsible defaultCollapsed={false} title={t('plan.budgetRail.autoAssign')}>
       {/* Rail-only pill rows (owner feedback #2) — each its own rounded chip, separated by the
           container's gap rather than the dropdown's divider lines, so the `__div` group marker
           (splitting Underfunded / the history modes / the 2 resets) is dropped here; a plain
@@ -174,7 +184,7 @@ export function BudgetAutoAssignPanel({
               className={'pl-menu-item pl-budget-rail-pill' + (danger ? ' danger' : '')}
               onClick={() => onPick(label)}
             >
-              <span>{label}</span>
+              <span>{autoModeLabel(label)}</span>
               {hint && <span className="hint">{hint}</span>}
             </button>
           ),

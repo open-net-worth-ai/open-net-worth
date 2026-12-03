@@ -12,6 +12,7 @@ import {
 import { ReviewCategoryChoices, ReviewChipChooser } from './ReviewCategoryChoices'
 import { catOptionsFor } from './categories'
 import type { Account, Category, Txn } from './types'
+import { useT } from '../../../i18n'
 
 /**
  * The facts of a review card: meta line, kind, payee, amount and details. The category block
@@ -39,6 +40,7 @@ export function ReviewSummary({
   accounts: Account[]
   draft: ReviewDraft
 }) {
+  const t = useT()
   const inflow = isInflow(draft)
   const ledgerCurrency = transactionCurrency(
     draft,
@@ -73,7 +75,11 @@ export function ReviewSummary({
       <span className={`acct-review-summary-kind acct-detail-kind ${draft.kind}`}>
         {typeLabel(draft)}
       </span>
-      <h3>{title || <span className="acct-review-no-payee">No payee yet</span>}</h3>
+      <h3>
+        {title || (
+          <span className="acct-review-no-payee">{t('accounts.reviewSummary.noPayee')}</span>
+        )}
+      </h3>
       <div className={`acct-review-summary-amount ${draft.kind}`}>
         {/* A transfer is always drawn from its sending leg, so a sign would only ever be "−" —
             "Transfer to …" already says which way it went. */}
@@ -84,13 +90,18 @@ export function ReviewSummary({
       <div className="acct-review-summary-details">
         {draft.originalAmount && draft.originalCurrency && (
           <span>
-            Originally {originalAmountLabel(draft.originalAmount, draft.originalCurrency)}{' '}
-            {draft.originalCurrency}
+            {t('accounts.reviewSummary.originally', {
+              amount: originalAmountLabel(draft.originalAmount, draft.originalCurrency),
+              currency: draft.originalCurrency,
+            })}
           </span>
         )}
         {showBaseValue && (
-          <span title="Value in your base currency">
-            ≈ {fCurrency(Math.abs(txn.baseAmount), txn.baseCurrency)} in {txn.baseCurrency}
+          <span title={t('accounts.reviewSummary.baseValueTitle')}>
+            {t('accounts.reviewSummary.baseValue', {
+              amount: fCurrency(Math.abs(txn.baseAmount), txn.baseCurrency),
+              currency: txn.baseCurrency,
+            })}
           </span>
         )}
         {/* The heading already names the destination; this line only adds what it receives. */}
@@ -102,15 +113,15 @@ export function ReviewSummary({
         {/* ONE detail line: the memo when there is one (your own words), else the bank's
             string. Two clamped blocks buried the card; the icon says which one this is. */}
         {memo ? (
-          <p title="Memo" data-detail="memo">
-            <StickyNote size={14} aria-label="Memo" />
+          <p title={t('accounts.reviewSummary.memo')} data-detail="memo">
+            <StickyNote size={14} aria-label={t('accounts.reviewSummary.memo')} />
             {memo}
           </p>
         ) : (
           txn.description &&
           txn.description !== title && (
-            <p title="Bank description" data-detail="description">
-              <Receipt size={14} aria-label="Bank description" />
+            <p title={t('accounts.reviewSummary.bankDescription')} data-detail="description">
+              <Receipt size={14} aria-label={t('accounts.reviewSummary.bankDescription')} />
               {txn.description}
             </p>
           )
@@ -164,6 +175,7 @@ export function ReviewChoices({
   /** "Create “name”" in the category search — a new category of this card's kind, picked. */
   onCreateCategory?: (name: string) => void
 }) {
+  const t = useT()
   const ledgerCurrency = transactionCurrency(
     draft,
     accounts,
@@ -174,7 +186,7 @@ export function ReviewChoices({
     return (
       <div className="acct-review-choices">
         <ReviewChipChooser
-          caption="Going to"
+          caption={t('accounts.reviewSummary.goingTo')}
           // Account chips have no colour of their own: they take the transfer's.
           options={destinations.map((item) => ({
             id: item.id,
@@ -195,8 +207,8 @@ export function ReviewChoices({
             onDraftChange({ ...draft, toAccountId: to.id, toAmount })
           }}
           icon={Wallet}
-          searchLabel="Search accounts"
-          placeholder="Find an account…"
+          searchLabel={t('accounts.reviewSummary.searchAccounts')}
+          placeholder={t('accounts.reviewSummary.findAccount')}
           resultsTestId="review-account-results"
           limit={3}
         />
@@ -211,7 +223,7 @@ export function ReviewChoices({
         // 2026-09-21). Changing the lines is the editor's job.
         <div className="acct-review-category-choices">
           <span className="acct-review-category-caption">
-            Split across {txn.splits.length} categories
+            {t('accounts.reviewSummary.splitAcross', { count: txn.splits.length })}
           </span>
           <div className="acct-review-category-chips">
             {txn.splits.map((line, index) => {
@@ -223,7 +235,7 @@ export function ReviewChoices({
                   style={{ '--category-color': category?.color } as React.CSSProperties}
                 >
                   <Tags size={14} aria-hidden="true" />
-                  {category?.label ?? 'Uncategorized'}
+                  {category?.label ?? t('accounts.reviewCategory.uncategorized')}
                   <em>
                     {reviewAmount(Math.abs(line.amount), ledgerCurrency)} {ledgerCurrency}
                   </em>

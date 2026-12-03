@@ -1,5 +1,6 @@
 import { authFetch } from '../api/client'
 import { useCachedFetchState } from '../state/queryCache'
+import { t, type MessageKey } from '../i18n'
 
 export interface MemoryFact {
   id: string
@@ -44,22 +45,23 @@ export async function getMemorySettings(): Promise<MemorySettings> {
   return r.json() as Promise<MemorySettings>
 }
 
-const REJECTED_REASONS: Record<string, string> = {
-  empty: 'A memory can’t be empty.',
-  too_long: 'That memory is too long.',
-  bad_section: 'That section doesn’t exist.',
-  bad_expiry: 'That date has passed.',
-  ledger_figure: 'Balances, prices and share counts are read live, so they aren’t remembered.',
-  identifier: 'Full card, account or ID numbers and passwords are never remembered.',
-  sensitive_off: 'Sensitive topics are off. Turn them on in Settings → Memory to save this.',
-  unknown_id: 'That memory no longer exists.',
+const REJECTED_REASONS: Record<string, MessageKey> = {
+  empty: 'misc.memory.rejected.empty',
+  too_long: 'misc.memory.rejected.tooLong',
+  bad_section: 'misc.memory.rejected.badSection',
+  bad_expiry: 'misc.memory.rejected.badExpiry',
+  ledger_figure: 'misc.memory.rejected.ledgerFigure',
+  identifier: 'misc.memory.rejected.identifier',
+  sensitive_off: 'misc.memory.rejected.sensitiveOff',
+  unknown_id: 'misc.memory.rejected.unknownId',
 }
 
 /** A sentence for the first thing the server refused in a write, or '' when nothing was. */
 export function rejectedNote(body: { rejected?: { reason?: string }[] }): string {
   const first = body.rejected?.[0]
   if (!first) return ''
-  return REJECTED_REASONS[first.reason ?? ''] ?? 'Part of that couldn’t be remembered.'
+  const key = REJECTED_REASONS[first.reason ?? '']
+  return t(key ?? 'misc.memory.rejected.other')
 }
 
 interface FactsResponse {
@@ -85,13 +87,13 @@ export function useMemoryFacts(notify: (message: string) => void) {
     try {
       const r = await authFetch(path, { method: 'DELETE' })
       if (!r.ok) {
-        notify(`Could not forget (HTTP ${r.status})`)
+        notify(t('misc.memory.forgetFailed', { status: r.status }))
         return
       }
       void refresh()
       notify(done)
     } catch {
-      notify('Could not reach the server. Try again.')
+      notify(t('misc.memory.unreachable'))
     }
   }
 
@@ -105,14 +107,18 @@ export function useMemoryFacts(notify: (message: string) => void) {
       })
       if (!r.ok) {
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
-        notify(typeof body.detail === 'string' ? body.detail : `Could not save (HTTP ${r.status})`)
+        notify(
+          typeof body.detail === 'string'
+            ? body.detail
+            : t('misc.memory.saveFailed', { status: r.status }),
+        )
         return false
       }
       void refresh()
-      notify('Saved')
+      notify(t('misc.memory.saved'))
       return true
     } catch {
-      notify('Could not reach the server. Try again.')
+      notify(t('misc.memory.unreachable'))
       return false
     }
   }
@@ -120,7 +126,7 @@ export function useMemoryFacts(notify: (message: string) => void) {
   /** Forget every fact filed under one topic. */
   function deleteTopic(section: string, topic: string) {
     const query = new URLSearchParams({ section, topic }).toString()
-    return remove(`/api/memory/topics?${query}`, 'Forgotten')
+    return remove(`/api/memory/topics?${query}`, t('misc.memory.forgotten'))
   }
 
   /** "Tell Lucius what to change" — one sentence that adds, rewrites or forgets facts, scoped to
@@ -143,7 +149,11 @@ export function useMemoryFacts(notify: (message: string) => void) {
         detail?: string
       }
       if (!r.ok) {
-        notify(typeof out.detail === 'string' ? out.detail : `Could not update (HTTP ${r.status})`)
+        notify(
+          typeof out.detail === 'string'
+            ? out.detail
+            : t('misc.memory.updateFailed', { status: r.status }),
+        )
         return null
       }
       void refresh()
@@ -154,7 +164,7 @@ export function useMemoryFacts(notify: (message: string) => void) {
         refused: rejectedNote(out),
       }
     } catch {
-      notify('Could not reach the server. Try again.')
+      notify(t('misc.memory.unreachable'))
       return null
     }
   }
@@ -166,8 +176,9 @@ export function useMemoryFacts(notify: (message: string) => void) {
     facts: data?.facts ?? [],
     summaries: data?.topics ?? [],
     loading: initialLoading,
-    forget: (id: string) => remove(`${MEMORY_FACTS_KEY}/${encodeURIComponent(id)}`, 'Forgotten'),
-    forgetAll: () => remove(MEMORY_FACTS_KEY, 'All memories forgotten'),
+    forget: (id: string) =>
+      remove(`${MEMORY_FACTS_KEY}/${encodeURIComponent(id)}`, t('misc.memory.forgotten')),
+    forgetAll: () => remove(MEMORY_FACTS_KEY, t('misc.memory.allForgotten')),
   }
 }
 

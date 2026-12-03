@@ -19,6 +19,7 @@ import {
 } from 'react'
 import { Modal, Text, TextField } from '../ui'
 import { Check } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 export interface PickOption {
   value: string
@@ -48,8 +49,9 @@ export function PickDialog({
   value,
   onPick,
   onClose,
-  emptyLabel = 'Nothing matches “{q}”.',
+  emptyLabel,
 }: PickDialogProps) {
+  const t = useT()
   const [q, setQ] = useState('')
   const currentRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -141,7 +143,7 @@ export function PickDialog({
           ))}
           {matches.length === 0 && (
             <Text as="p" size="xs" tone="faint" className="firstrun-pick__empty">
-              {emptyLabel.replace('{q}', q)}
+              {(emptyLabel ?? t('onboarding.pick.empty')).replace('{q}', q)}
             </Text>
           )}
         </div>

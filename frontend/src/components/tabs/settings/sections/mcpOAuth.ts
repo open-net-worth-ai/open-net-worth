@@ -2,6 +2,7 @@
 // Components live in McpOAuthPanel.tsx and McpOAuthPane.tsx.
 import { authFetch } from '../../../../api/client'
 import { useCachedFetchState } from '../../../../state/queryCache'
+import { t, type MessageKey, type TFunction } from '../../../../i18n'
 
 export interface OAuthApp {
   grant_id: string
@@ -31,17 +32,17 @@ export interface OAuthStatus {
 
 export const KEY = '/api/mcp/oauth'
 
-export const REASONS: Record<string, string> = {
-  flag_off: 'The feature is off.',
-  no_public_url: 'Set the public HTTPS address below.',
-  invalid_public_url: 'The public address must be https:// and reachable from the internet.',
-  no_password: 'Set a password in Settings → Security — the consent page asks for it.',
-  auth_disabled: 'Sign-in is turned off on this instance.',
-  loopback_trusted:
-    'In Settings → Security, turn off "Don\'t ask for the password on this computer": behind a proxy or tunnel every visitor looks like this computer.',
-  demo: 'Not available on the public demo.',
-  gateway: 'Not available behind the Open Net Worth gateway yet.',
-  desktop: 'The desktop app only accepts connections from this computer.',
+/** Why OAuth isn't ready, by the server's reason code: message keys, translated where shown. */
+export const REASONS: Record<string, MessageKey> = {
+  flag_off: 'settings.mcp.reason.flagOff',
+  no_public_url: 'settings.mcp.reason.noPublicUrl',
+  invalid_public_url: 'settings.mcp.reason.invalidPublicUrl',
+  no_password: 'settings.mcp.reason.noPassword',
+  auth_disabled: 'settings.mcp.reason.authDisabled',
+  loopback_trusted: 'settings.mcp.reason.loopbackTrusted',
+  demo: 'settings.mcp.reason.demo',
+  gateway: 'settings.mcp.reason.gateway',
+  desktop: 'settings.mcp.reason.desktop',
 }
 
 async function loadStatus(): Promise<OAuthStatus | null> {
@@ -63,16 +64,19 @@ export function useOAuthStatus(): { status: OAuthStatus | null; refresh: () => v
 export const BLOCKERS = new Set(['demo', 'gateway', 'desktop'])
 
 /** What the OAuth card says about its path. */
-export function oauthState(status: OAuthStatus | null): { label: string; tone: 'good' | 'warn' } {
-  if (!status) return { label: 'Not set up', tone: 'warn' }
-  if (status.available) return { label: 'Ready', tone: 'good' }
+export function oauthState(
+  status: OAuthStatus | null,
+  tr: TFunction = t,
+): { label: string; tone: 'good' | 'warn' } {
+  if (!status) return { label: tr('settings.mcp.state.notSetUp'), tone: 'warn' }
+  if (status.available) return { label: tr('settings.mcp.state.ready'), tone: 'good' }
   if (status.reasons.some((r) => BLOCKERS.has(r)))
-    return { label: 'Not available here', tone: 'warn' }
+    return { label: tr('settings.mcp.state.notAvailable'), tone: 'warn' }
   const steps = new Set(
     status.reasons.map((r) => (r === 'invalid_public_url' ? 'no_public_url' : r)),
   )
   const n = steps.size
-  return { label: n === 1 ? '1 step left' : `${n} steps left`, tone: 'warn' }
+  return { label: tr('settings.mcp.state.stepsLeft', { count: n }), tone: 'warn' }
 }
 
 const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])$/

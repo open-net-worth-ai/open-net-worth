@@ -1,3 +1,5 @@
+import { getLocale, t as i18nT, type TFunction } from '../i18n'
+
 /**
  * The maskable-money convention. Any element carrying this class masks to `***`
  * under `body.hide-amounts` (privacy mode) via the generic `body.hide-amounts
@@ -103,10 +105,37 @@ export function parseDate(value: string | Date): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-// A spelled-out date needs a locale that spells English month names; `iso` (sv-SE) would
-// print Swedish ones, so it only governs the numeric style.
+// A spelled-out date spells its month in the interface language. In English the Date-format
+// preference picks the English variant; `iso` (sv-SE) would print Swedish names, so it only
+// governs the numeric style.
 const textLocale = (): string | undefined =>
-  _dateLocale === DATE_LOCALES.iso ? 'en-GB' : _dateLocale
+  getLocale() !== 'en' ? getLocale() : _dateLocale === DATE_LOCALES.iso ? 'en-GB' : _dateLocale
+
+const EN_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+/** A month's name on its own (1 = January), in the interface language: "December" / "Dec",
+ *  "Dezember" / "Dez.", "tháng 12" / "thg 12". English is fixed three-letter abbreviations. */
+export function monthWord(month1: number, style: 'long' | 'short' = 'long'): string {
+  const en = EN_MONTHS[month1 - 1]
+  if (!en) return ''
+  if (getLocale() === 'en') return style === 'long' ? en : en.slice(0, 3)
+  return new Intl.DateTimeFormat(getLocale(), { month: style }).format(
+    new Date(2000, month1 - 1, 1),
+  )
+}
 
 // en-GB abbreviates September as "Sept"; every other month is three letters, so keep it uniform.
 const spellMonth = (text: string): string => text.replace(/\bSept\b/, 'Sep')
@@ -193,6 +222,7 @@ export function toBase(
   const curRate = fx[c]
   const baseRate = fx[b]
   if (!curRate || !baseRate) {
+    // i18n-ignore
     if (import.meta.env?.DEV) console.warn(`toBase: missing FX rate for ${c} or ${b}; passing 1:1`)
     return amount
   }
@@ -632,27 +662,27 @@ export function faviconUrl(url: string, domain?: string): string {
  * Shared by NewsCardGrid, LatestDevelopments, and any other component
  * that needs a "Xm ago" / "yesterday" / "Xd ago" label.
  */
-export function timeAgo(iso: string): string {
+export function timeAgo(iso: string, t: TFunction = i18nT): string {
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return ''
     const s = Math.floor((Date.now() - d.getTime()) / 1000)
     // Clock skew, or a zoneless timestamp read as this browser's local time, can land in the
     // future — never print a negative age.
-    if (s < 0) return 'just now'
-    if (s < 60) return `${s}s ago`
+    if (s < 0) return t('misc.timeAgo.justNow')
+    if (s < 60) return t('misc.timeAgo.seconds', { count: s })
     const m = Math.floor(s / 60)
-    if (m < 60) return `${m}m ago`
+    if (m < 60) return t('misc.timeAgo.minutes', { count: m })
     const h = Math.floor(m / 60)
-    if (h < 24) return `${h}h ago`
+    if (h < 24) return t('misc.timeAgo.hours', { count: h })
     const days = Math.floor(h / 24)
-    if (days === 1) return 'yesterday'
-    if (days < 7) return `${days}d ago`
+    if (days === 1) return t('misc.timeAgo.yesterday')
+    if (days < 7) return t('misc.timeAgo.days', { count: days })
     const w = Math.floor(days / 7)
-    if (w < 5) return `${w}w ago`
+    if (w < 5) return t('misc.timeAgo.weeks', { count: w })
     const months = Math.floor(days / 30)
-    if (months < 12) return `${months}mo ago`
-    return `${Math.floor(days / 365)}y ago`
+    if (months < 12) return t('misc.timeAgo.months', { count: months })
+    return t('misc.timeAgo.years', { count: Math.floor(days / 365) })
   } catch {
     return ''
   }
@@ -680,17 +710,18 @@ export function newsTime(iso: string): string {
  * (Scheduled section's next-run time) — `timeAgo` above is PAST-relative ("3h ago") and
  * reads wrong for a time that hasn't happened yet.
  */
-export function fScheduleWhen(iso: string): string {
+export function fScheduleWhen(iso: string, t: TFunction = i18nT): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return iso
   const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
   const now = new Date()
-  if (sameDay(d, now)) return `Today at ${time}`
+  if (sameDay(d, now)) return t('misc.scheduleWhen.today', { time })
   const tomorrow = new Date(now)
   tomorrow.setDate(now.getDate() + 1)
-  if (sameDay(d, tomorrow)) return `Tomorrow at ${time}`
-  return `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} at ${time}`
+  if (sameDay(d, tomorrow)) return t('misc.scheduleWhen.tomorrow', { time })
+  const date = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  return t('misc.scheduleWhen.onDate', { date, time })
 }
 
 /**
@@ -723,4 +754,13 @@ export function countryFlag(code: string | null | undefined): string {
 export function fQty(n: number | string | null | undefined): string {
   if (n == null || n === '') return '—'
   return Number(n).toLocaleString(undefined, { maximumFractionDigits: 8 })
+}
+
+/** `fScheduleWhen` mid-sentence: "Today at 9:00" → "today at 9:00", in any language. */
+export function lowerRelativeDay(when: string, t: TFunction = i18nT): string {
+  for (const key of ['misc.scheduleWhen.today', 'misc.scheduleWhen.tomorrow']) {
+    const word = t(key, { time: '' }).trim().split(' ')[0] ?? ''
+    if (word && when.startsWith(word)) return word.toLowerCase() + when.slice(word.length)
+  }
+  return when
 }

@@ -23,9 +23,11 @@ import {
 import { ThinkingRow } from './ThinkingRow'
 import { ToolRow } from './ToolRow'
 import { useToolOwnerLogos } from './useToolOwnerLogos'
+import { useT } from '../../../i18n'
 
 /** A plain page fetch — no tool call behind it, so it has no request/result to expand. */
 function FetchRow({ url }: { url: string }) {
+  const t = useT()
   let host = url
   try {
     host = new URL(url).hostname
@@ -37,7 +39,7 @@ function FetchRow({ url }: { url: string }) {
       <div className="msg-toolact__head msg-toolact__head--static">
         <span className="msg-toolact__icon">↗</span>
         <span className="msg-toolact__label">
-          <span className="msg-toolact__text">Opened {host}</span>
+          <span className="msg-toolact__text">{t('chat.tool.opened', { host })}</span>
         </span>
       </div>
     </div>
@@ -45,6 +47,7 @@ function FetchRow({ url }: { url: string }) {
 }
 
 export function ToolActivity({ items, sessionId }: { items: ActionItem[]; sessionId?: string }) {
+  const t = useT()
   const declinedIsNotFailure = useFlag('permissions_v2') === true
   // Segment first, cluster within a segment. Clustering the tool items as one list and
   // rendering fetches separately would print every fetch above every tool call, silently
@@ -58,7 +61,7 @@ export function ToolActivity({ items, sessionId }: { items: ActionItem[]; sessio
     let run: ToolItem[] = []
     const flush = () => {
       if (run.length === 0) return
-      for (const cluster of clusterItems(run, declinedIsNotFailure))
+      for (const cluster of clusterItems(run, declinedIsNotFailure, t))
         out.push({ kind: 'cluster', cluster })
       run = []
     }
@@ -79,13 +82,13 @@ export function ToolActivity({ items, sessionId }: { items: ActionItem[]; sessio
     }
     flush()
     return out
-  }, [items, declinedIsNotFailure])
+  }, [items, declinedIsNotFailure, t])
 
   const clusters = useMemo(
     () => rows.flatMap((r) => (r.kind === 'cluster' ? [r.cluster] : [])),
     [rows],
   )
-  const { phrase, failed } = useMemo(() => summaryParts(clusters), [clusters])
+  const { phrase, failed } = useMemo(() => summaryParts(clusters, t), [clusters, t])
   // The bar is the fold control as well as the summary, so it appears whenever there is
   // more than one thing to fold.
   // CALLS, not rows: a cluster of two renders as one row, and counting rows made a bar
@@ -97,7 +100,7 @@ export function ToolActivity({ items, sessionId }: { items: ActionItem[]; sessio
   )
   // Every call is a step, a failed one included — it ran, it just did not work. A count that
   // silently dropped failures would make the bar disagree with the rows underneath it.
-  const stepLabel = steps === 1 ? '1 step' : `${steps} steps`
+  const stepLabel = t('chat.tool.steps', { count: steps })
   // The trailing tallies, in reading order: how much happened, then how much of it went
   // wrong — the failure count qualifies the step count, so it follows it. When there is no
   // phrase the step count IS the sentence, so it does not repeat here.

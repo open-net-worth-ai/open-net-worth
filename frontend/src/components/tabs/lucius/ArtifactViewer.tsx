@@ -29,6 +29,7 @@ import {
   X,
 } from '../../../ui/icons'
 import { ArtifactFileViewer } from './ArtifactFileViewer'
+import { useT } from '../../../i18n'
 import './artifact-viewer.css'
 
 type View = 'preview' | 'source'
@@ -70,6 +71,7 @@ function ArtifactFrame({
   artifact: MarkupArtifact
   frameSrc: string | null
 }) {
+  const t = useT()
   const [loaded, setLoaded] = useState(false)
   return (
     <>
@@ -77,7 +79,7 @@ function ArtifactFrame({
         className="artifact-viewer-frame"
         sandbox={sandboxFor(artifact.artifactType)}
         src={desktopArtifactUrl(artifact.id, artifact.artifactType) ?? frameSrc ?? undefined}
-        title={artifact.title || 'Artifact'}
+        title={artifact.title || t('lucius.artifact.fallbackTitle')}
         onLoad={() => setLoaded(true)}
       />
       {!loaded && <div className="artifact-viewer-frame-cover" aria-hidden="true" />}
@@ -101,6 +103,7 @@ function MarkupArtifactViewer({
   const [copied, setCopied] = useState(false)
   const ready = frameSrc !== null
   const isMobile = useIsMobile()
+  const t = useT()
 
   // Highlighted PER LINE, not as one Prism.highlight() call over the whole document — a
   // single call's output can't be safely split by '\n' afterward to build line-numbered rows
@@ -181,19 +184,19 @@ function MarkupArtifactViewer({
             type="button"
             className="artifact-viewer-icon-btn"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('lucius.artifact.close')}
           >
             <X size={18} strokeWidth={1.6} />
           </button>
           <span className="artifact-viewer-title artifact-viewer-title--mobile">
-            {artifact.title || 'Artifact'}
+            {artifact.title || t('lucius.artifact.fallbackTitle')}
           </span>
           <div className="artifact-viewer-mobile-menu-wrap">
             <button
               type="button"
               className="artifact-viewer-icon-btn"
               onClick={() => setMobileMenuOpen((o) => !o)}
-              aria-label="More options"
+              aria-label={t('lucius.artifact.moreOptions')}
               aria-expanded={mobileMenuOpen}
             >
               <MoreHorizontal size={18} />
@@ -215,7 +218,7 @@ function MarkupArtifactViewer({
                     }}
                   >
                     <Eye size={14} strokeWidth={1.6} />
-                    Preview
+                    {t('lucius.artifact.preview')}
                     {view === 'preview' && (
                       <Check size={14} className="artifact-viewer-menu-check" />
                     )}
@@ -230,7 +233,7 @@ function MarkupArtifactViewer({
                     }}
                   >
                     <Code2 size={14} strokeWidth={1.6} />
-                    Code
+                    {t('lucius.artifact.code')}
                     {view === 'source' && (
                       <Check size={14} className="artifact-viewer-menu-check" />
                     )}
@@ -238,11 +241,11 @@ function MarkupArtifactViewer({
                   <div className="artifact-viewer-menu-divider" />
                   <button type="button" role="menuitem" onClick={copy} disabled={!ready}>
                     <Copy size={14} strokeWidth={1.4} />
-                    Copy
+                    {t('lucius.artifact.copy')}
                   </button>
                   <button type="button" role="menuitem" onClick={download} disabled={!ready}>
                     <Download size={14} strokeWidth={1.4} />
-                    Save as {extLabel(artifact.artifactType)}
+                    {t('lucius.artifact.saveAs', { format: extLabel(artifact.artifactType) })}
                   </button>
                 </div>
               </>
@@ -251,14 +254,18 @@ function MarkupArtifactViewer({
         </div>
       ) : (
         <div className="artifact-viewer-head">
-          <div className="artifact-viewer-view-toggle" role="tablist" aria-label="Artifact view">
+          <div
+            className="artifact-viewer-view-toggle"
+            role="tablist"
+            aria-label={t('lucius.artifact.viewToggle')}
+          >
             <button
               type="button"
               className={view === 'preview' ? 'on' : ''}
               role="tab"
               aria-selected={view === 'preview'}
-              title="Preview"
-              aria-label="Preview"
+              title={t('lucius.artifact.preview')}
+              aria-label={t('lucius.artifact.preview')}
               onClick={() => setView('preview')}
             >
               <Eye size={15} strokeWidth={1.6} />
@@ -268,8 +275,8 @@ function MarkupArtifactViewer({
               className={view === 'source' ? 'on' : ''}
               role="tab"
               aria-selected={view === 'source'}
-              title="View source"
-              aria-label="View source"
+              title={t('lucius.artifact.viewSource')}
+              aria-label={t('lucius.artifact.viewSource')}
               onClick={() => setView('source')}
             >
               <Code2 size={15} strokeWidth={1.6} />
@@ -277,7 +284,9 @@ function MarkupArtifactViewer({
           </div>
 
           <div className="artifact-viewer-title">
-            <span className="artifact-viewer-title-t">{artifact.title || 'Artifact'}</span>
+            <span className="artifact-viewer-title-t">
+              {artifact.title || t('lucius.artifact.fallbackTitle')}
+            </span>
             <span className="artifact-viewer-title-meta"> • {extLabel(artifact.artifactType)}</span>
           </div>
 
@@ -298,13 +307,13 @@ function MarkupArtifactViewer({
                   disabled={!ready}
                 >
                   <Copy size={13} strokeWidth={1.4} />
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('lucius.artifact.copied') : t('lucius.artifact.copy')}
                 </button>
                 <button
                   type="button"
                   className="artifact-viewer-copy-caret"
                   onClick={() => setCopyMenuOpen((o) => !o)}
-                  aria-label="More options"
+                  aria-label={t('lucius.artifact.moreOptions')}
                   aria-expanded={copyMenuOpen}
                   disabled={!ready}
                 >
@@ -319,7 +328,7 @@ function MarkupArtifactViewer({
                   />
                   <div className="artifact-viewer-copy-menu" role="menu">
                     <button type="button" role="menuitem" onClick={download}>
-                      Download as {extLabel(artifact.artifactType)}
+                      {t('lucius.artifact.downloadAs', { format: extLabel(artifact.artifactType) })}
                     </button>
                   </div>
                 </>
@@ -330,8 +339,16 @@ function MarkupArtifactViewer({
                 type="button"
                 className="artifact-viewer-icon-btn"
                 onClick={expandState.onToggle}
-                aria-label={expandState.fullscreen ? 'Minimize' : 'Expand'}
-                title={expandState.fullscreen ? 'Minimize' : 'Expand'}
+                aria-label={
+                  expandState.fullscreen
+                    ? t('lucius.artifact.minimize')
+                    : t('lucius.artifact.expand')
+                }
+                title={
+                  expandState.fullscreen
+                    ? t('lucius.artifact.minimize')
+                    : t('lucius.artifact.expand')
+                }
               >
                 {expandState.fullscreen ? (
                   <Minimize2 size={15} strokeWidth={1.6} />
@@ -344,8 +361,8 @@ function MarkupArtifactViewer({
               type="button"
               className="artifact-viewer-icon-btn"
               onClick={onClose}
-              aria-label="Close"
-              title="Close"
+              aria-label={t('lucius.artifact.close')}
+              title={t('lucius.artifact.close')}
             >
               <X size={18} strokeWidth={1.6} />
             </button>
@@ -356,8 +373,8 @@ function MarkupArtifactViewer({
       <div className="artifact-viewer-body">
         {failed ? (
           <ErrorState
-            title="Could not load artifact"
-            message="The file may have been removed."
+            title={t('lucius.artifact.loadFailedTitle')}
+            message={t('lucius.artifact.loadFailedMessage')}
             onRetry={retry}
           />
         ) : !ready ? (

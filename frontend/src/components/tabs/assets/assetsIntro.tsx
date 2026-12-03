@@ -20,55 +20,62 @@ import { PageTour } from '../../intro/PageTour'
 import type { TourStep } from '../../intro/PageTour'
 import { useSeenIntro } from '../../intro/useSeenIntro'
 import { sendNextPrefill } from '../../../state/luciusSendIntent'
+import { useT, type TFunction } from '../../../i18n'
 
 // Every kind of thing the page holds, orbiting your net worth; the dashed last icon is a
 // category of your own. Labels ride along as tooltips and for screen readers.
-const KINDS: OrbitItem[] = [
-  { label: 'Cash', Icon: Banknote, color: 'var(--cat-cash)' },
-  { label: 'Stocks', Icon: ChartColumn, color: 'var(--cat-invest)' },
-  { label: 'Home', Icon: House, color: 'var(--cat-property)' },
-  { label: 'Car', Icon: Car, color: 'var(--cat-vehicle)' },
-  { label: 'Watch', Icon: Watch, color: 'var(--cat-watch)' },
-  { label: 'Art', Icon: Palette, color: 'var(--cat-art)' },
-  { label: 'Gold', Icon: Coins, color: 'var(--cat-metal)' },
-  { label: 'Insurance', Icon: ShieldCheck, color: 'var(--cat-policy)' },
-  { label: 'Your own kind', Icon: Plus },
-]
-
-const STEP: IntroStep = {
-  title: 'Your whole net worth, in one place',
-  hero: <OrbitHero title={['Your whole net worth,', 'in one place']} items={KINDS} />,
-  heroCarriesTitle: true,
-  points: [
-    {
-      title: 'Everything you own counts.',
-      body: 'Accounts, home, car, watch, or a kind you make up.',
-    },
-    {
-      title: 'Better advice from Lucius.',
-      body: 'It sees the full picture, so its advice fits you.',
-    },
-  ],
+function kinds(t: TFunction): OrbitItem[] {
+  return [
+    { label: t('assets.intro.kind.cash'), Icon: Banknote, color: 'var(--cat-cash)' },
+    { label: t('assets.intro.kind.stocks'), Icon: ChartColumn, color: 'var(--cat-invest)' },
+    { label: t('assets.intro.kind.home'), Icon: House, color: 'var(--cat-property)' },
+    { label: t('assets.intro.kind.car'), Icon: Car, color: 'var(--cat-vehicle)' },
+    { label: t('assets.intro.kind.watch'), Icon: Watch, color: 'var(--cat-watch)' },
+    { label: t('assets.intro.kind.art'), Icon: Palette, color: 'var(--cat-art)' },
+    { label: t('assets.intro.kind.gold'), Icon: Coins, color: 'var(--cat-metal)' },
+    { label: t('assets.intro.kind.insurance'), Icon: ShieldCheck, color: 'var(--cat-policy)' },
+    { label: t('assets.intro.kind.own'), Icon: Plus },
+  ]
 }
 
-export const ASSETS_TOUR: TourStep[] = [
-  {
-    target: 'assets-accounts',
-    title: 'Start with your accounts',
-    body: 'Bank, brokerage, retirement and cards. Their balances follow your transactions.',
-  },
-  {
-    target: 'assets-things',
-    title: 'Then what you own',
-    body: 'A home, car, gold or a policy. Give it a value and update it when that changes.',
-  },
-  {
-    target: 'assets-add',
-    title: 'Something not listed',
-    body: 'A business stake or a private deal? Add it here as a kind of your own.',
-  },
-]
+function introStep(t: TFunction): IntroStep {
+  return {
+    title: t('assets.intro.title'),
+    hero: (
+      <OrbitHero
+        title={[t('assets.intro.titleLine1'), t('assets.intro.titleLine2')]}
+        items={kinds(t)}
+      />
+    ),
+    heroCarriesTitle: true,
+    points: [
+      { title: t('assets.intro.point1Title'), body: t('assets.intro.point1Body') },
+      { title: t('assets.intro.point2Title'), body: t('assets.intro.point2Body') },
+    ],
+  }
+}
 
+export function assetsTour(t: TFunction): TourStep[] {
+  return [
+    {
+      target: 'assets-accounts',
+      title: t('assets.tour.accountsTitle'),
+      body: t('assets.tour.accountsBody'),
+    },
+    {
+      target: 'assets-things',
+      title: t('assets.tour.thingsTitle'),
+      body: t('assets.tour.thingsBody'),
+    },
+    {
+      target: 'assets-add',
+      title: t('assets.tour.addTitle'),
+      body: t('assets.tour.addBody'),
+    },
+  ]
+}
+
+// A prompt Lucius parses — it stays English like every message the app writes for him.
 export const LUCIUS_SETUP =
   'Help me set up my Assets page: my bank, investment and retirement accounts, my cards, and ' +
   'the things I own like a home, a car or a watch. If it is easier, I can send you ' +
@@ -80,6 +87,7 @@ export function useAssetsIntro(
   mode: 'empty' | 'filled' | null,
   onAskLucius: (text: string) => void,
 ): { element: ReactNode } {
+  const t = useT()
   const { unseen, markSeen } = useSeenIntro('assets')
   // Opens on its own once, on the first visit.
   const [dismissed, setDismissed] = useState(false)
@@ -99,9 +107,9 @@ export function useAssetsIntro(
     <>
       <FeatureIntro
         open={open}
-        steps={[STEP]}
+        steps={[introStep(t)]}
         lucius={{
-          label: filled ? 'Walk me through it' : 'Set up with Lucius',
+          label: filled ? t('assets.intro.walkMe') : t('assets.intro.setUpWithLucius'),
           onClick: () => {
             close()
             sendNextPrefill()
@@ -114,7 +122,7 @@ export function useAssetsIntro(
           },
         }}
         secondary={{
-          label: filled ? 'Got it' : 'Set up myself',
+          label: filled ? t('assets.intro.gotIt') : t('assets.intro.setUpMyself'),
           onClick: () => {
             close()
             if (!filled) setTouring(true)
@@ -122,7 +130,7 @@ export function useAssetsIntro(
         }}
         onClose={close}
       />
-      {touring && <PageTour steps={ASSETS_TOUR} onClose={() => setTouring(false)} />}
+      {touring && <PageTour steps={assetsTour(t)} onClose={() => setTouring(false)} />}
     </>
   )
   return { element }

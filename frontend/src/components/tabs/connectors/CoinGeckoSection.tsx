@@ -14,6 +14,7 @@ import {
 import { timeAgo } from '../../../utils/format'
 import { unrevealed, useConnectorSave } from './formSave'
 import { revealConnectorSecret } from './secrets'
+import { useT, type TFunction } from '../../../i18n'
 
 // CoinGecko connector config over the SAME /api/market-data/config + /status endpoints the
 // retired "Data" settings panel used (MarketDataPanel.tsx) — see YahooFinanceSection's own
@@ -56,31 +57,37 @@ interface MarketDataStatus extends ProviderHealth {
 const CONFIG_URL = '/api/market-data/config'
 const STATUS_URL = '/api/market-data/status'
 
+// CoinGecko's own plan names — not translated.
 const TIER_OPTIONS = [
-  { value: 'demo' as const, label: 'Demo' },
-  { value: 'pro' as const, label: 'Pro' },
+  { value: 'demo' as const, label: 'Demo' }, // i18n-ignore
+  { value: 'pro' as const, label: 'Pro' }, // i18n-ignore
 ]
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, t: TFunction): string {
   const at = new Date(iso).getTime()
-  return Number.isFinite(at) && at > Date.now() ? 'just now' : timeAgo(iso)
+  return Number.isFinite(at) && at > Date.now()
+    ? t('connectors.coinGeckoSection.justNow')
+    : timeAgo(iso)
 }
 
 function health(status: ProviderHealth): {
-  label: string
+  labelKey: string
   tone: 'pos' | 'warn' | 'neg' | 'neutral'
 } {
-  if (status.cooldown_until) return { label: 'Cooling down', tone: 'warn' }
+  if (status.cooldown_until)
+    return { labelKey: 'connectors.coinGeckoSection.health.coolingDown', tone: 'warn' }
   if (status.failure_streak > 0) {
     return status.last_ok_at
-      ? { label: 'Recovering', tone: 'warn' }
-      : { label: 'Unavailable', tone: 'neg' }
+      ? { labelKey: 'connectors.coinGeckoSection.health.recovering', tone: 'warn' }
+      : { labelKey: 'connectors.coinGeckoSection.health.unavailable', tone: 'neg' }
   }
-  if (!status.last_ok_at) return { label: 'Not checked yet', tone: 'neutral' }
-  return { label: 'Available', tone: 'pos' }
+  if (!status.last_ok_at)
+    return { labelKey: 'connectors.coinGeckoSection.health.notChecked', tone: 'neutral' }
+  return { labelKey: 'connectors.coinGeckoSection.health.available', tone: 'pos' }
 }
 
 export function CoinGeckoSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<MarketDataConfig | null>(null)
   const [status, setStatus] = useState<MarketDataStatus | null>(null)
   const [error, setError] = useState(false)
@@ -147,13 +154,13 @@ export function CoinGeckoSection() {
         body: JSON.stringify(body),
       })
       if (!r.ok) {
-        setSaveErr('Could not save the API key.')
+        setSaveErr(t('connectors.coinGeckoSection.saveKeyError'))
         return false
       }
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.coinGeckoSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -179,19 +186,21 @@ export function CoinGeckoSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load CoinGecko&apos;s settings.
+        {t('connectors.coinGeckoSection.loadError')}
       </Text>
     )
   }
   if (!cfg) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
 
-  const cgHealth = status ? health(status) : { label: 'Not checked yet', tone: 'neutral' as const }
+  const cgHealth = status
+    ? health(status)
+    : { labelKey: 'connectors.coinGeckoSection.health.notChecked', tone: 'neutral' as const }
   // Our own local self-throttle, not a claim about the account's real CoinGecko entitlement
   // (a Pro plan's actual limit varies by plan and CoinGecko does not publish one universal
   // number) — see `coingecko_client.py`'s own comment. Demo/keyless quotas are real, fixed
@@ -200,23 +209,25 @@ export function CoinGeckoSection() {
   const quotaLabel =
     tier === 'pro' && cfg.has_coingecko_key
       ? status
-        ? `${status.calls_last_minute} calls this minute`
-        : 'Provider status unavailable.'
+        ? t('connectors.coinGeckoSection.callsThisMinute', { calls: status.calls_last_minute })
+        : t('connectors.coinGeckoSection.statusUnavailable')
       : status
-        ? `${status.calls_last_minute} / ${cfg.has_coingecko_key ? 25 : 4} calls this minute`
-        : 'Provider status unavailable.'
+        ? t('connectors.coinGeckoSection.callsOfLimit', {
+            calls: status.calls_last_minute,
+            limit: cfg.has_coingecko_key ? 25 : 4,
+          })
+        : t('connectors.coinGeckoSection.statusUnavailable')
   const lastOk =
     status?.last_ok_at && status.last_ok_at
-      ? ` • Last successful ${relativeTime(status.last_ok_at)}`
+      ? t('connectors.coinGeckoSection.lastSuccessful', {
+          when: relativeTime(status.last_ok_at, t),
+        })
       : ''
 
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Used whenever Yahoo Finance can&apos;t price a crypto asset, plus crypto search and facts.
-        Works with no key on a small shared free quota; add a Demo or Pro API key (from
-        CoinGecko&apos;s own site) for a higher one — Pro plans set their own limits with CoinGecko
-        directly.
+        {t('connectors.coinGeckoSection.intro')}
       </Text>
 
       <Cluster justify="between" gap="--space-4" wrap={false}>
@@ -224,12 +235,12 @@ export function CoinGeckoSection() {
           {quotaLabel}
           {lastOk}
         </Text>
-        <Badge tone={cgHealth.tone}>{cgHealth.label}</Badge>
+        <Badge tone={cgHealth.tone}>{t(cgHealth.labelKey)}</Badge>
       </Cluster>
 
-      <FormField label="Key tier" htmlFor="conn-coingecko-tier">
+      <FormField label={t('connectors.coinGeckoSection.tierLabel')} htmlFor="conn-coingecko-tier">
         <SegmentedControl
-          ariaLabel="CoinGecko key tier"
+          ariaLabel={t('connectors.coinGeckoSection.tierAria')}
           value={tier}
           onChange={setTier}
           options={TIER_OPTIONS}
@@ -237,22 +248,24 @@ export function CoinGeckoSection() {
       </FormField>
 
       <FormField
-        label="API key"
+        label={t('connectors.coinGeckoSection.keyLabel')}
         htmlFor="conn-coingecko-key"
         help={
           keyReveal.caption ||
           (clearRequested
-            ? 'The saved key will be removed when you save.'
+            ? t('connectors.coinGeckoSection.keyClearPending')
             : cfg.has_coingecko_key
-              ? 'A key is saved — leave blank to keep it. Changing the tier above applies to the saved key too.'
-              : 'Optional. Raises the quota above the small shared free one — Demo and Pro keys use different limits.')
+              ? t('connectors.coinGeckoSection.keySaved')
+              : t('connectors.coinGeckoSection.keyOptional'))
         }
         error={keyReveal.error}
       >
         <PasswordField
           id="conn-coingecko-key"
           value={key}
-          placeholder={cfg.has_coingecko_key ? '••••••••' : 'Paste your Demo or Pro API key'}
+          placeholder={
+            cfg.has_coingecko_key ? '••••••••' : t('connectors.coinGeckoSection.keyPlaceholder')
+          }
           onChange={(e) => handleKeyChange(e.target.value)}
           {...keyReveal.fieldProps}
         />
@@ -261,7 +274,9 @@ export function CoinGeckoSection() {
       {cfg.has_coingecko_key && (
         <Cluster gap="--space-3" align="center">
           <Button size="sm" variant="ghost" disabled={saving} onClick={handleClearKey}>
-            {clearRequested ? 'Undo clear' : 'Clear saved key'}
+            {clearRequested
+              ? t('connectors.coinGeckoSection.undoClear')
+              : t('connectors.coinGeckoSection.clearSavedKey')}
           </Button>
         </Cluster>
       )}

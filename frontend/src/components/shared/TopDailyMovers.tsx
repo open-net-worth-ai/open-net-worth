@@ -3,6 +3,7 @@ import type { ComputedRow } from '../../types/portfolio'
 import { EntityRow } from '../../lucius/EntityRow'
 import { fBase, fPct, fPrice, plClass, priceDigits } from '../../utils/format'
 import { Panel, Text } from '../ui'
+import { useT } from '../../i18n'
 
 const MAX_EACH = 5
 
@@ -68,6 +69,7 @@ export function TopDailyMovers({
   preAggregated,
   maxAbs: maxAbsProp,
 }: Props) {
+  const t = useT()
   const dayRows = preAggregated
     ? rows
     : aggregateByInstrument(rows.filter((r) => r._daily_pl != null))
@@ -129,20 +131,18 @@ export function TopDailyMovers({
         ))}
       </div>
       {extra > 0 && (
-        <div className="top-movers-more">
-          +{extra} more position{extra === 1 ? '' : 's'} moved today
-        </div>
+        <div className="top-movers-more">{t('shared.movers.more', { count: extra })}</div>
       )}
       <div className="panel-caption">
         <Text as="p" size="xs" tone="faint">
-          Day-over-day change for market-tracked positions. Flat or unpriced holdings are excluded.
+          {t('shared.movers.caption')}
         </Text>
       </div>
     </>
   )
 
   if (hideHeader) return body
-  return <Panel title="Today's movers">{body}</Panel>
+  return <Panel title={t('shared.movers.title')}>{body}</Panel>
 }
 
 function MoverRow({

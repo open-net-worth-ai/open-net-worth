@@ -13,6 +13,7 @@ import {
 import { DesktopConnectionPanel } from './DesktopConnectionPanel'
 import { fetchJson } from '../../../../hooks/serverState'
 import { setCachedQueryData, useQueryCache } from '../../../../state/queryCache'
+import { useT } from '../../../../i18n'
 
 interface ImportJob {
   id: string
@@ -38,6 +39,7 @@ export function DesktopSection() {
 }
 
 function ServerActivitySettings() {
+  const t = useT()
   const openActivitySettings = desktopClientBridge()?.openActivitySettings
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +51,7 @@ function ServerActivitySettings() {
     try {
       await openActivitySettings!()
     } catch {
-      setError('Could not open background and startup settings. Try again.')
+      setError(t('settings.desktop.background.openFailed'))
     } finally {
       setBusy(false)
     }
@@ -57,14 +59,14 @@ function ServerActivitySettings() {
 
   return (
     <Panel
-      title="Background and startup"
-      sub="Your automations and Intelligence keep updating on your server, even when this app is closed."
+      title={t('settings.desktop.background.title')}
+      sub={t('settings.desktop.background.sub')}
     >
       {row(
-        'Keep Open Net Worth ready',
-        'Keep it close at hand and ready when you sign in.',
+        t('settings.desktop.background.ready'),
+        t('settings.desktop.background.ready.help'),
         <Btn disabled={busy} onClick={() => void open()}>
-          Background and startup…
+          {t('settings.desktop.background.open')}
         </Btn>,
       )}
       {error && <ErrorState message={error} />}
@@ -73,6 +75,7 @@ function ServerActivitySettings() {
 }
 
 function LocalDesktopSection() {
+  const t = useT()
   const bridge = desktopBridge()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +93,7 @@ function LocalDesktopSection() {
       await preferences.refresh()
       setError(null)
     } catch {
-      setError('Could not load desktop settings. Try again.')
+      setError(t('settings.desktop.loadFailed'))
     }
   }
   async function mutate(action: () => Promise<DesktopSettings>) {
@@ -100,7 +103,7 @@ function LocalDesktopSection() {
       setError(null)
       await imports.refresh()
     } catch {
-      setError('Could not save this desktop setting. Try again.')
+      setError(t('settings.desktop.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -116,7 +119,7 @@ function LocalDesktopSection() {
         search: { account: undefined, txn: undefined, review: undefined },
       })
     } catch {
-      setError('Could not open this file for review. Try again.')
+      setError(t('settings.desktop.reviewFailed'))
     } finally {
       setBusy(false)
     }
@@ -129,7 +132,7 @@ function LocalDesktopSection() {
     try {
       await bridge.chooseBookFolder()
     } catch {
-      setError('Could not open this book folder. Try again.')
+      setError(t('settings.desktop.bookFolderFailed'))
     } finally {
       setBusy(false)
     }
@@ -142,16 +145,15 @@ function LocalDesktopSection() {
     try {
       await bridge.openBrowser()
     } catch {
-      setError('Could not open your browser. Try again.')
+      setError(t('settings.desktop.openBrowserFailed'))
     } finally {
       setBusy(false)
     }
   }
 
   if (!bridge) return null
-  if (preferences.initialLoading && !error) return <Loading label="Loading desktop settings…" />
-  const displayError =
-    error ?? (preferences.error ? 'Could not load desktop settings. Try again.' : null)
+  if (preferences.initialLoading && !error) return <Loading label={t('settings.desktop.loading')} />
+  const displayError = error ?? (preferences.error ? t('settings.desktop.loadFailed') : null)
   const jobs = imports.data?.jobs ?? []
   return (
     <>
@@ -159,57 +161,57 @@ function LocalDesktopSection() {
       {settings && (
         <>
           <Panel
-            title="Browser access"
-            sub="Open the same book in your browser on this computer. Browser access follows Settings → Security."
+            title={t('settings.desktop.browser.title')}
+            sub={t('settings.desktop.browser.sub')}
           >
             {row(
               <span style={{ overflowWrap: 'anywhere' }}>
-                {settings.browserUrl ?? 'Browser access is unavailable while the book opens.'}
+                {settings.browserUrl ?? t('settings.desktop.browser.unavailable')}
               </span>,
-              'Keep the desktop app running. Quit stops browser access. The address may change after a restart or when you open another book.',
+              t('settings.desktop.browser.help'),
               <Btn disabled={busy || !settings.browserUrl} onClick={() => void openBrowser()}>
-                Open in browser
+                {t('settings.desktop.openInBrowser')}
               </Btn>,
             )}
           </Panel>
-          <Panel title="Background activity">
+          <Panel title={t('settings.desktop.activity.title')}>
             {row(
-              'Keep running when the window closes',
-              'Keep your scheduled automations running and Intelligence fresh with news and alerts—even when you close the window.',
+              t('settings.desktop.activity.background'),
+              t('settings.desktop.activity.background.help'),
               <Toggle
-                label="Keep running when the window closes"
+                label={t('settings.desktop.activity.background')}
                 on={settings.background}
                 disabled={busy}
                 onChange={(on) => void mutate(() => bridge.updateSettings({ background: on }))}
               />,
             )}
             {row(
-              'Start at login',
-              'Let Lucius get back to work when you sign in, without remembering to open the app.',
+              t('settings.desktop.activity.launchAtLogin'),
+              t('settings.desktop.activity.launchAtLogin.help'),
               <Toggle
-                label="Start at login"
+                label={t('settings.desktop.activity.launchAtLogin')}
                 on={settings.launchAtLogin}
                 disabled={busy}
                 onChange={(on) => void mutate(() => bridge.updateSettings({ launchAtLogin: on }))}
               />,
             )}
             {row(
-              'Keep computer awake',
-              'Stop idle sleep so automations run on time. The display can still turn off.',
+              t('settings.desktop.activity.keepAwake'),
+              t('settings.desktop.activity.keepAwake.help'),
               <Toggle
-                label="Keep computer awake"
+                label={t('settings.desktop.activity.keepAwake')}
                 on={settings.keepAwake}
                 disabled={busy}
                 onChange={(on) => void mutate(() => bridge.updateSettings({ keepAwake: on }))}
               />,
             )}
           </Panel>
-          <Panel title="Notifications">
+          <Panel title={t('settings.desktop.notifications.title')}>
             {row(
-              'Show desktop notifications',
-              'Notifications open the relevant review. Financial values and document contents stay out of notification previews. If alerts do not appear, allow Open Net Worth in your computer’s notification settings.',
+              t('settings.desktop.notifications.show'),
+              t('settings.desktop.notifications.show.help'),
               <Toggle
-                label="Show desktop notifications"
+                label={t('settings.desktop.notifications.show')}
                 on={settings.notifications}
                 disabled={busy}
                 onChange={(on) => void mutate(() => bridge.updateSettings({ notifications: on }))}
@@ -217,18 +219,18 @@ function LocalDesktopSection() {
             )}
           </Panel>
           <Panel
-            title="Statement folders"
-            sub="New files appear for review. You decide what gets booked."
+            title={t('settings.desktop.folders.title')}
+            sub={t('settings.desktop.folders.sub')}
             actions={
               <Btn disabled={busy} onClick={() => void mutate(() => bridge.chooseWatchedFolder())}>
-                Choose folder…
+                {t('settings.desktop.folders.choose')}
               </Btn>
             }
           >
             {!settings.watchedFolders.length && (
               <Empty
-                title="Add a statement folder"
-                body="New files appear for review. You decide what gets booked."
+                title={t('settings.desktop.folders.emptyTitle')}
+                body={t('settings.desktop.folders.sub')}
               />
             )}
             {settings.watchedFolders.map((folder) => (
@@ -238,10 +240,10 @@ function LocalDesktopSection() {
                     {folder.label}{' '}
                     <Badge tone={!folder.enabled ? 'bad' : folder.available ? 'good' : 'warn'}>
                       {!folder.enabled
-                        ? 'Access revoked'
+                        ? t('settings.desktop.folders.revoked')
                         : folder.available
-                          ? 'Watching'
-                          : 'Unavailable'}
+                          ? t('settings.desktop.folders.watching')
+                          : t('settings.desktop.folders.unavailable')}
                     </Badge>
                   </>,
                   <span style={{ overflowWrap: 'anywhere' }}>{folder.location}</span>,
@@ -249,7 +251,7 @@ function LocalDesktopSection() {
                     disabled={busy || !folder.enabled}
                     onClick={() => void mutate(() => bridge.revokeWatchedFolder(folder.id))}
                   >
-                    Remove access
+                    {t('settings.desktop.folders.removeAccess')}
                   </Btn>,
                 )}
               </div>
@@ -261,13 +263,13 @@ function LocalDesktopSection() {
                   {row(
                     job.filename,
                     job.status === 'failed'
-                      ? 'Could not read file'
+                      ? t('settings.desktop.folders.readFailed')
                       : job.status === 'ready'
                         ? null
-                        : 'Reading…',
+                        : t('settings.desktop.folders.reading'),
                     job.status === 'ready' && job.attachment_id ? (
                       <Btn size="xs" disabled={busy} onClick={() => void review(job)}>
-                        Review
+                        {t('settings.desktop.folders.review')}
                       </Btn>
                     ) : null,
                   )}
@@ -275,34 +277,31 @@ function LocalDesktopSection() {
               ))}
             {Boolean(imports.error) && (
               <ErrorState
-                message="Could not load folder imports."
+                message={t('settings.desktop.folders.importsFailed')}
                 onRetry={() => void imports.refresh()}
               />
             )}
           </Panel>
-          <Panel
-            title="Your book"
-            sub="Your book stays on this computer. Export a portable backup to keep another copy."
-          >
+          <Panel title={t('settings.desktop.book.title')} sub={t('settings.desktop.book.sub')}>
             {row(
-              'Book folder',
+              t('settings.desktop.book.folder'),
               <span style={{ overflowWrap: 'anywhere' }}>{settings.bookFolder}</span>,
               <Btn
                 disabled={busy}
                 onClick={() =>
                   void bridge
                     .saveExport()
-                    .catch(() => setError('Could not export your book. Try again.'))
+                    .catch(() => setError(t('settings.desktop.book.exportFailed')))
                 }
               >
-                Export backup…
+                {t('settings.desktop.book.export')}
               </Btn>,
             )}
             {row(
-              'Open another book',
-              'Open another book folder, or choose an empty folder for a new book.',
+              t('settings.desktop.book.openAnother'),
+              t('settings.desktop.book.openAnother.help'),
               <Btn disabled={busy} onClick={() => void chooseBook()}>
-                Open another folder…
+                {t('settings.desktop.book.openAnotherFolder')}
               </Btn>,
             )}
           </Panel>

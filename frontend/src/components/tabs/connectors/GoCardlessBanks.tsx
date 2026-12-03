@@ -6,21 +6,30 @@ import { authFetch } from '../../../api/client'
 import { emitDataChanged } from '../../../lucius/bus'
 import { Button, ConfirmDialog, Text } from '../../ui'
 import { fDate } from '../../../utils/format'
+import { useT, type TFunction } from '../../../i18n'
 import { ENDED, type GoCardlessBank } from './gocardlessBank'
 import { bankReturnUrl, openBankPageTab } from './bankPage'
 
-function bankLine(b: GoCardlessBank): { text: string; warn: boolean } {
+function bankLine(t: TFunction, b: GoCardlessBank): { text: string; warn: boolean } {
   if (b.status === 'LN') {
-    const n = `${b.accounts} account${b.accounts === 1 ? '' : 's'}`
-    const until = b.consent_expires_at ? ` · access until ${fDate(b.consent_expires_at)}` : ''
-    return { text: `Linked · ${n}${until}`, warn: false }
+    const count = b.accounts
+    return {
+      text: b.consent_expires_at
+        ? t('connectors.goCardlessBanks.linkedUntil', {
+            count,
+            date: fDate(b.consent_expires_at),
+          })
+        : t('connectors.goCardlessBanks.linked', { count }),
+      warn: false,
+    }
   }
   const ended = ENDED[b.status]
-  if (ended) return { text: `${ended} — not syncing until you link it again`, warn: true }
+  if (ended)
+    return { text: t('connectors.goCardlessBanks.endedLine', { reason: t(ended) }), warn: true }
   return {
     text: b.renewing
-      ? 'Renewal waiting for you to finish at the bank'
-      : 'Waiting for you to finish at the bank',
+      ? t('connectors.goCardlessBanks.renewalWaiting')
+      : t('connectors.goCardlessBanks.waiting'),
     warn: true,
   }
 }
@@ -37,6 +46,7 @@ export function GoCardlessBanks({
   /** The bank's consent page, whether a tab went there, and the bank's name. */
   onLink: (link: { url: string; opened: boolean; bank: string }) => void
 }) {
+  const t = useT()
   const [removing, setRemoving] = useState<GoCardlessBank | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -62,8 +72,8 @@ export function GoCardlessBanks({
         setError(
           d.detail ||
             (action === 'relink'
-              ? 'Could not start the bank link.'
-              : 'Could not remove that bank.'),
+              ? t('connectors.goCardlessBanks.startFailed')
+              : t('connectors.goCardlessBanks.removeFailed')),
         )
         return
       }
@@ -74,7 +84,7 @@ export function GoCardlessBanks({
       onChanged()
       emitDataChanged(['config'])
     } catch {
-      setError('Could not reach the server.')
+      setError(t('connectors.goCardlessBanks.unreachable'))
     } finally {
       if (tab && !opened) tab.cancel()
       setBusy(null)
@@ -82,18 +92,20 @@ export function GoCardlessBanks({
     }
   }
 
-  const name = (b: GoCardlessBank) => b.institution_name || 'this bank'
+  const name = (b: GoCardlessBank) => b.institution_name || t('connectors.goCardlessBanks.thisBank')
 
   return (
     <>
-      <ul className="plaid-banks" aria-label="Linked banks">
+      <ul className="plaid-banks" aria-label={t('connectors.goCardlessBanks.listLabel')}>
         {banks.map((b) => {
-          const line = bankLine(b)
+          const line = bankLine(t, b)
           const ended = !!ENDED[b.status]
           return (
             <li key={b.key} className="plaid-bank">
               <div className="plaid-bank-main">
-                <span className="plaid-bank-name">{b.institution_name || 'Linked bank'}</span>
+                <span className="plaid-bank-name">
+                  {b.institution_name || t('connectors.goCardlessBanks.linkedBank')}
+                </span>
                 <span
                   className={line.warn ? 'plaid-bank-sub plaid-bank-sub--warn' : 'plaid-bank-sub'}
                 >
@@ -106,10 +118,16 @@ export function GoCardlessBanks({
                   variant={ended ? 'primary' : 'secondary'}
                   loading={busy === `relink:${b.key}`}
                   disabled={busy !== null}
-                  aria-label={`${b.status === 'LN' ? 'Renew access to' : 'Link again'} ${name(b)}`}
+                  aria-label={
+                    b.status === 'LN'
+                      ? t('connectors.goCardlessBanks.renewAria', { name: name(b) })
+                      : t('connectors.goCardlessBanks.linkAgainAria', { name: name(b) })
+                  }
                   onClick={() => void post(b, 'relink')}
                 >
-                  {b.status === 'LN' ? 'Renew' : 'Link again'}
+                  {b.status === 'LN'
+                    ? t('connectors.goCardlessBanks.renew')
+                    : t('connectors.goCardlessBanks.linkAgain')}
                 </Button>
               )}
               <Button
@@ -118,10 +136,10 @@ export function GoCardlessBanks({
                 className="plaid-bank-remove"
                 loading={busy === `remove:${b.key}`}
                 disabled={busy !== null}
-                aria-label={`Remove ${name(b)}`}
+                aria-label={t('connectors.goCardlessBanks.removeAria', { name: name(b) })}
                 onClick={() => setRemoving(b)}
               >
-                Remove
+                {t('connectors.common.remove')}
               </Button>
             </li>
           )
@@ -135,9 +153,9 @@ export function GoCardlessBanks({
       <ConfirmDialog
         data={
           removing && {
-            title: `Remove ${name(removing)}?`,
-            body: 'Its access is revoked at GoCardless and its accounts stop syncing. Transactions already imported stay. Your other banks are not affected.',
-            confirmLabel: 'Remove',
+            title: t('connectors.goCardlessBanks.removeTitle', { name: name(removing) }),
+            body: t('connectors.goCardlessBanks.removeBody'),
+            confirmLabel: t('connectors.common.remove'),
             danger: true,
             confirmDisabled: busy !== null,
           }

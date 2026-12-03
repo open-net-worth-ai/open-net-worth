@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, X } from 'lucide-react'
 import { desktopClientBridge } from '../../../platform/desktop'
 import { useOpenVoiceSetup } from './VoiceCallButton'
 import { dismissProblem, startCall, useVoiceCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // Why a call didn't start or stopped (`voice_calls` flag): the TOP ROW of the composer card, so it
 // has the box's own width and corners (owner, 2026-11-03: inline in the toolbar was wrong, a strip
@@ -32,6 +33,7 @@ export function VoiceCallNotice({
   /** Away from the chat (a phone's other tabs) there's no conversation to replace: go to it. */
   onOpenChat?: () => void
 }) {
+  const t = useT()
   const call = useVoiceCall()
   const openSetup = useOpenVoiceSetup()
   // LiveKit's raw reason, folded away: the plain message stays the thing you read.
@@ -58,11 +60,15 @@ export function VoiceCallNotice({
       ) : (
         <AlertCircle size={14} aria-hidden="true" />
       )}
-      <span className="lx-call-notice-text">{problem.message}</span>
+      <span className="lx-call-notice-text">
+        {problem.kind === 'ready' && !problem.message
+          ? t('chat.voice.call.ready')
+          : problem.message}
+      </span>
       <button
         type="button"
         className="lx-call-notice-close"
-        aria-label="Dismiss"
+        aria-label={t('chat.voice.dismiss')}
         onClick={dismissProblem}
       >
         <X size={14} />
@@ -72,7 +78,7 @@ export function VoiceCallNotice({
       <div className="lx-call-notice-actions">
         {problem.kind === 'setup' && (
           <button type="button" className="lx-call-notice-action" onClick={openSetup}>
-            Voice calls settings
+            {t('chat.voice.notice.settings')}
           </button>
         )}
         {problem.kind === 'mic' && micSettings && (
@@ -82,7 +88,7 @@ export function VoiceCallNotice({
             className="lx-call-notice-action"
             onClick={() => void micSettings()}
           >
-            Open System Settings
+            {t('chat.voice.notice.systemSettings')}
           </button>
         )}
         {problem.kind === 'service' && (
@@ -93,7 +99,7 @@ export function VoiceCallNotice({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open LiveKit
+            {t('chat.voice.notice.openLiveKit')}
           </a>
         )}
         {problem.kind === 'conversation' && onNewChat && (
@@ -105,12 +111,12 @@ export function VoiceCallNotice({
               onNewChat()
             }}
           >
-            Start a new chat
+            {t('chat.voice.notice.newChat')}
           </button>
         )}
         {problem.kind === 'conversation' && onOpenChat && (
           <button type="button" className="lx-call-notice-action" onClick={onOpenChat}>
-            Open Lucius
+            {t('chat.voice.notice.openLucius')}
           </button>
         )}
         {problem.kind !== 'insecure' && problem.kind !== 'conversation' && (
@@ -120,10 +126,10 @@ export function VoiceCallNotice({
             onClick={() => void startCall(problem.sessionId ?? sessionId)}
           >
             {problem.kind === 'dropped'
-              ? 'Call again'
+              ? t('chat.voice.action.callAgain')
               : problem.kind === 'ready'
-                ? 'Call'
-                : 'Try again'}
+                ? t('chat.voice.action.call')
+                : t('chat.voice.action.tryAgain')}
           </button>
         )}
         {problem.detail && (
@@ -133,7 +139,7 @@ export function VoiceCallNotice({
             aria-expanded={detailOpen}
             onClick={() => setDetailOpen((v) => !v)}
           >
-            {detailOpen ? 'Hide details' : 'Details'}
+            {detailOpen ? t('chat.voice.notice.hideDetails') : t('chat.voice.notice.details')}
           </button>
         )}
       </div>

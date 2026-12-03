@@ -12,6 +12,8 @@ import type { Toast } from '../ds'
 import { ConfirmDialog } from '../../../ui/ConfirmDialog'
 import type { ConfirmDialogData } from '../../../ui/ConfirmDialog'
 import { KEY, suggestedPublicUrl } from './mcpOAuth'
+import { Trans } from '../../../../i18n/Trans'
+import { t, useT } from '../../../../i18n'
 import type { OAuthApp, OAuthClient, OAuthStatus } from './mcpOAuth'
 
 /** A pending confirmation: what the app's dialog shows, and what runs on Confirm. */
@@ -47,56 +49,56 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
 async function detail(r: Response): Promise<string> {
   try {
     const body = (await r.json()) as { detail?: unknown }
-    return typeof body.detail === 'string' ? body.detail : `Failed (${r.status})`
+    return typeof body.detail === 'string'
+      ? body.detail
+      : t('settings.mcp.failed', { status: r.status })
   } catch {
-    return `Failed (${r.status})`
+    return t('settings.mcp.failed', { status: r.status })
   }
 }
 
 function copy(text: string, what: string, toast: Toast): void {
   void navigator.clipboard
     .writeText(text)
-    .then(() => toast(`${what} copied`))
-    .catch(() => toast('Could not copy — select it manually'))
+    .then(() => toast(t('settings.mcp.copied', { what })))
+    .catch(() => toast(t('settings.mcp.copyFailed')))
 }
 
 function when(iso: string | null): string {
-  if (!iso) return 'never'
+  if (!iso) return t('settings.mcp.never')
   const d = new Date(iso.replace(/\.\d+Z$/, 'Z'))
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
 }
 
 export function ConnectorAddress({ mcpUrl, toast }: { mcpUrl: string; toast: Toast }) {
+  const tr = useT()
   return (
     <div className="mcp-hosted-status">
       <Field
         span="full"
-        label="Connector address"
-        help="Each app gets read access unless you allow writes when you approve it."
+        label={tr('settings.mcp.address.label')}
+        help={tr('settings.mcp.address.help')}
       >
         <div className="mcp-hosted-url">
           <input
             className="rd-input"
-            aria-label="Connector address"
+            aria-label={tr('settings.mcp.address.label')}
             readOnly
             value={mcpUrl}
             data-ctx-secret=""
             onFocus={(e) => e.target.select()}
           />
-          <Btn size="xs" onClick={() => copy(mcpUrl, 'Address', toast)}>
-            Copy
+          <Btn size="xs" onClick={() => copy(mcpUrl, tr('settings.mcp.address.what'), toast)}>
+            {tr('settings.mcp.copy')}
           </Btn>
         </div>
       </Field>
       <ul className="mcp-hosted-list">
         <li>
-          <strong>Claude</strong> Connectors (under Customize or Settings) → Add custom connector.
-          Paste the address and leave the advanced fields empty. Works on the web, phone and
-          Desktop.
+          <Trans k="settings.mcp.address.claude" values={{ b: (c) => <strong>{c}</strong> }} />
         </li>
         <li>
-          <strong>ChatGPT</strong> Settings → Connectors, with Developer mode on. Add a custom
-          connector with the address and choose OAuth.
+          <Trans k="settings.mcp.address.chatgpt" values={{ b: (c) => <strong>{c}</strong> }} />
         </li>
       </ul>
     </div>
@@ -112,6 +114,7 @@ export function PublicUrl({
   refresh: () => void
   toast: Toast
 }) {
+  const tr = useT()
   const [value, setValue] = useState(status.public_url || suggestedPublicUrl())
   const fromEnv = status.public_url_source === 'env'
   const [ask, setAsk] = useState<Ask>(null)
@@ -119,9 +122,9 @@ export function PublicUrl({
     if (status.apps.length && value !== status.public_url) {
       setAsk({
         data: {
-          title: 'Change the public address?',
-          body: 'Every connected app is disconnected and has to be approved again.',
-          confirmLabel: 'Change address',
+          title: tr('settings.mcp.publicUrl.changeTitle'),
+          body: tr('settings.mcp.publicUrl.changeBody'),
+          confirmLabel: tr('settings.mcp.publicUrl.changeConfirm'),
           danger: true,
         },
         run: () => void put(),
@@ -133,26 +136,26 @@ export function PublicUrl({
   async function put() {
     const r = await send(`${KEY}/public-url`, 'PUT', { public_url: value })
     if (!r.ok) return toast(await detail(r))
-    toast('Public address saved')
+    toast(tr('settings.mcp.publicUrl.saved'))
     refresh()
   }
   return (
     <>
       <AskDialog ask={ask} setAsk={setAsk} />
       <Field
-        label="Public HTTPS address"
+        label={tr('settings.mcp.publicUrl.label')}
         help={
           fromEnv
-            ? 'Set by ONW_PUBLIC_URL on the server.'
+            ? tr('settings.mcp.publicUrl.fromEnv')
             : !status.public_url && value && value === suggestedPublicUrl()
-              ? "Filled in from the address you're using now. It's saved only when you click Save."
-              : 'The address the internet reaches this instance at, like https://wealth.example.com.'
+              ? tr('settings.mcp.publicUrl.suggested')
+              : tr('settings.mcp.publicUrl.help')
         }
       >
         <div style={{ display: 'flex', gap: 8 }}>
           <input
             className="rd-input"
-            aria-label="Public HTTPS address"
+            aria-label={tr('settings.mcp.publicUrl.label')}
             value={value}
             disabled={fromEnv}
             placeholder="https://wealth.example.com"
@@ -160,7 +163,7 @@ export function PublicUrl({
           />
           {fromEnv ? null : (
             <Btn size="xs" onClick={save} disabled={value === status.public_url}>
-              Save
+              {tr('settings.mcp.save')}
             </Btn>
           )}
         </div>
@@ -178,13 +181,14 @@ export function ConnectedApps({
   refresh: () => void
   toast: Toast
 }) {
+  const tr = useT()
   const [ask, setAsk] = useState<Ask>(null)
   function revoke(app: OAuthApp) {
     setAsk({
       data: {
-        title: `Disconnect ${app.name}?`,
-        body: `${app.host} loses access to your book. It can connect again only if you approve it again.`,
-        confirmLabel: 'Disconnect',
+        title: tr('settings.mcp.apps.disconnectTitle', { name: app.name }),
+        body: tr('settings.mcp.apps.disconnectBody', { host: app.host }),
+        confirmLabel: tr('settings.mcp.apps.disconnect'),
         danger: true,
       },
       run: () => void disconnect(app),
@@ -193,14 +197,14 @@ export function ConnectedApps({
   async function disconnect(app: OAuthApp) {
     const r = await send(`${KEY}/apps/${encodeURIComponent(app.grant_id)}`, 'DELETE')
     if (!r.ok) return toast(await detail(r))
-    toast(`${app.name} disconnected`)
+    toast(tr('settings.mcp.apps.disconnected', { name: app.name }))
     refresh()
   }
   return (
     <div>
       <AskDialog ask={ask} setAsk={setAsk} />
       {apps.length === 0 ? (
-        <span className="rd-help">No app is connected.</span>
+        <span className="rd-help">{tr('settings.mcp.apps.none')}</span>
       ) : (
         apps.map((app) => (
           <div key={app.grant_id} style={{ marginBottom: 8 }}>
@@ -209,15 +213,19 @@ export function ConnectedApps({
                 {app.name}{' '}
                 <Badge tone={app.scopes.includes('write') ? 'warn' : ''}>
                   {app.scopes.includes('write')
-                    ? 'Read and write'
+                    ? tr('settings.mcp.apps.scopeWrite')
                     : app.scopes.includes('talk')
-                      ? 'Talk to Lucius'
-                      : 'Read'}
+                      ? tr('settings.mcp.apps.scopeTalk')
+                      : tr('settings.mcp.apps.scopeRead')}
                 </Badge>
               </>,
-              `${app.host} · connected ${when(app.connected_at)} · last used ${when(app.last_used_at)}`,
+              tr('settings.mcp.apps.meta', {
+                host: app.host,
+                connected: when(app.connected_at),
+                used: when(app.last_used_at),
+              }),
               <Btn size="xs" variant="danger" onClick={() => revoke(app)}>
-                Revoke
+                {tr('settings.mcp.apps.revoke')}
               </Btn>,
             )}
           </div>
@@ -240,6 +248,7 @@ export function Credentials({
   formOpen: boolean
   setFormOpen: (open: boolean) => void
 }) {
+  const tr = useT()
   const [name, setName] = useState('')
   const [redirect, setRedirect] = useState('')
   const [created, setCreated] = useState<Created | null>(null)
@@ -259,9 +268,9 @@ export function Credentials({
   function remove(c: OAuthClient) {
     setAsk({
       data: {
-        title: `Delete the client ID for ${c.name}?`,
-        body: 'Apps using it are disconnected and can no longer sign in with it.',
-        confirmLabel: 'Delete',
+        title: tr('settings.mcp.cred.deleteTitle', { name: c.name }),
+        body: tr('settings.mcp.cred.deleteBody'),
+        confirmLabel: tr('settings.mcp.cred.delete'),
         danger: true,
       },
       run: () => void destroy(c),
@@ -281,7 +290,7 @@ export function Credentials({
             c.name,
             c.redirect_uris.join(', '),
             <Btn size="xs" variant="ghost" onClick={() => remove(c)}>
-              Delete
+              {tr('settings.mcp.cred.delete')}
             </Btn>,
           )}
         </div>
@@ -289,14 +298,23 @@ export function Credentials({
       {created ? (
         <div style={{ marginBottom: 8 }}>
           <div className="rd-code" data-ctx-secret="">
-            {`Client ID: ${created.client_id}\nClient secret: ${created.client_secret}\n\nCopy the secret now — it is not shown again.`}
+            {tr('settings.mcp.cred.created', {
+              id: created.client_id,
+              secret: created.client_secret,
+            })}
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-            <Btn size="xs" onClick={() => copy(created.client_id, 'Client ID', toast)}>
-              Copy client ID
+            <Btn
+              size="xs"
+              onClick={() => copy(created.client_id, tr('settings.mcp.cred.idWhat'), toast)}
+            >
+              {tr('settings.mcp.cred.copyId')}
             </Btn>
-            <Btn size="xs" onClick={() => copy(created.client_secret, 'Client secret', toast)}>
-              Copy secret
+            <Btn
+              size="xs"
+              onClick={() => copy(created.client_secret, tr('settings.mcp.cred.secretWhat'), toast)}
+            >
+              {tr('settings.mcp.cred.copySecret')}
             </Btn>
           </div>
         </div>
@@ -305,25 +323,25 @@ export function Credentials({
         <>
           <Field
             span="full"
-            label="App name"
-            help="Shown in Connected apps, so you can tell it apart."
+            label={tr('settings.mcp.cred.appName')}
+            help={tr('settings.mcp.cred.appNameHelp')}
           >
             <input
               className="rd-input"
-              aria-label="App name"
-              placeholder="My MCP client"
+              aria-label={tr('settings.mcp.cred.appName')}
+              placeholder={tr('settings.mcp.cred.appNamePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
           <Field
             span="full"
-            label="Callback URL"
-            help="Where the app receives your approval. Find it in the app's OAuth settings, usually called redirect URI or callback URL. Sign-ins go only there."
+            label={tr('settings.mcp.cred.callback')}
+            help={tr('settings.mcp.cred.callbackHelp')}
           >
             <input
               className="rd-input"
-              aria-label="Callback URL"
+              aria-label={tr('settings.mcp.cred.callback')}
               placeholder="https://app.example.com/oauth/callback"
               value={redirect}
               onChange={(e) => {
@@ -339,20 +357,18 @@ export function Credentials({
               onClick={() => void create()}
               disabled={!name.trim() || !redirect.trim()}
             >
-              Create
+              {tr('settings.mcp.cred.create')}
             </Btn>
             <Btn size="xs" variant="ghost" onClick={() => setFormOpen(false)}>
-              Cancel
+              {tr('settings.mcp.cancel')}
             </Btn>
           </div>
         </>
       ) : (
         <div className="mcp-other">
-          <span className="rd-help">
-            {clients.length ? '' : 'If an app asks for a client ID and secret, create them here.'}
-          </span>
+          <span className="rd-help">{clients.length ? '' : tr('settings.mcp.cred.intro')}</span>
           <Btn size="xs" onClick={() => setFormOpen(true)}>
-            {clients.length ? 'New client ID and secret' : 'Create client ID and secret'}
+            {clients.length ? tr('settings.mcp.cred.new') : tr('settings.mcp.cred.createFirst')}
           </Btn>
         </div>
       )}

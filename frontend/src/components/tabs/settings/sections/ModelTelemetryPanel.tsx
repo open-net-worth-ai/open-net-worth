@@ -16,6 +16,7 @@
 import { useState } from 'react'
 import { authFetch } from '../../../../api/client'
 import { useCachedFetchState } from '../../../../state/queryCache'
+import { useT } from '../../../../i18n'
 import { Badge, Btn, Empty, Panel, useSectionBusy } from '../ds'
 import type { BadgeTone } from '../ds'
 
@@ -71,32 +72,39 @@ function modelLabel(row: ModelTelemetryRow): string {
   return row.provider ? `${row.provider} — ${row.model}` : row.model
 }
 
-const DURATION_TOOLTIP = 'Older samples predate duration tracking — fills in as new turns run'
-
 function TelemetryRow({ row }: { row: ModelTelemetryRow }) {
+  const t = useT()
   const denom = row.samples + row.errors
   return (
     <tr>
       <th className="rd-telemetry-model" scope="row">
         <span className="rd-telemetry-row-label">{modelLabel(row)}</span>
         <span className="rd-telemetry-row-samples">
-          {row.samples} sample{row.samples === 1 ? '' : 's'}
+          {t('settings.modelTelemetry.samples', { count: row.samples })}
         </span>
       </th>
-      <td className="rd-telemetry-metric" data-label="TTFT p50">
+      <td className="rd-telemetry-metric" data-label={t('settings.modelTelemetry.col.ttft')}>
         {fmtMs(row.ttft_ms_p50)}
       </td>
-      <td className="rd-telemetry-metric" data-label="Duration p50">
-        <span title={row.duration_ms_p50 == null ? DURATION_TOOLTIP : undefined}>
+      <td className="rd-telemetry-metric" data-label={t('settings.modelTelemetry.col.duration')}>
+        <span
+          title={
+            row.duration_ms_p50 == null ? t('settings.modelTelemetry.durationTooltip') : undefined
+          }
+        >
           {fmtMs(row.duration_ms_p50)}
         </span>
       </td>
-      <td className="rd-telemetry-metric" data-label="Tok/sec p50">
+      <td className="rd-telemetry-metric" data-label={t('settings.modelTelemetry.col.tokPerSec')}>
         {fmtTokPerSec(row.tok_per_sec_p50)}
       </td>
-      <td className="rd-telemetry-reliability" data-label="JSON-retry rate">
+      <td className="rd-telemetry-reliability" data-label={t('settings.modelTelemetry.col.retry')}>
         <Badge tone={badgeTone(row.error_rate)}>
-          {row.errors} of {denom} · {fmtRatePct(row.error_rate)} JSON-retry rate
+          {t('settings.modelTelemetry.retryBadge', {
+            errors: row.errors,
+            denom,
+            rate: fmtRatePct(row.error_rate),
+          })}
         </Badge>
       </td>
     </tr>
@@ -104,6 +112,7 @@ function TelemetryRow({ row }: { row: ModelTelemetryRow }) {
 }
 
 export function ModelTelemetryPanel() {
+  const t = useT()
   const [retrying, setRetrying] = useState(false)
   const query = useCachedFetchState<{ models: ModelTelemetryRow[] }>(
     TELEMETRY_PATH,
@@ -129,41 +138,39 @@ export function ModelTelemetryPanel() {
   }
 
   return (
-    <Panel
-      title="Model performance"
-      sub="Latency and structured-output reliability, per model, over the last 50 recorded events"
-    >
-      <span className="rd-help">
-        Grouped by model id — if the same model runs through two provider configs, their numbers are
-        pooled here. JSON-retry rate only counts structured-output retries from background
-        completions, not every kind of failure or every chat turn.
-      </span>
+    <Panel title={t('settings.modelTelemetry.title')} sub={t('settings.modelTelemetry.sub')}>
+      <span className="rd-help">{t('settings.modelTelemetry.caveat')}</span>
 
       {showError ? (
         <Empty
-          title="Could not load model performance"
-          body="Something went wrong reaching the server."
+          title={t('settings.modelTelemetry.loadFailed')}
+          body={t('settings.modelTelemetry.loadFailed.body')}
           action={
             <Btn size="xs" onClick={() => void retry()}>
-              {retrying ? 'Retrying…' : 'Retry'}
+              {retrying
+                ? t('settings.modelTelemetry.retrying')
+                : t('settings.modelTelemetry.retry')}
             </Btn>
           }
         />
       ) : showEmpty ? (
         <Empty
-          title="No telemetry yet"
-          body="Performance data appears here after Lucius completes its first AI turn."
+          title={t('settings.modelTelemetry.empty')}
+          body={t('settings.modelTelemetry.empty.body')}
         />
       ) : (
         <div className="rd-telemetry-table-wrap">
-          <table className="rd-telemetry-table" aria-label="Model performance comparison">
+          <table
+            className="rd-telemetry-table"
+            aria-label={t('settings.modelTelemetry.tableLabel')}
+          >
             <thead>
               <tr>
-                <th scope="col">Model</th>
-                <th scope="col">TTFT p50</th>
-                <th scope="col">Duration p50</th>
-                <th scope="col">Tok/sec p50</th>
-                <th scope="col">JSON-retry rate</th>
+                <th scope="col">{t('settings.modelTelemetry.col.model')}</th>
+                <th scope="col">{t('settings.modelTelemetry.col.ttft')}</th>
+                <th scope="col">{t('settings.modelTelemetry.col.duration')}</th>
+                <th scope="col">{t('settings.modelTelemetry.col.tokPerSec')}</th>
+                <th scope="col">{t('settings.modelTelemetry.col.retry')}</th>
               </tr>
             </thead>
             <tbody>

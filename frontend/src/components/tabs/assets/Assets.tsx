@@ -10,7 +10,8 @@ import { useAssets } from '../../../hooks/useAssets'
 import { useRegisterScreenFacts } from '../../../lucius/useScreenContract'
 import { Container, ErrorState, TabSkeleton, PageHeader, Button } from '../../ui'
 import * as api from './api'
-import { catOf, classCardsFrom, fmt, fmtOrDash, monthYear } from './assetsData'
+import { catOf, classCardsFrom, fmt, fmtOrDash, localizeCats, monthYear } from './assetsData'
+import { useT } from '../../../i18n'
 import { AssetWizard } from './AssetWizard'
 import { AssetDetail } from './detail'
 import { DeleteAssetConfirm, DisposeModal } from './modals'
@@ -46,14 +47,13 @@ const NAV_TARGETS: Record<string, string> = {
   automations: 'automations',
 }
 
-const SAVE_FAILED = "That didn't save — try again."
-
 export function Assets(props: AssetsProps) {
   const { onAskLucius, onNavigate, selectedId, onSelect, selectedCat, onSelectCat, luciusOpen } =
     props
+  const t = useT()
   const {
     assets,
-    categories,
+    categories: serverCategories,
     loans,
     cashAccounts,
     summary,
@@ -62,6 +62,8 @@ export function Assets(props: AssetsProps) {
     error,
     refresh,
   } = useAssets()
+  // Built-in categories in the reader's language; Lucius's screen facts below keep the server's.
+  const categories = localizeCats(serverCategories)
 
   const [localOpenId, setLocalOpenId] = useState<string | null>(null)
   const urlControlled = onSelect !== undefined
@@ -125,7 +127,7 @@ export function Assets(props: AssetsProps) {
       await api.uploadPhoto(id, file)
     } catch (e) {
       // The server's own reason (e.g. "The photo must be an image.") — never a generic line.
-      showToast(e instanceof Error ? e.message : SAVE_FAILED)
+      showToast(e instanceof Error ? e.message : t('assets.common.saveFailed'))
     }
   }
 
@@ -133,19 +135,19 @@ export function Assets(props: AssetsProps) {
     setAddOpen(false)
     setJustCreated(asset)
     setOpenId(asset.id)
-    showToast(`${asset.name} added`)
+    showToast(t('assets.page.added', { name: asset.name }))
   }
 
   // Sold or deleted: the asset leaves the register, so its page closes.
   const disposed = () => {
     setDisposing(null)
     setOpenId(null)
-    showToast('Disposal recorded · asset archived')
+    showToast(t('assets.page.disposed'))
   }
   const deleted = (asset: OwnedAsset) => {
     setDeleting(null)
     setOpenId(null)
-    showToast(`${asset.name} deleted`)
+    showToast(t('assets.page.deleted', { name: asset.name }))
   }
 
   const open = openId
@@ -159,7 +161,7 @@ export function Assets(props: AssetsProps) {
     if (open) {
       return [
         ['Viewing asset', open.name || '(unnamed)'],
-        ['Category', catOf(categories, open.category).label],
+        ['Category', catOf(serverCategories, open.category).label],
         ['Value', fmtOrDash(open.value)],
         ['Valued', monthYear(open.valued_on)],
       ]
@@ -177,7 +179,7 @@ export function Assets(props: AssetsProps) {
       <Container size="wide">
         <div className="as-page">
           <div className="as-wrap">
-            <TabSkeleton variant="assets" label="Loading assets…" />
+            <TabSkeleton variant="assets" label={t('assets.page.loading')} />
           </div>
         </div>
       </Container>
@@ -189,10 +191,7 @@ export function Assets(props: AssetsProps) {
   if (!summary) {
     return (
       <Container size="wide">
-        <ErrorState
-          message={error ?? 'The server returned an invalid assets payload.'}
-          onRetry={refresh}
-        />
+        <ErrorState message={error ?? t('assets.page.invalidPayload')} onRetry={refresh} />
       </Container>
     )
   }
@@ -226,8 +225,8 @@ export function Assets(props: AssetsProps) {
           ) : emptyBook ? (
             <div className="as-empty-book">
               <PageHeader
-                title="Assets"
-                subtitle="Cash, investments, and things you own"
+                title={t('assets.page.title')}
+                subtitle={t('assets.page.emptySubtitle')}
                 actions={
                   <div className="as-empty-actions">
                     <Button
@@ -236,10 +235,10 @@ export function Assets(props: AssetsProps) {
                       data-tour="assets-add"
                       onClick={() => setAddOpen(true)}
                     >
-                      Add asset
+                      {t('assets.page.addAsset')}
                     </Button>
                     <LuciusCta
-                      label="Set up with Lucius"
+                      label={t('assets.intro.setUpWithLucius')}
                       message={LUCIUS_SETUP}
                       onAskLucius={onAskLucius}
                     />
@@ -265,12 +264,12 @@ export function Assets(props: AssetsProps) {
                   each class's own mobile media-query comment for why. */}
               <div className="as-head">
                 <PageHeader
-                  title="Assets"
-                  subtitle="Everything belongs to you"
+                  title={t('assets.page.title')}
+                  subtitle={t('assets.page.subtitle')}
                   actions={
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
-                        Add asset
+                        {t('assets.page.addAsset')}
                       </Button>
                     </div>
                   }
@@ -298,8 +297,8 @@ export function Assets(props: AssetsProps) {
                       onCat={setCat}
                     />
                     {cat === 'all' && moreCats.length > 0 && (
-                      <section className="as-more" aria-label="Add more">
-                        <h3 className="as-more-h">Add more</h3>
+                      <section className="as-more" aria-label={t('assets.page.addMore')}>
+                        <h3 className="as-more-h">{t('assets.page.addMore')}</h3>
                         <EmptyPreview
                           cats={moreCats}
                           accounts={false}

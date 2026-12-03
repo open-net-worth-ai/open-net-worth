@@ -43,6 +43,7 @@ import { TurnTimeLimitPanel } from './TurnTimeLimitPanel'
 import { OnwAiCredit } from './OnwAiCredit'
 import { ONW_AI_KEY } from './onwAiStatus'
 import { ZeroRetentionBadge } from '../../../shared/ZeroRetentionBadge'
+import { t as translateNow, useT, type TFunction } from '../../../../i18n'
 
 // ── shapes ───────────────────────────────────────────────────────────────────
 interface CatalogEntry {
@@ -106,20 +107,20 @@ interface ProvidersResponse {
   cli_in_container?: boolean
 }
 
-const CLI_DEFAULT_NOTE: Record<string, string> = {
-  claude_cli: 'Claude Code default',
-  codex_cli: 'Default in Codex',
+const CLI_DEFAULT_NOTE: Record<string, { noteKey: string }> = {
+  claude_cli: { noteKey: 'settings.model.cliDefault.claude' },
+  codex_cli: { noteKey: 'settings.model.cliDefault.codex' },
 }
 
 /** Tags the row a CLI would run on its own, so picking it is a recognised choice. */
 export function cliDefaultNote(
   m: ModelOption,
   cliDefaults: Record<string, string> | undefined,
+  tr: TFunction = translateNow,
 ): string | undefined {
   const key = m.provider_key
-  return key && CLI_DEFAULT_NOTE[key] && cliDefaults?.[key] === m.id
-    ? CLI_DEFAULT_NOTE[key]
-    : undefined
+  const note = key ? CLI_DEFAULT_NOTE[key] : undefined
+  return key && note && cliDefaults?.[key] === m.id ? tr(note.noteKey) : undefined
 }
 
 interface ModelConfigPublic {
@@ -138,49 +139,39 @@ interface PreferredModelsConfig {
 
 // Must stay in step with the backend's routable task list (VALID_TASKS). "Chat" is not a
 // task — chat runs on the default provider — and dedup judgments live in Duplicate Detection.
+// Each row is [task id, label key, help key, vision?] — keys, translated where they render.
+const ASSISTANT_GROUP = 'settings.model.taskGroup.assistant'
 const TASK_GROUPS: [string, [string, string, string, boolean?][]][] = [
   [
-    'Assistant',
+    ASSISTANT_GROUP,
     [
-      ['memory', 'Memory', 'Writes memory when a conversation goes quiet, and tidies it daily'],
-      ['suggestions', 'Chat suggestions', 'Generates follow-up suggestions in the chat panel'],
-      [
-        'title',
-        'Conversation titles',
-        'Names each new conversation from its first message — a tiny call, so a fast model is best',
-      ],
+      ['memory', 'settings.model.task.memory', 'settings.model.task.memory.help'],
+      ['suggestions', 'settings.model.task.suggestions', 'settings.model.task.suggestions.help'],
+      ['title', 'settings.model.task.title', 'settings.model.task.title.help'],
       [
         'chat_vision',
-        'Image reading',
-        'Reads images you paste into chat — needs a vision model',
+        'settings.model.task.chatVision',
+        'settings.model.task.chatVision.help',
         true,
       ],
     ],
   ],
   [
-    'Insights',
+    'settings.model.taskGroup.insights',
     [
-      ['intel', 'Intel & watchlist', 'Scans market signals and watchlist alerts'],
-      ['briefing', 'Daily briefing', 'Composes the morning wealth briefing'],
-      [
-        'news_screen',
-        'News screening',
-        'Filters incoming headlines down to what touches your holdings',
-      ],
-      [
-        'analysis',
-        'Alert analysis',
-        'Writes the why/impact/action behind each pushed Intel alert — the highest-stakes step, so reliability matters more than cost here',
-      ],
+      ['intel', 'settings.model.task.intel', 'settings.model.task.intel.help'],
+      ['briefing', 'settings.model.task.briefing', 'settings.model.task.briefing.help'],
+      ['news_screen', 'settings.model.task.newsScreen', 'settings.model.task.newsScreen.help'],
+      ['analysis', 'settings.model.task.analysis', 'settings.model.task.analysis.help'],
       [
         'price_monitor',
-        'Price alerts',
-        'Writes up a price alert whose trigger was already decided by a threshold check',
+        'settings.model.task.priceMonitor',
+        'settings.model.task.priceMonitor.help',
       ],
     ],
   ],
   [
-    'Statement import',
+    'settings.model.taskGroup.statementImport',
     [
       // ONE row, not five (owner, 2026-08-09: "merge all of these into one settings only").
       // It listed CSV columns / Row extraction / Scanned pages / Statement details / Your
@@ -193,8 +184,8 @@ const TASK_GROUPS: [string, [string, string, string, boolean?][]][] = [
       // legitimate choice rather than a broken one.
       [
         'statement_import',
-        'Statement import',
-        'Reads statements end to end — columns, rows, details, and your written instructions. Scanned pages fall back to your default image model.',
+        'settings.model.task.statementImport',
+        'settings.model.task.statementImport.help',
       ],
     ],
   ],
@@ -204,16 +195,12 @@ const VISION_TASKS = TASK_ROWS.filter((r) => r[3])
 
 // permissions_v2 only: the Auto judge's own row, the last of the Assistant group.
 const TASK_GROUPS_V2: typeof TASK_GROUPS = TASK_GROUPS.map(([group, rows]) =>
-  group === 'Assistant'
+  group === ASSISTANT_GROUP
     ? [
         group,
         [
           ...rows,
-          [
-            'approval',
-            'Auto-approval judge',
-            'Decides whether Auto mode must ask before a call. Unset uses the model your conversation is running on — pin a fast, non-reasoning model for snappier Auto. The pending call and your last few messages are sent to it.',
-          ],
+          ['approval', 'settings.model.task.approval', 'settings.model.task.approval.help'],
         ],
       ]
     : [group, rows],
@@ -225,12 +212,12 @@ const TASK_ROWS_V2 = TASK_GROUPS_V2.flatMap(([, rows]) => rows)
 // can answer a turn. Wording avoids our internal vocabulary ("valid", "detected", "configured"
 // say nothing to someone who just wants to know if it works).
 const STATUS_BADGE: Record<string, [string, 'good' | 'bad']> = {
-  valid: ['Ready', 'good'],
+  valid: ['settings.model.status.ready', 'good'],
   // Saved but never validated. Still shown as Ready: it is set up and there is nothing for
   // the owner to act on — a failure surfaces the moment a turn actually uses it.
-  unchecked: ['Ready', 'good'],
-  invalid: ['Key rejected', 'bad'],
-  unreachable: ["Can't connect", 'bad'],
+  unchecked: ['settings.model.status.ready', 'good'],
+  invalid: ['settings.model.status.keyRejected', 'bad'],
+  unreachable: ['settings.model.status.cantConnect', 'bad'],
 }
 
 function hostOf(url: string): string {
@@ -278,6 +265,7 @@ function ProviderRow({
     terminal?: { onOpen: () => void }
   }
 }) {
+  const t = useT()
   const isCli = Boolean(entry.cli_binary)
   const enabled = cfg.enabled !== false
 
@@ -294,19 +282,28 @@ function ProviderRow({
     if (!enabled) return null
     if (checking !== undefined)
       return (
-        <span title="Asking the provider for its model list to confirm the address and key work. A slow provider can take up to 15 seconds.">
-          <Badge>{checking ? `Contacting ${checking}…` : 'Contacting provider…'}</Badge>
+        <span title={t('settings.model.checkingTooltip')}>
+          <Badge>
+            {checking
+              ? t('settings.model.contactingHost', { host: checking })
+              : t('settings.model.contactingProvider')}
+          </Badge>
         </span>
       )
     // Binary presence does not prove the CLI's saved login can answer a turn, so the CLI's own
     // answer wins. "Installed" is left for a CLI we couldn't ask.
     if (isCli) {
-      if (!detected) return <Badge tone="bad">Not installed</Badge>
-      if (signIn === 'not_signed_in') return <Badge tone="bad">Not signed in</Badge>
-      return <Badge tone="good">{signIn === 'signed_in' ? 'Signed in' : 'Installed'}</Badge>
+      if (!detected) return <Badge tone="bad">{t('settings.model.notInstalled')}</Badge>
+      if (signIn === 'not_signed_in')
+        return <Badge tone="bad">{t('settings.model.notSignedIn')}</Badge>
+      return (
+        <Badge tone="good">
+          {signIn === 'signed_in' ? t('settings.model.signedIn') : t('settings.model.installed')}
+        </Badge>
+      )
     }
     const [txt, tone] = STATUS_BADGE[cfg.key_status || 'unchecked'] || STATUS_BADGE.unchecked!
-    return <Badge tone={tone}>{txt}</Badge>
+    return <Badge tone={tone}>{t(txt)}</Badge>
   }
 
   return (
@@ -322,12 +319,14 @@ function ProviderRow({
                 because its transport owns the host, so the row said nothing about where it
                 talks to while every other provider showed its endpoint. */}
             {cfg.managed ? (
-              <span>Managed by Private Cloud</span>
+              <span>{t('settings.model.managed')}</span>
             ) : isCli ? (
               /* The resolved binary path, shown exactly where a URL provider shows its
                  endpoint — both answer "where does this actually run from". Falls back to
                  the binary name when it is not on this machine (no path to show). */
-              <span className="rd-mono">{detectedPath || entry.cli_binary || 'Local CLI'}</span>
+              <span className="rd-mono">
+                {detectedPath || entry.cli_binary || t('settings.model.localCli')}
+              </span>
             ) : (
               <span className="rd-mono">
                 {cfg.base_url || entry.base_url || entry.display_base_url}
@@ -361,10 +360,14 @@ function ProviderRow({
             <Toggle
               on={enabled}
               disabled={enabled && isDefault}
-              label={(enabled ? 'Disable ' : 'Enable ') + entry.label}
+              label={
+                enabled
+                  ? t('settings.model.disableProvider', { name: entry.label })
+                  : t('settings.model.enableProvider', { name: entry.label })
+              }
               onChange={(v) => {
                 if (enabled && isDefault) {
-                  toast('Choose a default model on another provider first')
+                  toast(t('settings.model.chooseOtherDefault'))
                   return
                 }
                 onToggle(entry.key, v)
@@ -372,7 +375,7 @@ function ProviderRow({
             />
             {cfg.managed ? null : (
               <Btn size="xs" variant="ghost" onClick={() => onEdit(entry.key)}>
-                Edit
+                {t('settings.model.edit')}
               </Btn>
             )}
           </>
@@ -437,6 +440,7 @@ function ProviderModal({
   onRemove: (key: string) => void
   toast: SectionProps['toast']
 }) {
+  const t = useT()
   const available = catalog.filter((e) =>
     e.key === 'custom' ? true : !isCustomKey(e.key) && !taken.includes(e.key),
   )
@@ -487,19 +491,21 @@ function ProviderModal({
       )
       if (!res.ok) {
         toast(
-          res.status === 404 ? 'No stored key to show' : `Could not read the key (${res.status})`,
+          res.status === 404
+            ? t('settings.model.noStoredKey')
+            : t('settings.model.readKeyFailed', { status: res.status }),
         )
         return
       }
       const data = (await res.json()) as { api_key?: string }
       if (!data.api_key) {
-        toast('No stored key to show')
+        toast(t('settings.model.noStoredKey'))
         return
       }
       set('key', data.api_key)
       setShowKey(true)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     } finally {
       setRevealing(false)
     }
@@ -528,21 +534,23 @@ function ProviderModal({
       } | null
       const ms = Math.round(performance.now() - started)
       // Signed out is a step to take, not a failure to report; the sign-in steps are right here.
-      if (body?.sign_in === 'not_signed_in') toast(body.error || 'Not signed in.')
+      if (body?.sign_in === 'not_signed_in')
+        toast(body.error || t('settings.model.notSignedInToast'))
       // Works, but the model list is our short built-in one (the CLI's own was unreadable).
       else if (body?.key_status === 'valid' && body.warning) toast(body.warning)
-      else if (body?.key_status === 'valid') toast(`Tested ok — ${ms}ms`)
+      else if (body?.key_status === 'valid') toast(t('settings.model.testedOk', { ms }))
       // `detail` is what a 4xx carries (e.g. the provider is switched off). Without it this
       // asserted "unreachable" for ANY failure — including our own server erroring — and so
       // blamed the network for problems that had nothing to do with it.
       else {
-        const message = body?.error || body?.detail || `Test failed (HTTP ${r.status})`
+        const message =
+          body?.error || body?.detail || t('settings.model.testFailed', { status: r.status })
         setTestFailure(message)
         toast(message)
       }
     } catch {
-      setTestFailure('Could not reach the server. Try again.')
-      toast('Could not reach the server. Try again.')
+      setTestFailure(t('settings.model.unreachable'))
+      toast(t('settings.model.unreachable'))
     } finally {
       setTesting(false)
     }
@@ -550,7 +558,7 @@ function ProviderModal({
 
   return (
     <Modal
-      title={mode === 'edit' ? 'Edit provider' : 'Add AI provider'}
+      title={mode === 'edit' ? t('settings.model.editProvider') : t('settings.model.addAiProvider')}
       onClose={onClose}
       footer={
         <>
@@ -568,11 +576,11 @@ function ProviderModal({
                 }
               }}
             >
-              {armed ? 'Confirm remove' : 'Remove'}
+              {armed ? t('settings.model.confirmRemove') : t('settings.model.remove')}
             </Btn>
           ) : null}
           <Btn onClick={onClose} disabled={busy}>
-            Cancel
+            {t('settings.model.cancel')}
           </Btn>
           <Btn
             variant="primary"
@@ -588,12 +596,13 @@ function ProviderModal({
           >
             {busy ? (
               <>
-                <span className="ui-btn__spinner" aria-hidden="true" /> Checking connection…
+                <span className="ui-btn__spinner" aria-hidden="true" />{' '}
+                {t('settings.model.checkingConnection')}
               </>
             ) : mode === 'edit' ? (
-              'Save changes'
+              t('settings.model.saveChanges')
             ) : (
-              'Add provider'
+              t('settings.model.addProvider')
             )}
           </Btn>
         </>
@@ -602,13 +611,9 @@ function ProviderModal({
       <div className="rd-formgrid">
         {mode === 'add' && (
           <Field
-            label="Provider"
+            label={t('settings.model.provider')}
             span="full"
-            help={
-              isCustomKey(entry.key)
-                ? 'Any endpoint that speaks the OpenAI API — a self-hosted gateway, a proxy, anything'
-                : undefined
-            }
+            help={isCustomKey(entry.key) ? t('settings.model.customHelp') : undefined}
           >
             <Select value={sel} onChange={(e) => pick(e.target.value)}>
               {available.map((e) => (
@@ -620,17 +625,21 @@ function ProviderModal({
           </Field>
         )}
         {isCustomKey(entry.key) && (
-          <Field label="Display name" span="full">
+          <Field label={t('settings.model.displayName')} span="full">
             <input
               className="rd-input"
               value={f.label}
-              placeholder="e.g. Work gateway"
+              placeholder={t('settings.model.displayName.placeholder')}
               onChange={(e) => set('label', e.target.value)}
             />
           </Field>
         )}
         {entry.editable_base_url && !isCli && (
-          <Field label="Base URL" span="full" help={urlMissing ? 'Required' : undefined}>
+          <Field
+            label={t('settings.model.baseUrl')}
+            span="full"
+            help={urlMissing ? t('settings.model.required') : undefined}
+          >
             <input
               className="rd-input"
               value={f.url}
@@ -644,7 +653,11 @@ function ProviderModal({
             display fallback this rendered an empty read-only box that looked like a missing
             setting rather than a fixed one. */}
         {!entry.editable_base_url && !isCli && (entry.base_url || entry.display_base_url) && (
-          <Field label="Endpoint" span="full" help="Fixed by this provider">
+          <Field
+            label={t('settings.model.endpoint')}
+            span="full"
+            help={t('settings.model.endpoint.help')}
+          >
             <input
               className="rd-input rd-mono"
               value={entry.base_url || entry.display_base_url}
@@ -654,14 +667,14 @@ function ProviderModal({
         )}
         {entry.needs_api_key && (
           <Field
-            label="API key"
+            label={t('settings.model.apiKey')}
             span="full"
             help={
               cfg?.has_api_key
-                ? 'A key is saved — leave blank to keep it'
+                ? t('settings.model.apiKey.saved')
                 : entry.key === ONW_AI_KEY
-                  ? 'Buy credit and get a key at cloud.opennetworth.ai. Stored server-side.'
-                  : 'Stored server-side, never shown again'
+                  ? t('settings.model.apiKey.onwAi')
+                  : t('settings.model.apiKey.help')
             }
           >
             <div className="rd-keyfield">
@@ -670,7 +683,11 @@ function ProviderModal({
                 type={showKey ? 'text' : 'password'}
                 autoComplete="off"
                 value={f.key}
-                placeholder={cfg?.has_api_key ? '•••••••• (saved)' : 'Paste your API key'}
+                placeholder={
+                  cfg?.has_api_key
+                    ? t('settings.model.apiKey.savedPlaceholder')
+                    : t('settings.model.apiKey.placeholder')
+                }
                 onChange={(e) => set('key', e.target.value)}
               />
               {/* Reveal fetches on demand from the human-only reveal-key endpoint — the key is
@@ -683,7 +700,7 @@ function ProviderModal({
                   className="rd-keyeye"
                   onClick={() => void revealKey()}
                   disabled={revealing}
-                  aria-label="Show the saved API key"
+                  aria-label={t('settings.model.showKey')}
                 >
                   <Eye size={17} strokeWidth={1.8} aria-hidden="true" />
                 </button>
@@ -696,7 +713,7 @@ function ProviderModal({
                     setShowKey(false)
                     set('key', '')
                   }}
-                  aria-label="Hide the API key"
+                  aria-label={t('settings.model.hideKey')}
                 >
                   <EyeOff size={17} strokeWidth={1.8} aria-hidden="true" />
                 </button>
@@ -706,9 +723,9 @@ function ProviderModal({
         )}
         {isCli ? (
           <Field
-            label="Binary path"
+            label={t('settings.model.binaryPath')}
             span="full"
-            help={'Leave blank to use the ' + entry.cli_binary + ' found on PATH'}
+            help={t('settings.model.binaryPath.help', { binary: entry.cli_binary ?? '' })}
           >
             <input
               className="rd-input"
@@ -718,12 +735,16 @@ function ProviderModal({
             />
           </Field>
         ) : (
-          <Field label="Default model" span="full" help="Search the list, or type any model ID">
+          <Field
+            label={t('settings.model.defaultModel')}
+            span="full"
+            help={t('settings.model.defaultModel.searchHelp')}
+          >
             <ModelPicker
-              label={`Default model for ${entry.label}`}
+              label={t('settings.model.defaultModelFor', { name: entry.label })}
               models={providerModels}
               value={f.model ? `${entry.key}:${f.model}` : ''}
-              placeholder="Choose a model…"
+              placeholder={t('settings.model.chooseModel')}
               customProviderKey={entry.key}
               onChange={(ref) =>
                 set(
@@ -751,19 +772,19 @@ function ProviderModal({
       {busy ? (
         <div className="rd-help" role="status">
           {isCli || !hostOf(f.url || entry.base_url)
-            ? 'Checking that this provider works…'
-            : `Contacting ${hostOf(f.url || entry.base_url)} to confirm the address and key work. A slow provider can take up to 15 seconds.`}
+            ? t('settings.model.checkingProvider')
+            : t('settings.model.contactingHostLong', { host: hostOf(f.url || entry.base_url) })}
         </div>
       ) : null}
       {mode === 'edit' ? (
         <Btn size="xs" disabled={testing} onClick={() => void testConnection()}>
-          {testing ? 'Testing…' : 'Test connection'}
+          {testing ? t('settings.model.testing') : t('settings.model.testConnection')}
         </Btn>
       ) : null}
       {testFailure ? (
-        <Field label="The connection test failed" span="full" help={testFailure}>
+        <Field label={t('settings.model.testFailedLabel')} span="full" help={testFailure}>
           <Btn size="xs" onClick={() => openReportProblem({ error: testFailure })}>
-            Report this problem
+            {t('settings.model.reportProblem')}
           </Btn>
         </Field>
       ) : null}
@@ -785,6 +806,7 @@ function TaskModels({
   taskModels: Record<string, string | null>
   onSave: (next: Record<string, string | null>) => void
 }) {
+  const t = useT()
   const over = taskModels
   // The ONE switch point for permissions_v2 here: the judge picker exists only while it is on
   // (and not before the flag list has loaded).
@@ -794,7 +816,10 @@ function TaskModels({
   // A judge model pinned while the flag was on is kept, but it is not a task of this screen while
   // the flag is off: it neither counts nor shows.
   const keys = Object.keys(over).filter((k) => over[k] && (judgePicker || k !== 'approval'))
-  const label = (k: string) => (taskRows.find(([kk]) => kk === k) || [, k])[1] as string
+  const label = (k: string) => {
+    const row = taskRows.find(([kk]) => kk === k)
+    return row ? t(row[1]) : k
+  }
   const resolved = (k: string) => over[k] || defaultModel
   // Only a positively-declared text-only model warns. An unknown model id is UNKNOWN, not
   // incapable — the model field takes free text, so warning on anything unrecognised would
@@ -811,10 +836,7 @@ function TaskModels({
   }
 
   return (
-    <Panel
-      title="Task models"
-      sub="Background chores can run on cheaper models — chat itself always uses your default provider"
-    >
+    <Panel title={t('settings.model.taskModels.title')} sub={t('settings.model.taskModels.sub')}>
       {blind.length ? (
         <div className="rd-banner">
           <span style={{ color: 'var(--warn)', marginTop: 1 }}>
@@ -823,12 +845,13 @@ function TaskModels({
           <div style={{ flex: 1 }}>
             <div className="rd-banner-title">
               {blind.length === 1
-                ? blind[0]![1] + ' can’t read images'
-                : blind.length + ' image tasks can’t read images'}
+                ? t('settings.model.blindOne', { task: t(blind[0]![1]) })
+                : t('settings.model.blindMany', { count: blind.length })}
             </div>
             <div className="rd-banner-sub">
-              {blind.map(([k, l]) => l + ' → ' + resolved(k)).join(' • ')} — text-only. These runs
-              will fail until you route them to a vision model.
+              {t('settings.model.blindDetail', {
+                list: blind.map(([k, l]) => t(l) + ' → ' + resolved(k)).join(' • '),
+              })}
             </div>
           </div>
         </div>
@@ -837,13 +860,13 @@ function TaskModels({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12.5, fontWeight: 600 }}>
             {keys.length
-              ? keys.length + ' of ' + taskRows.length + ' tasks overridden'
-              : 'All tasks use your default model'}
+              ? t('settings.model.overridden', { count: keys.length, total: taskRows.length })
+              : t('settings.model.allDefault')}
           </div>
           <div className="rd-help" style={{ marginTop: 3, display: 'block', lineHeight: 1.5 }}>
             {keys.length
               ? keys.map(label).join(' • ')
-              : taskRows.length + ' routable tasks — override only the ones you care about.'}
+              : t('settings.model.routable', { count: taskRows.length })}
           </div>
         </div>
         {keys.length ? (
@@ -852,10 +875,10 @@ function TaskModels({
             variant="ghost"
             onClick={() => {
               onSave({})
-              toast('Task overrides cleared')
+              toast(t('settings.model.overridesCleared'))
             }}
           >
-            Reset
+            {t('settings.model.reset')}
           </Btn>
         ) : null}
       </div>
@@ -865,30 +888,32 @@ function TaskModels({
         // `.rd-panel-body > .rd-subhead` rule (its padding and background band) stopped
         // matching, and the group headings rendered flush against the card edge.
         <Fragment key={group}>
-          <div className="rd-subhead">{group}</div>
+          <div className="rd-subhead">{t(group)}</div>
           <div className="rd-formgrid">
-            {rows.map(([k, l, help, vision]) => {
+            {rows.map(([k, labelKey, helpKey, vision]) => {
+              const l = t(labelKey)
               const bad =
                 Boolean(vision) && modelRejectsImages(resolved(k) || '', models, defaultModel)
               return (
-                <Field key={k} label={l} help={help}>
+                <Field key={k} label={l} help={t(helpKey)}>
                   <ModelPicker
                     label={l}
                     models={models}
                     value={over[k] || ''}
                     defaultLabel={
                       k === 'approval'
-                        ? 'Same as chat model'
-                        : 'Default' +
-                          (vision && modelRejectsImages(defaultModel, models, defaultModel)
-                            ? ' (no vision)'
-                            : '')
+                        ? t('settings.model.sameAsChat')
+                        : vision && modelRejectsImages(defaultModel, models, defaultModel)
+                          ? t('settings.model.defaultNoVision')
+                          : t('settings.model.default')
                     }
                     // The judge, unset, follows the CONVERSATION's model, not the instance
                     // default — naming the default here would be wrong whenever they differ.
                     defaultModelId={k === 'approval' ? undefined : defaultModel}
                     annotate={
-                      vision ? (m) => (m.vision === false ? '— no vision' : undefined) : undefined
+                      vision
+                        ? (m) => (m.vision === false ? t('settings.model.noVision') : undefined)
+                        : undefined
                     }
                     onChange={(next) => set(k, next)}
                   />
@@ -902,7 +927,7 @@ function TaskModels({
                         lineHeight: 1.5,
                       }}
                     >
-                      {resolved(k)} is text-only — pick a vision model or this task will fail.
+                      {t('settings.model.textOnly', { model: resolved(k) })}
                     </span>
                   ) : null}
                 </Field>
@@ -927,6 +952,7 @@ export function PreferredModels({
   saved: string[]
   onSave: (next: string[]) => void
 }) {
+  const t = useT()
   const [sel, setSel] = useState<string[]>(saved)
   const dirty = sel.length !== saved.length || saved.some((r) => !sel.includes(r))
 
@@ -941,27 +967,20 @@ export function PreferredModels({
 
   return (
     <>
-      <span className="rd-help">
-        Your picks become a “Preferred” group at the top of every model picker. Leave empty to show
-        the full list.
-      </span>
+      <span className="rd-help">{t('settings.model.preferred.help')}</span>
       <ModelPicker
         multiple
-        label="Preferred models"
+        label={t('settings.model.preferred.title')}
         models={models}
         value={sel}
-        emptyHint={
-          <span className="rd-help">
-            Nothing picked — every available model shows in the picker.
-          </span>
-        }
+        emptyHint={<span className="rd-help">{t('settings.model.preferred.empty')}</span>}
         onChange={setSel}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Btn size="xs" variant="primary" disabled={!dirty} onClick={() => onSave(sel)}>
-          Save preferred models
+          {t('settings.model.preferred.save')}
         </Btn>
-        {dirty ? <span className="rd-help">Unsaved</span> : null}
+        {dirty ? <span className="rd-help">{t('settings.model.preferred.unsaved')}</span> : null}
       </div>
     </>
   )
@@ -969,6 +988,7 @@ export function PreferredModels({
 
 // ── the section ──────────────────────────────────────────────────────────────
 export function ModelSection({ toast, gatewayMode = false, openSection }: SectionProps) {
+  const t = useT()
   const judgePicker = useFlag('permissions_v2') === true
   const track = useSaving()
   const [subscriptionKeys, setSubscriptionKeys] = useState<string[]>([])
@@ -1112,7 +1132,7 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       })
       if (!r.ok) {
         const b = (await r.json().catch(() => null)) as { detail?: string } | null
-        toast(b?.detail || `Could not save (HTTP ${r.status})`)
+        toast(b?.detail || t('settings.model.saveFailed', { status: r.status }))
         return
       }
       const saved = (await r.json().catch(() => null)) as {
@@ -1122,12 +1142,16 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       void providers.refresh()
       announceModelConfigChanged()
       if (validates && (saved?.key_status === 'invalid' || saved?.key_status === 'unreachable')) {
-        toast(`Saved, but the check failed: ${saved.error || 'could not verify this provider'}`)
+        toast(
+          t('settings.model.savedCheckFailed', {
+            error: saved.error || t('settings.model.couldNotVerify'),
+          }),
+        )
       } else {
         toast(message)
       }
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     } finally {
       if (validates)
         setChecking((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== key)))
@@ -1144,14 +1168,14 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       })
       if (!r.ok) {
         const b = (await r.json().catch(() => null)) as { detail?: string } | null
-        toast(b?.detail || `Could not remove (HTTP ${r.status})`)
+        toast(b?.detail || t('settings.model.removeFailed', { status: r.status }))
         return
       }
       void providers.refresh()
       announceModelConfigChanged()
-      toast('Provider removed')
+      toast(t('settings.model.removed'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     }
   }
 
@@ -1164,14 +1188,14 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       })
       if (!r.ok) {
         const b = (await r.json().catch(() => null)) as { detail?: string } | null
-        toast(b?.detail || `Could not set the default model (HTTP ${r.status})`)
+        toast(b?.detail || t('settings.model.setDefaultFailed', { status: r.status }))
         return
       }
       void modelConfig.refresh()
       announceModelConfigChanged()
-      toast('Default model set')
+      toast(t('settings.model.defaultSet'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     }
   }
 
@@ -1183,7 +1207,7 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
         body: JSON.stringify({ models }),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.model.saveFailed', { status: r.status }))
         return
       }
       void preferred.refresh()
@@ -1194,7 +1218,7 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       announceModelConfigChanged()
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     }
   }
 
@@ -1213,13 +1237,13 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
       })
       if (!r.ok) {
         const b = (await r.json().catch(() => null)) as { detail?: string } | null
-        toast(b?.detail || `Could not save (HTTP ${r.status})`)
+        toast(b?.detail || t('settings.model.saveFailed', { status: r.status }))
         return
       }
       void modelConfig.refresh()
       announceModelConfigChanged()
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.model.unreachable'))
     }
   }
 
@@ -1237,16 +1261,20 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
   return (
     <>
       <Panel
-        title="AI providers"
-        sub="Credentials and endpoints, and the model Lucius runs by default"
+        title={t('settings.model.providers.title')}
+        sub={t('settings.model.providers.sub')}
         actions={
           <Btn size="xs" onClick={() => setEditor({ mode: 'add' })}>
-            <Plus size={12} aria-hidden="true" /> Add provider
+            <Plus size={12} aria-hidden="true" /> {t('settings.model.addProvider')}
           </Btn>
         }
       >
         {rows.length ? (
-          <div className="rd-provlist" role="radiogroup" aria-label="Default provider">
+          <div
+            className="rd-provlist"
+            role="radiogroup"
+            aria-label={t('settings.model.defaultProvider')}
+          >
             {(() => {
               const row = (entry: (typeof rows)[number]) => (
                 <ProviderRow
@@ -1261,7 +1289,11 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
                   checking={checking[entry.key]}
                   onEdit={(k) => setEditor({ mode: 'edit', key: k })}
                   onToggle={(k, v) =>
-                    void putProvider(k, { enabled: v }, v ? 'Enabled' : 'Disabled')
+                    void putProvider(
+                      k,
+                      { enabled: v },
+                      v ? t('settings.model.enabled') : t('settings.model.disabled'),
+                    )
                   }
                   subscription={
                     cliSignIn[entry.key] === 'not_signed_in'
@@ -1281,7 +1313,7 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
                       distinguish it from — otherwise it labels the entire list and says nothing. */}
                   {enabledRows.length && disabledRows.length ? (
                     <div className="rd-provgroup">
-                      Enabled
+                      {t('settings.model.enabled')}
                       <span>{enabledRows.length}</span>
                     </div>
                   ) : null}
@@ -1305,7 +1337,7 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
                             transition: 'transform .15s ease',
                           }}
                         />
-                        Disabled
+                        {t('settings.model.disabled')}
                         <span>{disabledRows.length}</span>
                       </button>
                       {showDisabled ? disabledRows.map(row) : null}
@@ -1316,11 +1348,14 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
             })()}
           </div>
         ) : (
-          <Empty title="No providers yet" body="Add one to give Lucius a model to think with." />
+          <Empty
+            title={t('settings.model.noProviders')}
+            body={t('settings.model.noProviders.body')}
+          />
         )}
         {subscriptions.length > 0 && (
-          <div role="group" aria-label="Connect a subscription">
-            <div className="rd-provgroup">Connect a subscription</div>
+          <div role="group" aria-label={t('settings.model.connectSubscription')}>
+            <div className="rd-provgroup">{t('settings.model.connectSubscription')}</div>
             <div className="rd-provlist">
               {subscriptions.map((entry) => (
                 <ProviderRow
@@ -1334,7 +1369,11 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
                   toast={toast}
                   onEdit={(key) => setEditor({ mode: 'edit', key })}
                   onToggle={(key, enabled) =>
-                    void putProvider(key, { enabled }, enabled ? 'Enabled' : 'Disabled')
+                    void putProvider(
+                      key,
+                      { enabled },
+                      enabled ? t('settings.model.enabled') : t('settings.model.disabled'),
+                    )
                   }
                   subscription={{
                     platform: providers.data?.cli_host_platform,
@@ -1353,27 +1392,24 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
           </div>
         )}
         <Field
-          label="Default model"
-          help="What Lucius runs unless a chat or automation picks something else"
+          label={t('settings.model.defaultModel')}
+          help={t('settings.model.defaultModel.help')}
         >
           <ModelPicker
-            label="Default model"
+            label={t('settings.model.defaultModel')}
             models={models}
             value={defaultModelRef}
-            annotate={(m) => cliDefaultNote(m, providers.data?.cli_default_models)}
+            annotate={(m) => cliDefaultNote(m, providers.data?.cli_default_models, t)}
             onChange={(next) => void putDefaultModel(next)}
           />
         </Field>
       </Panel>
 
-      <Panel
-        title="Preferred models"
-        sub="Your shortlist — pinned to the top of every model picker so the ones you actually use are one click away"
-      >
+      <Panel title={t('settings.model.preferred.title')} sub={t('settings.model.preferred.sub')}>
         <PreferredModels
           models={models}
           saved={preferred.data?.models ?? []}
-          onSave={(next) => void putPreferred(next, 'Preferred models saved')}
+          onSave={(next) => void putPreferred(next, t('settings.model.preferred.saved'))}
         />
       </Panel>
 
@@ -1414,7 +1450,11 @@ export function ModelSection({ toast, gatewayMode = false, openSection }: Sectio
             else body.base_url = patch.url
             if (patch.model) body.model = patch.model
             if (patch.key) body.api_key = patch.key
-            return putProvider(key, body, configured[key] ? 'Provider updated' : 'Provider added')
+            return putProvider(
+              key,
+              body,
+              configured[key] ? t('settings.model.updated') : t('settings.model.added'),
+            )
           }}
           onRemove={(key) => void removeProvider(key)}
         />

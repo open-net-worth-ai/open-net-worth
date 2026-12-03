@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { RefreshCw } from 'lucide-react'
 import { Button, Text } from '../../../ui'
 import { useFlag } from '../../../../hooks/useFlag'
+import { t as translate, useT, type TFunction } from '../../../../i18n'
 import { everyLabel, nextRunLine } from './bankSyncHelpers'
 import { bankSyncSearch, useBankSync, type BankSyncStatus } from './bankSync'
 import './bankSync.css'
@@ -16,6 +17,7 @@ export function BankSyncSection({ provider }: { provider: string }) {
 }
 
 function BankSyncSummary({ provider }: { provider: string }) {
+  const t = useT()
   const navigate = useNavigate()
   const sync = useBankSync(provider)
   const status = sync.data
@@ -28,28 +30,40 @@ function BankSyncSummary({ provider }: { provider: string }) {
   return (
     // Headed like the Accounts list above it, with the sync's own icon: it read as small print
     // (owner, 2026-11-14), without a box of its own.
-    <section className="bs-summary" aria-label={`${status.label} sync`}>
+    <section
+      className="bs-summary"
+      aria-label={t('automations.datasync.summary.aria', { label: status.label })}
+    >
       <Text size="sm" tone="ink" weight={600}>
-        Data import and sync
+        {t('automations.datasync.summary.title')}
       </Text>
       <div className="bs-summary-row">
         <RefreshCw size={15} className="bs-summary-icon" aria-hidden="true" />
         <p className="bs-summary-line">
           {setUp
-            ? summaryLine(status)
-            : `Bring in your history, then new transactions ${everyLabel(status.interval_hours).toLowerCase()}.`}
+            ? summaryLine(status, t)
+            : t('automations.datasync.summary.bringIn', {
+                every: everyLabel(status.interval_hours).toLowerCase(),
+              })}
         </p>
         <Button size="sm" variant={setUp ? 'secondary' : 'primary'} onClick={open}>
-          {setUp ? 'Manage' : 'Set up sync'}
+          {setUp
+            ? t('automations.datasync.summary.manage')
+            : t('automations.datasync.summary.setUp')}
         </Button>
       </div>
     </section>
   )
 }
 
-function summaryLine(status: BankSyncStatus): string {
-  const review = status.to_review ? ` · ${status.to_review} to review` : ''
+function summaryLine(status: BankSyncStatus, t: TFunction = translate): string {
+  const review = status.to_review
+    ? t('automations.datasync.summary.toReview', { count: status.to_review })
+    : ''
   if (status.mode === 'data')
-    return `On · ${status.running ? 'Syncing now…' : nextRunLine(status)}${review}`
-  return 'Off'
+    return t('automations.datasync.summary.on', {
+      when: status.running ? t('automations.datasync.syncingNow') : nextRunLine(status),
+      review,
+    })
+  return t('automations.datasync.off')
 }

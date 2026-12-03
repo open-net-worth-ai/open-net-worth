@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Clock3 } from 'lucide-react'
 import { ErrorState, TabSkeleton } from '../../../ui'
 import { KeepAwakeBanner } from '../KeepAwakeBanner'
+import { useT } from '../../../../i18n'
 import { BankSyncCard } from './BankSyncCard'
 import { BankLogo } from './BankSyncParts'
 import { everyLabel } from './bankSyncHelpers'
@@ -21,11 +22,16 @@ export function DataSyncView({
   banks?: BankSyncStatus[]
   onOpen: (key: string) => void
 }) {
+  const t = useT()
   const [refusal, setRefusal] = useState<string | null>(null)
   if (entries.some((e) => e.sync.loading)) {
     return (
       <div className="a3-wrap">
-        <TabSkeleton variant="automations" label="Loading data syncs…" header={false} />
+        <TabSkeleton
+          variant="automations"
+          label={t('automations.datasync.view.loading')}
+          header={false}
+        />
       </div>
     )
   }
@@ -35,8 +41,10 @@ export function DataSyncView({
     return (
       <div className="a3-wrap">
         <ErrorState
-          title="Data syncs couldn’t load"
-          message={first.error instanceof Error ? first.error.message : 'Try again in a moment.'}
+          title={t('automations.datasync.view.loadFailed')}
+          message={
+            first.error instanceof Error ? first.error.message : t('automations.datasync.tryAgain')
+          }
           onRetry={() => failed.forEach((e) => e.sync.refresh())}
         />
       </div>
@@ -59,7 +67,7 @@ export function DataSyncView({
         </div>
       )}
       {connected.length > 0 && (
-        <div className="a3-list" aria-label="Bank syncs">
+        <div className="a3-list" aria-label={t('automations.datasync.view.bankSyncs')}>
           {connected.map((b) => (
             <BankSyncCard key={b.provider} status={b} onOpen={() => onOpen(`bank-${b.provider}`)} />
           ))}
@@ -79,14 +87,12 @@ export function DataSyncView({
           ))}
         </div>
       ) : connected.length > 0 ? null : (
-        <div className="a3-empty">
-          No data syncs yet. Pick one below to bring your history in and keep it in step.
-        </div>
+        <div className="a3-empty">{t('automations.datasync.view.empty')}</div>
       )}
       {offered.length + bankOffers.length > 0 && (
         <section className="a3-tpl-section" aria-labelledby="data-sync-available-heading">
           <div className="a3-sec-label" id="data-sync-available-heading">
-            Add a data sync
+            {t('automations.datasync.view.add')}
             <span className="rule" />
           </div>
           <div className="a3-tpl-grid">
@@ -95,15 +101,15 @@ export function DataSyncView({
                 key={app.key}
                 type="button"
                 className="a3-tpl"
-                aria-label={`Set up ${app.name}`}
+                aria-label={t('automations.datasync.view.setUp', { name: app.name })}
                 onClick={() => onOpen(app.key)}
               >
                 <app.Mark />
                 <span className="a3-tpl-body">
                   <span className="a3-tpl-title">{app.name}</span>
-                  <span className="a3-tpl-blurb">{app.blurb}</span>
+                  <span className="a3-tpl-blurb">{t(app.blurbKey)}</span>
                   <span className="a3-tpl-when">
-                    <Clock3 size={11} aria-hidden="true" /> Every hour
+                    <Clock3 size={11} aria-hidden="true" /> {t('automations.datasync.every.hour')}
                   </span>
                 </span>
               </button>
@@ -113,13 +119,13 @@ export function DataSyncView({
                 key={b.provider}
                 type="button"
                 className="a3-tpl"
-                aria-label={`Set up ${b.label}`}
+                aria-label={t('automations.datasync.view.setUp', { name: b.label })}
                 onClick={() => onOpen(`bank-${b.provider}`)}
               >
                 <BankLogo provider={b.provider} />
                 <span className="a3-tpl-body">
                   <span className="a3-tpl-title">{b.label}</span>
-                  <span className="a3-tpl-blurb">Syncs your bank transactions automatically.</span>
+                  <span className="a3-tpl-blurb">{t('automations.datasync.bankBlurb')}</span>
                   <span className="a3-tpl-when">
                     <Clock3 size={11} aria-hidden="true" /> {everyLabel(b.interval_hours)}
                   </span>
@@ -132,8 +138,10 @@ export function DataSyncView({
       {failed.map(({ app, sync }) => (
         <ErrorState
           key={app.key}
-          title={`The ${app.name} sync couldn’t load`}
-          message={sync.error instanceof Error ? sync.error.message : 'Try again in a moment.'}
+          title={t('automations.datasync.syncLoadFailed', { name: app.name })}
+          message={
+            sync.error instanceof Error ? sync.error.message : t('automations.datasync.tryAgain')
+          }
           onRetry={sync.refresh}
         />
       ))}

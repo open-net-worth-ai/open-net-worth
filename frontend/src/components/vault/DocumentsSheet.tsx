@@ -4,6 +4,7 @@ import type { ArtifactRef } from '../../types/chat'
 import { ArtifactFullscreen } from '../tabs/lucius/ArtifactFullscreen'
 import { Modal } from '../ui/Modal'
 import { VaultPanel } from './VaultPanel'
+import { useT } from '../../i18n'
 
 /** Documents over the page, from the chat side panel on any tab (owner: "is there a way to access
  *  documents from side panel? apart from mention?"). The same panel the Lucius tab shows: Ask
@@ -14,9 +15,16 @@ export function DocumentsSheet({ onClose }: { onClose: () => void }) {
   // On a computer the side panel stays in view beside this (a modal leaves the chat undimmed),
   // so a row drags straight into it (owner: "i can't drag the document cell into the side panel").
   const isMobile = useIsMobile()
+  const t = useT()
   return (
     <>
-      <Modal open={!artifact} onClose={onClose} title="Documents" size="lg" className="vault-sheet">
+      <Modal
+        open={!artifact}
+        onClose={onClose}
+        title={t('vault.panel.documents')}
+        size="lg"
+        className="vault-sheet"
+      >
         <VaultPanel
           layout="sheet"
           draggableRows={!isMobile}

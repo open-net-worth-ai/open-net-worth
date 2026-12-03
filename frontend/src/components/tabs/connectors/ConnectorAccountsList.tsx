@@ -8,6 +8,7 @@
 // how transactions come in. Region 1.D of .claude/rfcs/connectors-as-data-sources-ui-spec.md.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { useT } from '../../../i18n'
 import { Stack, Text, EmptyState, ErrorState, Loading } from '../../ui'
 import { useAccounts, type AccountLike } from '../../../hooks/serverState'
 import { useDataVersion } from '../../../hooks/useDataVersion'
@@ -80,6 +81,7 @@ export function ConnectorAccountsList({
   /** What to say while the provider isn't set up (default: add your credentials above). */
   notConfiguredText?: { title: string; body: string }
 }) {
+  const t = useT()
   const [data, setData] = useState<ConnectorAccountsResponse | null>(null)
   const hasSync = useHasBankSync(provider)
   const [loadErr, setLoadErr] = useState(false)
@@ -175,7 +177,7 @@ export function ConnectorAccountsList({
       load()
       void refreshAppAccounts()
     } catch {
-      setActionErr('Could not link that account — try again.')
+      setActionErr(t('connectors.connectorAccountsList.linkFailed'))
     } finally {
       setBusyId(null)
     }
@@ -187,7 +189,7 @@ export function ConnectorAccountsList({
     if (!acct) {
       // The app account list hasn't loaded yet — refuse rather than PUT a guessed-empty
       // external_ids array, which would wipe out every OTHER link this account holds.
-      setActionErr('Still loading accounts — try again in a moment.')
+      setActionErr(t('connectors.connectorAccountsList.stillLoading'))
       return
     }
     setBusyId(row.provider_account_id)
@@ -203,7 +205,7 @@ export function ConnectorAccountsList({
       load()
       void refreshAppAccounts()
     } catch {
-      setActionErr('Could not unlink that account — try again.')
+      setActionErr(t('connectors.connectorAccountsList.unlinkFailed'))
     } finally {
       setBusyId(null)
     }
@@ -234,7 +236,7 @@ export function ConnectorAccountsList({
         setNewNames((n) => ({ ...n, [acct.id]: acct.name }))
         showLinked(creatingFor.provider_account_id, acct.id)
       } catch {
-        setActionErr('Account created, but linking it failed — link it manually below.')
+        setActionErr(t('connectors.connectorAccountsList.createdNotLinked'))
       }
     }
     setCreatingFor(null)
@@ -246,7 +248,9 @@ export function ConnectorAccountsList({
   function linkedName(accountId: string | null): string {
     if (!accountId) return ''
     return (
-      appAccounts.find((a) => a.id === accountId)?.name ?? newNames[accountId] ?? 'that account'
+      appAccounts.find((a) => a.id === accountId)?.name ??
+      newNames[accountId] ??
+      t('connectors.connectorAccountsList.thatAccount')
     )
   }
 
@@ -276,71 +280,80 @@ export function ConnectorAccountsList({
       <div className="conn-acct-head">
         {!embedded && (
           <Text size="sm" tone="ink" weight={600}>
-            Accounts
+            {t('connectors.connectorAccountsList.heading')}
           </Text>
         )}
         {live && data.accounts.length > 0 && (
           <Text size="xs" tone="faint">
-            {linkedCount} of {data.accounts.length} added
+            {t('connectors.connectorAccountsList.addedCount', {
+              linked: linkedCount,
+              total: data.accounts.length,
+            })}
           </Text>
         )}
       </div>
       {live && data.accounts.length > 0 && linkedCount < data.accounts.length && (
         <Text size="xs" tone="muted">
-          Add each account you want to track, or link it to one you already have.{' '}
+          {t('connectors.connectorAccountsList.addHint')}{' '}
           {hasSync
-            ? 'Nothing is imported until you set up sync below, or a Lucius Automation fetches it.'
-            : 'Nothing is imported until Lucius fetches transactions.'}
+            ? t('connectors.connectorAccountsList.importHintSync')
+            : t('connectors.connectorAccountsList.importHintLucius')}
         </Text>
       )}
-      {!data && !loadErr && <Loading label="Loading accounts…" />}
+      {!data && !loadErr && <Loading label={t('connectors.connectorAccountsList.loading')} />}
       {loadErr && (
-        <ErrorState message="Couldn't load accounts for this connector." onRetry={load} />
+        <ErrorState message={t('connectors.connectorAccountsList.loadFailed')} onRetry={load} />
       )}
       {data && data.status === 'ok' && data.accounts.length === 0 && (
         <EmptyState
-          title="No accounts yet"
-          body="Link a bank or brokerage account above, then check back here."
+          title={t('connectors.connectorAccountsList.emptyTitle')}
+          body={t('connectors.connectorAccountsList.emptyBody')}
         />
       )}
       {data && data.status === 'not_configured' && (
         <EmptyState
-          title={notConfiguredText?.title ?? 'Not set up yet'}
+          title={notConfiguredText?.title ?? t('connectors.connectorAccountsList.notSetUpTitle')}
           body={
             notConfiguredText?.body ??
-            `Add your ${providerLabel} credentials above to see its accounts here.`
+            t('connectors.connectorAccountsList.notSetUpBody', { provider: providerLabel })
           }
         />
       )}
       {data && data.status === 'disabled' && (
         <EmptyState
-          title="Paused"
-          body={`${providerLabel} is paused. Resume it above to see its accounts.`}
+          title={t('connectors.connectorAccountsList.pausedTitle')}
+          body={t('connectors.connectorAccountsList.pausedBody', { provider: providerLabel })}
         />
       )}
       {data && data.status === 'reconnect_needed' && (
         <ErrorState
-          message={`Your bank wants you to sign in again — use Reconnect above. Nothing syncs from it until then.`}
+          message={t('connectors.connectorAccountsList.reconnectNeeded')}
           onRetry={load}
         />
       )}
       {data && data.status === 'auth_error' && (
         <ErrorState
-          message={`${providerLabel} rejected the saved credentials. Check them above, then retry.`}
+          message={t('connectors.connectorAccountsList.authError', { provider: providerLabel })}
           onRetry={load}
         />
       )}
       {data && data.status === 'rate_limited' && (
         <ErrorState
-          message={`${providerLabel} is rate-limiting requests right now. Try again in a bit.`}
+          message={t('connectors.connectorAccountsList.rateLimited', { provider: providerLabel })}
           onRetry={load}
         />
       )}
       {data && data.status === 'connect_error' && (
-        <ErrorState message={`Couldn't reach ${providerLabel}.`} onRetry={load} />
+        <ErrorState
+          message={t('connectors.connectorAccountsList.connectError', { provider: providerLabel })}
+          onRetry={load}
+        />
       )}
       {data && !KNOWN_NON_ERROR_STATUSES.has(data.status) && (
-        <ErrorState message={`Couldn't load accounts for ${providerLabel}.`} onRetry={load} />
+        <ErrorState
+          message={t('connectors.connectorAccountsList.loadFailedFor', { provider: providerLabel })}
+          onRetry={load}
+        />
       )}
       {/* Independent of `status`: the backend unions in every already-linked account (by
           `Account.external_ids`) even when the provider itself is unreachable/paused/never
@@ -350,10 +363,10 @@ export function ConnectorAccountsList({
           user already made. */}
       {data && data.status === 'not_configured' && linkedCount > 0 && (
         <Text size="xs" tone="muted">
-          Left over from before: {providerLabel} isn&apos;t connected, so nothing syncs into{' '}
-          {linkedCount === 1 ? 'this account' : 'these accounts'}. Unlink{' '}
-          {linkedCount === 1 ? 'it' : 'them'}, or link a bank above to use{' '}
-          {linkedCount === 1 ? 'it' : 'them'} again.
+          {t('connectors.connectorAccountsList.leftOver', {
+            provider: providerLabel,
+            count: linkedCount,
+          })}
         </Text>
       )}
       {data && data.accounts.length > 0 && (
@@ -362,18 +375,17 @@ export function ConnectorAccountsList({
             <section
               key={group.key}
               className="conn-acct-group"
-              aria-label={group.label || undefined}
+              aria-label={group.labelKey ? t(group.labelKey) : undefined}
             >
-              {group.label && <h4 className="conn-acct-group-label">{group.label}</h4>}
+              {group.labelKey && <h4 className="conn-acct-group-label">{t(group.labelKey)}</h4>}
               {group.key === GONE_GROUP && (
                 <Text size="xs" tone="muted">
-                  Your bank stopped listing these. Unlink each, then link the bank's current
-                  account.
+                  {t('connectors.connectorAccountsList.goneHint')}
                 </Text>
               )}
               {group.key === UNREAD_GROUP && (
                 <Text size="xs" tone="muted">
-                  Their bank couldn't be read just now. They stay linked.
+                  {t('connectors.connectorAccountsList.unreadHint')}
                 </Text>
               )}
               {group.rows.map((row) => (

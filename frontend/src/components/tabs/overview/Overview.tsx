@@ -23,6 +23,7 @@ import { useDashboardLayout } from './useDashboardLayout'
 import { stickyTopbarOffset } from '../../../utils/stickyTopbarOffset'
 import './registry' // ensure every widget-group module registers before first render
 import './overview.css'
+import { useT } from '../../../i18n'
 
 interface Props {
   /** Used ONLY to gate the empty state and to resolve a clicked label back to a row for the
@@ -53,6 +54,7 @@ export function Overview({
   onRetry,
   onOpenRegister,
 }: Props) {
+  const t = useT()
   const layout = useDashboardLayout()
   const [editing, setEditing] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -87,28 +89,28 @@ export function Overview({
     {
       id: 'series-nw',
       type: 'series',
-      label: 'Net-worth history',
+      label: 'Net-worth history', // i18n-ignore — Lucius's screen context
       descriptor: 'Net-worth trend (last 12 months)',
       source: 'net_worth_series:1Y',
     },
     {
       id: 'tbl-alloc',
       type: 'table',
-      label: 'Allocation breakdown',
+      label: 'Allocation breakdown', // i18n-ignore — Lucius's screen context
       descriptor: 'Asset allocation',
       source: 'holdings:all',
     },
   ])
   useRegisterScreenPrompts(() => [
-    'Is my allocation balanced?',
-    "What's driving my net-worth growth?",
-    "Today's biggest movers?",
-    'Any concentration risk?',
+    t('dashboard.overview.prompt.allocation'),
+    t('dashboard.overview.prompt.growth'),
+    t('dashboard.overview.prompt.movers'),
+    t('dashboard.overview.prompt.concentration'),
   ])
 
   const onAskLucius = onChatSuggest
   const onShareWithLucius = onChatSuggest
-    ? (label: string) => onChatSuggest(`Let's talk about my "${label}" widget.`)
+    ? (label: string) => onChatSuggest(t('dashboard.overview.shareWidget', { label }))
     : undefined
   const onOpenAssetByLabel = onOpenAsset
     ? (label: string) => {
@@ -137,7 +139,7 @@ export function Overview({
       return (
         <Container size="wide">
           <div className="ov-page">
-            <TabSkeleton variant="dashboard" label="Loading your dashboard…" />
+            <TabSkeleton variant="dashboard" label={t('dashboard.overview.loading')} />
           </div>
         </Container>
       )
@@ -146,8 +148,8 @@ export function Overview({
       return (
         <Container size="wide">
           <ErrorState
-            title="Your dashboard couldn’t load"
-            message="Nothing is missing from your book. It couldn’t be read just now, so try again or ask Lucius what went wrong."
+            title={t('dashboard.overview.loadFailedTitle')}
+            message={t('dashboard.overview.loadFailedMessage')}
             onRetry={onRetry}
           />
         </Container>
@@ -157,10 +159,10 @@ export function Overview({
     return (
       <Container size="wide">
         <DataInHero
-          title="Start with the account you use most"
-          body="Add an account to start your financial picture."
+          title={t('dashboard.overview.emptyTitle')}
+          body={t('dashboard.overview.emptyBody')}
           onAddAccount={() => onNavigate?.('accounts')}
-          luciusMessage="Help me set up my accounts"
+          luciusMessage={t('dashboard.overview.emptyLuciusMessage')}
           onAskLucius={onChatSuggest}
         />
       </Container>
@@ -179,8 +181,8 @@ export function Overview({
         >
           <div className="ov-pagehead">
             <PageHeader
-              title="Dashboard"
-              subtitle="Your complete financial picture"
+              title={t('dashboard.overview.title')}
+              subtitle={t('dashboard.overview.subtitle')}
               actions={
                 editing ? (
                   <span className="ov-page-actions">
@@ -192,21 +194,21 @@ export function Overview({
                         onClick={resetChanges}
                         disabled={!layout.isDirty}
                       >
-                        Reset changes
+                        {t('dashboard.overview.resetChanges')}
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => setAddingSection(true)}>
-                        Add section
+                        {t('dashboard.overview.addSection')}
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)}>
-                        Add widget
+                        {t('dashboard.overview.addWidget')}
                       </Button>
                     </span>
                     <span className="ov-page-actions__commit">
                       <Button size="sm" variant="ghost" onClick={cancelCustomize}>
-                        Cancel
+                        {t('dashboard.overview.cancel')}
                       </Button>
                       <Button size="sm" variant="primary" onClick={saveCustomize}>
-                        Save
+                        {t('dashboard.overview.save')}
                       </Button>
                     </span>
                   </span>
@@ -215,12 +217,12 @@ export function Overview({
                     size="sm"
                     variant="secondary"
                     className="ov-customize-button"
-                    aria-label="Customize overview"
+                    aria-label={t('dashboard.overview.customizeAria')}
                     onClick={enterCustomize}
                     data-tour="setup-dashboard"
                   >
                     <Pencil size={15} strokeWidth={1.8} aria-hidden="true" />
-                    <span className="ov-customize-label">Customize</span>
+                    <span className="ov-customize-label">{t('dashboard.overview.customize')}</span>
                   </Button>
                 )
               }
@@ -239,15 +241,18 @@ export function Overview({
           </div>
 
           {editing && (
-            <div className="ov-mobile-edit-dock mb-anchored" aria-label="Customize actions">
+            <div
+              className="ov-mobile-edit-dock mb-anchored"
+              aria-label={t('dashboard.overview.customizeActions')}
+            >
               <Button size="sm" variant="ghost" onClick={resetChanges} disabled={!layout.isDirty}>
-                Reset all
+                {t('dashboard.overview.resetAll')}
               </Button>
               <Button size="sm" variant="secondary" onClick={cancelCustomize}>
-                Cancel
+                {t('dashboard.overview.cancel')}
               </Button>
               <Button size="sm" variant="primary" onClick={saveCustomize}>
-                Save
+                {t('dashboard.overview.save')}
               </Button>
             </div>
           )}
@@ -261,14 +266,14 @@ export function Overview({
           {!layout.loading && !hasWidgets && (
             <div className="overview-empty">
               <Text as="h2" size="lg" weight={600}>
-                Build this view
+                {t('dashboard.overview.buildView')}
               </Text>
               <Text as="p" size="base" tone="muted">
-                Add the widgets you want to see, or let Lucius assemble a view for you.
+                {t('dashboard.overview.buildViewBody')}
               </Text>
               <div className="overview-empty__actions">
                 <Button variant="primary" size="md" onClick={() => setPickerOpen(true)}>
-                  Add widget
+                  {t('dashboard.overview.addWidget')}
                 </Button>
                 {onAskLucius && (
                   <Button
@@ -276,13 +281,9 @@ export function Overview({
                     size="md"
                     className="fi-lucius"
                     iconLeft={<Spark size={15} ariaHidden />}
-                    onClick={() =>
-                      onAskLucius(
-                        'Help me build my Overview dashboard — what widgets should I add?',
-                      )
-                    }
+                    onClick={() => onAskLucius(t('dashboard.overview.buildWithLuciusPrompt'))}
                   >
-                    Build with Lucius
+                    {t('dashboard.overview.buildWithLucius')}
                   </Button>
                 )}
               </div>
@@ -317,24 +318,24 @@ export function Overview({
         <Modal
           open
           onClose={() => setAddingSection(false)}
-          title="Add section"
+          title={t('dashboard.overview.addSection')}
           size="sm"
           className="ov-section-prompt"
           footer={
             <div className="ov-section-prompt-actions">
               <Button size="sm" variant="ghost" onClick={() => setAddingSection(false)}>
-                Cancel
+                {t('dashboard.overview.cancel')}
               </Button>
               <Button
                 size="sm"
                 variant="primary"
                 onClick={() => {
-                  layout.addSection(sectionName || 'Section')
+                  layout.addSection(sectionName || t('dashboard.overview.defaultSection'))
                   setSectionName('')
                   setAddingSection(false)
                 }}
               >
-                Add
+                {t('dashboard.overview.add')}
               </Button>
             </div>
           }
@@ -342,12 +343,12 @@ export function Overview({
           <input
             className="ui-input"
             data-autofocus
-            placeholder="Section name"
+            placeholder={t('dashboard.overview.sectionName')}
             value={sectionName}
             onChange={(e) => setSectionName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
-                layout.addSection(sectionName || 'Section')
+                layout.addSection(sectionName || t('dashboard.overview.defaultSection'))
                 setSectionName('')
                 setAddingSection(false)
               }
@@ -359,18 +360,18 @@ export function Overview({
       {confirmDeleteViewId &&
         (() => {
           const v = layout.views.find((x) => x.viewId === confirmDeleteViewId)
-          const name = v?.name || 'this view'
+          const name = v?.name || t('dashboard.overview.thisView')
           return (
             <Modal
               open
               onClose={() => setConfirmDeleteViewId(null)}
-              title={`Delete "${name}"?`}
+              title={t('dashboard.overview.deleteViewTitle', { name })}
               size="sm"
               className="ov-confirm"
               footer={
                 <div className="ov-confirm-actions">
                   <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteViewId(null)}>
-                    Cancel
+                    {t('dashboard.overview.cancel')}
                   </Button>
                   <Button
                     size="sm"
@@ -380,13 +381,13 @@ export function Overview({
                       setConfirmDeleteViewId(null)
                     }}
                   >
-                    Delete view
+                    {t('dashboard.overview.deleteView')}
                   </Button>
                 </div>
               }
             >
               <Text as="p" size="sm" tone="muted">
-                This view and its layout will be removed. Your other views aren&rsquo;t affected.
+                {t('dashboard.overview.deleteViewBody')}
               </Text>
             </Modal>
           )

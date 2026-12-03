@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { fDateTime } from '../../../../utils/format'
 import { useHoldGuides } from '../../../intro/tourTarget'
 import { ErrorState, Loading } from '../../../ui'
+import { useT } from '../../../../i18n'
 import { BankRunReport } from './BankRunReport'
 import { BankSyncHead, BankSyncSettings } from './BankSyncPanel'
 import { BankSyncTitle } from './BankSyncParts'
@@ -18,16 +19,17 @@ import './bankSync.css'
 export function BankSyncDetail({ provider, onBack }: { provider: string; onBack: () => void }) {
   // The person came to set up or run this sync: no guide starts on top of it (ADR 2026-11-14).
   useHoldGuides()
+  const t = useT()
   // Re-read every two seconds only while a run is in progress.
   const [poll, setPoll] = useState(false)
   const sync = useBankSync(provider, true, poll)
   const running = !!sync.data?.running
   if (running !== poll) setPoll(running)
-  const label = sync.data?.label ?? 'Bank sync'
+  const label = sync.data?.label ?? t('automations.datasync.bank.defaultLabel')
   const crumb = (
-    <nav className="a3-crumb" aria-label="Breadcrumb">
+    <nav className="a3-crumb" aria-label={t('automations.datasync.breadcrumb')}>
       <button type="button" onClick={onBack}>
-        Automations
+        {t('automations.datasync.automations')}
       </button>
       <span aria-hidden="true">/</span>
       <span className="cur" aria-current="page">
@@ -39,7 +41,7 @@ export function BankSyncDetail({ provider, onBack }: { provider: string; onBack:
     return (
       <div className="a3-wrap">
         {crumb}
-        <Loading label="Loading the bank sync…" />
+        <Loading label={t('automations.datasync.bank.loading')} />
       </div>
     )
   if (!sync.data)
@@ -47,9 +49,11 @@ export function BankSyncDetail({ provider, onBack }: { provider: string; onBack:
       <div className="a3-wrap">
         {crumb}
         <ErrorState
-          title="This bank sync isn’t available"
+          title={t('automations.datasync.bank.unavailable')}
           message={
-            sync.error instanceof Error ? sync.error.message : 'It may be off on this server.'
+            sync.error instanceof Error
+              ? sync.error.message
+              : t('automations.datasync.bank.offOnServer')
           }
           onRetry={() => void sync.refresh()}
         />
@@ -82,6 +86,7 @@ export function BankSyncDetail({ provider, onBack }: { provider: string; onBack:
 }
 
 function BankSyncHistory({ provider }: { provider: string }) {
+  const t = useT()
   const runs = useBankSyncRuns(provider)
   const [open, setOpen] = useState<string | null>(null)
   const list = runs.data ?? []
@@ -89,17 +94,19 @@ function BankSyncHistory({ provider }: { provider: string }) {
     <div className="a3-block a3-col-history" data-od-id="bank-sync-history">
       {open && <BankRunReport runId={open} onClose={() => setOpen(null)} />}
       <div className="a3-block-h">
-        History
-        <span className="count">
-          {list.length} {list.length === 1 ? 'run' : 'runs'}
-        </span>
+        {t('automations.datasync.history')}
+        <span className="count">{t('automations.datasync.runCount', { count: list.length })}</span>
       </div>
       {runs.initialLoading ? (
-        <Loading label="Loading the history…" />
+        <Loading label={t('automations.datasync.bank.loadingHistory')} />
       ) : list.length === 0 ? (
-        <div className="a3-history-empty">No runs yet.</div>
+        <div className="a3-history-empty">{t('automations.datasync.noRuns')}</div>
       ) : (
-        <div className="a3-hist" role="list" aria-label="Sync history">
+        <div
+          className="a3-hist"
+          role="list"
+          aria-label={t('automations.datasync.bank.historyAria')}
+        >
           {list.map((run) => {
             const bad = run.status === 'failed' || run.status === 'interrupted'
             return (
@@ -108,7 +115,11 @@ function BankSyncHistory({ provider }: { provider: string }) {
                 type="button"
                 role="listitem"
                 className="a3-hist-row"
-                title={run.trigger === 'scheduled' ? 'Scheduled run' : 'Started by you'}
+                title={
+                  run.trigger === 'scheduled'
+                    ? t('automations.datasync.bank.scheduledRun')
+                    : t('automations.datasync.bank.startedByYou')
+                }
                 onClick={() => setOpen(run.id)}
               >
                 <span
@@ -117,9 +128,13 @@ function BankSyncHistory({ provider }: { provider: string }) {
                 />
                 <span className="when">{fDateTime(run.started_at, 'short')}</span>
                 <span className="note">
-                  {run.status === 'running' ? 'Syncing…' : run.outcome || run.error || ''}
+                  {run.status === 'running'
+                    ? t('automations.datasync.bank.syncing')
+                    : run.outcome || run.error || ''}
                 </span>
-                {run.status === 'running' && <span className="a3-live" title="Running now" />}
+                {run.status === 'running' && (
+                  <span className="a3-live" title={t('automations.datasync.runningNow')} />
+                )}
                 <ChevronRight size={13} className="a3-hist-chevron" aria-hidden="true" />
               </button>
             )

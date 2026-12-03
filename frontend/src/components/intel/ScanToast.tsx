@@ -1,4 +1,5 @@
 import { Check, LuciusMark, X } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 // Scan progress indicator — distinct from the chat "Ask Lucius" flow. A centered
 // bottom pill: a spinner while the scan runs, then a teal-check summary that
@@ -9,6 +10,7 @@ export type ScanState =
   | null
 
 export function ScanToast({ scan, onClose }: { scan: ScanState; onClose: () => void }) {
+  const t = useT()
   if (!scan) return null
   const scanning = scan.phase === 'scanning'
   const error = scan.phase === 'error'
@@ -32,25 +34,28 @@ export function ScanToast({ scan, onClose }: { scan: ScanState; onClose: () => v
           <div className="intel-scan-title">
             {scanning ? (
               <>
-                Analysing key developments{' '}
+                {t('intel.scan.analysing')}{' '}
                 <span className="intel-scan-spark">
                   <LuciusMark size="1em" aria-hidden="true" />
                 </span>
               </>
             ) : error ? (
-              'Scan failed'
+              t('intel.scan.failed')
             ) : scan.phase === 'pending' ? (
-              'Scan processing'
+              t('intel.scan.processing')
             ) : (
-              'Up to date'
+              t('intel.scan.upToDate')
             )}
           </div>
-          <div className="intel-scan-sub">
-            {scanning ? 'Re-scanning your holdings and watchlists…' : scan.msg}
-          </div>
+          <div className="intel-scan-sub">{scanning ? t('intel.scan.rescanning') : scan.msg}</div>
         </div>
         {!scanning && (
-          <button type="button" className="intel-scan-close" onClick={onClose} aria-label="Dismiss">
+          <button
+            type="button"
+            className="intel-scan-close"
+            onClick={onClose}
+            aria-label={t('intel.scan.dismiss')}
+          >
             <X size={14} />
           </button>
         )}

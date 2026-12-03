@@ -29,6 +29,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { Commitment, FundingSource } from '../../../types/commitments'
 import { toBase } from '../../../utils/format'
 import { fCompactCurrency, fmtDate, monthShortYear } from '../../../utils/commitments'
+import { useT } from '../../../i18n'
 
 // Edge-aware anchoring for the floating tooltip: a marker near either edge of the CURRENTLY
 // VISIBLE scroll window would otherwise center a wide multi-line tooltip half off-screen.
@@ -141,6 +142,7 @@ interface Props {
 }
 
 export function TimelineStrip({ commitment: c, fx }: Props) {
+  const t = useT()
   const sectionRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
@@ -287,16 +289,16 @@ export function TimelineStrip({ commitment: c, fx }: Props) {
   return (
     <div className="c2-exp-sec c2-strip-section" ref={sectionRef}>
       <div className="c2-exp-sec-h">
-        <span className="c2-exp-sec-t">Payments &amp; funding</span>
+        <span className="c2-exp-sec-t">{t('commitments.timeline.title')}</span>
       </div>
       <div className="c2-strip-legend">
-        <i className="c2-strip-key out" /> payment
+        <i className="c2-strip-key out" /> {t('commitments.timeline.payment')}
         {gapDate && (
           <>
-            &nbsp; <i className="c2-strip-key bad" /> not covered yet
+            {'\u00a0'} <i className="c2-strip-key bad" /> {t('commitments.timeline.notCovered')}
           </>
         )}
-        &nbsp; <i className="c2-strip-key in" /> funding draw
+        {'\u00a0'} <i className="c2-strip-key in" /> {t('commitments.timeline.fundingDraw')}
       </div>
       <div className="c2-strip-scroll" ref={scrollRef} onScroll={hideTip}>
         <div className="c2-strip" style={{ width: W }} ref={stripRef}>
@@ -311,9 +313,7 @@ export function TimelineStrip({ commitment: c, fx }: Props) {
                   {fmtDate(g.due_date)} •{' '}
                   <span className="money">{fCompactCurrency(g.amount)}</span>
                 </span>
-                {bad && (
-                  <span className="c3-tip-w">Not covered yet — lands after the projected gap</span>
-                )}
+                {bad && <span className="c3-tip-w">{t('commitments.timeline.notCoveredTip')}</span>}
               </>
             )
             return (
@@ -339,7 +339,7 @@ export function TimelineStrip({ commitment: c, fx }: Props) {
               <>
                 <b>
                   {group.items.length > 1
-                    ? `${group.items.length} funding draws`
+                    ? t('commitments.timeline.fundingDraws', { count: group.items.length })
                     : group.items[0]!.label}
                 </b>
                 {group.items.map((f) => (

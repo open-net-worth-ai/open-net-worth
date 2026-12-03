@@ -9,6 +9,7 @@ import { PERFORMANCE_PERIODS } from './performancePeriod'
 import { BenchmarkPicker } from './BenchmarkPicker'
 import { PerfChart } from './PerfChart'
 import './design.css'
+import { useT } from '../../../i18n'
 
 // ── StatInfo ──────────────────────────────────────────────────────────────────
 // Inline hover-triggered info tooltip ("italic i" button + popover).
@@ -24,6 +25,7 @@ interface StatInfoProps {
 }
 
 function StatInfo({ text, alignRight }: StatInfoProps) {
+  const t = useT()
   // Placed as it opens, inside the screen: a card's place in the desktop row says nothing once the
   // cards wrap (on a phone a right-hand card's tooltip ran off the screen, and on a narrow screen
   // neither side fits an icon mid-row). It opens where the CSS puts it, then shifts just enough.
@@ -40,7 +42,7 @@ function StatInfo({ text, alignRight }: StatInfoProps) {
       className="mk-stat-info"
       tabIndex={0}
       role="button"
-      aria-label="What does this mean?"
+      aria-label={t('investments.performanceTab.whatDoesThisMean')}
       onPointerEnter={place}
       onFocus={place}
     >
@@ -107,6 +109,7 @@ export function PerformanceTab({
   onAskLucius?: (text: string) => void
 } = {}) {
   const vm = usePerformanceView()
+  const t = useT()
 
   const {
     period,
@@ -139,28 +142,34 @@ export function PerformanceTab({
     <div className="mk-subt">
       {/* Loading skeleton */}
       {!noHoldings && loading && !data && (
-        <TabSkeleton variant="performance" label="Loading returns…" header={false} />
+        <TabSkeleton
+          variant="performance"
+          label={t('investments.performanceTab.loading')}
+          header={false}
+        />
       )}
 
       {/* Error */}
-      {!noHoldings && !loading && error && <ErrorState message="Couldn't load performance data." />}
+      {!noHoldings && !loading && error && (
+        <ErrorState message={t('investments.performanceTab.loadFailed')} />
+      )}
 
       {/* Empty: nothing held yet */}
       {noHoldings && (
         <EmptyState
           fill
           icon={<ChartLine size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title="Your whole portfolio vs the market"
-          body="Add your holdings from every broker and account to see one return for all of them, measured against indices like the S&P 500 and MSCI World."
+          title={t('investments.performanceTab.noHoldingsTitle')}
+          body={t('investments.performanceTab.noHoldingsBody')}
           action={
             <Cluster gap="--space-3" justify="center">
               {onAddHolding && (
                 <Button variant="primary" size="sm" onClick={onAddHolding}>
-                  Add holding
+                  {t('investments.performanceTab.addHolding')}
                 </Button>
               )}
               <LuciusCta
-                label="Add with Lucius"
+                label={t('investments.performanceTab.addWithLucius')}
                 message={ADD_ALL_MESSAGE}
                 onAskLucius={onAskLucius}
               />
@@ -172,11 +181,13 @@ export function PerformanceTab({
       {/* Empty: not enough history */}
       {!noHoldings && isEmpty && (
         <EmptyState
-          title="No return to show yet"
+          title={t('investments.performanceTab.noReturnTitle')}
           body={
             data?.data_quality.market_since
-              ? `Not enough price history before ${data.data_quality.market_since} to compute a return over this window.`
-              : 'Figures appear once prices have been collected across the window.'
+              ? t('investments.performanceTab.notEnoughHistoryBefore', {
+                  date: data.data_quality.market_since,
+                })
+              : t('investments.performanceTab.figuresAppear')
           }
         />
       )}
@@ -190,12 +201,16 @@ export function PerformanceTab({
           {/* Returns & performance panel */}
           <div className="mk-panel">
             <div className="mk-panel-head">
-              <span className="mk-panel-title">Returns &amp; performance</span>
+              <span className="mk-panel-title">{t('investments.performanceTab.returnsTitle')}</span>
               <span className="mk-panel-spacer" />
               {benchmarks.length > 0 && (
                 <BenchmarkPicker value={benchKey} roster={benchmarks} onPick={setBenchKey} />
               )}
-              <div className="mk-seg mk-seg--periods" role="group" aria-label="Range">
+              <div
+                className="mk-seg mk-seg--periods"
+                role="group"
+                aria-label={t('investments.performanceTab.range')}
+              >
                 {PERIODS.map((p) => (
                   <button
                     key={p}
@@ -204,7 +219,7 @@ export function PerformanceTab({
                     aria-pressed={period === p}
                     onClick={() => setPeriod(p)}
                   >
-                    {p === 'ALL' ? 'All' : p}
+                    {p === 'ALL' ? t('investments.performanceTab.all') : p}
                   </button>
                 ))}
               </div>
@@ -214,14 +229,14 @@ export function PerformanceTab({
                 <PerfChart series={series} hasBenchmark={hasBenchmark} benchLabel={benchLabel} />
               ) : (
                 <EmptyState
-                  title="No chart data"
-                  body="Not enough daily points to draw a curve for this window."
+                  title={t('investments.performanceTab.noChartTitle')}
+                  body={t('investments.performanceTab.noChartBody')}
                 />
               )}
               <div className="mk-legend">
                 <span>
                   <i style={{ background: 'var(--good)' }} />
-                  Your portfolio
+                  {t('investments.performanceTab.yourPortfolio')}
                 </span>
                 {hasBenchmark && (
                   <span>
@@ -237,9 +252,11 @@ export function PerformanceTab({
           {/* Risk-adjusted return panel */}
           <div className="mk-panel">
             <div className="mk-panel-head">
-              <span className="mk-panel-title">Risk-adjusted return</span>
+              <span className="mk-panel-title">{t('investments.performanceTab.riskTitle')}</span>
               <span className="mk-panel-spacer" />
-              <span className="mk-panel-sub">{period} • how much risk earned this return</span>
+              <span className="mk-panel-sub">
+                {t('investments.performanceTab.riskSub', { period })}
+              </span>
             </div>
             <div className="mk-panel-body">
               {risk ? (
@@ -248,8 +265,8 @@ export function PerformanceTab({
                     <div className="rk-cell">
                       <div className="rk-k">
                         <span className="sk-row">
-                          Volatility (ann.)
-                          <StatInfo text="How much your daily returns swing, annualized. Higher means a bumpier ride to the same destination." />
+                          {t('investments.performanceTab.volatility')}
+                          <StatInfo text={t('investments.performanceTab.volatilityHelp')} />
                         </span>
                       </div>
                       <div className="rk-v money">
@@ -259,9 +276,11 @@ export function PerformanceTab({
                     <div className="rk-cell">
                       <div className="rk-k">
                         <span className="sk-row">
-                          {`Beta vs ${risk.betaSymbol}`}
+                          {t('investments.performanceTab.betaVs', { symbol: risk.betaSymbol })}
                           <StatInfo
-                            text={`How much you move relative to ${risk.betaSymbol}. 1.0 tracks it; above 1 amplifies its moves, below 1 dampens them.`}
+                            text={t('investments.performanceTab.betaHelp', {
+                              symbol: risk.betaSymbol,
+                            })}
                           />
                         </span>
                       </div>
@@ -272,8 +291,8 @@ export function PerformanceTab({
                     <div className="rk-cell">
                       <div className="rk-k">
                         <span className="sk-row">
-                          Sharpe ratio
-                          <StatInfo text="Return earned per unit of risk, above the ~3.5% risk-free rate. Above 1 is good, above 2 is excellent." />
+                          {t('investments.performanceTab.sharpe')}
+                          <StatInfo text={t('investments.performanceTab.sharpeHelp')} />
                         </span>
                       </div>
                       <div
@@ -295,9 +314,9 @@ export function PerformanceTab({
                     <div className="rk-cell">
                       <div className="rk-k">
                         <span className="sk-row">
-                          Max drawdown
+                          {t('investments.performanceTab.maxDrawdown')}
                           <StatInfo
-                            text="The worst peak-to-trough drop over this period — your deepest dip before recovering. Smaller is calmer."
+                            text={t('investments.performanceTab.maxDrawdownHelp')}
                             alignRight
                           />
                         </span>
@@ -315,8 +334,8 @@ export function PerformanceTab({
                 </>
               ) : (
                 <EmptyState
-                  title="Risk metrics unavailable"
-                  body="Not enough price history to compute risk-adjusted metrics for this window."
+                  title={t('investments.performanceTab.riskUnavailableTitle')}
+                  body={t('investments.performanceTab.riskUnavailableBody')}
                 />
               )}
             </div>

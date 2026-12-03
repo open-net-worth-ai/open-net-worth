@@ -1,5 +1,7 @@
 // Shared tab ID constants — imported by router.tsx and RouterShell.tsx
 // without creating a circular dependency.
+import type { MessageKey } from './i18n'
+import { translatedRecord } from './utils/translatedRecord'
 
 export const TABS = [
   'lucius',
@@ -82,7 +84,7 @@ export const TAB_LABELS: Record<TabId, string> = {
   profile: 'Profile',
   connectors: 'Connectors',
   settings: 'Settings',
-  help: 'Help',
+  help: 'Help', // i18n-ignore — TAB_LABELS stays English (data-ctx-screen, ErrorBoundary labels)
 }
 
 export const TAB_DISPLAY_NAMES: Record<TabId, string> = { ...TAB_LABELS }
@@ -108,22 +110,26 @@ export const SELF_HEADER_TABS = new Set<TabId>([
   'help', // Help Center renders its own title/masthead
 ])
 
-export const TAB_SUBTITLES: Record<TabId, string> = {
-  lucius: 'Chat with Lucius — your personal wealth manager',
-  dashboard: 'Your complete financial picture',
-  inbox: 'Everything that needs your attention, in one place',
-  investments: 'Stocks, ETFs, crypto, and commodities across all accounts',
-  accounts: 'All your accounts — balances, liabilities, and receivables',
-  assets: 'Things you own — property, vehicles, valuables — valued by a dated mark',
-  commitments: "Dated obligations and how you'll fund them",
-  plan: 'Budgets, projections, and retirement planning',
-  intel: "What's moving what you hold, watch and follow — plus copy and paper trading",
-  skills: 'Reusable playbooks Lucius can run for you — one-click routines',
-  automations:
-    'Run on a schedule or when something happens. Every run is a conversation you can pick back up.',
-  build: 'Customize Open Net Worth with a local coding engine',
-  profile: 'Personal details, income, and FIRE settings',
-  connectors: 'Channels, data sources, and tools this instance connects to',
-  settings: 'AI model, appearance, security, and your data — instance-level settings',
-  help: 'Guides, concepts, and answers for running Open Net Worth',
+/** Each tab's subtitle as a message key; a component renders `t(TAB_SUBTITLE_KEYS[tab])` so it
+ *  follows a language change. */
+export const TAB_SUBTITLE_KEYS: Record<TabId, MessageKey> = {
+  lucius: 'shell.tabs.subtitle.lucius',
+  dashboard: 'shell.tabs.subtitle.dashboard',
+  inbox: 'shell.tabs.subtitle.inbox',
+  investments: 'shell.tabs.subtitle.investments',
+  accounts: 'shell.tabs.subtitle.accounts',
+  assets: 'shell.tabs.subtitle.assets',
+  commitments: 'shell.tabs.subtitle.commitments',
+  plan: 'shell.tabs.subtitle.plan',
+  intel: 'shell.tabs.subtitle.intel',
+  skills: 'shell.tabs.subtitle.skills',
+  automations: 'shell.tabs.subtitle.automations',
+  build: 'shell.tabs.subtitle.build',
+  profile: 'shell.tabs.subtitle.profile',
+  connectors: 'shell.tabs.subtitle.connectors',
+  settings: 'shell.tabs.subtitle.settings',
+  help: 'shell.tabs.subtitle.help',
 }
+
+/** The same subtitles, translated when READ (never frozen at module load). */
+export const TAB_SUBTITLES: Record<TabId, string> = translatedRecord(TAB_SUBTITLE_KEYS)

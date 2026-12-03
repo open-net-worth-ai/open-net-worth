@@ -6,36 +6,34 @@ import { DEFAULT_CRASH } from '../../../../intel/monitoringConfig'
 import { Btn, Field, Panel } from '../../ds'
 import { NumberInput } from './fields'
 import type { PanelProps } from './fields'
+import { useT, type MessageKey } from '../../../../../i18n'
 
-const CRASH_FIELDS: { key: keyof CrashThresholds; label: string }[] = [
-  { key: 'equity', label: 'Equity crash threshold (%)' },
-  { key: 'commodity', label: 'Commodity crash threshold (%)' },
-  { key: 'crypto', label: 'Crypto crash threshold (%)' },
+const CRASH_FIELDS: { key: keyof CrashThresholds; labelKey: MessageKey }[] = [
+  { key: 'equity', labelKey: 'settings.intel.advanced.crash.equity' },
+  { key: 'commodity', labelKey: 'settings.intel.advanced.crash.commodity' },
+  { key: 'crypto', labelKey: 'settings.intel.advanced.crash.crypto' },
 ]
 
 export function AdvancedPanel({ cfg, save }: PanelProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const active = cfg.enabled
   const ct = cfg.crash_thresholds ?? DEFAULT_CRASH
 
   return (
     <Panel
-      title="Advanced"
-      sub="Tune the thresholds that trigger crash-watch and news-spike alerts. Only change these if the defaults are too noisy or too quiet."
+      title={t('settings.intel.advanced.title')}
+      sub={t('settings.intel.advanced.sub')}
       actions={
         <Btn size="xs" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? 'Hide' : 'Show'}
+          {open ? t('settings.intel.advanced.hide') : t('settings.intel.advanced.show')}
         </Btn>
       }
     >
       {open ? (
         <div className="rd-formgrid">
           {CRASH_FIELDS.map((f) => (
-            <Field
-              key={f.key}
-              label={f.label}
-              help="Alert fires when a holding falls this % below its prior close."
-            >
+            <Field key={f.key} label={t(f.labelKey)} help={t('settings.intel.advanced.crash.help')}>
               <NumberInput
                 id={`crash-${f.key}`}
                 value={ct[f.key]}
@@ -45,14 +43,17 @@ export function AdvancedPanel({ cfg, save }: PanelProps) {
                 integer={false}
                 disabled={!active}
                 onCommit={(n) =>
-                  save({ crash_thresholds: { ...ct, [f.key]: n } }, 'Crash threshold updated')
+                  save(
+                    { crash_thresholds: { ...ct, [f.key]: n } },
+                    t('settings.intel.advanced.crash.updated'),
+                  )
                 }
               />
             </Field>
           ))}
           <Field
-            label="Spike floor (articles)"
-            help="Minimum recent articles in the 90-min window before a spike fires."
+            label={t('settings.intel.advanced.spikeFloor')}
+            help={t('settings.intel.advanced.spikeFloor.help')}
           >
             <NumberInput
               id="spike-min-abs"
@@ -60,12 +61,14 @@ export function AdvancedPanel({ cfg, save }: PanelProps) {
               min={1}
               max={50}
               disabled={!active}
-              onCommit={(n) => save({ spike_min_abs: n }, 'Spike floor updated')}
+              onCommit={(n) =>
+                save({ spike_min_abs: n }, t('settings.intel.advanced.spikeFloor.updated'))
+              }
             />
           </Field>
           <Field
-            label="Spike multiplier"
-            help="Recent count must exceed this multiple of the trailing baseline rate."
+            label={t('settings.intel.advanced.spikeFactor')}
+            help={t('settings.intel.advanced.spikeFactor.help')}
           >
             <NumberInput
               id="spike-factor"
@@ -75,14 +78,21 @@ export function AdvancedPanel({ cfg, save }: PanelProps) {
               step={0.1}
               integer={false}
               disabled={!active}
-              onCommit={(n) => save({ spike_factor: n }, 'Spike multiplier updated')}
+              onCommit={(n) =>
+                save({ spike_factor: n }, t('settings.intel.advanced.spikeFactor.updated'))
+              }
             />
           </Field>
         </div>
       ) : (
         <span className="rd-help">
-          Crash-watch: equity {ct.equity}%, commodity {ct.commodity}%, crypto {ct.crypto}%. News
-          spike: {cfg.spike_min_abs ?? 5} articles, {cfg.spike_factor ?? 3}× baseline.
+          {t('settings.intel.advanced.summary', {
+            equity: ct.equity,
+            commodity: ct.commodity,
+            crypto: ct.crypto,
+            articles: cfg.spike_min_abs ?? 5,
+            factor: cfg.spike_factor ?? 3,
+          })}
         </span>
       )}
     </Panel>

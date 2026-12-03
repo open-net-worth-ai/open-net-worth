@@ -3,12 +3,13 @@ import type { AutomationRun, AutomationRunStatus } from '../../../api/automation
 import { ChevronRight, Hand } from 'lucide-react'
 import { fDateTime } from '../../../utils/format'
 import { money } from './AutomationCostPanel'
+import { useT, type MessageKey } from '../../../i18n'
 
 export function AutomationHistory({
   runs,
   selectedRunId,
   onSelectRun,
-  emptyMessage = 'Hasn’t run yet. Hit Run now to start it.',
+  emptyMessage,
 }: {
   runs: AutomationRun[]
   selectedRunId: string | null
@@ -17,6 +18,7 @@ export function AutomationHistory({
 }) {
   // Keep the open run visible inside the scroller — following a deep link, or stepping
   // through runs with the keyboard, otherwise lands on a row nowhere near the viewport.
+  const t = useT()
   const selectedRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     // Optional-called: jsdom has no scrollIntoView, and this is a nicety — never let a
@@ -25,7 +27,11 @@ export function AutomationHistory({
   }, [selectedRunId])
 
   if (runs.length === 0) {
-    return <div className="a3-history-empty">{emptyMessage}</div>
+    return (
+      <div className="a3-history-empty">
+        {emptyMessage ?? t('automations.history.emptyDefault')}
+      </div>
+    )
   }
   // Nothing open → the list IS the page, so it runs full length. Open a run and it becomes
   // a scroller about five rows tall, so the card below stays on screen — but it still holds
@@ -35,7 +41,7 @@ export function AutomationHistory({
     <div
       className={`a3-hist${selectedRunId ? ' is-windowed' : ''}`}
       role="list"
-      aria-label="Automation run history"
+      aria-label={t('automations.history.aria')}
     >
       {runs.map((run) => (
         <button
@@ -51,13 +57,15 @@ export function AutomationHistory({
             aria-hidden="true"
           />
           <span className="when">{fDateTime(run.started_at, 'short', 'always')}</span>
-          <span className="note">{statusLabel(run.status)}</span>
+          <span className="note">{t(statusLabel(run.status))}</span>
           {run.status === 'waiting' && (
-            <span className="a3-hand" title="Waiting on you">
+            <span className="a3-hand" title={t('automations.history.waiting')}>
               <Hand size={13} aria-hidden="true" />
             </span>
           )}
-          {run.status === 'running' && <span className="a3-live" title="Running now" />}
+          {run.status === 'running' && (
+            <span className="a3-live" title={t('automations.history.runningNow')} />
+          )}
           <span className="cost">
             {run.status === 'running' || run.cost_usd == null ? '' : money(run.cost_usd)}
           </span>
@@ -68,13 +76,15 @@ export function AutomationHistory({
   )
 }
 
-export function statusLabel(status: AutomationRunStatus) {
+/** The message key of a run status's label. */
+export function statusLabel(status: AutomationRunStatus): MessageKey {
   // "Stopped", not "Cancelled": it names what the user did, not something that happened to the run.
-  return {
-    completed: 'Completed',
-    running: 'Running',
-    waiting: 'Needs you',
-    failed: 'Failed',
-    cancelled: 'Stopped',
-  }[status]
+  const keys: Record<AutomationRunStatus, MessageKey> = {
+    completed: 'automations.history.status.completed',
+    running: 'automations.history.status.running',
+    waiting: 'automations.history.status.waiting',
+    failed: 'automations.history.status.failed',
+    cancelled: 'automations.history.status.cancelled',
+  }
+  return keys[status]
 }

@@ -16,78 +16,100 @@ import type {
   OwnedAsset,
 } from '../../../types/assets'
 import { fBaseCompact, fBaseWhole, fDate, fMonth } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 /** Fallback categories so the UI never renders without any — same shape as the prototype's
  *  `CATS` (minus its two mock custom entries, which only existed to seed the demo data).
  *  The real category list comes from GET /api/assets's `categories[]`; this is what a
  *  brand-new instance (no user-created categories yet) sees before that round trip lands, and
- *  what a render falls back to if the server ever returns an empty list. */
+ *  what a render falls back to if the server ever returns an empty list. English, like the
+ *  server's: `localizeCat` shows a built-in in the reader's language. */
 export const BUILTIN_CATS: AssetCategory[] = [
   {
     key: 'property',
-    label: 'Property',
-    plural: 'Property',
+    label: 'Property', // i18n-ignore
+    plural: 'Property', // i18n-ignore
     color: 'var(--cat-property)',
     custom: false,
   },
   {
     key: 'vehicle',
-    label: 'Vehicle',
-    plural: 'Vehicles',
+    label: 'Vehicle', // i18n-ignore
+    plural: 'Vehicles', // i18n-ignore
     color: 'var(--cat-vehicle)',
     custom: false,
   },
   {
     key: 'watch',
-    label: 'Watch & jewellery',
-    plural: 'Watches & jewellery',
+    label: 'Watch & jewellery', // i18n-ignore
+    plural: 'Watches & jewellery', // i18n-ignore
     color: 'var(--cat-watch)',
     custom: false,
   },
   {
     key: 'art',
-    label: 'Art & collectibles',
-    plural: 'Art & collectibles',
+    label: 'Art & collectibles', // i18n-ignore
+    plural: 'Art & collectibles', // i18n-ignore
     color: 'var(--cat-art)',
     custom: false,
   },
   {
     key: 'metal',
-    label: 'Precious metals',
-    plural: 'Precious metals',
+    label: 'Precious metals', // i18n-ignore
+    plural: 'Precious metals', // i18n-ignore
     color: 'var(--cat-metal)',
     custom: false,
-    hint: 'Physical bullion and coins you hold. Gold ETFs like GLD are market positions and already live under Investments.',
+    hint: 'Physical bullion and coins you hold. Gold ETFs like GLD are market positions and already live under Investments.', // i18n-ignore
   },
   {
     key: 'policy',
-    label: 'Insurance & endowments',
-    plural: 'Insurance & endowments',
+    label: 'Insurance & endowments', // i18n-ignore
+    plural: 'Insurance & endowments', // i18n-ignore
     color: 'var(--cat-policy)',
     custom: false,
-    hint: 'Only policies with a cash value — whole life, endowments, ILPs — valued at surrender value from the annual statement. Term, health and car cover have no value and belong in Plan.',
+    hint: 'Only policies with a cash value — whole life, endowments, ILPs — valued at surrender value from the annual statement. Term, health and car cover have no value and belong in Plan.', // i18n-ignore
   },
   {
     key: 'other',
-    label: 'Other',
-    plural: 'Other',
+    label: 'Other', // i18n-ignore
+    plural: 'Other', // i18n-ignore
     color: 'var(--cat-other)',
     custom: false,
   },
 ]
 
+const BUILTIN_KEYS = new Set(BUILTIN_CATS.map((c) => c.key))
+
+/** A built-in category in the reader's language — its label, plural and hint come from the
+ *  catalog by key (the server sends them in English); a custom category is the user's own
+ *  words and stays as typed. */
+export function localizeCat(c: AssetCategory): AssetCategory {
+  if (c.custom || !BUILTIN_KEYS.has(c.key)) return c
+  const hint = c.hint ? { hint: t(`assets.cat.${c.key}.hint`) } : {}
+  return {
+    ...c,
+    label: t(`assets.cat.${c.key}.label`),
+    plural: t(`assets.cat.${c.key}.plural`),
+    ...hint,
+  }
+}
+
+export function localizeCats(cats: AssetCategory[]): AssetCategory[] {
+  return cats.map(localizeCat)
+}
+
 /** Resolves a category key to its definition, falling back to the last entry ("Other") —
  *  mirrors the prototype's `catOf`, generalized to take the real (server + built-in)
  *  category list instead of reading a module-level mock array. */
 export function catOf(cats: AssetCategory[], key: string): AssetCategory {
-  const list = cats.length ? cats : BUILTIN_CATS
+  const list = cats.length ? cats : localizeCats(BUILTIN_CATS)
   return list.find((c) => c.key === key) ?? list[list.length - 1]!
 }
 
 /** Net-worth band label, verbatim — precious metals band as a commodity, everything else
  *  (property, vehicles, collectibles, policies…) as locked/illiquid property. */
 export function bandOf(a: OwnedAsset): string {
-  return a.category === 'metal' ? 'Commodity · locked' : 'Property · locked'
+  return a.category === 'metal' ? t('assets.band.commodity') : t('assets.band.property')
 }
 
 /** A share as a person says it — "50", "33.3", never "33.333333". */
@@ -241,12 +263,12 @@ export function classCardsFrom(summary: AssetsSummary): ClassCardModel[] {
   const cards: ClassCardModel[] = [
     {
       key: 'cash',
-      label: 'Cash',
-      plural: 'Cash',
+      label: t('assets.class.cash.label'),
+      plural: t('assets.class.cash.label'),
       color: 'var(--cat-cash)',
       tab: 'accounts',
-      name: 'Cash & Savings',
-      sub: 'Bank & e-wallet accounts',
+      name: t('assets.class.cash.name'),
+      sub: t('assets.class.cash.sub'),
       value: cash.value,
       gain: null,
       gainPct: null,
@@ -255,12 +277,12 @@ export function classCardsFrom(summary: AssetsSummary): ClassCardModel[] {
     },
     {
       key: 'investments',
-      label: 'Investments',
-      plural: 'Investments',
+      label: t('assets.class.investments.label'),
+      plural: t('assets.class.investments.label'),
       color: 'var(--cat-invest)',
       tab: 'investments',
-      name: 'Investments',
-      sub: 'Non-retirement brokerage & crypto',
+      name: t('assets.class.investments.label'),
+      sub: t('assets.class.investments.sub'),
       value: investments.value,
       gain: investments.gain,
       gainPct: investments.gain_pct,
@@ -270,12 +292,12 @@ export function classCardsFrom(summary: AssetsSummary): ClassCardModel[] {
   if (retirement) {
     cards.push({
       key: 'retirement',
-      label: 'Retirement',
-      plural: 'Retirement',
+      label: t('assets.class.retirement.label'),
+      plural: t('assets.class.retirement.label'),
       color: RETIREMENT_COLOR,
       tab: 'accounts',
-      name: 'Retirement',
-      sub: 'Retirement accounts',
+      name: t('assets.class.retirement.label'),
+      sub: t('assets.class.retirement.sub'),
       value: retirement.value,
       gain: retirement.gain ?? null,
       gainPct: retirement.gain_pct ?? null,
@@ -285,12 +307,12 @@ export function classCardsFrom(summary: AssetsSummary): ClassCardModel[] {
   if (receivable) {
     cards.push({
       key: 'receivable',
-      label: 'Receivables',
-      plural: 'Receivables',
+      label: t('assets.class.receivable.label'),
+      plural: t('assets.class.receivable.label'),
       color: RECEIVABLE_COLOR,
       tab: 'accounts',
-      name: 'Receivables',
-      sub: 'Money owed to you',
+      name: t('assets.class.receivable.label'),
+      sub: t('assets.class.receivable.sub'),
       value: receivable.value,
       gain: null,
       gainPct: null,
@@ -302,12 +324,12 @@ export function classCardsFrom(summary: AssetsSummary): ClassCardModel[] {
   if (debt) {
     cards.push({
       key: 'debt',
-      label: 'Debt',
-      plural: 'Debt',
+      label: t('assets.class.debt.label'),
+      plural: t('assets.class.debt.label'),
       color: DEBT_COLOR,
       tab: 'accounts',
-      name: 'Debt',
-      sub: 'Money you owe',
+      name: t('assets.class.debt.label'),
+      sub: t('assets.class.debt.sub'),
       value: -debt.value,
       gain: null,
       gainPct: null,

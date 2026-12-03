@@ -1,8 +1,10 @@
 import { createPortal } from 'react-dom'
+import { useT } from '../../i18n'
 
 /** Shown while the lazily loaded memory sheet's chunk arrives, so a click on Memory never looks
  *  like it did nothing. Inline styles: the sheet's own stylesheet is part of the chunk. */
 export function MemorySheetFallback() {
+  const t = useT()
   return createPortal(
     <div
       role="status"
@@ -19,7 +21,7 @@ export function MemorySheetFallback() {
         fontSize: 'var(--text-base)',
       }}
     >
-      Opening memory…
+      {t('chat.memory.opening')}
     </div>,
     document.body,
   )

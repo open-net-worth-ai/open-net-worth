@@ -26,6 +26,7 @@ import { openOnRowClick } from './rowClick'
 import { groupFigures } from './propMath'
 import type { GroupFigures } from './propMath'
 import type { PropEnvelope } from './propApi'
+import { useT } from '../../../../../i18n'
 
 const GripIc = () => (
   <svg width="7" height="12" viewBox="0 0 7 12" fill="currentColor">
@@ -50,6 +51,7 @@ export function PropRow({
   /** A row others can't be dropped beside — one in the Excluded section, which has no order. */
   noDrop?: boolean
 }) {
+  const t = useT()
   // Zero-Based's insertion line (plan.css .pl-crow.over-top / .over-bottom): where it lands.
   const line = h.overRow?.id === e.id ? ' over-' + h.overRow.edge : ''
   return (
@@ -85,8 +87,8 @@ export function PropRow({
             <button
               type="button"
               className="pt-ename"
-              aria-label={'Edit ' + e.label}
-              title="Edit envelope"
+              aria-label={t('plan.lens.rows.edit', { name: e.label })}
+              title={t('plan.lens.editor.title')}
               onClick={() => h.onEdit(e.id)}
             >
               {e.label}
@@ -131,6 +133,7 @@ export function PropGroup({
   gd: GroupDnd
   h: RowHandlers
 }) {
+  const t = useT()
   const [naming, setNaming] = useState(false)
   if (h.mobile)
     return (
@@ -173,8 +176,8 @@ export function PropGroup({
               draggable
               onDragStart={gd.start(g.id)}
               onClick={(e) => e.stopPropagation()}
-              aria-label={'Drag group ' + g.name}
-              title="Drag to reorder groups"
+              aria-label={t('plan.lens.rows.dragGroup', { name: g.name })}
+              title={t('plan.lens.rows.dragTitle')}
             >
               <Grip />
             </button>
@@ -198,7 +201,9 @@ export function PropGroup({
                   onToggle()
                 }}
                 aria-expanded={!closed}
-                aria-label={(closed ? 'Expand ' : 'Collapse ') + g.name}
+                aria-label={t(closed ? 'plan.lens.rows.expand' : 'plan.lens.rows.collapse', {
+                  name: g.name,
+                })}
               >
                 <span className="pl-chevron">
                   <Chevron dir={closed ? 'right' : 'down'} size={13} />
@@ -218,7 +223,7 @@ export function PropGroup({
                     e.stopPropagation()
                     setNaming(true)
                   }}
-                  title={'Rename ' + g.name}
+                  title={t('plan.lens.rows.rename', { name: g.name })}
                 >
                   {g.name}
                 </button>
@@ -231,8 +236,8 @@ export function PropGroup({
             <button
               type="button"
               className="pl-gadd"
-              title={'Add an envelope to ' + g.name}
-              aria-label="Add envelope"
+              title={t('plan.lens.rows.addEnvelopeTo', { name: g.name })}
+              aria-label={t('plan.lens.table.addEnvelope')}
               onClick={(e) => {
                 e.stopPropagation()
                 actions.onAddEnvelope(g.id, g.name)
@@ -245,7 +250,7 @@ export function PropGroup({
         </span>
         <span
           className={'pl-c-num pt-num strong' + (capOver ? ' warn' : '')}
-          title={capOver ? `Caps add up to more than the ${g.target}% target` : ''}
+          title={capOver ? t('plan.lens.rows.capsOver', { pct: g.target ?? 0 }) : ''}
         >
           {ct ? fBase(ct) : <Dash />}
         </span>
@@ -270,7 +275,7 @@ export function PropGroup({
       {!closed && list.map((e) => <PropRow key={e.id} e={e} locked={g.synced} h={h} />)}
       {/* An empty group says nothing until something is being dragged — then it's the target. */}
       {!closed && !list.length && !g.synced && h.dragging && (
-        <div className="pt-dropnote">Drop here</div>
+        <div className="pt-dropnote">{t('plan.lens.rows.dropHere')}</div>
       )}
     </div>
   )

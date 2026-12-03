@@ -6,6 +6,7 @@
 // servers. Family grouping, install state, status vocabulary and tool grouping are all
 // derived here so every screen reads one truth.
 
+import { translate, type TFunction } from '../../../i18n'
 import { CATALOG, catalogProvenanceFor } from './catalog'
 import { connectorLogo } from './logos'
 import type { McpEditTarget } from './mcpConfig'
@@ -129,18 +130,66 @@ const DEVELOPERS: Record<string, { name: string; url: string }> = {
 }
 
 /** Tappable example prompts that seed the composer (spec §3). Presentational catalog
- *  data — the API carries no prompt field. */
+ *  data — the API carries no prompt field. Message keys: an entry's `prompts` carry the English
+ *  text, and `promptLabel` translates one at render. */
 const PROMPTS: Record<string, string[]> = {
-  telegram: ['Send me a daily balance summary', 'Notify me if any account drops below $500'],
-  email: ['Reparse last month’s statements', 'Send this week’s digest now'],
-  plaid: ['Reconnect my bank account', 'Show all accounts linked through Plaid'],
-  lunch_flow: ['Sync my Lunch Flow accounts now', 'Show accounts linked through Lunch Flow'],
-  enable_banking: ['Sync my EU bank accounts', 'Show accounts linked through Enable Banking'],
-  gocardless: ['Fetch my GoCardless transactions', 'Show accounts linked through GoCardless'],
-  yodlee: ['Sync my Yodlee accounts now', 'Show all accounts linked through Yodlee'],
-  alpaca: ['Import my Alpaca positions', 'Show my Alpaca cash balance'],
-  ibkr: ['Import today’s IBKR trades', 'Show my IBKR cash balance'],
-  web_search: ['Look up today’s SGD/USD rate', 'Check if IRAS changed the GST rate'],
+  telegram: ['connectors.adapter.promptTelegramSummary', 'connectors.adapter.promptTelegramDrop'],
+  email: ['connectors.adapter.promptEmailReparse', 'connectors.adapter.promptEmailDigest'],
+  plaid: ['connectors.adapter.promptPlaidReconnect', 'connectors.adapter.promptPlaidShow'],
+  lunch_flow: ['connectors.adapter.promptLunchFlowSync', 'connectors.adapter.promptLunchFlowShow'],
+  enable_banking: [
+    'connectors.adapter.promptEnableBankingSync',
+    'connectors.adapter.promptEnableBankingShow',
+  ],
+  gocardless: [
+    'connectors.adapter.promptGoCardlessFetch',
+    'connectors.adapter.promptGoCardlessShow',
+  ],
+  yodlee: ['connectors.adapter.promptYodleeSync', 'connectors.adapter.promptYodleeShow'],
+  alpaca: ['connectors.adapter.promptAlpacaImport', 'connectors.adapter.promptAlpacaCash'],
+  ibkr: ['connectors.adapter.promptIbkrTrades', 'connectors.adapter.promptIbkrCash'],
+  web_search: ['connectors.adapter.promptWebRate', 'connectors.adapter.promptWebGst'],
+}
+
+/** A suggested prompt (as `ConnectorDetailEntry.prompts` carries it, in English) in the reader's
+ *  language — what the chip shows and what seeds the composer. Unknown text passes through. */
+export function promptLabel(t: TFunction, prompt: string): string {
+  for (const keys of Object.values(PROMPTS)) {
+    for (const key of keys) if (translate('en', key) === prompt) return t(key)
+  }
+  return prompt
+}
+
+/** `statusOf`'s English vocabulary (kept for logic, tests and Lucius's context) → message key. */
+const STATUS_KEYS: Record<string, string> = {
+  'Sign-in needed': 'connectors.adapter.statusSignInNeeded',
+  Error: 'connectors.adapter.statusError',
+  'Authentication issue': 'connectors.adapter.statusAuthIssue',
+  'Auth error': 'connectors.adapter.statusAuthError',
+  Connected: 'connectors.adapter.statusConnected',
+  'Finish setup': 'connectors.adapter.statusFinishSetup',
+  'Not connected': 'connectors.adapter.statusNotConnected',
+  Disconnected: 'connectors.adapter.statusDisconnected',
+}
+
+/** A connector's `statusText`, as the reader's language says it. */
+export function statusLabel(t: TFunction, statusText: string): string {
+  const key = STATUS_KEYS[statusText]
+  return key ? t(key) : statusText
+}
+
+/** The fix button's words (`ConnectorEntry.fixLabel` is the English value logic compares). */
+export function fixLabelText(t: TFunction, fixLabel: 'Authenticate' | 'Reconnect'): string {
+  return t(
+    fixLabel === 'Authenticate'
+      ? 'connectors.adapter.fixAuthenticate'
+      : 'connectors.adapter.fixReconnect',
+  )
+}
+
+/** An inline tag beside a connector's name (`Default`), translated. */
+export function tagLabel(t: TFunction, tag: string): string {
+  return tag === 'Default' ? t('connectors.adapter.tagDefault') : tag
 }
 
 /** `web_search` and `mcp` ids are `<kind>:<instance>`; everything else is the bare kind. */
@@ -359,6 +408,18 @@ export function toEntry(c: Connector): ConnectorDetailEntry {
   // each has its own real publisher, so the specific id wins when it has its own entry —
   // same lookup order `connector_catalog.copy_for` uses backend-side for description/tools.
   const developer = DEVELOPERS[c.id] ?? DEVELOPERS[kind]
+  // The catalog entry that provenance came from, so its inherited sub/desc translate at render.
+  const catalogId = provenance
+    ? CATALOG.find(
+        (e) =>
+          e.mcp &&
+          e.publisher === provenance.publisher &&
+          e.sub === provenance.sub &&
+          e.desc === provenance.desc,
+      )?.id
+    : undefined
+  const subFromCatalog = !selfDescribed && Boolean(provenance?.sub)
+  const descFromCatalog = !selfDescribed && Boolean(provenance?.desc)
   // A connector that is the owner's own and has no mark of ours: a REST API they added
   // (`rest:<id>`, not the entry that adds one), or an MCP server the catalog does not know.
   // It gets a tint and an initial of its own in place of the kind's shared glyph.
@@ -429,8 +490,9 @@ export function toEntry(c: Connector): ConnectorDetailEntry {
             (c.tools ?? []).filter((t) => t.description).map((t) => [t.name, t.description]),
           )
         : undefined,
-    prompts: PROMPTS[kind] ?? [],
+    prompts: (PROMPTS[kind] ?? []).map((key) => translate('en', key)),
     perms: permsOf(c),
+    ...(catalogId ? { catalogId, subFromCatalog, descFromCatalog } : {}),
   }
 }
 

@@ -12,6 +12,8 @@ import { querySource } from '../../../hooks/serverState/dataQuery'
 import { useFlag } from '../../../hooks/useFlag'
 import { useQueryCache } from '../../../state/queryCache'
 import type { BookRow, DerivedBook } from './useInvestmentsBook'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const SECTOR_MAP: Record<string, string> = {
   NVDA: 'Technology',
@@ -118,6 +120,51 @@ function colorFor(map: Record<string, string>, k: string): string {
 }
 const XRAY_URL = '/api/portfolio/xray'
 
+// A bucket's name stays the value it is keyed and coloured by (the server's names, too); this
+// is only how a known one reads. A name not listed here shows as the server wrote it.
+const BUCKET_KEYS: Record<string, string> = {
+  Technology: 'investments.sectorGeo.bucket.technology',
+  Communication: 'investments.sectorGeo.bucket.communication',
+  Consumer: 'investments.sectorGeo.bucket.consumer',
+  Financials: 'investments.sectorGeo.bucket.financials',
+  Healthcare: 'investments.sectorGeo.bucket.healthcare',
+  'Health Care': 'investments.sectorGeo.bucket.healthCare',
+  Energy: 'investments.sectorGeo.bucket.energy',
+  Industrials: 'investments.sectorGeo.bucket.industrials',
+  Materials: 'investments.sectorGeo.bucket.materials',
+  'Real Estate': 'investments.sectorGeo.bucket.realEstate',
+  Utilities: 'investments.sectorGeo.bucket.utilities',
+  'Communication Services': 'investments.sectorGeo.bucket.communicationServices',
+  'Consumer Discretionary': 'investments.sectorGeo.bucket.consumerDiscretionary',
+  'Consumer Staples': 'investments.sectorGeo.bucket.consumerStaples',
+  Cash: 'investments.sectorGeo.bucket.cash',
+  'Broad market': 'investments.sectorGeo.bucket.broadMarket',
+  'Fixed income': 'investments.sectorGeo.bucket.fixedIncome',
+  'Digital assets': 'investments.sectorGeo.bucket.digitalAssets',
+  Commodities: 'investments.sectorGeo.bucket.commodities',
+  Other: 'investments.sectorGeo.bucket.other',
+  'United States': 'investments.sectorGeo.bucket.unitedStates',
+  Europe: 'investments.sectorGeo.bucket.europe',
+  Singapore: 'investments.sectorGeo.bucket.singapore',
+  'Global ex-US': 'investments.sectorGeo.bucket.globalExUs',
+  Global: 'investments.sectorGeo.bucket.global',
+  'United Kingdom': 'investments.sectorGeo.bucket.unitedKingdom',
+  'Hong Kong': 'investments.sectorGeo.bucket.hongKong',
+  Japan: 'investments.sectorGeo.bucket.japan',
+  'North America': 'investments.sectorGeo.bucket.northAmerica',
+  Canada: 'investments.sectorGeo.bucket.canada',
+  'Greater China': 'investments.sectorGeo.bucket.greaterChina',
+  'Emerging Markets': 'investments.sectorGeo.bucket.emergingMarkets',
+  Pacific: 'investments.sectorGeo.bucket.pacific',
+  Australia: 'investments.sectorGeo.bucket.australia',
+  Unmapped: 'investments.sectorGeo.bucket.unmapped',
+}
+
+function bucketLabel(t: TFunction, k: string): string {
+  const key = BUCKET_KEYS[k]
+  return key ? t(key) : k
+}
+
 function rowSector(r: BookRow): string {
   if (r.cls === 'crypto') return 'Digital assets'
   if (r.cls === 'commodity') return 'Commodities'
@@ -167,14 +214,14 @@ function xrayBreakdown(
 }
 
 /** "62% looked through funds · 35% by each holding's own sector · 3% unmapped". */
-function coverageLine(xray: PortfolioXray | null | undefined): string | null {
+function coverageLine(t: TFunction, xray: PortfolioXray | null | undefined): string | null {
   const c = xray?.sector_coverage
   if (!c) return null
-  return (
-    `${Math.round(c.looked_through)}% looked through funds · ` +
-    `${Math.round(c.classified)}% by each holding’s own sector · ` +
-    `${Math.round(c.unmapped)}% unmapped`
-  )
+  return t('investments.sectorGeo.coverage', {
+    lookedThrough: Math.round(c.looked_through),
+    classified: Math.round(c.classified),
+    unmapped: Math.round(c.unmapped),
+  })
 }
 
 function useRegionXray() {
@@ -210,6 +257,7 @@ function Card({
 }
 
 export function SectorGeo({ d }: Props) {
+  const t = useT()
   const [view, setView] = useState<'sector' | 'geography'>('sector')
 
   const xray = useRegionXray()
@@ -239,21 +287,21 @@ export function SectorGeo({ d }: Props) {
 
   return (
     <Card
-      title="Sector & geography"
+      title={t('investments.sectorGeo.title')}
       meta={
         <div className="mk-seg">
           <button className={view === 'sector' ? 'on' : ''} onClick={() => setView('sector')}>
-            Sector
+            {t('investments.sectorGeo.sector')}
           </button>
           <button className={view === 'geography' ? 'on' : ''} onClick={() => setView('geography')}>
-            Region
+            {t('investments.sectorGeo.region')}
           </button>
         </div>
       }
     >
       {regionPending && (
         <div className="mk-lots-note">
-          {xray.error ? 'Couldn’t load the breakdown.' : 'Loading…'}
+          {xray.error ? t('investments.sectorGeo.loadError') : t('investments.sectorGeo.loading')}
         </div>
       )}
       <div className="sec-list">
@@ -262,7 +310,7 @@ export function SectorGeo({ d }: Props) {
             <div className="sec-top">
               <span className="sec-k">
                 <span className="sec-dot" style={{ background: colorFor(colorMap, s.k) }} />
-                {s.k}
+                {bucketLabel(t, s.k)}
               </span>
               <span className="sec-v mask">{s.pct.toFixed(0)}%</span>
             </div>
@@ -279,9 +327,10 @@ export function SectorGeo({ d }: Props) {
         <div className="mk-flag">
           <span className="mk-stress-mark">▲</span>
           <span>
-            Technology is <b className="money">{Math.round(tech!.pct)}%</b> of your book across
-            multiple holdings — a deeper concentration than any single ticker shows. A tech selloff
-            would hit harder than the asset-class mix suggests.
+            <Trans
+              k="investments.sectorGeo.techFlag"
+              values={{ pct: <b className="money">{Math.round(tech!.pct)}%</b> }}
+            />
           </span>
         </div>
       )}
@@ -289,9 +338,13 @@ export function SectorGeo({ d }: Props) {
         <div className="mk-flag">
           <span className="mk-stress-mark">▲</span>
           <span>
-            {sectorFlag.name} is <b className="money">{Math.round(sectorFlag.pct)}%</b> of your
-            book, counting what your funds hold — a deeper concentration than any single ticker
-            shows.
+            <Trans
+              k="investments.sectorGeo.sectorFlag"
+              values={{
+                name: bucketLabel(t, sectorFlag.name),
+                pct: <b className="money">{Math.round(sectorFlag.pct)}%</b>,
+              }}
+            />
           </span>
         </div>
       )}
@@ -299,18 +352,22 @@ export function SectorGeo({ d }: Props) {
         <div className="mk-flag">
           <span className="mk-stress-mark">▲</span>
           <span>
-            <b>{top!.k}</b> is <b className="money">{Math.round(top!.pct)}%</b> of your book —
-            limited geographic diversification. International exposure would cushion a domestic
-            drawdown.
+            <Trans
+              k="investments.sectorGeo.regionFlag"
+              values={{
+                region: <b>{bucketLabel(t, top!.k)}</b>,
+                pct: <b className="money">{Math.round(top!.pct)}%</b>,
+              }}
+            />
           </span>
         </div>
       )}
       <div className="mk-lots-note">
         {view === 'sector' && lookthrough
-          ? coverageLine(xray.data)
+          ? coverageLine(t, xray.data)
           : view === 'sector'
-            ? 'Grouped by each holding’s own sector. ETFs counted at fund level.'
-            : 'A fund with a saved look-through is spread across its regions; anything else is placed by its listing. Unmapped is what can’t be placed.'}
+            ? t('investments.sectorGeo.sectorNote')
+            : t('investments.sectorGeo.regionNote')}
       </div>
     </Card>
   )

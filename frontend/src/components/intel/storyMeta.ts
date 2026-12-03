@@ -93,31 +93,37 @@ export interface StoryArc {
   } & BriefOpinion
 }
 
-// type → label + accent color. Mirrors the handoff's SIGNAL_META, with 'asset'
-// (a backend type the handoff folds into generic updates) mapped to the accent.
-export const SIGNAL_META: Record<StoryType, { label: string; color: string }> = {
-  risk: { label: 'Risk', color: 'var(--bad)' },
-  opportunity: { label: 'Opportunity', color: 'var(--good)' },
-  price_alert: { label: 'Price alert', color: 'var(--accent)' },
-  macro: { label: 'Macro', color: 'var(--warn)' },
-  topic: { label: 'Topic', color: 'var(--crypto)' },
-  asset: { label: 'Update', color: 'var(--accent)' },
+// type → label (an i18n key, translated where it renders) + accent color. Mirrors the
+// handoff's SIGNAL_META, with 'asset' (a backend type the handoff folds into generic updates)
+// mapped to the accent.
+export const SIGNAL_META: Record<StoryType, { labelKey: string; color: string }> = {
+  risk: { labelKey: 'intel.story.type.risk', color: 'var(--bad)' },
+  opportunity: { labelKey: 'intel.story.type.opportunity', color: 'var(--good)' },
+  price_alert: { labelKey: 'intel.story.type.priceAlert', color: 'var(--accent)' },
+  macro: { labelKey: 'intel.story.type.macro', color: 'var(--warn)' },
+  topic: { labelKey: 'intel.story.type.topic', color: 'var(--crypto)' },
+  asset: { labelKey: 'intel.story.type.update', color: 'var(--accent)' },
 }
 
-// status → label + dot color + sort rank (lower floats to the top of the feed).
-export const STATUS_META: Record<StoryStatus, { label: string; color: string; rank: number }> = {
-  action_needed: { label: 'Needs attention', color: 'var(--bad)', rank: 0 },
-  active: { label: 'Active', color: 'var(--good)', rank: 1 },
-  monitoring: { label: 'Monitoring', color: 'var(--faint)', rank: 2 },
+// status → label key + dot color + sort rank (lower floats to the top of the feed).
+export const STATUS_META: Record<StoryStatus, { labelKey: string; color: string; rank: number }> = {
+  action_needed: { labelKey: 'intel.story.status.actionNeeded', color: 'var(--bad)', rank: 0 },
+  active: { labelKey: 'intel.story.status.active', color: 'var(--good)', rank: 1 },
+  monitoring: { labelKey: 'intel.story.status.monitoring', color: 'var(--faint)', rank: 2 },
 }
 
 // Safe lookups — real backend stories may carry a type/status this UI hasn't
 // enumerated; never let an unknown value crash a render (fall back to a neutral).
-export function signalMeta(type: string | undefined): { label: string; color: string } {
-  return SIGNAL_META[(type ?? '') as StoryType] ?? { label: 'Update', color: 'var(--accent)' }
+export function signalMeta(type: string | undefined): { labelKey: string; color: string } {
+  return (
+    SIGNAL_META[(type ?? '') as StoryType] ?? {
+      labelKey: 'intel.story.type.update',
+      color: 'var(--accent)',
+    }
+  )
 }
 export function statusMeta(status: string | undefined): {
-  label: string
+  labelKey: string
   color: string
   rank: number
 } {
@@ -127,11 +133,11 @@ export function statusMeta(status: string | undefined): {
 export type SourceKind = 'news' | 'filing' | 'data' | 'analyst'
 
 // Provenance kinds — color-coded so a primary filing reads differently to a news take.
-export const SOURCE_KIND: Record<SourceKind, { color: string; label: string }> = {
-  news: { color: 'var(--accent)', label: 'News' },
-  filing: { color: 'var(--good)', label: 'Filing / primary' },
-  data: { color: 'var(--warn)', label: 'Data feed' },
-  analyst: { color: 'var(--crypto)', label: 'Analyst' },
+export const SOURCE_KIND: Record<SourceKind, { color: string; labelKey: string }> = {
+  news: { color: 'var(--accent)', labelKey: 'intel.story.source.news' },
+  filing: { color: 'var(--good)', labelKey: 'intel.story.source.filing' },
+  data: { color: 'var(--warn)', labelKey: 'intel.story.source.data' },
+  analyst: { color: 'var(--crypto)', labelKey: 'intel.story.source.analyst' },
 }
 
 export interface CitationPill {

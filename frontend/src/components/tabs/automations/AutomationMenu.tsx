@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MoreVertical, Check } from 'lucide-react'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { ComboSheet } from './ComboSheet'
+import { useT } from '../../../i18n'
 
 export interface AutomationMenuItem {
   label: string
@@ -14,7 +15,7 @@ export interface AutomationMenuItem {
 
 export function AutomationMenu({
   items,
-  label = 'More actions',
+  label: labelProp,
   trigger,
   triggerClassName = 'rd-kebab-btn',
   popoverClassName = '',
@@ -25,6 +26,8 @@ export function AutomationMenu({
   triggerClassName?: string
   popoverClassName?: string
 }) {
+  const t = useT()
+  const label = labelProp ?? t('automations.menu.moreActions')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   // On a phone the menu is a bottom sheet (portaled; it closes itself).

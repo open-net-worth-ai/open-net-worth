@@ -4,7 +4,9 @@
 import type { ReactNode } from 'react'
 import { Button, Cluster, EmptyState } from '../../ui'
 import { LuciusCta } from '../../intro/LuciusCta'
+import { useT } from '../../../i18n'
 
+// A prompt Lucius reads, not interface text.
 const ACCOUNTS_MESSAGE = 'Help me set up my accounts'
 
 export function PlanEmptyBook({
@@ -20,6 +22,7 @@ export function PlanEmptyBook({
   onAddAccount: () => void
   onAskLucius?: (text: string) => void
 }) {
+  const t = useT()
   return (
     <EmptyState
       fill
@@ -29,9 +32,13 @@ export function PlanEmptyBook({
       action={
         <Cluster gap="--space-3" justify="center">
           <Button variant="primary" size="sm" onClick={onAddAccount}>
-            Add account
+            {t('plan.planEmptyBook.addAccount')}
           </Button>
-          <LuciusCta label="Add with Lucius" message={ACCOUNTS_MESSAGE} onAskLucius={onAskLucius} />
+          <LuciusCta
+            label={t('plan.planEmptyBook.addWithLucius')}
+            message={ACCOUNTS_MESSAGE}
+            onAskLucius={onAskLucius}
+          />
         </Cluster>
       }
     />

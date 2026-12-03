@@ -12,6 +12,7 @@ import {
 import { authFetch } from '../../../api/client'
 import { desktopBridge, desktopClientBridge } from '../../../platform/desktop'
 import { emitConversationChanged } from '../../../lucius/bus'
+import { t } from '../../../i18n'
 import {
   clearPolicyReload,
   reloadForPolicy,
@@ -116,7 +117,8 @@ const IDLE: CallState = {
 }
 
 let state: CallState = takeReloadNotice()
-  ? { ...IDLE, problem: { kind: 'ready', message: 'Calls are ready.' } }
+  ? // The words are chosen where it renders (VoiceCallNotice): this runs at module load.
+    { ...IDLE, problem: { kind: 'ready', message: '' } }
   : IDLE
 const listeners = new Set<() => void>()
 watchForCutOff((sessionId) => {
@@ -124,7 +126,7 @@ watchForCutOff((sessionId) => {
   set({
     problem: {
       kind: 'dropped',
-      message: 'Your call ended when the app closed or reloaded. Call again to keep going.',
+      message: t('chat.voice.call.cutOff'),
       sessionId,
     },
   })
@@ -302,11 +304,9 @@ function closeLevels(): void {
 // Where the microphone was refused decides where it is turned back on: inside the desktop app it
 // is the system's switch for the app — there is no address bar (owner, 2026-11-03).
 function micBlockedMessage(): string {
-  if (desktopClientBridge()?.openMicrophoneSettings)
-    return "Open Net Worth isn't allowed to use the microphone. Turn it on in System Settings → Privacy & Security → Microphone, then try again."
-  if (desktopBridge() || desktopClientBridge())
-    return "Open Net Worth isn't allowed to use the microphone. Turn it on in your system's privacy settings, then try again."
-  return "The microphone is blocked. Allow it for this site (the browser's address bar, or your system's privacy settings), then try again."
+  if (desktopClientBridge()?.openMicrophoneSettings) return t('chat.voice.call.micBlockedMac')
+  if (desktopBridge() || desktopClientBridge()) return t('chat.voice.call.micBlockedDesktop')
+  return t('chat.voice.call.micBlockedBrowser')
 }
 
 function classify(e: unknown): CallProblem {
@@ -316,17 +316,17 @@ function classify(e: unknown): CallProblem {
     return { kind: 'mic', message: micBlockedMessage() }
   }
   if (name === 'NotFoundError') {
-    return { kind: 'mic', message: 'No microphone was found. Connect one, then try again.' }
+    return { kind: 'mic', message: t('chat.voice.call.noMic') }
   }
   // LiveKit's own words name no cause or next step: they stay behind Details.
   if (/signal connection/i.test(message)) {
     return {
       kind: 'setup',
-      message: "Couldn't connect to your voice server. Check your internet and LiveKit settings.",
+      message: t('chat.voice.call.noServer'),
       detail: message,
     }
   }
-  return { kind: 'other', message: message || 'The call could not start.' }
+  return { kind: 'other', message: message || t('chat.voice.call.couldNotStart') }
 }
 
 const FOLLOW_MS = 1500
@@ -683,7 +683,7 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
       ...IDLE,
       problem: {
         kind: 'insecure',
-        message: 'Calls need a secure address: open the app on localhost or over HTTPS.',
+        message: t('chat.voice.call.insecure'),
       },
     })
     return
@@ -722,7 +722,7 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
       // why and offer Try again, not a Voice calls settings button that can't help.
       const kind: CallProblemKind =
         r.status === 429 ? 'other' : r.status === 423 ? 'conversation' : 'setup'
-      set({ ...IDLE, problem: { kind, message: d.detail || 'The call could not start.' } })
+      set({ ...IDLE, problem: { kind, message: d.detail || t('chat.voice.call.couldNotStart') } })
       return
     }
     const grant = (await r.json()) as {
@@ -777,7 +777,7 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
       window.clearTimeout(leftTimer)
       leftTimer = window.setTimeout(() => {
         if (room !== next) return
-        endProblem = { kind: 'dropped', message: 'Lucius left the call. Call again to keep going.' }
+        endProblem = { kind: 'dropped', message: t('chat.voice.call.luciusLeft') }
         void next.disconnect()
       }, LEFT_GRACE_MS)
     })
@@ -788,7 +788,9 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
       // owner's own hang-up. Any other disconnect is a dropped call, said as such.
       const ended = !endProblem && (localHangUp || reason === DisconnectReason.ROOM_DELETED)
       const byUs = localHangUp
-      finish(ended ? null : (endProblem ?? { kind: 'dropped', message: 'The call dropped.' }))
+      finish(
+        ended ? null : (endProblem ?? { kind: 'dropped', message: t('chat.voice.call.dropped') }),
+      )
       if (!byUs) void explainEnd()
     })
     await next.connect(grant.url, grant.token)
@@ -796,7 +798,7 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
     set({ sessionId: grant.session_id, phase: 'ringing' })
     pickupTimer = window.setTimeout(() => {
       if (room !== next || state.phase !== 'ringing') return
-      endProblem = { kind: 'setup', message: "Lucius didn't pick up." }
+      endProblem = { kind: 'setup', message: t('chat.voice.call.noPickUp') }
       void next.disconnect()
     }, PICKUP_TIMEOUT_MS)
     // The call's small talk is recorded in a few ms — gone before the 4s live poll looks — so
@@ -821,7 +823,7 @@ export async function startCall(sessionId: string, view: CallState['view'] = 'ba
     if (!mine && policy.blocked()) {
       if (reloadForPolicy()) return
       const detail = e instanceof Error ? e.message : String(e)
-      const message = 'Your browser blocked the connection to your voice server.'
+      const message = t('chat.voice.call.browserBlocked')
       finish({ kind: 'other', message, detail })
     } else if (!mine) finish(classify(e))
     else if (room) finish(null)
@@ -908,7 +910,7 @@ export async function restartCall(change: () => Promise<void>): Promise<void> {
     await change()
   } catch (e) {
     if (stillWanted()) {
-      const message = e instanceof Error ? e.message : 'Could not change the voice settings.'
+      const message = e instanceof Error ? e.message : t('chat.voice.call.settingsFailed')
       set({ ...IDLE, problem: { kind: 'other', message } })
     }
     return
@@ -916,7 +918,7 @@ export async function restartCall(change: () => Promise<void>): Promise<void> {
   const ready = await workerRunning(stillWanted)
   if (!stillWanted()) return
   if (!ready) {
-    set({ ...IDLE, problem: { kind: 'other', message: 'Voice calls are still starting up.' } })
+    set({ ...IDLE, problem: { kind: 'other', message: t('chat.voice.call.startingUp') } })
     return
   }
   restarting = true

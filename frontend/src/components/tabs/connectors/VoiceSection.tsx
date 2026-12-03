@@ -11,9 +11,9 @@ import {
   DEFAULT_NOISE_FILTER,
   freeMinutesEstimate,
   isolationStandInLine,
-  LANGUAGE_OPTIONS,
+  languageOptions,
   languagePatch,
-  NOISE_FILTER_OPTIONS,
+  noiseFilterOptions,
   noiseFilterHelp,
   onLiveKitCloud,
   voiceCostLine,
@@ -21,6 +21,8 @@ import {
   voiceOptions,
 } from './voiceOptions'
 import { FieldSelect, VoicePicker } from './VoicePicker'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Voice calls over /api/voice/config (the `voice_calls` flag). Two layers on a call: a fast
 // FRONT voice holds the conversation, Lucius does the work behind it (ADR
@@ -70,20 +72,27 @@ interface VoiceForm {
 // LiveKit Cloud's built-in models — no extra key. The front voice must answer in about a
 // second. Gemma is what LiveKit names in place of the retired Gemini 2.5 models; in testing it
 // asked what a bare "sure" was agreeing to rather than inventing an instruction.
-const FRONT_OPTIONS = [
-  { value: 'google/gemma-4-31b-it', label: 'Gemma 4 (recommended)' },
-  { value: 'openai/gpt-4.1-mini', label: 'GPT-4.1 mini' },
-  { value: 'openai/gpt-4.1-nano', label: 'GPT-4.1 nano' },
-]
-const STT_OPTIONS = [
-  { value: 'auto', label: 'Automatic (hears every language, expects finance words)' },
-  { value: 'assemblyai/universal-streaming', label: 'AssemblyAI Universal (English)' },
-  {
-    value: 'assemblyai/universal-streaming-multilingual',
-    label: 'AssemblyAI Universal (multilingual)',
-  },
-  { value: 'deepgram/nova-3', label: 'Deepgram Nova-3' },
-]
+function frontOptions(t: TFunction) {
+  return [
+    { value: 'google/gemma-4-31b-it', label: t('connectors.voiceSection.frontGemma') },
+    { value: 'openai/gpt-4.1-mini', label: 'GPT-4.1 mini' }, // i18n-ignore — a model name
+    { value: 'openai/gpt-4.1-nano', label: 'GPT-4.1 nano' }, // i18n-ignore — a model name
+  ]
+}
+function sttOptions(t: TFunction) {
+  return [
+    { value: 'auto', label: t('connectors.voiceSection.sttAuto') },
+    {
+      value: 'assemblyai/universal-streaming',
+      label: t('connectors.voiceSection.sttAssemblyEnglish'),
+    },
+    {
+      value: 'assemblyai/universal-streaming-multilingual',
+      label: t('connectors.voiceSection.sttAssemblyMultilingual'),
+    },
+    { value: 'deepgram/nova-3', label: 'Deepgram Nova-3' }, // i18n-ignore — a model name
+  ]
+}
 
 function withVoiceModel(f: VoiceForm, tts_model: string) {
   return { tts_model, tts_voice: voiceIdAfterChange(f.tts_model, tts_model, f.tts_voice) }
@@ -104,28 +113,28 @@ function formOf(c: VoiceConfig): VoiceForm {
 }
 
 /** A filter chosen but missing from this install: calls still run, without it, and you're told. */
-export function noiseMissing(c: VoiceConfig, choice: string): string {
+export function noiseMissing(c: VoiceConfig, choice: string, t: TFunction): string {
   if (choice === 'off' || c.worker.noise_installed?.[choice] !== false) return ''
-  return 'Krisp isn’t installed on this computer, so calls run without noise cancelling. Reinstall Open Net Worth to add it.'
+  return t('connectors.voiceSection.krispMissing')
 }
 
-function workerLine(c: VoiceConfig): { tone: 'faint' | 'warn' | 'good'; text: string } {
-  if (c.worker.running)
-    return { tone: 'good', text: 'Ready for calls. Press Call in Lucius’s chat.' }
+function workerLine(
+  c: VoiceConfig,
+  t: TFunction,
+): { tone: 'faint' | 'warn' | 'good'; text: string } {
+  if (c.worker.running) return { tone: 'good', text: t('connectors.voiceSection.workerReady') }
   if (!c.worker.libraries_installed)
     return {
       tone: 'warn',
-      text:
-        c.worker.libraries_problem ||
-        'The voice libraries are missing from this install. Reinstall Open Net Worth, then restart.',
+      text: c.worker.libraries_problem || t('connectors.voiceSection.workerLibrariesMissing'),
     }
   if (c.worker.error) return { tone: 'warn', text: c.worker.error }
-  if (!c.ready)
-    return { tone: 'faint', text: 'Fill in your LiveKit project below to start taking calls.' }
-  return { tone: 'faint', text: 'Paused. Use Resume on the connector card.' }
+  if (!c.ready) return { tone: 'faint', text: t('connectors.voiceSection.workerNotReady') }
+  return { tone: 'faint', text: t('connectors.voiceSection.workerPaused') }
 }
 
 export function VoiceSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<VoiceConfig | null>(null)
   const [form, setForm] = useState<VoiceForm | null>(null)
   const [error, setError] = useState(false)
@@ -179,7 +188,7 @@ export function VoiceSection() {
       }
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the Voice calls settings.')
+        setSaveErr(d.detail || t('connectors.voiceSection.saveFailed'))
         return false
       }
       // This page's security policy still names the old server: without a reload, Call is refused.
@@ -191,7 +200,7 @@ export function VoiceSection() {
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.voiceSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -235,14 +244,14 @@ export function VoiceSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Voice calls settings.
+        {t('connectors.voiceSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -254,65 +263,64 @@ export function VoiceSection() {
   const pickLanguage = (language: string) =>
     setForm((f) => f && { ...f, language, ...languagePatch(f, language) })
   const pickVoice = (model: string) => setForm((f) => f && { ...f, ...withVoiceModel(f, model) })
-  const status = workerLine(cfg)
+  const status = workerLine(cfg, t)
   const onCloud = onLiveKitCloud(form.livekit_url)
   const standIn =
     cfg.noise_filter === 'isolation' && form.noise_filter === 'isolation'
-      ? isolationStandInLine(cfg.isolation_standard_until ?? '')
+      ? isolationStandInLine(cfg.isolation_standard_until ?? '', undefined, t)
       : ''
-  const estimate = onCloud ? freeMinutesEstimate(form) : undefined
+  const estimate = onCloud ? freeMinutesEstimate(form, t) : undefined
 
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Talk to Lucius out loud. A fast voice keeps the conversation going while Lucius does the
-        real work, with the same tools, permissions and approval cards as the chat. Calls run on
-        your own{' '}
-        <a href="https://cloud.livekit.io" target="_blank" rel="noreferrer">
-          LiveKit
-        </a>{' '}
-        project: create one, then copy its URL and an API key here.
+        <Trans
+          k="connectors.voiceSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://cloud.livekit.io" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
       <Text size="xs" tone={status.tone}>
         {status.text}
       </Text>
 
       <FormField
-        label="LiveKit URL"
+        label={t('connectors.voiceSection.urlLabel')}
         htmlFor="conn-voice-url"
         required
-        help="From your LiveKit project's settings, e.g. wss://my-project.livekit.cloud"
-        error={
-          urlTouched.touched && !urlValid
-            ? 'Starts with wss:// (or ws:// for a server on this machine).'
-            : undefined
-        }
+        help={t('connectors.voiceSection.urlHelp')}
+        error={urlTouched.touched && !urlValid ? t('connectors.voiceSection.urlError') : undefined}
       >
         <TextField
           id="conn-voice-url"
           value={form.livekit_url}
-          placeholder="wss://my-project.livekit.cloud"
+          placeholder="wss://my-project.livekit.cloud" // i18n-ignore — an address shape
           onChange={(e) => set('livekit_url', e.target.value)}
           onBlur={urlTouched.onBlur}
         />
       </FormField>
       <FormField
-        label="API key"
+        label={t('connectors.voiceSection.apiKey')}
         htmlFor="conn-voice-key"
         required
-        help={key.caption || 'Starts with API…'}
+        help={key.caption || t('connectors.voiceSection.apiKeyHelp')}
         error={key.error}
       >
         <PasswordField
           id="conn-voice-key"
           value={form.api_key}
-          placeholder={cfg.has_api_key ? '••••••••' : 'API…'}
+          placeholder={cfg.has_api_key ? '••••••••' : 'API…'} // i18n-ignore — the key's prefix
           onChange={(e) => set('api_key', e.target.value)}
           {...key.fieldProps}
         />
       </FormField>
       <FormField
-        label="API secret"
+        label={t('connectors.voiceSection.apiSecret')}
         htmlFor="conn-voice-secret"
         required
         help={secret.caption}
@@ -321,77 +329,86 @@ export function VoiceSection() {
         <PasswordField
           id="conn-voice-secret"
           value={form.api_secret}
-          placeholder={cfg.has_api_secret ? '••••••••' : 'secret'}
+          placeholder={
+            cfg.has_api_secret ? '••••••••' : t('connectors.voiceSection.apiSecretPlaceholder')
+          }
           onChange={(e) => set('api_secret', e.target.value)}
           {...secret.fieldProps}
         />
       </FormField>
 
       <FormField
-        label="Front voice"
+        label={t('connectors.voiceSection.frontVoice')}
         htmlFor="conn-voice-front"
-        help="Holds the conversation and answers in about a second. It never sees your data and never states a number: Lucius's answers are read out word for word."
+        help={t('connectors.voiceSection.frontVoiceHelp')}
       >
         <FieldSelect
           id="conn-voice-front"
           value={form.front_model}
-          options={FRONT_OPTIONS}
+          options={frontOptions(t)}
           onChange={(e) => set('front_model', e.target.value)}
         />
       </FormField>
       <FormField
         label={
           <span className="lx-beta-label">
-            Language <Badge>Beta</Badge>
+            {t('connectors.voiceSection.language')}{' '}
+            <Badge>{t('connectors.voiceSection.beta')}</Badge>
           </span>
         }
         htmlFor="conn-voice-language"
-        help="What you'll speak on calls. Lucius hears it, answers in it, and his voice speaks it."
+        help={t('connectors.voiceSection.languageHelp')}
       >
         <FieldSelect
           id="conn-voice-language"
           value={form.language}
-          options={LANGUAGE_OPTIONS}
+          options={languageOptions(t)}
           onChange={(e) => pickLanguage(e.target.value)}
         />
       </FormField>
       <FormField
-        label="Speech to text"
+        label={t('connectors.voiceSection.speechToText')}
         htmlFor="conn-voice-stt"
         error={
           !sttHears(form.stt_model, form.language)
-            ? "This model doesn't hear your language. Pick Automatic."
+            ? t('connectors.voiceSection.sttCantHear')
             : undefined
         }
       >
         <FieldSelect
           id="conn-voice-stt"
           value={form.stt_model}
-          options={STT_OPTIONS}
+          options={sttOptions(t)}
           onChange={(e) => set('stt_model', e.target.value)}
         />
       </FormField>
       {onCloud && (
         <FormField
-          label="Noise cancelling"
+          label={t('connectors.voiceSection.noiseCancelling')}
           htmlFor="conn-voice-noise"
           help={
-            noiseMissing(cfg, form.noise_filter) || standIn || noiseFilterHelp(form.noise_filter)
+            noiseMissing(cfg, form.noise_filter, t) ||
+            standIn ||
+            noiseFilterHelp(form.noise_filter, t)
           }
         >
           <FieldSelect
             id="conn-voice-noise"
             value={form.noise_filter}
-            options={NOISE_FILTER_OPTIONS}
+            options={noiseFilterOptions(t)}
             onChange={(e) => set('noise_filter', e.target.value)}
           />
         </FormField>
       )}
-      <FormField label="Voice model" htmlFor="conn-voice-tts" help={voiceCostLine(form.tts_model)}>
+      <FormField
+        label={t('connectors.voiceSection.voiceModel')}
+        htmlFor="conn-voice-tts"
+        help={voiceCostLine(form.tts_model, t)}
+      >
         <FieldSelect
           id="conn-voice-tts"
           value={form.tts_model}
-          options={voiceOptions(form.language, form.tts_model)}
+          options={voiceOptions(form.language, form.tts_model, t)}
           onChange={(e) => pickVoice(e.target.value)}
         />
       </FormField>

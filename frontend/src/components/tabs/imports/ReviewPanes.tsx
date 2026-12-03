@@ -1,21 +1,25 @@
+import { useT } from '../../../i18n'
 import { fAmountNative, fDate } from '../../../utils/format'
 import { Skeleton, Stack } from '../../ui'
 import { TYPE_LABELS, type AccountType } from '../accounts/categories'
 import type { BudgetAppInfo } from '../automations/datasync/budgetApps'
 import { Destination, LinkSummary, type LinkProps } from './ReviewLinks'
-import { plural, type Preview, type PreviewTxn } from './runs'
+import { planNoun } from './planWord'
+import type { Preview, PreviewTxn } from './runs'
 
 // What a review shows of the plan itself: the line under its title, and its tabs' tables.
 
 export function Meta({ preview: p }: { preview: Preview }) {
+  const t = useT()
+  const count = (n: number) => ({ count: n, n: n.toLocaleString() })
   return (
     <span className="ynr-meta">
       {[
         p.currency,
-        plural(p.accounts.length, 'account'),
-        plural(p.transactions, 'transaction'),
-        plural(p.categories, 'category', 'categories'),
-        plural(p.budget_months, 'budget month'),
+        t('imports.meta.accounts', count(p.accounts.length)),
+        t('imports.meta.transactions', count(p.transactions)),
+        t('imports.meta.categories', count(p.categories)),
+        t('imports.meta.budgetMonths', count(p.budget_months)),
       ].join(', ')}
     </span>
   )
@@ -38,38 +42,40 @@ function Empty({ children }: { children: string }) {
 }
 
 export function Accounts({ preview: p, ...link }: { preview: Preview } & LinkProps) {
-  if (p.accounts.length === 0) return <Empty>{`This ${link.app.planWord} has no accounts.`}</Empty>
+  const t = useT()
+  if (p.accounts.length === 0)
+    return <Empty>{t('imports.pane.noAccounts', { plan: planNoun(t, link.app) })}</Empty>
   return (
     <table className="imp-table ynr-table">
       <thead>
         <tr>
-          <th>Account</th>
-          <th>Type</th>
-          <th>In this book</th>
-          <th className="imp-table__num">Transactions</th>
-          <th className="imp-table__num">Opening balance</th>
+          <th>{t('imports.pane.account')}</th>
+          <th>{t('imports.pane.type')}</th>
+          <th>{t('imports.pane.inThisBook')}</th>
+          <th className="imp-table__num">{t('imports.pane.transactions')}</th>
+          <th className="imp-table__num">{t('imports.pane.openingBalance')}</th>
         </tr>
       </thead>
       {p.accounts.map((a) => (
         <tbody key={a.id ?? a.name}>
           <tr>
-            <td data-label="Account">
+            <td data-label={t('imports.pane.account')}>
               {a.name}
-              {a.closed && <span className="ynr-dim"> (closed)</span>}
+              {a.closed && <span className="ynr-dim"> {t('imports.pane.closed')}</span>}
             </td>
-            <td data-label="Type" className="ynr-dim">
+            <td data-label={t('imports.pane.type')} className="ynr-dim">
               {TYPE_LABELS[a.type as AccountType] ?? a.type}
-              {a.on_budget === false ? ' (tracking)' : ''}
+              {a.on_budget === false ? ` ${t('imports.pane.tracking')}` : ''}
             </td>
-            <td data-label="In this book">
+            <td data-label={t('imports.pane.inThisBook')}>
               <Destination account={a} {...link} />
             </td>
-            <td data-label="Transactions" className="imp-table__num">
+            <td data-label={t('imports.pane.transactions')} className="imp-table__num">
               {a.transactions}
             </td>
-            <td data-label="Opening balance" className="imp-table__num">
+            <td data-label={t('imports.pane.openingBalance')} className="imp-table__num">
               {a.link ? (
-                <span className="ynr-dim">Its own</span>
+                <span className="ynr-dim">{t('imports.pane.itsOwn')}</span>
               ) : (
                 fAmountNative(a.opening_balance, p.currency)
               )}
@@ -90,47 +96,49 @@ export function Accounts({ preview: p, ...link }: { preview: Preview } & LinkPro
 
 // A blank category on an inflow is money to assign, as in YNAB; on a spend it is uncategorized.
 const NO_CATEGORY: Record<PreviewTxn['kind'], string> = {
-  income: 'Ready to Assign',
-  expense: 'Uncategorized',
+  income: 'imports.pane.readyToAssign',
+  expense: 'imports.pane.uncategorized',
   transfer: '',
 }
 
 export function Transactions({ app, preview: p }: { app: BudgetAppInfo; preview: Preview }) {
+  const t = useT()
   const rows = p.transaction_list
-  if (!rows) return <Empty>Review again to see the transactions.</Empty>
-  if (rows.length === 0) return <Empty>{`This ${app.planWord} has no transactions.`}</Empty>
+  if (!rows) return <Empty>{t('imports.pane.reviewAgainTxns')}</Empty>
+  if (rows.length === 0)
+    return <Empty>{t('imports.pane.noTransactions', { plan: planNoun(t, app) })}</Empty>
   return (
     <table className="imp-table ynr-table">
       <thead>
         <tr>
-          <th>Date</th>
-          <th>Account</th>
-          <th>Payee</th>
-          <th>Memo</th>
-          <th>Category</th>
-          <th className="imp-table__num">Amount</th>
+          <th>{t('imports.review.field.date')}</th>
+          <th>{t('imports.pane.account')}</th>
+          <th>{t('imports.review.field.payee')}</th>
+          <th>{t('imports.review.field.memo')}</th>
+          <th>{t('imports.review.field.category')}</th>
+          <th className="imp-table__num">{t('imports.review.field.amount')}</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((t, i) => (
+        {rows.map((x, i) => (
           <tr key={i}>
-            <td data-label="Date" className="ynr-dim ynr-nowrap">
-              {fDate(t.date)}
+            <td data-label={t('imports.review.field.date')} className="ynr-dim ynr-nowrap">
+              {fDate(x.date)}
             </td>
-            <td data-label="Account">
-              {t.kind === 'transfer' ? `${t.account ?? '?'} → ${t.to_account ?? '?'}` : t.account}
+            <td data-label={t('imports.pane.account')}>
+              {x.kind === 'transfer' ? `${x.account ?? '?'} → ${x.to_account ?? '?'}` : x.account}
             </td>
-            <td data-label="Payee" className="imp-table__wrap">
-              {t.payee ?? ''}
+            <td data-label={t('imports.review.field.payee')} className="imp-table__wrap">
+              {x.payee ?? ''}
             </td>
-            <td data-label="Memo" className="imp-table__wrap ynr-dim">
-              {t.memo ?? ''}
+            <td data-label={t('imports.review.field.memo')} className="imp-table__wrap ynr-dim">
+              {x.memo ?? ''}
             </td>
-            <td data-label="Category" className="ynr-dim">
-              {t.category ?? NO_CATEGORY[t.kind]}
+            <td data-label={t('imports.review.field.category')} className="ynr-dim">
+              {x.category ?? (NO_CATEGORY[x.kind] ? t(NO_CATEGORY[x.kind]) : '')}
             </td>
-            <td data-label="Amount" className="imp-table__num ynr-nowrap">
-              {fAmountNative(t.amount, p.currency)}
+            <td data-label={t('imports.review.field.amount')} className="imp-table__num ynr-nowrap">
+              {fAmountNative(x.amount, p.currency)}
             </td>
           </tr>
         ))}
@@ -139,8 +147,10 @@ export function Transactions({ app, preview: p }: { app: BudgetAppInfo; preview:
         <tfoot>
           <tr>
             <td colSpan={6} className="ynr-dim">
-              The newest {rows.length} of {p.transactions.toLocaleString()}. The import brings them
-              all.
+              {t('imports.pane.newest', {
+                shown: rows.length,
+                total: p.transactions.toLocaleString(),
+              })}
             </td>
           </tr>
         </tfoot>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { fDate } from '../../../utils/format'
 import { Ic, Spark, I_CHECK, I_WARN } from './importIcons'
+import { useT, type TFunction } from '../../../i18n'
 
 export interface BookedResult {
   created: number
@@ -44,11 +45,14 @@ export interface BookedScreenProps {
   onDone: () => void
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** "A" or "A and B" — the review line names one or two kinds of rows. */
+const joinAnd = (t: TFunction, items: string[]) =>
+  items.length === 2 ? t('accounts.booked.and', { a: items[0]!, b: items[1]! }) : (items[0] ?? '')
 
 type UndoState = 'idle' | 'confirm' | 'pending' | 'error'
 
 export function BookedScreen(p: BookedScreenProps) {
+  const t = useT()
   const [undo, setUndo] = useState<UndoState>('idle')
   const [undoError, setUndoError] = useState('')
   const [undone, setUndone] = useState<UndoOutcome | null>(null)
@@ -58,9 +62,10 @@ export function BookedScreen(p: BookedScreenProps) {
   const batchId = r.batchId
   const linkedToReview = r.linkedNeedsReview ?? 0
   const toReview = [
-    r.created > 0 ? plural(r.created, 'new row') : '',
-    linkedToReview > 0 ? plural(linkedToReview, 'linked entry', 'linked entries') : '',
+    r.created > 0 ? t('accounts.booked.newRows', { count: r.created }) : '',
+    linkedToReview > 0 ? t('accounts.booked.linkedEntries', { count: linkedToReview }) : '',
   ].filter(Boolean)
+  const reviewItems = joinAnd(t, toReview)
 
   async function runUndo() {
     if (!batchId || !p.onUndo) return
@@ -70,7 +75,7 @@ export function BookedScreen(p: BookedScreenProps) {
       setUndone(await p.onUndo(batchId))
     } catch (e) {
       setUndo('error')
-      setUndoError(e instanceof Error && e.message ? e.message : 'Could not undo — try again.')
+      setUndoError(e instanceof Error && e.message ? e.message : t('accounts.booked.undoFailed'))
     }
   }
 
@@ -83,66 +88,85 @@ export function BookedScreen(p: BookedScreenProps) {
           <Ic d={I_CHECK} size={16} sw={2.6} />
         </span>
         <div className="imp3-booked-titles">
-          <div className="imp3-booked-t">Imported {p.filename}</div>
+          <div className="imp3-booked-t">
+            {t('accounts.booked.title', { filename: p.filename })}
+          </div>
           {p.context && <div className="imp3-booked-sub">{p.context}</div>}
         </div>
       </div>
 
       <div className="imp3-booked-stats">
-        <Stat n={r.created} label="added" sub={transfers > 0 ? `${transfers} as transfers` : ''} />
-        <Stat n={linked} label="linked" sub="to entries you had" />
-        <Stat n={r.leftOut ?? r.skipped} label="left out" sub="by you" />
+        <Stat
+          n={r.created}
+          label={t('accounts.booked.statAdded')}
+          sub={transfers > 0 ? t('accounts.booked.statAsTransfers', { count: transfers }) : ''}
+        />
+        <Stat
+          n={linked}
+          label={t('accounts.booked.statLinked')}
+          sub={t('accounts.booked.statLinkedSub')}
+        />
+        <Stat
+          n={r.leftOut ?? r.skipped}
+          label={t('accounts.booked.statLeftOut')}
+          sub={t('accounts.booked.statLeftOutSub')}
+        />
       </div>
 
       <div className="imp3-booked-lines">
         {(r.unreadable ?? 0) > 0 && (
           <div className="imp3-booked-line">
             <span className="imp3-booked-bullet" aria-hidden="true" />
-            <span>
-              {plural(r.unreadable ?? 0, 'row')} in the file {r.unreadable === 1 ? 'was' : 'were'}{' '}
-              skipped when it was read
-            </span>
+            <span>{t('accounts.booked.unreadable', { count: r.unreadable ?? 0 })}</span>
           </div>
         )}
         {r.duplicates > 0 && (
           <div className="imp3-booked-line">
             <span className="imp3-booked-bullet" aria-hidden="true" />
-            <span>{plural(r.duplicates, 'row')} already imported earlier — skipped</span>
+            <span>{t('accounts.booked.duplicates', { count: r.duplicates })}</span>
           </div>
         )}
         {(r.deleted ?? 0) > 0 && (
           <div className="imp3-booked-line">
             <span className="imp3-booked-bullet" aria-hidden="true" />
-            <span>{plural(r.deleted ?? 0, 'row')} deleted from your ledger, as you marked</span>
+            <span>{t('accounts.booked.deleted', { count: r.deleted ?? 0 })}</span>
           </div>
         )}
         {p.refusedDuplicates.length > 0 && (
           <WarnLine>
-            {plural(p.refusedDuplicates.length, 'row')} not imported — already in your ledger:{' '}
-            {p.refusedDuplicates
-              .map(
-                (d) =>
-                  `${d.date ? fDate(d.date, 'short', 'always') : ''} ${d.description ?? ''}`.trim() ||
-                  '(unnamed row)',
-              )
-              .join('; ')}
+            {t('accounts.booked.refused', {
+              count: p.refusedDuplicates.length,
+              rows: p.refusedDuplicates
+                .map(
+                  (d) =>
+                    `${d.date ? fDate(d.date, 'short', 'always') : ''} ${d.description ?? ''}`.trim() ||
+                    t('accounts.booked.unnamedRow'),
+                )
+                .join('; '),
+            })}
           </WarnLine>
         )}
         {p.deleteErrors.length > 0 && (
           <WarnLine>
-            {plural(p.deleteErrors.length, 'marked transaction')} could not be deleted —{' '}
-            {p.deleteErrors.map((e) => e.error).join('; ')}
+            {t('accounts.booked.deleteErrors', {
+              count: p.deleteErrors.length,
+              errors: p.deleteErrors.map((e) => e.error).join('; '),
+            })}
           </WarnLine>
         )}
         {toReview.length > 0 && batchId && p.onMarkAllReviewed && (
           <div className="imp3-booked-line review">
             {p.reviewMarkState === 'done' ? (
-              <span className="imp3-booked-good">✓ {toReview.join(' and ')} marked reviewed</span>
+              <span className="imp3-booked-good">
+                ✓ {t('accounts.booked.markedReviewed', { items: reviewItems })}
+              </span>
             ) : (
               <>
                 <span>
-                  {toReview.join(' and ')} {r.created + linkedToReview === 1 ? 'needs' : 'need'}{' '}
-                  review in the register
+                  {t('accounts.booked.needsReview', {
+                    items: reviewItems,
+                    count: r.created + linkedToReview,
+                  })}
                 </span>
                 <button
                   type="button"
@@ -150,7 +174,9 @@ export function BookedScreen(p: BookedScreenProps) {
                   disabled={p.reviewMarkState === 'pending'}
                   onClick={p.onMarkAllReviewed}
                 >
-                  {p.reviewMarkState === 'pending' ? 'Marking…' : 'Mark all reviewed'}
+                  {p.reviewMarkState === 'pending'
+                    ? t('accounts.booked.marking')
+                    : t('accounts.booked.markAllReviewed')}
                 </button>
               </>
             )}
@@ -159,22 +185,21 @@ export function BookedScreen(p: BookedScreenProps) {
         {p.taught && (
           <div className="imp3-booked-line lucius">
             <Spark size={14} />
-            <span>Lucius saved your instruction — the next import applies it automatically.</span>
+            <span>{t('accounts.booked.taught')}</span>
           </div>
         )}
         {p.reviewMarkError && <div className="imp3-done-err">{p.reviewMarkError}</div>}
       </div>
 
       {(undo === 'confirm' || undo === 'pending' || undo === 'error') && (
-        <div className="imp3-undo" role="alertdialog" aria-label="Undo this import?">
-          <div className="imp3-undo-t">Undo this import?</div>
+        <div className="imp3-undo" role="alertdialog" aria-label={t('accounts.booked.undoTitle')}>
+          <div className="imp3-undo-t">{t('accounts.booked.undoTitle')}</div>
           <div className="imp3-undo-d">
-            The {plural(r.created, 'added row')} {r.created === 1 ? 'is' : 'are'} removed
-            {linked > 0 &&
-              ` and the ${plural(linked, 'linked entry', 'linked entries')} go${linked === 1 ? 'es' : ''} back to how ${linked === 1 ? 'it was' : 'they were'}`}
-            . The statement returns to Ready to review.
+            {linked > 0
+              ? t('accounts.booked.undoBodyLinked', { count: r.created, linked })
+              : t('accounts.booked.undoBody', { count: r.created })}
             {(r.deleted ?? 0) > 0 &&
-              ` The ${plural(r.deleted ?? 0, 'entry', 'entries')} you deleted ${r.deleted === 1 ? 'comes' : 'come'} back.`}
+              ' ' + t('accounts.booked.undoDeletedBack', { count: r.deleted ?? 0 })}
           </div>
           {undo === 'error' && <div className="imp3-done-err">{undoError}</div>}
           <div className="imp3-undo-acts">
@@ -184,7 +209,7 @@ export function BookedScreen(p: BookedScreenProps) {
               disabled={undo === 'pending'}
               onClick={() => setUndo('idle')}
             >
-              Keep it
+              {t('accounts.booked.keepIt')}
             </button>
             <button
               type="button"
@@ -192,7 +217,7 @@ export function BookedScreen(p: BookedScreenProps) {
               disabled={undo === 'pending'}
               onClick={runUndo}
             >
-              {undo === 'pending' ? 'Undoing…' : 'Undo import'}
+              {undo === 'pending' ? t('accounts.booked.undoing') : t('accounts.booked.undoImport')}
             </button>
           </div>
         </div>
@@ -202,21 +227,21 @@ export function BookedScreen(p: BookedScreenProps) {
         <div className="imp3-booked-foot-l">
           {batchId && p.onUndo && undo === 'idle' && (
             <button type="button" className="imp3-undo-btn" onClick={() => setUndo('confirm')}>
-              Undo import
+              {t('accounts.booked.undoImport')}
             </button>
           )}
           <button type="button" className="imp3-done-another" onClick={p.onImportAnother}>
-            Import another
+            {t('accounts.booked.importAnother')}
           </button>
         </div>
         <div className="imp3-booked-foot-r">
           {batchId && p.onViewInRegister && (
             <button type="button" className="imp3-btn2" onClick={p.onViewInRegister}>
-              View in register
+              {t('accounts.booked.viewInRegister')}
             </button>
           )}
           <button type="button" className="imp3-lubtn" onClick={p.onDone}>
-            Done
+            {t('accounts.booked.done')}
           </button>
         </div>
       </div>
@@ -244,10 +269,11 @@ function WarnLine({ children }: { children: ReactNode }) {
 }
 
 function UndoneScreen(p: BookedScreenProps & { undone: UndoOutcome }) {
+  const t = useT()
   const { deleted, unmerged, restored = 0 } = p.undone
-  const parts = [`${plural(deleted, 'row')} removed`]
-  if (unmerged > 0) parts.push(`${plural(unmerged, 'entry', 'entries')} restored`)
-  if (restored > 0) parts.push(`${plural(restored, 'deleted entry', 'deleted entries')} back`)
+  const parts = [t('accounts.booked.undoneRemoved', { count: deleted })]
+  if (unmerged > 0) parts.push(t('accounts.booked.undoneRestored', { count: unmerged }))
+  if (restored > 0) parts.push(t('accounts.booked.undoneBack', { count: restored }))
   return (
     <div className="imp3-booked">
       <div className="imp3-booked-head">
@@ -255,9 +281,9 @@ function UndoneScreen(p: BookedScreenProps & { undone: UndoOutcome }) {
           <Ic d={I_CHECK} size={16} sw={2.6} />
         </span>
         <div className="imp3-booked-titles">
-          <div className="imp3-booked-t">Import undone</div>
+          <div className="imp3-booked-t">{t('accounts.booked.undoneTitle')}</div>
           <div className="imp3-booked-sub">
-            {parts.join(' · ')}. {p.filename} is ready to review again.
+            {t('accounts.booked.undoneSub', { parts: parts.join(' · '), filename: p.filename })}
           </div>
         </div>
       </div>
@@ -265,10 +291,10 @@ function UndoneScreen(p: BookedScreenProps & { undone: UndoOutcome }) {
         <div className="imp3-booked-foot-l" />
         <div className="imp3-booked-foot-r">
           <button type="button" className="imp3-btn2" onClick={p.onDone}>
-            Done
+            {t('accounts.booked.done')}
           </button>
           <button type="button" className="imp3-lubtn" onClick={p.onReviewAgain}>
-            Review again
+            {t('accounts.booked.reviewAgain')}
           </button>
         </div>
       </div>

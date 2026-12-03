@@ -30,6 +30,7 @@ import {
 import type { PendingForget, RowActs } from './MemoryParts'
 import { SECTIONS, UNSORTED, groupFacts, matchesFilter, summaryOf, topicsOf } from './memoryGroups'
 import type { Topic } from './memoryGroups'
+import { useT } from '../../../i18n'
 
 /** The element the browser scrolls in: the Settings pane, the dialog's body, or the page. */
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
@@ -42,10 +43,11 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 function BackLink({ onClick }: { onClick: () => void }) {
+  const tr = useT()
   return (
     <button type="button" className="rd-mem-back" onClick={onClick}>
       <ChevronLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-      Memory
+      {tr('settings.memory.back')}
     </button>
   )
 }
@@ -63,9 +65,10 @@ function TopicRow({
   onOpen: () => void
   onDelete: () => void
 }) {
+  const tr = useT()
   const acts: RowActs = {
-    editLabel: 'Edit ' + topic.name,
-    forgetLabel: 'Delete ' + topic.name,
+    editLabel: tr('settings.memory.editTopic', { name: topic.name }),
+    forgetLabel: tr('settings.memory.deleteTopic', { name: topic.name }),
     word: 'Delete',
     onEdit: onOpen,
     onForget: onDelete,
@@ -77,7 +80,7 @@ function TopicRow({
           <span className="rd-mem-topic-name">{topic.name}</span>
           <span className="rd-mem-topic-preview">{summary || topic.facts[0]?.content}</span>
           <span className="rd-mem-topic-date">
-            {topic.updated ? `Updated ${fDate(topic.updated)}` : ''}
+            {topic.updated ? tr('settings.memory.updated', { date: fDate(topic.updated) }) : ''}
           </span>
         </button>
         <MemoryHoverActs acts={acts} className="rd-mem-topic-acts" size={16} />
@@ -108,6 +111,7 @@ export function MemoryBrowser({
   onTopicOpen?: (open: boolean) => void
   placeBack?: ((back: SectionBack | null) => void) | null
 }) {
+  const tr = useT()
   const { facts, summaries, loading, forget, edit, instruct, deleteTopic } = useMemoryFacts(toast)
   // A topic's page is a history step, so Back (the gesture, the browser's, the app's) leaves it
   // for the list before it leaves the window or the page.
@@ -207,9 +211,9 @@ export function MemoryBrowser({
   // said twice; elsewhere the page carries its own link.
   useEffect(() => {
     if (!placeBack) return
-    placeBack(topicShown ? { label: 'Memory', onBack: closeTopic } : null)
+    placeBack(topicShown ? { label: tr('settings.memory.back'), onBack: closeTopic } : null)
     return () => placeBack(null)
-  }, [placeBack, topicShown, closeTopic])
+  }, [placeBack, topicShown, closeTopic, tr])
   if (open && topic) {
     const summary = summaryOf(summaries, open.section, topic.key)
     return (
@@ -218,26 +222,26 @@ export function MemoryBrowser({
         <div className="rd-mem-detail-head">
           <div className="rd-mem-detail-title">{topic.name}</div>
           <Btn size="xs" variant="danger" onClick={() => askDelete(open.section, topic)}>
-            Delete
+            {tr('settings.memory.delete')}
           </Btn>
         </div>
         <div className="rd-mem-field">
-          <div className="rd-mem-field-label">Last updated</div>
+          <div className="rd-mem-field-label">{tr('settings.memory.lastUpdated')}</div>
           <div>{topic.updated ? fDate(topic.updated) : '—'}</div>
         </div>
         {summary && (
           <div className="rd-mem-field">
-            <div className="rd-mem-field-label">Summary</div>
+            <div className="rd-mem-field-label">{tr('settings.memory.summary')}</div>
             <div>{summary}</div>
           </div>
         )}
         <div className="rd-mem-field">
-          <div className="rd-mem-field-label">Details</div>
+          <div className="rd-mem-field-label">{tr('settings.memory.details')}</div>
           <MemoryBullets {...factList(topic.facts)} />
         </div>
         <MemoryAskBox
           disabled={disabled}
-          placeholder={`Tell Lucius what to change about ${topic.name}`}
+          placeholder={tr('settings.memory.askAbout', { name: topic.name })}
           onSubmit={(text) =>
             instruct(text, { section: open.section, topic: topic.named ? topic.name : undefined })
           }
@@ -255,7 +259,7 @@ export function MemoryBrowser({
     <div className="rd-mem-browser" ref={top}>
       {header}
       {loading ? (
-        <div className="rd-factlist" aria-busy="true" aria-label="Loading memories">
+        <div className="rd-factlist" aria-busy="true" aria-label={tr('settings.memory.loading')}>
           {[0, 1, 2].map((i) => (
             <div className="rd-fact rd-fact-skel" key={i}>
               <span className="rd-set-skelbar" />
@@ -266,8 +270,8 @@ export function MemoryBrowser({
       ) : nothingShown ? (
         <div className="rd-mem-empty">
           {needle
-            ? `No memories match “${filter.trim()}”.`
-            : 'Nothing remembered yet. Tell Lucius something below, or he’ll pick things up as you talk.'}
+            ? tr('settings.memory.noMatch', { query: filter.trim() })
+            : tr('settings.memory.empty')}
         </div>
       ) : (
         <>

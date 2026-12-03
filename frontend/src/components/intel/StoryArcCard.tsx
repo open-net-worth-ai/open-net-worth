@@ -17,6 +17,7 @@ import { ExplainedBlock, ReadBlock } from './WatchWriteups'
 import { SOURCE_KIND, aggregateSources, signalMeta, storyHeadline } from './storyMeta'
 import type { StoryArc, SourceKind, TimelineEvent } from './storyMeta'
 import { QUEUE_META, classifySignal, isFreshSignal } from './signalQueue'
+import { useT } from '../../i18n'
 
 // Re-export the shared shapes so existing importers keep working.
 export type { StoryArc, TimelineEvent, SignalSource, AffectedHolding } from './storyMeta'
@@ -63,6 +64,7 @@ export function StoryArcCard({
   onAskLucius,
   registerRef,
 }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(defaultExpanded ?? story.status !== 'monitoring')
   const meta = signalMeta(story.type)
   const st = QUEUE_META[classifySignal(story)]
@@ -119,7 +121,11 @@ export function StoryArcCard({
         {/* head: unread dot + type pill + ticker + status */}
         <div className="intel-story-head">
           {!read && !archived && (
-            <span className="intel-story-unread" title="Unread" aria-label="Unread" />
+            <span
+              className="intel-story-unread"
+              title={t('intel.story.unread')}
+              aria-label={t('intel.story.unread')}
+            />
           )}
           <span
             className="intel-story-pill"
@@ -129,7 +135,7 @@ export function StoryArcCard({
             }}
           >
             <span className="intel-story-pill-dot" style={{ background: meta.color }} aria-hidden />
-            {meta.label}
+            {t(meta.labelKey)}
           </span>
           {story.ticker ? (
             <AssetLink ticker={story.ticker} label={story.label} className="intel-story-ticker">
@@ -143,7 +149,7 @@ export function StoryArcCard({
           {resolved ? (
             <span className="intel-story-status intel-story-status--resolved">
               <Check size={12} />
-              Resolved
+              {t('intel.story.resolved')}
             </span>
           ) : (
             <span className="intel-story-status" style={{ color: st.color }}>
@@ -152,7 +158,7 @@ export function StoryArcCard({
                 style={{ background: st.color }}
                 aria-hidden
               />
-              {st.label}
+              {t(st.labelKey)}
             </span>
           )}
         </div>
@@ -161,7 +167,7 @@ export function StoryArcCard({
           <div className="intel-story-resolved-banner">
             <Check size={13} className="intel-story-resolved-icon" />
             <span className="intel-story-resolved-text">
-              <b>Auto-resolved.</b> {resolvedReason}
+              <b>{t('intel.story.autoResolved')}</b> {resolvedReason}
             </span>
           </div>
         )}
@@ -169,8 +175,9 @@ export function StoryArcCard({
         <div className="intel-story-headline">{headline}</div>
         {updatedLabel && (
           <div className={`intel-story-asof${historical ? ' intel-story-asof--historical' : ''}`}>
-            {historical ? 'Historical analysis' : 'Analysis checked'} · {updatedLabel}
-            {historical && ' · verify before acting'}
+            {historical
+              ? t('intel.story.historicalAnalysis', { when: updatedLabel })
+              : t('intel.story.analysisChecked', { when: updatedLabel })}
           </div>
         )}
         {story.explained ? (
@@ -187,7 +194,7 @@ export function StoryArcCard({
         {story.portfolio_impact && (
           <p className="intel-story-impact">
             <span className="intel-story-impact-label">
-              {historical ? 'For you · earlier scan' : 'For you'}
+              {historical ? t('intel.story.forYouEarlier') : t('intel.story.forYou')}
             </span>
             {story.portfolio_impact}
           </p>
@@ -212,7 +219,7 @@ export function StoryArcCard({
         {/* sources — provenance, always visible */}
         {sources.length > 0 && (
           <div className="intel-story-sources">
-            <span className="intel-story-sources-label">Sources</span>
+            <span className="intel-story-sources-label">{t('intel.story.sources')}</span>
             <div className="intel-story-sources-list">
               {sources.map((src, i) => {
                 const href = safeHref(src.url)
@@ -249,7 +256,7 @@ export function StoryArcCard({
         {/* footer */}
         <div className="intel-story-foot">
           <button type="button" className="intel-story-ask" onClick={askLucius}>
-            Ask Lucius{' '}
+            {t('intel.story.askLucius')}{' '}
             <span className="intel-story-ask-spark">
               <LuciusMark size="1em" aria-hidden="true" />
             </span>
@@ -261,19 +268,19 @@ export function StoryArcCard({
                   type="button"
                   className="intel-story-life"
                   onClick={() => onRestore?.(story.id)}
-                  title={resolved ? 'Reopen this signal' : 'Restore to feed'}
+                  title={resolved ? t('intel.story.reopenTitle') : t('intel.story.restoreTitle')}
                 >
                   <RotateCcw size={12} />
-                  {resolved ? 'Reopen' : 'Restore'}
+                  {resolved ? t('intel.story.reopen') : t('intel.story.restore')}
                 </button>
                 <button
                   type="button"
                   className="intel-story-life intel-story-life--delete"
                   onClick={() => onDelete?.(story.id)}
-                  title="Delete permanently"
+                  title={t('intel.story.deleteTitle')}
                 >
                   <X size={12} />
-                  Delete
+                  {t('intel.story.delete')}
                 </button>
               </>
             ) : (
@@ -283,20 +290,20 @@ export function StoryArcCard({
                     type="button"
                     className="intel-story-life"
                     onClick={() => onRead?.(story.id)}
-                    title="Mark as read"
+                    title={t('intel.story.markReadTitle')}
                   >
                     <Check size={12} />
-                    Read
+                    {t('intel.story.read')}
                   </button>
                 )}
                 <button
                   type="button"
                   className="intel-story-life"
                   onClick={() => onDismiss?.(story.id)}
-                  title="Dismiss this signal"
+                  title={t('intel.story.dismissTitle')}
                 >
                   <Archive size={12} />
-                  Dismiss
+                  {t('intel.story.dismiss')}
                 </button>
               </>
             )}
@@ -307,7 +314,7 @@ export function StoryArcCard({
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
               >
-                {open ? 'Hide' : 'Timeline'}
+                {open ? t('intel.story.hide') : t('intel.story.timeline')}
                 <ChevronRight
                   size={11}
                   className={`intel-story-toggle-chevron${open ? ' intel-story-toggle-chevron--open' : ''}`}
@@ -349,18 +356,18 @@ export function StoryArcCard({
                               color: 'var(--warn)',
                               background: 'color-mix(in srgb, var(--warn) 13%, transparent)',
                             }}
-                            title="Awaiting a second independent source before this is treated as confirmed"
+                            title={t('intel.story.unconfirmedTitle')}
                           >
-                            Unconfirmed
+                            {t('intel.story.unconfirmed')}
                           </span>
                         )}
                         {superseded && (
                           <span
                             className="intel-story-pill intel-story-tl-flag"
                             style={{ color: 'var(--faint)', background: 'var(--surface2)' }}
-                            title="A later, corroborated update replaced this entry"
+                            title={t('intel.story.supersededTitle')}
                           >
-                            Superseded
+                            {t('intel.story.superseded')}
                           </span>
                         )}
                       </div>
@@ -396,8 +403,10 @@ export function StoryArcCard({
                 disabled={loadingFullTimeline}
               >
                 {loadingFullTimeline
-                  ? 'Loading…'
-                  : `Show ${(story.total_timeline ?? 0) - story.timeline.length} earlier`}
+                  ? t('intel.story.loading')
+                  : t('intel.story.showEarlier', {
+                      count: (story.total_timeline ?? 0) - story.timeline.length,
+                    })}
               </button>
             )}
           </div>

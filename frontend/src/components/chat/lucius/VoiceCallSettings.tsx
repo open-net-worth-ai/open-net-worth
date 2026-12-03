@@ -6,7 +6,7 @@ import { invalidateQueryCache } from '../../../state/queryCache'
 import { Badge } from '../../ui/Badge'
 import {
   DEFAULT_VOICE_MODEL,
-  LANGUAGE_OPTIONS,
+  languageOptions,
   languagePatch,
   OTHER_VOICE,
   speakerChoice,
@@ -14,6 +14,7 @@ import {
 } from '../../tabs/connectors/voiceOptions'
 import { useVoiceReadiness, VOICE_CONFIG_KEY } from './VoiceCallButton'
 import { restartCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // The gear on the full call screen, and the sheet it opens (owner, 2026-11-06). Open from the moment
 // the call starts: you may want another language before Lucius has said a word. A call reads these
@@ -37,11 +38,12 @@ function SettingRow({
   options: Option[]
   onChange: (value: string) => void
 }) {
+  const t = useT()
   return (
     <label className="lx-callsettings-row">
       <span className="lx-beta-label">
         {label}
-        {beta && <Badge>Beta</Badge>}
+        {beta && <Badge>{t('chat.voice.settings.beta')}</Badge>}
       </span>
       <span className="lx-callsettings-value">
         {options.find((o) => o.value === value)?.label ?? value}
@@ -59,6 +61,7 @@ function SettingRow({
 }
 
 export function VoiceCallSettings({ ended }: { ended: boolean }) {
+  const t = useT()
   const config = useVoiceReadiness()
   const [open, setOpen] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
@@ -72,9 +75,10 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
   const language = config.language ?? 'en'
   const model = config.tts_model ?? DEFAULT_VOICE_MODEL
   const voice = speakerChoice(model, config.tts_voice ?? '', false)
-  const voices = speakerOptions(model).filter((o) => o.value !== OTHER_VOICE)
+  const voices = speakerOptions(model, t).filter((o) => o.value !== OTHER_VOICE)
   // An id typed in Voice calls settings isn't on the menu, and a select can't show what it lacks.
-  if (voice === OTHER_VOICE) voices.push({ value: OTHER_VOICE, label: 'Your own voice' })
+  if (voice === OTHER_VOICE)
+    voices.push({ value: OTHER_VOICE, label: t('chat.voice.settings.ownVoice') })
 
   const save = (patch: Record<string, string>) => {
     setOpen(false)
@@ -86,7 +90,7 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        throw new Error(d.detail || 'Could not change the voice settings.')
+        throw new Error(d.detail || t('chat.voice.call.settingsFailed'))
       }
       invalidateQueryCache(VOICE_CONFIG_KEY)
     })
@@ -99,8 +103,8 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
         className="lx-callstage-min"
         data-ended={ended || undefined}
         tabIndex={ended ? -1 : undefined}
-        aria-label="Voice settings"
-        title="Voice settings"
+        aria-label={t('chat.voice.settings.title')}
+        title={t('chat.voice.settings.title')}
         onClick={() => setOpen(true)}
       >
         <Settings size={20} />
@@ -117,7 +121,7 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
           <button
             type="button"
             className="lx-callsettings-scrim"
-            aria-label="Close voice settings"
+            aria-label={t('chat.voice.settings.close')}
             tabIndex={-1}
             onClick={() => setOpen(false)}
           />
@@ -125,7 +129,7 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
             ref={sheet}
             className="lx-callsettings-sheet"
             role="dialog"
-            aria-label="Voice settings"
+            aria-label={t('chat.voice.settings.title')}
             {...dragHandlers}
           >
             <div className="lx-callsettings-handle" aria-hidden="true" />
@@ -133,24 +137,24 @@ export function VoiceCallSettings({ ended }: { ended: boolean }) {
               <button
                 type="button"
                 className="lx-callstage-min"
-                aria-label="Close"
+                aria-label={t('chat.voice.settings.closeShort')}
                 onClick={() => setOpen(false)}
               >
                 <X size={20} />
               </button>
-              <h2>Voice settings</h2>
+              <h2>{t('chat.voice.settings.title')}</h2>
             </div>
             <SettingRow
-              label="Language"
+              label={t('chat.voice.settings.language')}
               beta
               value={language}
-              options={LANGUAGE_OPTIONS}
+              options={languageOptions(t)}
               onChange={(next) => {
                 if (next !== language) save({ language: next, ...languagePatch(config, next) })
               }}
             />
             <SettingRow
-              label="Voice"
+              label={t('chat.voice.settings.voice')}
               value={voice}
               options={voices}
               onChange={(next) => {

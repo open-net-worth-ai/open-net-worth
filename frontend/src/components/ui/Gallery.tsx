@@ -1,3 +1,4 @@
+/* i18n-ignore-file */ // dev-only screenshot target (?gallery)
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { TopDailyMovers } from '../shared/TopDailyMovers'

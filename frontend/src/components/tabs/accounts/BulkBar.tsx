@@ -12,6 +12,7 @@ import type { SelectionTotal } from './data'
 import { fBase, fCur } from './format'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { BottomSheet } from '../../ui/BottomSheet'
+import { useT } from '../../../i18n'
 import {
   Tags,
   ChevronRight,
@@ -95,6 +96,7 @@ export function BulkBar({
   onDelete,
   onRunRules,
 }: BulkBarProps) {
+  const t = useT()
   const [menu, setMenu] = useState<string | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
@@ -169,7 +171,7 @@ export function BulkBar({
         <>
           <button className="acct-bm-item" onClick={() => setCatOpen(true)}>
             <Tags className="acct-bm-ic" size={14} aria-hidden="true" />
-            Categorize
+            {t('accounts.bulk.categorize')}
             <ChevronRight className="acct-bm-caret" size={14} aria-hidden="true" />
           </button>
           <div className="acct-bm-div" />
@@ -179,63 +181,63 @@ export function BulkBar({
         className="acct-bm-item"
         onClick={() => act(onMarkCleared)}
         disabled={nCleared === 0}
-        title={whyDisabled(nCleared, 'Every selected transaction is already cleared')}
+        title={whyDisabled(nCleared, t('accounts.bulk.whyCleared'))}
       >
         <Check className="acct-bm-ic" size={14} aria-hidden="true" />
-        Mark as Cleared
+        {t('accounts.bulk.markCleared')}
         {!isMobile && <Shortcut k="C" />}
       </button>
       <button
         className="acct-bm-item"
         onClick={() => act(onMarkUncleared)}
         disabled={nUncleared === 0}
-        title={whyDisabled(nUncleared, 'No selected transaction is cleared')}
+        title={whyDisabled(nUncleared, t('accounts.bulk.whyUncleared'))}
       >
         <Circle className="acct-bm-ic dim" size={14} aria-hidden="true" />
-        Mark as Uncleared
+        {t('accounts.bulk.markUncleared')}
         {!isMobile && <Shortcut k="C" />}
       </button>
       <button
         className="acct-bm-item"
         onClick={() => act(onMarkReviewed)}
         disabled={nReview === 0}
-        title={whyDisabled(nReview, 'Every selected transaction is already reviewed')}
+        title={whyDisabled(nReview, t('accounts.bulk.whyReviewed'))}
       >
         <Check className="acct-bm-ic" size={14} aria-hidden="true" />
-        Mark as Reviewed
+        {t('accounts.bulk.markReviewed')}
       </button>
       <div className="acct-bm-div" />
       <button
         className="acct-bm-item"
         onClick={() => act(onHide)}
         disabled={nHide === 0}
-        title={whyDisabled(nHide, 'Every selected transaction is already hidden')}
+        title={whyDisabled(nHide, t('accounts.bulk.whyHidden'))}
       >
         <EyeOff className="acct-bm-ic" size={14} aria-hidden="true" />
-        Hide from Register
+        {t('accounts.bulk.hide')}
       </button>
       <button
         className="acct-bm-item"
         onClick={() => act(onUnhide)}
         disabled={nUnhide === 0}
-        title={whyDisabled(nUnhide, 'No selected transaction is hidden')}
+        title={whyDisabled(nUnhide, t('accounts.bulk.whyUnhidden'))}
       >
         <Eye className="acct-bm-ic" size={14} aria-hidden="true" />
-        Unhide
+        {t('accounts.bulk.unhide')}
       </button>
       <div className="acct-bm-div" />
       <button className="acct-bm-item" onClick={() => act(onDuplicate)}>
         <Copy className="acct-bm-ic" size={14} aria-hidden="true" />
-        Duplicate
+        {t('accounts.bulk.duplicate')}
         {!isMobile && <Shortcut k="⇧D" />}
       </button>
       <button className="acct-bm-item" onClick={() => setMemoMode(true)}>
         <Pencil className="acct-bm-ic" size={14} aria-hidden="true" />
-        Description…
+        {t('accounts.bulk.description')}
       </button>
       <button className="acct-bm-item" onClick={() => setMoveOpen(true)}>
         <ArrowLeftRight className="acct-bm-ic" size={14} aria-hidden="true" />
-        Move to Account
+        {t('accounts.bulk.moveToAccount')}
         <ChevronRight className="acct-bm-caret" size={14} aria-hidden="true" />
       </button>
       {onMakeTransfer && (
@@ -246,23 +248,23 @@ export function BulkBar({
           title={makeTransferWhy}
         >
           <ArrowLeftRight className="acct-bm-ic" size={14} aria-hidden="true" />
-          Make Transfer
+          {t('accounts.bulk.makeTransfer')}
         </button>
       )}
       {onRunRules && (
         <button className="acct-bm-item" onClick={() => act(onRunRules)}>
           <Tags className="acct-bm-ic" size={14} aria-hidden="true" />
-          Run rules
+          {t('accounts.bulk.runRules')}
         </button>
       )}
       <button className="acct-bm-item" onClick={() => act(onExport)}>
         <Download className="acct-bm-ic" size={14} aria-hidden="true" />
-        Export {count} {count === 1 ? 'Transaction' : 'Transactions'}
+        {t('accounts.bulk.export', { count })}
       </button>
       <div className="acct-bm-div" />
       <button className="acct-bm-item danger" onClick={() => act(onDelete)}>
         <Trash2 className="acct-bm-ic" size={14} aria-hidden="true" />
-        Delete
+        {t('accounts.bulk.delete')}
         {!isMobile && <Shortcut k="⌫" />}
       </button>
     </>
@@ -271,7 +273,7 @@ export function BulkBar({
     <>
       <button className="acct-bm-item" onClick={() => setCatOpen(false)}>
         <ChevronLeft className="acct-bm-ic" size={14} aria-hidden="true" />
-        Back
+        {t('accounts.bulk.back')}
       </button>
       <div className="acct-bm-div" />
       {spend.map((c) => (
@@ -288,7 +290,7 @@ export function BulkBar({
         <>
           <button className="acct-bm-item" onClick={() => setMoveOpen(false)}>
             <ChevronLeft className="acct-bm-ic" size={14} aria-hidden="true" />
-            Back
+            {t('accounts.bulk.back')}
           </button>
           <div className="acct-bm-div" />
         </>
@@ -302,11 +304,13 @@ export function BulkBar({
   )
   const memoFields = (
     <>
-      {!isMobile && <div className="acct-bm-lbl">Set description on {count}</div>}
+      {!isMobile && (
+        <div className="acct-bm-lbl">{t('accounts.bulk.setDescriptionOn', { count })}</div>
+      )}
       <input
         className="acct-bm-input"
         autoFocus
-        placeholder="Description"
+        placeholder={t('accounts.bulk.descriptionPlaceholder')}
         value={memoText}
         onChange={(e) => setMemoText(e.target.value)}
         onKeyDown={(e) => {
@@ -315,10 +319,10 @@ export function BulkBar({
       />
       <div className="acct-bm-memo-actions">
         <button className="acct-bm-textbtn" onClick={() => setMemoMode(false)}>
-          Cancel
+          {t('accounts.bulk.cancel')}
         </button>
         <button className="acct-bm-textbtn primary" onClick={() => act(onMemo, memoText)}>
-          Apply
+          {t('accounts.bulk.apply')}
         </button>
       </div>
     </>
@@ -332,8 +336,8 @@ export function BulkBar({
         <button
           className="acct-bulk-x"
           onClick={onClear}
-          title="Deselect all"
-          aria-label="Deselect all"
+          title={t('accounts.bulk.deselectAll')}
+          aria-label={t('accounts.bulk.deselectAll')}
         >
           <svg
             width="14"
@@ -348,8 +352,9 @@ export function BulkBar({
           </svg>
         </button>
         <span className="acct-bulk-count">
-          {count}{' '}
-          {isMobile ? (count === 1 ? 'txn' : 'txns') : count === 1 ? 'Transaction' : 'Transactions'}
+          {isMobile
+            ? t('accounts.bulk.countShort', { count })
+            : t('accounts.bulk.count', { count })}
         </span>
         {count >= 1 && (
           <span className={'acct-bulk-total mask ' + (total.amount < 0 ? 'neg' : 'pos')}>
@@ -370,7 +375,7 @@ export function BulkBar({
               className="acct-bulk-btn acct-bulk-btn--lucius"
               onClick={() => act(onAskLucius)}
             >
-              Ask Lucius
+              {t('accounts.bulk.askLucius')}
             </button>
           ) : (
             <>
@@ -379,11 +384,11 @@ export function BulkBar({
                 onClick={() => setMenu((m) => (m === 'cat' ? null : 'cat'))}
               >
                 <Tags className="acct-bm-ic" size={14} aria-hidden="true" />
-                Categorize
+                {t('accounts.bulk.categorize')}
               </button>
               {menu === 'cat' && (
                 <div className="acct-bm-menu cats">
-                  <div className="acct-bm-lbl">Set category</div>
+                  <div className="acct-bm-lbl">{t('accounts.bulk.setCategory')}</div>
                   {spend.map((c) => (
                     <button
                       key={c.id}
@@ -404,10 +409,10 @@ export function BulkBar({
           <button
             className={'acct-bulk-btn' + (menu === 'more' ? ' on' : '')}
             onClick={() => setMenu((m) => (m === 'more' ? null : 'more'))}
-            aria-label={isMobile ? 'More' : undefined}
+            aria-label={isMobile ? t('accounts.bulk.more') : undefined}
           >
             <MoreHorizontal className="acct-bm-ic" size={14} aria-hidden="true" />
-            {!isMobile && 'More'}
+            {!isMobile && t('accounts.bulk.more')}
           </button>
           {menu === 'more' && !isMobile && !memoMode && !moveOpen && (
             <div className="acct-bm-menu wide">{moreMainItems}</div>
@@ -416,7 +421,7 @@ export function BulkBar({
             <div className="acct-bm-menu wide">
               <button className="acct-bm-item" onClick={() => setMoveOpen(false)}>
                 <ChevronLeft className="acct-bm-ic" size={14} aria-hidden="true" />
-                Move to Account
+                {t('accounts.bulk.moveToAccount')}
               </button>
               <div className="acct-bm-div" />
               {moveItems}
@@ -431,12 +436,12 @@ export function BulkBar({
         <BottomSheet
           title={
             memoMode
-              ? `Set description on ${count}`
+              ? t('accounts.bulk.setDescriptionOn', { count })
               : moveOpen
-                ? 'Move to account'
+                ? t('accounts.bulk.moveToAccountTitle')
                 : catOpen
-                  ? 'Set category'
-                  : 'More actions'
+                  ? t('accounts.bulk.setCategory')
+                  : t('accounts.bulk.moreActions')
           }
           onClose={close}
         >

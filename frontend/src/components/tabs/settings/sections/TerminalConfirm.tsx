@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { Btn, Empty } from '../ds'
+import { useT } from '../../../../i18n'
 
 const RESEND_SECONDS = 30
 
@@ -33,6 +34,7 @@ export function TerminalConfirm({
   onConfirmed: () => void
   onFallback: (url?: string) => void
 }) {
+  const t = useT()
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,7 +58,7 @@ export function TerminalConfirm({
     try {
       await work()
     } catch {
-      setError('Could not reach the server. Try again.')
+      setError(t('settings.terminal.unreachable'))
     } finally {
       setBusy(false)
     }
@@ -68,11 +70,11 @@ export function TerminalConfirm({
       if (status === 200) {
         setCode('')
         setWait(RESEND_SECONDS)
-        setSentTo(data.sent_to ?? email ?? 'your email')
+        setSentTo(data.sent_to ?? email ?? t('settings.terminal.confirm.yourEmail'))
         focusBox(0)
       } else if (status === 409 && data.fallback) onFallback(data.fallback)
       else if (status === 401) onFallback()
-      else setError(data.error ?? 'Could not send a code. Try again.')
+      else setError(data.error ?? t('settings.terminal.confirm.sendFailed'))
     })
 
   const verify = (value: string) =>
@@ -82,7 +84,7 @@ export function TerminalConfirm({
       if (status === 409 && data.fallback) return onFallback(data.fallback)
       if (status === 401) return onFallback()
       setCode('')
-      setError(data.error ?? "That code didn't work. Try again.")
+      setError(data.error ?? t('settings.terminal.confirm.badCode'))
       focusBox(0)
     })
 
@@ -117,12 +119,16 @@ export function TerminalConfirm({
     return (
       <div className="rd-term-slot">
         <Empty
-          title="Confirm it's you"
-          body={`We'll email a code to ${email ?? 'your account'}.`}
+          title={t('settings.terminal.confirm.title')}
+          body={t('settings.terminal.confirm.body', {
+            email: email ?? t('settings.terminal.confirm.yourAccount'),
+          })}
           action={
             <>
               <Btn variant="primary" onClick={() => void send()} disabled={busy}>
-                {busy ? 'Sending…' : 'Email me a code'}
+                {busy
+                  ? t('settings.terminal.confirm.sending')
+                  : t('settings.terminal.confirm.send')}
               </Btn>
               {errorLine}
             </>
@@ -134,11 +140,15 @@ export function TerminalConfirm({
   return (
     <div className="rd-term-slot">
       <Empty
-        title="Enter the code"
-        body={`Sent to ${sentTo}.`}
+        title={t('settings.terminal.confirm.enterTitle')}
+        body={t('settings.terminal.confirm.sentTo', { to: sentTo })}
         action={
           <>
-            <div className="rd-term-boxes" role="group" aria-label="Code from the email">
+            <div
+              className="rd-term-boxes"
+              role="group"
+              aria-label={t('settings.terminal.confirm.codeLabel')}
+            >
               {Array.from({ length: 6 }, (_, i) => (
                 <input
                   key={i}
@@ -146,7 +156,7 @@ export function TerminalConfirm({
                     boxes.current[i] = el
                   }}
                   className="rd-input rd-term-box"
-                  aria-label={`Digit ${i + 1}`}
+                  aria-label={t('settings.terminal.confirm.digit', { n: i + 1 })}
                   inputMode="numeric"
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   maxLength={i === 0 ? 6 : 1}
@@ -160,7 +170,9 @@ export function TerminalConfirm({
             </div>
             {errorLine}
             <Btn size="xs" variant="ghost" onClick={() => void send()} disabled={busy || wait > 0}>
-              {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+              {wait > 0
+                ? t('settings.terminal.confirm.resendIn', { s: wait })
+                : t('settings.terminal.confirm.resend')}
             </Btn>
           </>
         }

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useState } from 'react'
 import type { ArtifactRef } from '../types/chat'
 import { fetchArtifactContent, fetchArtifactFile } from '../api/artifacts'
@@ -103,7 +104,7 @@ export async function openArtifactPdf(artifact: ArtifactRef): Promise<void> {
     const isPdf =
       blob.type.split(';')[0]?.trim() === 'application/pdf' &&
       String.fromCharCode(...head) === '%PDF-'
-    if (!isPdf) throw new Error('This artifact is not a PDF.')
+    if (!isPdf) throw new Error(t('misc.artifact.notPdf'))
     const objectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
     if (tab) tab.location.href = objectUrl
     else window.open(objectUrl, '_blank')

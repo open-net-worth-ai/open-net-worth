@@ -10,10 +10,11 @@ import { useState, type ReactNode } from 'react'
 import { useCaretAtEnd } from '../../../hooks/useCaretAtEnd'
 import type { AssetCategory, AssetLoan, OwnedAsset } from '../../../types/assets'
 import { Cluster, MaskedText, Modal, Stack, TextArea } from '../../ui'
+import { useT, type TFunction } from '../../../i18n'
 import * as api from './api'
-import { canHaveLoan, purchaseCopy, showsInsured } from './assetCategoryRules'
+import { canHaveLoan, factLabel, purchaseCopy, showsInsured } from './assetCategoryRules'
 import { catOf, equityOf, fmt, loanOf, monthYear, shareOf } from './assetsData'
-import { labelList, splitFacts, type Fact } from './detailsFacts'
+import { inSentence, labelList, splitFacts, type Fact } from './detailsFacts'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 import { Icons } from './icons'
 
@@ -31,6 +32,7 @@ export interface AssetSectionsProps {
 
 /** A group: its small title and a quiet Edit, then what it holds. */
 function Group(props: { title: string; onEdit(): void; children: ReactNode }) {
+  const t = useT()
   return (
     <section className="as-rec-group" aria-label={props.title}>
       <div className="as-rec-head">
@@ -38,10 +40,10 @@ function Group(props: { title: string; onEdit(): void; children: ReactNode }) {
         <button
           type="button"
           className="as-rec-edit"
-          aria-label={`Edit ${props.title.toLowerCase()}`}
+          aria-label={t('assets.sections.editAria', { title: inSentence(props.title) })}
           onClick={props.onEdit}
         >
-          Edit
+          {t('assets.sections.edit')}
         </button>
       </div>
       {props.children}
@@ -74,6 +76,7 @@ interface LoanSplitProps {
 
 /** The value, split between what is yours and what is owed — and the way to the loan. */
 function LoanSplit({ a, loan, cats, loans, onNav }: LoanSplitProps) {
+  const t = useT()
   const eq = equityOf(a, loans) ?? 0
   const ofValue = (n: number) => (a.value ? (n / a.value) * 100 : 0)
   const color = catOf(cats, a.category).color
@@ -96,7 +99,7 @@ function LoanSplit({ a, loan, cats, loans, onNav }: LoanSplitProps) {
           label={
             <>
               <i className="as-rec-dot" style={{ background: color }} />
-              Equity
+              {t('assets.sections.equity')}
             </>
           }
         >
@@ -108,7 +111,7 @@ function LoanSplit({ a, loan, cats, loans, onNav }: LoanSplitProps) {
           label={
             <>
               <i className="as-rec-dot as-rec-dot--owed" />
-              Owed
+              {t('assets.sections.owed')}
             </>
           }
         >
@@ -122,23 +125,26 @@ function LoanSplit({ a, loan, cats, loans, onNav }: LoanSplitProps) {
           <MaskedText>{terms}</MaskedText>
         </p>
       )}
-      {alsoSecures && <p className="as-rec-caption">This loan also secures {alsoSecures}.</p>}
+      {alsoSecures && (
+        <p className="as-rec-caption">{t('assets.sections.alsoSecures', { name: alsoSecures })}</p>
+      )}
       <button type="button" className="as-rec-link" onClick={() => onNav('accounts')}>
-        See this loan in Accounts
+        {t('assets.sections.seeLoan')}
       </button>
     </div>
   )
 }
 
 function Ownership({ a, cats, loans, onNav, onEdit }: AssetSectionsProps) {
+  const t = useT()
   const loan = securedBy(a, loans)
   return (
-    <Group title="Ownership" onEdit={() => onEdit('ownership')}>
+    <Group title={t('assets.sections.ownership')} onEdit={() => onEdit('ownership')}>
       <dl className="as-rec-list">
-        <Row label="Your share">
+        <Row label={t('assets.sections.yourShare')}>
           <MaskedText>{shareOf(a)}</MaskedText>
         </Row>
-        {loan && <Row label="Secured by">{loan.name}</Row>}
+        {loan && <Row label={t('assets.sections.securedBy')}>{loan.name}</Row>}
       </dl>
       {loan && <LoanSplit a={a} loan={loan} cats={cats} loans={loans} onNav={onNav} />}
     </Group>
@@ -163,12 +169,13 @@ function Purchase({ a, onEdit }: { a: OwnedAsset; onEdit(): void }) {
 
 /** Every detail with a value — the category's own first, in its order, then the rest. An
  *  unticked Insured is not a fact (it is also what an asset starts with), so only Yes shows. */
-function detailRows(a: OwnedAsset): Fact[] {
+function detailRows(a: OwnedAsset, t: TFunction): Fact[] {
   const { guided, other } = splitFacts(a.category, a.facts)
-  const rows = guided.filter((g) => g.value).map((g): Fact => [g.prompt[0], g.value])
+  const rows = guided.filter((g) => g.value).map((g): Fact => [factLabel(g.prompt), g.value])
   if (showsInsured(a.category)) {
-    if (a.insured) rows.push(['Insured', 'Yes'])
-  } else if (a.maturity_date) rows.push(['Matures on', monthYear(a.maturity_date)])
+    if (a.insured) rows.push([t('assets.sections.insured'), t('assets.sections.yes')])
+  } else if (a.maturity_date)
+    rows.push([t('assets.sections.maturesOn'), monthYear(a.maturity_date)])
   return [...rows, ...other]
 }
 
@@ -180,26 +187,32 @@ interface Missing {
 
 /** What the record could still hold, in the order its groups are drawn. A detail of your own
  *  is always one of them — a category's prompts are never the only things worth writing down. */
-function missing(a: OwnedAsset, loans: AssetLoan[]): Missing[] {
+function missing(a: OwnedAsset, loans: AssetLoan[], t: TFunction): Missing[] {
   const out: Missing[] = []
-  const add = (label: string, opens: EditTarget, aria = `Add ${labelList([label])}`) =>
-    out.push({ label, aria, opens })
+  const add = (
+    label: string,
+    opens: EditTarget,
+    aria = t('assets.sections.addAria', { label: labelList([label]) }),
+  ) => out.push({ label, aria, opens })
   if (!securedBy(a, loans) && (canHaveLoan(a.category) || loanOf(a, loans)))
-    add('Link a loan', 'ownership', 'Link a loan')
+    add(t('assets.sections.linkLoan'), 'ownership', t('assets.sections.linkLoan'))
   if (a.cost == null && !a.cost_date) add(purchaseCopy(a.category).chipLabel, 'purchase')
-  for (const g of splitFacts(a.category, a.facts).guided) if (!g.value) add(g.prompt[0], 'details')
-  if (!showsInsured(a.category) && !a.maturity_date) add('Maturity date', 'details')
-  add('Custom detail', 'custom-detail', 'Add a custom detail')
-  if (!a.notes) add('A note', 'notes')
+  for (const g of splitFacts(a.category, a.facts).guided)
+    if (!g.value) add(factLabel(g.prompt), 'details')
+  if (!showsInsured(a.category) && !a.maturity_date)
+    add(t('assets.sections.maturityDate'), 'details')
+  add(t('assets.sections.customDetail'), 'custom-detail', t('assets.sections.addCustomDetail'))
+  if (!a.notes) add(t('assets.sections.aNote'), 'notes')
   return out
 }
 
 /** The asset's record — where it is edited, group by group — as part of the page itself. */
 export function AssetSections(props: AssetSectionsProps) {
+  const t = useT()
   const { a, onEdit } = props
-  const details = detailRows(a)
+  const details = detailRows(a, t)
   const bought = a.cost != null || Boolean(a.cost_date)
-  const chips = missing(a, props.loans)
+  const chips = missing(a, props.loans, t)
   return (
     <div className="as-record">
       <div className="as-rec-cols">
@@ -210,7 +223,7 @@ export function AssetSections(props: AssetSectionsProps) {
         {(details.length > 0 || a.notes) && (
           <div className="as-rec-col">
             {details.length > 0 && (
-              <Group title="Details" onEdit={() => onEdit('details')}>
+              <Group title={t('assets.sections.details')} onEdit={() => onEdit('details')}>
                 <dl className="as-rec-list">
                   {details.map(([k, v], i) => (
                     <Row key={i} label={k}>
@@ -221,7 +234,7 @@ export function AssetSections(props: AssetSectionsProps) {
               </Group>
             )}
             {a.notes && (
-              <Group title="Notes" onEdit={() => onEdit('notes')}>
+              <Group title={t('assets.sections.notes')} onEdit={() => onEdit('notes')}>
                 <p className="as-rec-notes">{a.notes}</p>
               </Group>
             )}
@@ -254,12 +267,14 @@ export interface NotesEditorProps {
 
 /** Notes — one text box; saves exactly `{notes}`. */
 export function NotesEditor({ a, onClose, onSaved }: NotesEditorProps) {
+  const t = useT()
   const [notes, setNotes] = useState(a.notes)
   const { saving, save, dialogError } = useEditorSave()
   const caretAtEnd = useCaretAtEnd()
 
   async function onSave() {
-    if (await save(() => api.updateAsset(a.id, { notes: notes.trim() }))) onSaved('Note saved.')
+    if (await save(() => api.updateAsset(a.id, { notes: notes.trim() })))
+      onSaved(t('assets.sections.noteSaved'))
   }
 
   return (
@@ -267,20 +282,27 @@ export function NotesEditor({ a, onClose, onSaved }: NotesEditorProps) {
       className="as-modal"
       open
       onClose={onClose}
-      title="Notes"
+      title={t('assets.sections.notes')}
       subtitle={a.name}
       size="lg"
-      footer={<EditorFooter saving={saving} label="Save" onCancel={onClose} onSave={onSave} />}
+      footer={
+        <EditorFooter
+          saving={saving}
+          label={t('assets.common.save')}
+          onCancel={onClose}
+          onSave={onSave}
+        />
+      }
     >
       <Stack gap="--space-4">
         <TextArea
-          aria-label="Notes"
+          aria-label={t('assets.sections.notes')}
           rows={12}
           autoFocus
           onFocus={caretAtEnd}
           value={notes}
           maxLength={api.TEXT_CAPS.notes}
-          placeholder="Anything worth remembering — where the receipt is, who to call, condition…"
+          placeholder={t('assets.sections.notesPlaceholder')}
           onChange={(e) => setNotes(e.target.value)}
         />
         <SaveError message={dialogError([])} />

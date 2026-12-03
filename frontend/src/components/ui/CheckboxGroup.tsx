@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
+import { useT } from '../../i18n'
 
 export interface CheckboxGroupOption {
   value: string
@@ -40,9 +41,10 @@ export function CheckboxGroup({
   maxHeight = 220,
   selectAll = false,
   selectAllControls = false,
-  emptyText = 'Nothing to select',
+  emptyText,
   ariaLabel,
 }: CheckboxGroupProps) {
+  const t = useT()
   const groupId = useId()
   const selectedSet = new Set(value)
   const allSelected = options.length > 0 && options.every((o) => selectedSet.has(o.value))
@@ -66,7 +68,7 @@ export function CheckboxGroup({
   if (options.length === 0) {
     return (
       <div className="ui-checkgroup" role="group" aria-label={ariaLabel}>
-        <div className="ui-checkgroup__empty">{emptyText}</div>
+        <div className="ui-checkgroup__empty">{emptyText ?? t('ui.checkboxGroup.empty')}</div>
       </div>
     )
   }
@@ -75,7 +77,7 @@ export function CheckboxGroup({
     <div className="ui-checkgroup" role="group" aria-label={ariaLabel}>
       <div className="ui-checkgroup__head">
         <span className="ui-checkgroup__count">
-          {value.length} of {options.length} selected
+          {t('ui.checkboxGroup.count', { selected: value.length, total: options.length })}
         </span>
         {selectAllControls ? (
           <span className="ui-checkgroup__actions">
@@ -85,7 +87,7 @@ export function CheckboxGroup({
               onClick={selectAllOptions}
               disabled={allSelected}
             >
-              Select all
+              {t('ui.checkboxGroup.selectAll')}
             </button>
             <span className="ui-checkgroup__actions-sep" aria-hidden="true">
               •
@@ -96,13 +98,13 @@ export function CheckboxGroup({
               onClick={clearAllOptions}
               disabled={noneSelected}
             >
-              Clear all
+              {t('ui.checkboxGroup.clearAll')}
             </button>
           </span>
         ) : (
           selectAll && (
             <button type="button" className="ui-checkgroup__selectall" onClick={toggleAll}>
-              {allSelected ? 'Clear all' : 'Select all'}
+              {allSelected ? t('ui.checkboxGroup.clearAll') : t('ui.checkboxGroup.selectAll')}
             </button>
           )
         )}

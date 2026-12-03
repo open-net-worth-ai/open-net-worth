@@ -1,6 +1,7 @@
 import type { Follow, FollowActivity, OptionContract } from '../../../api/followedPortfolios'
-import { fCompact, fCompactAmount } from '../../../utils/format'
+import { fCompact, fCompactAmount, monthWord } from '../../../utils/format'
 import { companyName, contractWords, nameClasses, shortDate } from './following.format'
+import { t as tr } from '../../../i18n'
 
 /** One row of "Trading activity", whatever the source: a quarter's change in a 13F (or an ETF's
  *  day-over-day change), a fund's exact Form 4 trade, or a House member's disclosed trade. */
@@ -41,6 +42,17 @@ const signed = (n: number, text: string) => `${n >= 0 ? '+' : '−'}${text}`
 const usd = (n: number) => fCompactAmount(Math.abs(n), 'USD')
 const nameOf = (names: Names, symbol: string, raw: string) => names[symbol] ?? companyName(raw)
 const day = (d: string) => shortDate(d).replace(/, \d{4}$/, '')
+type Group = ActivityRow['group']
+/** The verb a row shows for its group, in the interface language (read when the rows are built). */
+const VERB_KEYS: Record<Group, string> = {
+  new: 'intel.following.verb.new',
+  added: 'intel.following.verb.increased',
+  trimmed: 'intel.following.verb.decreased',
+  soldout: 'intel.following.verb.soldOut',
+  buy: 'intel.following.verb.bought',
+  sell: 'intel.following.verb.sold',
+}
+const verbOf = (group: Group) => tr(VERB_KEYS[group])
 
 function quarterRows(follow: Follow, names: Names): ActivityRow[] {
   const m = follow.model
@@ -57,7 +69,7 @@ function quarterRows(follow: Follow, names: Names): ActivityRow[] {
         key: `q-${h.symbol}`,
         symbol: h.symbol,
         name: nameOf(names, h.symbol, h.name),
-        verb: group === 'new' ? 'New' : up ? 'Increased' : 'Decreased',
+        verb: verbOf(group),
         group,
         up,
         amount: value,
@@ -68,7 +80,8 @@ function quarterRows(follow: Follow, names: Names): ActivityRow[] {
         filedAt: m.filed_at,
         source: daily ? 'daily holdings' : '13F',
         tradedAt: daily ? m.as_of : null,
-        detail: `${signed(shares, fCompact(Math.abs(shares)))} shares`,
+        // English: it is read to Lucius when asked to copy the move.
+        detail: `${signed(shares, fCompact(Math.abs(shares)))} shares`, // i18n-ignore
         dateText: null,
         avgPrice: null,
         shareClass: h.share_class,
@@ -81,7 +94,7 @@ function quarterRows(follow: Follow, names: Names): ActivityRow[] {
       key: `x-${x.symbol}`,
       symbol: x.symbol,
       name: nameOf(names, x.symbol, x.name),
-      verb: 'Sold out',
+      verb: verbOf('soldout'),
       group: 'soldout',
       up: false,
       amount: -x.prev_value,
@@ -92,7 +105,7 @@ function quarterRows(follow: Follow, names: Names): ActivityRow[] {
       filedAt: m.filed_at,
       source: daily ? 'daily holdings' : '13F',
       tradedAt: daily ? m.as_of : null,
-      detail: `all ${fCompact(x.prev_shares ?? 0)} shares`,
+      detail: `all ${fCompact(x.prev_shares ?? 0)} shares`, // i18n-ignore (read to Lucius)
       dateText: null,
       avgPrice: null,
     })
@@ -139,7 +152,11 @@ function tradeRows(follow: Follow, names: Names): ActivityRow[] {
       key: `t-${t.date}-${t.symbol}-${i}`,
       symbol: t.symbol!,
       name: nameOf(names, t.symbol!, t.name),
-      verb: `${up ? 'Bought' : 'Sold'}${t.option ? ` ${t.option.right}s` : ''}`,
+      verb: t.option
+        ? tr(
+            `intel.following.verb.${up ? 'bought' : 'sold'}.${t.option.right === 'call' ? 'call' : 'put'}`,
+          )
+        : verbOf(up ? 'buy' : 'sell'),
       group: up ? 'buy' : 'sell',
       up,
       amount: exact ? (up ? value : -value) : null,
@@ -291,29 +308,37 @@ export function stockHistory(follow: Follow, symbol: string): HistoryRow[] {
  *  and sells for a member's trades. One with no rows is not offered. */
 export const FILTERS = {
   changes: [
-    { value: 'all', label: 'All', groups: ['new', 'added', 'trimmed', 'soldout'] },
-    { value: 'new', label: 'New', groups: ['new'] },
-    { value: 'increase', label: 'Increase', groups: ['added'] },
-    { value: 'decrease', label: 'Decrease', groups: ['trimmed'] },
-    { value: 'soldout', label: 'Sold out', groups: ['soldout'] },
+    {
+      value: 'all',
+      labelKey: 'intel.following.filter.all',
+      groups: ['new', 'added', 'trimmed', 'soldout'],
+    },
+    { value: 'new', labelKey: 'intel.following.filter.new', groups: ['new'] },
+    { value: 'increase', labelKey: 'intel.following.filter.increase', groups: ['added'] },
+    { value: 'decrease', labelKey: 'intel.following.filter.decrease', groups: ['trimmed'] },
+    { value: 'soldout', labelKey: 'intel.following.filter.soldOut', groups: ['soldout'] },
   ],
   // Every period of a fund speaks a holdings tracker's words: a dated buy is an Increase (or
   // New), a dated sale a Decrease (or Sold out) — see `withHoldingWords`.
   all: [
-    { value: 'all', label: 'All', groups: ['new', 'added', 'trimmed', 'soldout'] },
-    { value: 'new', label: 'New', groups: ['new'] },
-    { value: 'increase', label: 'Increase', groups: ['added'] },
-    { value: 'decrease', label: 'Decrease', groups: ['trimmed'] },
-    { value: 'soldout', label: 'Sold out', groups: ['soldout'] },
+    {
+      value: 'all',
+      labelKey: 'intel.following.filter.all',
+      groups: ['new', 'added', 'trimmed', 'soldout'],
+    },
+    { value: 'new', labelKey: 'intel.following.filter.new', groups: ['new'] },
+    { value: 'increase', labelKey: 'intel.following.filter.increase', groups: ['added'] },
+    { value: 'decrease', labelKey: 'intel.following.filter.decrease', groups: ['trimmed'] },
+    { value: 'soldout', labelKey: 'intel.following.filter.soldOut', groups: ['soldout'] },
   ],
   trades: [
-    { value: 'all', label: 'All', groups: ['buy', 'sell'] },
-    { value: 'buy', label: 'Bought', groups: ['buy'] },
-    { value: 'sell', label: 'Sold', groups: ['sell'] },
+    { value: 'all', labelKey: 'intel.following.filter.all', groups: ['buy', 'sell'] },
+    { value: 'buy', labelKey: 'intel.following.filter.bought', groups: ['buy'] },
+    { value: 'sell', labelKey: 'intel.following.filter.sold', groups: ['sell'] },
   ],
 } as const satisfies Record<
   string,
-  readonly { value: string; label: string; groups: readonly ActivityRow['group'][] }[]
+  readonly { value: string; labelKey: string; groups: readonly ActivityRow['group'][] }[]
 >
 
 export type FilterSet = keyof typeof FILTERS
@@ -341,13 +366,11 @@ export interface Period {
   shows: 'changes' | 'trades' | 'all'
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
 /** "Apr – Jun 2026" for the quarter ending on ``end`` (a quarter-end date). */
 export function quarterSpan(end: string): string {
   const [y, m] = end.split('-').map(Number)
   const last = (m ?? 3) - 1
-  return `${MONTHS[last - 2]} – ${MONTHS[last]} ${y}`
+  return `${monthWord(last - 1, 'short')} – ${monthWord(last + 1, 'short')} ${y}`
 }
 
 function quarterEnd(day: string): string {
@@ -371,7 +394,15 @@ export function periods(follow: Follow): Period[] {
   const trades = counted(follow)
   if (follow.kind === 'etf_daily') {
     const d = follow.model?.as_of ?? ''
-    return [{ key: 'latest', label: COPY_LATEST_DAY, from: '', to: d, shows: 'changes' }]
+    return [
+      {
+        key: 'latest',
+        label: tr('intel.following.period.latestDay'),
+        from: '',
+        to: d,
+        shows: 'changes',
+      },
+    ]
   }
   if (follow.kind === 'house_member') {
     const ends = [...new Set(trades.map((t) => quarterEnd(t.date)))].sort().reverse()
@@ -406,7 +437,7 @@ export function periods(follow: Follow): Period[] {
   if (latest && trades.some((t) => t.date > latest))
     out.push({
       key: 'since',
-      label: `Since ${shortDate(latest).replace(/, \d{4}$/, '')}`,
+      label: tr('intel.following.period.since', { day: shortDate(latest).replace(/, \d{4}$/, '') }),
       from: latest,
       to: '9999-12-31',
       shows: 'trades',
@@ -436,9 +467,11 @@ const HISTORY_PERIODS = 8
 function allLabel(from: string): string {
   const [y, m] = from.split('-').map(Number)
   const start = new Date(Date.UTC(y!, m ?? 1, 1))
-  return `${MONTHS[start.getUTCMonth()]} ${start.getUTCFullYear()} – Now`
+  return tr('intel.following.period.allSince', {
+    month: monthWord(start.getUTCMonth() + 1, 'short'),
+    year: start.getUTCFullYear(),
+  })
 }
-const COPY_LATEST_DAY = 'Latest day'
 
 /** Each holding's change between the two quarter-ends that bound ``period``, valued at the
  *  closing quarter's price, with the exact days of any dated trades in it. */
@@ -467,7 +500,7 @@ function changesBetween(follow: Follow, names: Names, period: Period): ActivityR
       key: `p-${period.key}-${symbol}`,
       symbol,
       name: names[symbol] ?? symbol,
-      verb: { new: 'New', soldout: 'Sold out', added: 'Increased', trimmed: 'Decreased' }[group],
+      verb: verbOf(group),
       group,
       up,
       amount,
@@ -478,7 +511,7 @@ function changesBetween(follow: Follow, names: Names, period: Period): ActivityR
       filedAt: now.filed_at,
       source: '13F',
       tradedAt: days[0] ?? null,
-      detail: `${signed(moved, fCompact(Math.abs(moved)))} shares`,
+      detail: `${signed(moved, fCompact(Math.abs(moved)))} shares`, // i18n-ignore (read to Lucius)
       dateText: days.length
         ? days.length === 1
           ? day(days[0]!)
@@ -502,10 +535,7 @@ function withHoldingWords(follow: Follow, rows: ActivityRow[]): ActivityRow[] {
     const after = before + (r.shares ?? 0)
     const group =
       r.group === 'buy' ? (before > 0 ? 'added' : 'new') : after > 0.5 ? 'trimmed' : 'soldout'
-    const verb = { new: 'New', added: 'Increased', trimmed: 'Decreased', soldout: 'Sold out' }[
-      group
-    ]
-    return { ...r, group, verb }
+    return { ...r, group, verb: verbOf(group) }
   })
 }
 
@@ -632,7 +662,7 @@ export function rangePeriods(follow: Follow, today: Date = new Date()): Period[]
         shows,
       }) as Period,
   )
-  return [...ranges, { ...all, key: 'ALL', label: 'All', shows }]
+  return [...ranges, { ...all, key: 'ALL', label: tr('intel.following.filter.all'), shows }]
 }
 
 const FILING_DEADLINE_DAYS = 45

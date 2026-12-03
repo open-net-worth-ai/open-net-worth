@@ -7,7 +7,7 @@ import * as api from './api'
 import { AssetsApiError } from './api'
 import { canHaveLoan } from './assetCategoryRules'
 import {
-  CREATE_FAILED,
+  createFailed,
   WIZARD_STEPS,
   createBody,
   emptyDraft,
@@ -120,7 +120,7 @@ export function useWizardSave(
     const field = err instanceof AssetsApiError ? err.field : null
     const owner = stepOfField(field)
     if (owner && field) return flow.go(owner, { [field]: (err as AssetsApiError).message })
-    flow.setSaveErr(err instanceof AssetsApiError ? err.message : CREATE_FAILED)
+    flow.setSaveErr(err instanceof AssetsApiError ? err.message : createFailed())
   }
 
   async function save() {

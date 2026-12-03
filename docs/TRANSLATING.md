@@ -120,6 +120,8 @@ provider and bank names, **MCP**, **API**.
 | Save / Cancel / Delete / Edit | Speichern / Abbrechen / Löschen / Bearbeiten | Lưu / Hủy / Xóa / Sửa |
 | Loading… | Wird geladen … | Đang tải… |
 | Something went wrong | Etwas ist schiefgelaufen | Đã xảy ra lỗi |
+| Risk tolerance | Risikobereitschaft | Mức chấp nhận rủi ro |
+| Tax residency | Steuerliche Ansässigkeit | Quốc gia đóng thuế |
 
 ## Adding a language
 

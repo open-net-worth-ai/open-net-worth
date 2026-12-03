@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { t as translate, useT, type TFunction } from '../../../i18n'
 import { useQueryCache } from '../../../state/queryCache'
 import { Button, Cluster, FormField, Meter, Select, Stack, Text } from '../../ui'
 import { YNAB_APP, type BudgetAppInfo } from '../automations/datasync/budgetApps'
+import { planNoun, planNouns } from './planWord'
 import { usePlans, type Plan } from './plans'
 import { detailOf, messageOf, type RunSummary } from './runs'
 import type { SyncChoice } from './sync'
@@ -30,9 +32,13 @@ export function YnabImport({
   onOpen: (id: string) => void
   onConnect?: () => void
 }) {
+  const t = useT()
   const status = useQueryCache<ConnectorStatus>(`${app.apiPrefix}/status`, async () => {
     const r = await authFetch(`${app.apiPrefix}/status`)
-    if (!r.ok) throw new Error(await detailOf(r, `Could not read the ${app.name} connector.`))
+    if (!r.ok)
+      throw new Error(
+        await detailOf(r, translate('imports.ynab.readConnectorFailed', { name: app.name })),
+      )
     return (await r.json()) as ConnectorStatus
   })
   const tokenSaved = !!status.data && app.signInSaved(status.data)
@@ -64,14 +70,14 @@ export function YnabImport({
       })
       const body = await r.json().catch(() => null)
       if (!r.ok) {
-        setStartError(messageOf(body, `Could not read the ${app.planWord}.`))
+        setStartError(messageOf(body, t('imports.ynab.readPlanFailed', { plan: planNoun(t, app) })))
         return
       }
       props.onStarted()
       setBlockedAtStart((body as { blocked_reason?: string | null }).blocked_reason ?? null)
       setReviewId((body as { id: string }).id)
     } catch {
-      setStartError('Could not reach the server.')
+      setStartError(t('imports.common.unreachable'))
     } finally {
       setBusy(false)
     }
@@ -81,11 +87,11 @@ export function YnabImport({
     <>
       {status.initialLoading ? (
         <Text size="sm" tone="faint">
-          Loading…
+          {t('imports.common.loading')}
         </Text>
       ) : !tokenSaved ? (
         <Text size="sm" tone="faint">
-          {app.saveFirst}
+          {t(app.saveFirstKey)}
         </Text>
       ) : (
         <Stack gap="--space-4">
@@ -98,9 +104,9 @@ export function YnabImport({
           />
           {needsPassword && (
             <Text size="sm" tone="warn">
-              This budget is encrypted. Add its encryption password first.{' '}
+              {t('imports.ynab.encrypted')}{' '}
               <button type="button" className="a3-linkbtn" onClick={props.onConnect}>
-                Open the connection
+                {t('imports.ynab.openConnection')}
               </button>
             </Text>
           )}
@@ -115,7 +121,7 @@ export function YnabImport({
                 loading={busy}
                 onClick={() => void review()}
               >
-                Review…
+                {t('imports.ynab.review')}
               </Button>
             </div>
           )}
@@ -131,6 +137,7 @@ export function YnabImport({
           app={app}
           runId={reviewId}
           planLabel={planLabel(
+            t,
             app,
             plans.data?.find((x) => x.id === planId),
           )}
@@ -145,8 +152,12 @@ export function YnabImport({
   )
 }
 
-const planLabel = (app: BudgetAppInfo, p: Plan | undefined) =>
-  !p ? `your ${app.name} ${app.planWord}` : p.currency ? `${p.name} (${p.currency})` : p.name
+const planLabel = (t: TFunction, app: BudgetAppInfo, p: Plan | undefined) =>
+  !p
+    ? t('imports.ynab.yourPlan', { name: app.name, plan: planNoun(t, app) })
+    : p.currency
+      ? `${p.name} (${p.currency})`
+      : p.name
 
 export function PlanPicker({
   app,
@@ -155,7 +166,7 @@ export function PlanPicker({
   disabled = false,
   onChange,
   id = `imports-${app.key}-plan`,
-  label = `${app.name} ${app.planWord}`,
+  label,
   help,
   framed = false,
 }: {
@@ -170,22 +181,25 @@ export function PlanPicker({
   /** Keep the label over whatever stands in for the select, so the slot doesn't move. */
   framed?: boolean
 }) {
+  const t = useT()
+  const fieldLabel =
+    label ?? t('imports.ynab.planLabel', { name: app.name, plan: planNoun(t, app) })
   const frame = (node: React.ReactElement) =>
-    framed ? <FormField label={label}>{node}</FormField> : node
+    framed ? <FormField label={fieldLabel}>{node}</FormField> : node
   if (plans.error) {
     return frame(
       <Cluster gap="--space-2">
         <Text size="sm" tone="bad">
           {plans.error instanceof Error
             ? plans.error.message
-            : `Could not list your ${app.planWord}s.`}
+            : t('imports.ynab.listFailed', { plans: planNouns(t, app) })}
         </Text>
         <Button
           size="sm"
           className={app.asksTypeAndCurrency ? 'tap-target' : undefined}
           onClick={() => void plans.refresh()}
         >
-          Retry
+          {t('imports.common.retry')}
         </Button>
       </Cluster>,
     )
@@ -193,27 +207,35 @@ export function PlanPicker({
   if (plans.initialLoading) {
     return frame(
       <Text size="sm" tone="faint">
-        {`Loading your ${app.name} ${app.planWord}s…`}
+        {t('imports.ynab.loadingPlans', { name: app.name, plans: planNouns(t, app) })}
       </Text>,
     )
   }
   const options = (plans.data ?? []).map((p) => ({
     value: p.id,
-    label: p.encrypted ? `${planLabel(app, p)} (encrypted)` : planLabel(app, p),
+    label: p.encrypted
+      ? t('imports.ynab.encryptedLabel', { label: planLabel(t, app, p) })
+      : planLabel(t, app, p),
   }))
   if (options.length === 0) {
     return frame(
       <Text size="sm" tone="warn">
-        {`This ${app.tokenNoun} can't see any ${app.name} ${app.planWord}s.`}
+        {t(
+          app.tokenNoun === 'token' ? 'imports.ynab.tokenSeesNone' : 'imports.ynab.signInSeesNone',
+          {
+            name: app.name,
+            plans: planNouns(t, app),
+          },
+        )}
       </Text>,
     )
   }
   return (
-    <FormField label={label} htmlFor={id} required help={help}>
+    <FormField label={fieldLabel} htmlFor={id} required help={help}>
       <Select
         id={id}
         value={planId}
-        placeholder={`Choose a ${app.planWord}…`}
+        placeholder={t('imports.ynab.choosePlan', { plan: planNoun(t, app) })}
         options={options}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
@@ -223,9 +245,9 @@ export function PlanPicker({
 }
 
 const STRIP_LABEL = {
-  import: 'Working',
-  verify: 'Working',
-  sync: 'Syncing',
+  import: 'imports.ynab.working',
+  verify: 'imports.ynab.working',
+  sync: 'imports.ynab.syncing',
 }
 
 function LiveStrip({
@@ -237,8 +259,12 @@ function LiveStrip({
   run: RunSummary
   onOpen: (id: string) => void
 }) {
+  const t = useT()
   const { done, total } = run.progress
-  const label = run.kind === 'preview' ? `Reading your ${app.planWord}` : STRIP_LABEL[run.kind]
+  const label =
+    run.kind === 'preview'
+      ? t('imports.ynab.readingPlan', { plan: planNoun(t, app) })
+      : t(STRIP_LABEL[run.kind])
   return (
     <Stack gap="--space-2">
       <Cluster justify="between" gap="--space-3">
@@ -246,14 +272,14 @@ function LiveStrip({
           {label}: {run.phase}
         </Text>
         <Button size="sm" variant="secondary" onClick={() => onOpen(run.id)}>
-          View live report
+          {t('imports.ynab.viewLive')}
         </Button>
       </Cluster>
       {total > 0 && (
         <Meter
           value={(done / total) * 100}
-          ariaLabel="Run progress"
-          valueText={`${done} of ${total}`}
+          ariaLabel={t('imports.report.runProgress')}
+          valueText={t('imports.report.doneOf', { done, total })}
         />
       )}
     </Stack>

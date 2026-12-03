@@ -5,11 +5,12 @@
 // as props here. These components only re-lay that JSX into `.pl-mcard`/`.pl-mgroup-head`
 // stacks — no new state, no re-derived business logic, no drag-to-reorder (desktop-only).
 import type { ReactNode, CSSProperties, MouseEvent } from 'react'
+import { useT } from '../../../i18n'
 
 export function MobileNumsGrid({
-  assignedLabel = 'ASSIGNED',
-  activityLabel = 'ACTIVITY',
-  availableLabel = 'AVAILABLE',
+  assignedLabel,
+  activityLabel,
+  availableLabel,
   assigned,
   activity,
   available,
@@ -21,18 +22,19 @@ export function MobileNumsGrid({
   activity: ReactNode
   available: ReactNode
 }) {
+  const t = useT()
   return (
     <div className="pl-mcard-nums">
       <div className="pl-mnum">
-        <span className="pl-mnum-lbl">{assignedLabel}</span>
+        <span className="pl-mnum-lbl">{assignedLabel ?? t('plan.budgetCards.assigned')}</span>
         {assigned}
       </div>
       <div className="pl-mnum">
-        <span className="pl-mnum-lbl">{activityLabel}</span>
+        <span className="pl-mnum-lbl">{activityLabel ?? t('plan.budgetCards.activity')}</span>
         {activity}
       </div>
       <div className="pl-mnum">
-        <span className="pl-mnum-lbl">{availableLabel}</span>
+        <span className="pl-mnum-lbl">{availableLabel ?? t('plan.budgetCards.available')}</span>
         {available}
       </div>
     </div>

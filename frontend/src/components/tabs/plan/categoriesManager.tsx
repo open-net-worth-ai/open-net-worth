@@ -28,7 +28,8 @@ import { CatMgrCard } from './CatMgrCard'
 // vs TxnCard.tsx: TxnCard imports from TxnRow, TxnRow never imports from Register). Nothing
 // outside plan/ imports CatMgrRow/ManagedCategory/EnvelopeRow, so there's no compat re-export
 // here — import CatMgrRow.tsx directly instead.
-import { CatMgrRow, KIND_LABEL } from './CatMgrRow'
+import { CatMgrRow, KIND_LABEL_KEY } from './CatMgrRow'
+import { t as tr, useT } from '../../../i18n'
 import type { ManagedCategory, EnvelopeRow } from './CatMgrRow'
 
 const KIND_ORDER = ['expense', 'income', 'transfer', 'investment']
@@ -37,9 +38,10 @@ const KIND_ORDER = ['expense', 'income', 'transfer', 'investment']
 const CATMGR_SEARCH_MIN = 220
 const CATMGR_TOOLS_GAP = 10
 
+// [filter id, label message key]
 const FILTERS: [string, string][] = [
-  ['all', 'All'],
-  ...KIND_ORDER.map((k): [string, string] => [k, KIND_LABEL[k]!]),
+  ['all', 'plan.categoriesManager.filterAll'],
+  ...KIND_ORDER.map((k): [string, string] => [k, KIND_LABEL_KEY[k]!]),
 ]
 
 // ── Pure filter/search (vitest-covered without mounting the modal). Alphabetical by label
@@ -71,7 +73,8 @@ export function deleteCategoryOptions(
   return KIND_ORDER.slice()
     .sort((a, b) => (a === deleteKind ? -1 : 0) - (b === deleteKind ? -1 : 0))
     .map((k) => ({
-      name: KIND_LABEL[k]!,
+      // Called while rendering (never at module load), so `tr` reads the current language.
+      name: tr(KIND_LABEL_KEY[k]!),
       cats: categories
         .filter((c) => c.kind === k && c.id !== deleteKey && !STRUCTURAL_CATEGORY_KEYS.has(c.id))
         .map((c) => ({ id: c.id, label: c.label })),
@@ -92,6 +95,7 @@ export function CategoriesManager({
    *  an unrelated write forced a resync (or a 422 from a now-ghost row snapped it back). */
   onMutated?: () => void
 }) {
+  const t = useT()
   const tableRef = useRef<HTMLDivElement>(null)
   useHorizontalOverscrollLock(tableRef)
   const isMobile = useIsMobile()
@@ -142,7 +146,7 @@ export function CategoriesManager({
     setError('')
     Promise.all([
       authFetch('/api/categories?include_hidden=true').then((r) =>
-        r.ok ? r.json() : Promise.reject(new Error('Failed to load categories')),
+        r.ok ? r.json() : Promise.reject(new Error(t('plan.categoriesManager.loadFailed'))),
       ),
       authFetch('/api/planning/envelopes').then((r) => (r.ok ? r.json() : [])),
     ])
@@ -150,8 +154,8 @@ export function CategoriesManager({
         setCategories(cats)
         setEnvelopes(envs)
       })
-      .catch((e: Error) => setError(e.message || 'Failed to load categories'))
-  }, [])
+      .catch((e: Error) => setError(e.message || t('plan.categoriesManager.loadFailed')))
+  }, [t])
   useEffect(() => {
     load()
   }, [load])
@@ -164,12 +168,12 @@ export function CategoriesManager({
     })
       .then((r) => {
         if (r.ok) {
-          toast('Category renamed')
+          toast(t('plan.categoriesManager.renamed'))
           load()
           onMutated?.()
-        } else toast('Failed to rename category')
+        } else toast(t('plan.categoriesManager.renameFailed'))
       })
-      .catch(() => toast('Failed to rename category'))
+      .catch(() => toast(t('plan.categoriesManager.renameFailed')))
   }
   const recolor = (id: string, color: string) => {
     authFetch(`/api/categories/${encodeURIComponent(id)}/color`, {
@@ -181,9 +185,9 @@ export function CategoriesManager({
         if (r.ok) {
           load()
           onMutated?.()
-        } else toast('Failed to update color')
+        } else toast(t('plan.categoriesManager.colorFailed'))
       })
-      .catch(() => toast('Failed to update color'))
+      .catch(() => toast(t('plan.categoriesManager.colorFailed')))
   }
   const toggleHide = (c: ManagedCategory) => {
     authFetch(`/api/categories/${encodeURIComponent(c.id)}/${c.hidden ? 'unhide' : 'hide'}`, {
@@ -193,9 +197,9 @@ export function CategoriesManager({
         if (r.ok) {
           load()
           onMutated?.()
-        } else toast('Failed to update category')
+        } else toast(t('plan.categoriesManager.updateFailed'))
       })
-      .catch(() => toast('Failed to update category'))
+      .catch(() => toast(t('plan.categoriesManager.updateFailed')))
   }
   const startAdd = () => {
     setFilter(null)
@@ -217,14 +221,12 @@ export function CategoriesManager({
     })
       .then((r) => {
         if (r.ok) {
-          toast(
-            `Category “${label}” added — link it to an envelope on the Budget table to budget for it`,
-          )
+          toast(t('plan.categoriesManager.added', { label }))
           load()
           onMutated?.()
-        } else toast('Failed to add category')
+        } else toast(t('plan.categoriesManager.addFailed'))
       })
-      .catch(() => toast('Failed to add category'))
+      .catch(() => toast(t('plan.categoriesManager.addFailed')))
   }
   // Shared by both the desktop add-ROW and mobile add-CARD name inputs — the only bit of the
   // ~duplicated add-category markup that's pure behavior rather than layout, so it can't drift
@@ -259,15 +261,15 @@ export function CategoriesManager({
           toast(
             reassignKey
               ? carried > 0
-                ? `Category deleted — activity and its assigned money moved to ${reassignLabel}`
-                : `Category deleted — activity moved to ${reassignLabel}`
-              : 'Category deleted — its transactions are now in Uncategorized',
+                ? t('plan.categoriesManager.deletedCarried', { label: reassignLabel })
+                : t('plan.categoriesManager.deletedMoved', { label: reassignLabel })
+              : t('plan.categoriesManager.deletedUncategorized'),
           )
           onMutated?.()
-        } else toast('Failed to delete category')
+        } else toast(t('plan.categoriesManager.deleteFailed'))
         load()
       })
-      .catch(() => toast('Failed to delete category'))
+      .catch(() => toast(t('plan.categoriesManager.deleteFailed')))
       .finally(() => {
         setDeleteBusy(false)
         setDeleteTarget(null)
@@ -280,7 +282,8 @@ export function CategoriesManager({
   const all = (categories ?? []).filter((c) => !STRUCTURAL_CATEGORY_KEYS.has(c.id))
   // CONF-6 — resolves a category id to its LABEL, for EnvelopeCell's tooltip. A category the
   // registry hasn't seen (yet, or ever) never paints its raw id to the user.
-  const labelOf = (id: string) => all.find((c) => c.id === id)?.label ?? 'Uncategorized'
+  const labelOf = (id: string) =>
+    all.find((c) => c.id === id)?.label ?? t('plan.categoriesManager.uncategorized')
   const filterCounts: Record<string, number> = { all: all.length }
   for (const k of KIND_ORDER) filterCounts[k] = all.filter((c) => c.kind === k).length
   const rows = filterManagedCategories(all, filter, search)
@@ -295,7 +298,7 @@ export function CategoriesManager({
   const allGroupsForModal: LocalGroup[] = [
     {
       id: '_all',
-      name: 'Envelopes',
+      name: t('plan.categoriesManager.envelopes'),
       collapsed: false,
       synced: false,
       subtotal: { assigned: 0, activity: 0, available: 0 },
@@ -331,12 +334,17 @@ export function CategoriesManager({
         },
       )
       if (r.ok) {
-        toast(`${addToEnvFor.label} now draws from ${targetName}`)
+        toast(
+          t('plan.categoriesManager.nowDrawsFrom', {
+            label: addToEnvFor.label,
+            target: targetName,
+          }),
+        )
         load()
         onMutated?.()
-      } else toast('Failed to add to envelope')
+      } else toast(t('plan.categoriesManager.addToEnvelopeFailed'))
     } catch {
-      toast('Failed to add to envelope')
+      toast(t('plan.categoriesManager.addToEnvelopeFailed'))
     } finally {
       setAddToEnvBusy(false)
       setAddToEnvFor(null)
@@ -344,16 +352,21 @@ export function CategoriesManager({
   }
 
   return (
-    <PlanningModal onClose={onClose} label="Manage categories" className="pl-catmgr-modal">
+    <PlanningModal
+      onClose={onClose}
+      label={t('plan.categoriesManager.title')}
+      className="pl-catmgr-modal"
+    >
       <div className="pl-modal-head">
         <h3>
-          Manage categories
-          <InfoPopover
-            width={290}
-            text="Every category — expense, inflow, transfer, investment — in one place. This is classification only: rename, recolor, or hide. A category isn't budgeted on its own — link it to an envelope on the Budget table (one envelope per category) to start assigning it money."
-          />
+          {t('plan.categoriesManager.title')}
+          <InfoPopover width={290} text={t('plan.categoriesManager.info')} />
         </h3>
-        <button className="pl-modal-x" onClick={onClose} aria-label="Close">
+        <button
+          className="pl-modal-x"
+          onClick={onClose}
+          aria-label={t('plan.categoriesManager.close')}
+        >
           <X size={16} />
         </button>
       </div>
@@ -367,9 +380,9 @@ export function CategoriesManager({
         <div className="pl-catmgr-tools" ref={toolsRef}>
           <CategoryKindFilter
             inlineWidth={tools.w - CATMGR_SEARCH_MIN - CATMGR_TOOLS_GAP}
-            options={FILTERS.map(([key, label]) => ({
+            options={FILTERS.map(([key, labelKey]) => ({
               id: key,
-              label,
+              label: t(labelKey),
               count: filterCounts[key] ?? 0,
             }))}
             value={filter || 'all'}
@@ -392,18 +405,18 @@ export function CategoriesManager({
             <input
               type="text"
               value={search}
-              placeholder="Search…"
+              placeholder={t('plan.categoriesManager.search')}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setSearch('')
               }}
-              aria-label="Search categories"
+              aria-label={t('plan.categoriesManager.searchLabel')}
             />
             {search && (
               <button
                 className="pl-tsearch-x"
                 onClick={() => setSearch('')}
-                aria-label="Clear search"
+                aria-label={t('plan.categoriesManager.clearSearch')}
               >
                 <X size={10} />
               </button>
@@ -413,7 +426,11 @@ export function CategoriesManager({
         <div className="pl-catmgr-table" ref={tableRef}>
           {categories === null && !error ? (
             <div className="pl-catmgr-emptywrap">
-              <TabSkeleton variant="categories" label="Loading categories…" header={false} />
+              <TabSkeleton
+                variant="categories"
+                label={t('plan.categoriesManager.loading')}
+                header={false}
+              />
             </div>
           ) : error ? (
             <div className="pl-catmgr-emptywrap">
@@ -422,18 +439,18 @@ export function CategoriesManager({
           ) : rows.length === 0 && !addingNew ? (
             <div className="pl-catmgr-emptywrap">
               <EmptyState
-                title="No categories match"
-                body="Try a different filter or search term."
+                title={t('plan.categoriesManager.noMatch')}
+                body={t('plan.categoriesManager.noMatchBody')}
               />
             </div>
           ) : (
             <div className="pl-table-inner">
               {!isMobile && (
                 <div className="pl-trow pl-thead">
-                  <span>Category</span>
-                  <span>Kind</span>
-                  <span>Envelope</span>
-                  <span>Hidden</span>
+                  <span>{t('plan.categoriesManager.colCategory')}</span>
+                  <span>{t('plan.categoriesManager.colKind')}</span>
+                  <span>{t('plan.categoriesManager.colEnvelope')}</span>
+                  <span>{t('plan.categoriesManager.colHidden')}</span>
                 </div>
               )}
               <div className="pl-tbody">
@@ -444,7 +461,7 @@ export function CategoriesManager({
                         <ColorDot
                           color={newColor}
                           onPick={setNewColor}
-                          label="Color for new category"
+                          label={t('plan.categoriesManager.colorForNew')}
                           icon="tag"
                         />
                         {/* deliberately NOT InlineEdit: blur must not commit/cancel, or tapping
@@ -453,7 +470,7 @@ export function CategoriesManager({
                           className="pl-inline-input"
                           value={newName}
                           autoFocus
-                          placeholder="New category name…  (Enter to add, Esc to cancel)"
+                          placeholder={t('plan.categoriesManager.newNamePlaceholder')}
                           onChange={(e) => setNewName(e.target.value)}
                           onKeyDown={onAddNameKeyDown}
                         />
@@ -463,11 +480,14 @@ export function CategoriesManager({
                           dense
                           className="pl-catmgr-kindsel"
                           value={newKind}
-                          aria-label="Kind"
+                          aria-label={t('plan.categoriesManager.colKind')}
                           onChange={(e) => {
                             setNewKind(e.target.value)
                           }}
-                          options={KIND_ORDER.map((k) => ({ value: k, label: KIND_LABEL[k]! }))}
+                          options={KIND_ORDER.map((k) => ({
+                            value: k,
+                            label: t(KIND_LABEL_KEY[k]!),
+                          }))}
                         />
                       </span>
                     </div>
@@ -477,7 +497,7 @@ export function CategoriesManager({
                         <ColorDot
                           color={newColor}
                           onPick={setNewColor}
-                          label="Color for new category"
+                          label={t('plan.categoriesManager.colorForNew')}
                           icon="tag"
                         />
                         {/* deliberately NOT InlineEdit: blur must not commit/cancel, or clicking
@@ -486,7 +506,7 @@ export function CategoriesManager({
                           className="pl-inline-input"
                           value={newName}
                           autoFocus
-                          placeholder="New category name…  (Enter to add, Esc to cancel)"
+                          placeholder={t('plan.categoriesManager.newNamePlaceholder')}
                           onChange={(e) => setNewName(e.target.value)}
                           onKeyDown={onAddNameKeyDown}
                         />
@@ -496,15 +516,20 @@ export function CategoriesManager({
                           dense
                           className="pl-catmgr-kindsel"
                           value={newKind}
-                          aria-label="Kind"
+                          aria-label={t('plan.categoriesManager.colKind')}
                           onChange={(e) => {
                             setNewKind(e.target.value)
                           }}
-                          options={KIND_ORDER.map((k) => ({ value: k, label: KIND_LABEL[k]! }))}
+                          options={KIND_ORDER.map((k) => ({
+                            value: k,
+                            label: t(KIND_LABEL_KEY[k]!),
+                          }))}
                         />
                       </span>
                       <span>
-                        <span className="pl-catmgr-env pl-catmgr-env--none">Not budgeted</span>
+                        <span className="pl-catmgr-env pl-catmgr-env--none">
+                          {t('plan.categoriesManager.notBudgeted')}
+                        </span>
                       </span>
                       <span />
                     </div>
@@ -541,12 +566,10 @@ export function CategoriesManager({
       <div className="pl-modal-foot" style={{ justifyContent: 'space-between' }}>
         {addingNew ? (
           <>
-            <span className="pl-catmgr-addhint">
-              New categories start unbudgeted — link them to an envelope on the Budget table
-            </span>
+            <span className="pl-catmgr-addhint">{t('plan.categoriesManager.addHint')}</span>
             <span className="pl-catmgr-addactions">
               <Button variant="secondary" size="dense" onClick={() => setAddingNew(false)}>
-                Cancel
+                {t('plan.categoriesManager.cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -555,7 +578,7 @@ export function CategoriesManager({
                 disabled={!newName.trim()}
                 onClick={addCat}
               >
-                Add category
+                {t('plan.categoriesManager.addCategory')}
               </Button>
             </span>
           </>
@@ -567,10 +590,10 @@ export function CategoriesManager({
               iconLeft={<Plus size={12} />}
               onClick={startAdd}
             >
-              New category
+              {t('plan.categoriesManager.newCategory')}
             </Button>
             <Button variant="primary" size="dense" onClick={onClose}>
-              Done
+              {t('plan.categoriesManager.done')}
             </Button>
           </>
         )}

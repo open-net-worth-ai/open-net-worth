@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Button, Stack, Text } from '../../ui'
 import { RestApiEditor } from './RestApiEditor'
 import { cachedRestApi, draftOf, emptyDraft, getRestApi, restSlugOf } from './restApi'
@@ -15,20 +17,22 @@ import type { RestApi, RestApiDraft } from './restApi'
 // permissions decide what runs without asking. Save lives in the modal footer — ./formSave.
 
 function AddedNotice({ api, onAddAnother }: { api: RestApi; onAddAnother: () => void }) {
+  const t = useT()
   const count = api.endpoints.length
   return (
     <Stack gap="--space-4">
       <Text size="sm">
-        <strong>{api.name}</strong> is added and switched on, with {count} endpoint
-        {count === 1 ? '' : 's'} listed. It has its own entry in your connectors, where you can edit
-        it, pause it, and choose which of its tools run without asking.
+        <Trans
+          k="connectors.restSection.added"
+          values={{ name: <strong>{api.name}</strong>, count }}
+        />
       </Text>
       <Text size="sm" tone="faint">
-        Try it: ask Lucius what {api.name} can do.
+        {t('connectors.restSection.tryIt', { name: api.name })}
       </Text>
       <div>
         <Button size="sm" onClick={onAddAnother}>
-          Add another API
+          {t('connectors.restSection.addAnother')}
         </Button>
       </div>
     </Stack>
@@ -84,6 +88,7 @@ function SavedRestApi({ slug, onSaveError }: SavedRestApiProps) {
     const api = cachedRestApi(slug)
     return api ? draftOf(api) : null
   })
+  const t = useT()
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -109,14 +114,14 @@ function SavedRestApi({ slug, onSaveError }: SavedRestApiProps) {
   if (failed) {
     return (
       <Text size="sm" tone="bad">
-        Could not load this API&apos;s settings.
+        {t('connectors.restSection.loadFailed')}
       </Text>
     )
   }
   if (!draft) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }

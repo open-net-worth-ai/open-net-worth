@@ -10,6 +10,7 @@ import { fetchIncome, fetchIncomeCalendar, fetchIncomeForecast } from '../../../
 import { fBase, fDate, fPct } from '../../../utils/format'
 import type { StatCard } from '../../ui'
 import { ViewCache } from './viewCache'
+import { t as tCurrent, useT, type TFunction } from '../../../i18n'
 
 interface IncomeData {
   summary: IncomeSummary | null
@@ -28,10 +29,9 @@ function daysUntil(iso: string): number {
   return Math.round((target.getTime() - today.getTime()) / 86_400_000)
 }
 
-function fRelDays(n: number): string {
-  if (n <= 0) return 'today'
-  if (n === 1) return 'in 1 day'
-  return `in ${n} days`
+function fRelDays(n: number, tr: TFunction): string {
+  if (n <= 0) return tr('investments.useIncomeView.today')
+  return tr('investments.useIncomeView.inDays', { count: n })
 }
 
 // ── Derived view shapes ───────────────────────────────────────────────────────
@@ -190,8 +190,11 @@ const INCOME_KIND_LABELS: Record<IncomeEvent['income_kind'], IncomeHistoryRow['k
   distribution: 'Distribution',
 }
 
-function toHistoryRow(event: IncomeEvent): IncomeHistoryRow {
-  const symbol = event.instrument_ticker || event.instrument_label || 'Unknown holding'
+function toHistoryRow(event: IncomeEvent, tr: TFunction): IncomeHistoryRow {
+  const symbol =
+    event.instrument_ticker ||
+    event.instrument_label ||
+    tr('investments.useIncomeView.unknownHolding')
   const name =
     event.instrument_label && event.instrument_label !== symbol
       ? event.instrument_label
@@ -210,7 +213,10 @@ function toHistoryRow(event: IncomeEvent): IncomeHistoryRow {
   }
 }
 
-export function buildIncomeHistory(events: IncomeEvent[]): IncomeHistoryRow[] {
+export function buildIncomeHistory(
+  events: IncomeEvent[],
+  tr: TFunction = tCurrent,
+): IncomeHistoryRow[] {
   return [...events]
     .sort(
       (a, b) =>
@@ -218,35 +224,46 @@ export function buildIncomeHistory(events: IncomeEvent[]): IncomeHistoryRow[] {
         (b.created_at ?? '').localeCompare(a.created_at ?? '') ||
         b.id.localeCompare(a.id),
     )
-    .map(toHistoryRow)
+    .map((e) => toHistoryRow(e, tr))
 }
 
-function buildCards(summary: IncomeSummary | null, forecast: IncomeForecast | null): StatCard[] {
+function buildCards(
+  summary: IncomeSummary | null,
+  forecast: IncomeForecast | null,
+  tr: TFunction,
+): StatCard[] {
   const cards: StatCard[] = []
   if (summary) {
     const totalsAvailable = summary.base_totals_available !== false
     cards.push({
-      label: 'Received • last 12m',
-      value: totalsAvailable ? fBase(summary.trailing_12m_base) : 'FX unavailable',
+      label: tr('investments.useIncomeView.receivedLast12m'),
+      value: totalsAvailable
+        ? fBase(summary.trailing_12m_base)
+        : tr('investments.useIncomeView.fxUnavailable'),
     })
     cards.push({
-      label: 'Received • all time',
-      value: totalsAvailable ? fBase(summary.total_base) : 'FX unavailable',
+      label: tr('investments.useIncomeView.receivedAllTime'),
+      value: totalsAvailable
+        ? fBase(summary.total_base)
+        : tr('investments.useIncomeView.fxUnavailable'),
     })
     cards.push({
-      label: 'Yield on cost',
+      label: tr('investments.useIncomeView.yieldOnCost'),
       value:
         summary.yield_on_cost_available !== false && summary.yield_on_cost_pct != null
           ? fPct(summary.yield_on_cost_pct)
           : summary.yield_on_cost_available === false
-            ? 'FX unavailable'
+            ? tr('investments.useIncomeView.fxUnavailable')
             : '—',
     })
   }
   if (forecast) {
-    cards.push({ label: 'Forecast • next 12m', value: fBase(forecast.annual_total_base) })
     cards.push({
-      label: 'Forward yield',
+      label: tr('investments.useIncomeView.forecastNext12m'),
+      value: fBase(forecast.annual_total_base),
+    })
+    cards.push({
+      label: tr('investments.useIncomeView.forwardYield'),
       value: forecast.forward_yield_pct != null ? fPct(forecast.forward_yield_pct) : '—',
     })
   }
@@ -257,13 +274,14 @@ export function deriveIncomeView(
   summary: IncomeSummary | null,
   forecast: IncomeForecast | null,
   calendar: IncomeCalendar | null,
+  tr: TFunction = tCurrent,
 ): Omit<IncomeViewState, 'loading' | 'error'> {
   const hasForecast = !!forecast && forecast.holdings.length > 0
   const hasSummary = !!summary && (summary.events.length > 0 || summary.total_base > 0)
   const hasCalendar = !!calendar && calendar.payments.length > 0
   const hasAny = hasForecast || hasSummary || hasCalendar
 
-  const cards = buildCards(summary, forecast)
+  const cards = buildCards(summary, forecast, tr)
 
   // Source rows
   const ranked = forecast
@@ -301,12 +319,12 @@ export function deriveIncomeView(
     ? {
         sym: next.symbol,
         exLabel: fDate(next.ex_date),
-        exRelDays: fRelDays(daysUntil(next.ex_date)),
+        exRelDays: fRelDays(daysUntil(next.ex_date), tr),
         payLabel: fDate(next.pay_date),
         amountFmt: next.amount_base,
       }
     : null
-  const allHistoryRows = summary ? buildIncomeHistory(summary.events) : []
+  const allHistoryRows = summary ? buildIncomeHistory(summary.events, tr) : []
 
   return {
     hasForecast,
@@ -404,9 +422,10 @@ export function useIncomeView(version = 0): IncomeViewState & {
     }
   }, [version, retryKey])
 
+  const t = useT()
   const derived = useMemo(
-    () => deriveIncomeView(summary, forecast, calendar),
-    [summary, forecast, calendar],
+    () => deriveIncomeView(summary, forecast, calendar, t),
+    [summary, forecast, calendar, t],
   )
 
   // For the "show all" source rows expansion

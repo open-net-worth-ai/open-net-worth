@@ -16,14 +16,15 @@ import { sortRows } from '../../hooks/usePortfolio'
 import { LuciusAskButton } from './AskLucius'
 import { EntityRow } from '../../lucius/EntityRow'
 import { ChevronDown, ChevronRight } from '../../ui/icons'
+import { useT } from '../../i18n'
 
-// Human label + badge tone for each bond subtype.
-const BOND_TYPE_LABEL: Record<string, string> = {
-  market: 'Market',
-  ssb: 'SSB',
-  tbill: 'T-bill',
-  etf: 'ETF',
-  fd: 'FD',
+// Human label (a catalog key, or a literal abbreviation) + badge tone for each bond subtype.
+const BOND_TYPE_LABEL: Record<string, { labelKey: string } | { text: string }> = {
+  market: { labelKey: 'shared.holdings.bondType.market' },
+  ssb: { text: 'SSB' },
+  tbill: { labelKey: 'shared.holdings.bondType.tbill' },
+  etf: { text: 'ETF' },
+  fd: { labelKey: 'shared.holdings.bondType.fd' },
 }
 const BOND_TYPE_TONE: Record<string, 'neutral' | 'pos' | 'muted'> = {
   market: 'neutral',
@@ -35,15 +36,24 @@ const BOND_TYPE_TONE: Record<string, 'neutral' | 'pos' | 'muted'> = {
 
 // Wrapper/form badge shown next to a holding's name. asset_class is the exposure (the grouping
 // tab); this surfaces the form so a gold ETF under Commodities is still visibly an ETF.
-const WRAPPER_LABEL: Record<string, string> = {
-  etf: 'ETF',
-  etc: 'ETC',
-  etp: 'ETP',
-  mutual_fund: 'Fund',
-  reit: 'REIT',
-  future: 'Future',
-  physical: 'Physical',
-  precious_metal: 'Physical',
+const WRAPPER_LABEL: Record<string, { labelKey: string } | { text: string }> = {
+  etf: { text: 'ETF' },
+  etc: { text: 'ETC' },
+  etp: { text: 'ETP' },
+  mutual_fund: { labelKey: 'shared.holdings.wrapper.fund' },
+  reit: { text: 'REIT' },
+  future: { labelKey: 'shared.holdings.wrapper.future' },
+  physical: { labelKey: 'shared.holdings.wrapper.physical' },
+  precious_metal: { labelKey: 'shared.holdings.wrapper.physical' },
+}
+
+/** A label that is either a catalog key or a literal abbreviation (ETF, REIT). */
+function labelText(
+  t: (key: string) => string,
+  l: { labelKey: string } | { text: string } | undefined,
+): string | undefined {
+  if (!l) return undefined
+  return 'labelKey' in l ? t(l.labelKey) : l.text
 }
 
 // How to bucket rows when a group-by lens is active. 'none' = flat (the default / legacy shape).
@@ -131,6 +141,7 @@ export function HoldingsTable({
   askable,
   bondColumns,
 }: Props) {
+  const t = useT()
   const showActions =
     !!onRecordSale || !!onRecordDividend || !!onMovePosition || !!onOpenAssetDetail
   const canExpand = !!expandable && !!renderExpanded
@@ -288,7 +299,7 @@ export function HoldingsTable({
                 <button
                   type="button"
                   className="hold-intel-name-btn"
-                  title={`View ${r.symbol || r.label} detail`}
+                  title={t('shared.holdings.viewDetail', { name: r.symbol || r.label })}
                   onClick={(e) => {
                     e.stopPropagation()
                     onOpenAssetDetail(r)
@@ -302,9 +313,13 @@ export function HoldingsTable({
                 </strong>
               )}
               {WRAPPER_LABEL[r.asset_subclass ?? ''] && (
-                <span className="wrapper-badge">{WRAPPER_LABEL[r.asset_subclass!]}</span>
+                <span className="wrapper-badge">
+                  {labelText(t, WRAPPER_LABEL[r.asset_subclass!])}
+                </span>
               )}
-              {r.vesting_state === 'unvested' && <Badge tone="muted">Locked</Badge>}
+              {r.vesting_state === 'unvested' && (
+                <Badge tone="muted">{t('shared.holdings.locked')}</Badge>
+              )}
             </span>
             {r.symbol && (
               <span className="holding-name ui-truncate" title={r.label}>
@@ -323,12 +338,16 @@ export function HoldingsTable({
                 {r.coupon_rate != null && r.coupon_freq && r.coupon_freq > 0
                   ? `${(r.coupon_rate * 100).toFixed(2)}%`
                   : null}
-                {r.maturity_date ? ` • mat ${r.maturity_date.slice(0, 4)}` : ' • fund'}
+                {r.maturity_date
+                  ? t('shared.holdings.bondMaturity', { year: r.maturity_date.slice(0, 4) })
+                  : t('shared.holdings.bondFund')}
               </span>
             )}
             {r.vesting_state === 'unvested' && r.ref_grant_last_vest && (
               <span className="note ui-truncate muted">
-                Unvested grant • vests to {fDate(r.ref_grant_last_vest, 'short', 'always')}
+                {t('shared.holdings.unvestedGrant', {
+                  date: fDate(r.ref_grant_last_vest, 'short', 'always'),
+                })}
               </span>
             )}
           </span>
@@ -339,7 +358,7 @@ export function HoldingsTable({
             <td>
               {r.bond_type ? (
                 <Badge tone={BOND_TYPE_TONE[r.bond_type] ?? 'neutral'}>
-                  {BOND_TYPE_LABEL[r.bond_type] ?? r.bond_type}
+                  {labelText(t, BOND_TYPE_LABEL[r.bond_type]) ?? r.bond_type}
                 </Badge>
               ) : (
                 <span className="muted">—</span>
@@ -347,7 +366,7 @@ export function HoldingsTable({
             </td>
             <td>
               {r.coupon_freq === 0 ? (
-                <Badge tone="muted">Zero-coupon</Badge>
+                <Badge tone="muted">{t('shared.holdings.zeroCoupon')}</Badge>
               ) : r.coupon_rate != null ? (
                 fPct(r.coupon_rate * 100)
               ) : (
@@ -359,7 +378,9 @@ export function HoldingsTable({
                 <>
                   {fDate(r.maturity_date, 'short', 'always')}
                   {r.days_to_maturity != null && (
-                    <span className="bond-matures-in">({r.days_to_maturity}d)</span>
+                    <span className="bond-matures-in">
+                      {t('shared.holdings.daysToMaturity', { days: r.days_to_maturity })}
+                    </span>
                   )}
                 </>
               ) : (
@@ -390,17 +411,17 @@ export function HoldingsTable({
             <>
               <td
                 className={`${plClass(r._ref_pl)} hold-ref-pl`}
-                title="Since grant (based on grant price)"
+                title={t('shared.holdings.sinceGrant')}
               >
                 {fBase(r._ref_pl)}
-                <span className="hold-ref-marker"> sg</span>
+                <span className="hold-ref-marker">{t('shared.holdings.sinceGrantMarker')}</span>
               </td>
               <td
                 className={`${plClass(r._ref_plpct)} hold-ref-pl`}
-                title="Since grant (based on grant price)"
+                title={t('shared.holdings.sinceGrant')}
               >
                 {fPct(r._ref_plpct, { sign: true })}
-                <span className="hold-ref-marker"> sg</span>
+                <span className="hold-ref-marker">{t('shared.holdings.sinceGrantMarker')}</span>
               </td>
             </>
           ) : r._pl != null ? (
@@ -435,9 +456,9 @@ export function HoldingsTable({
                   e.stopPropagation()
                   onRecordSale(r)
                 }}
-                title="Record a sale / disposal"
+                title={t('shared.holdings.recordSaleTitle')}
               >
-                Sell
+                {t('shared.holdings.sell')}
               </button>
             )}
             {r.position_id && onRecordDividend && (
@@ -447,9 +468,9 @@ export function HoldingsTable({
                   e.stopPropagation()
                   onRecordDividend(r)
                 }}
-                title="Record a dividend / income"
+                title={t('shared.holdings.recordDividendTitle')}
               >
-                Dividend
+                {t('shared.holdings.dividend')}
               </button>
             )}
             {r.position_id && onMovePosition && (
@@ -459,9 +480,9 @@ export function HoldingsTable({
                   e.stopPropagation()
                   onMovePosition(r)
                 }}
-                title="Move to another account"
+                title={t('shared.holdings.moveTitle')}
               >
-                Move
+                {t('shared.holdings.move')}
               </button>
             )}
           </td>
@@ -542,14 +563,14 @@ export function HoldingsTable({
         <div className="toolbar">
           {searchable && (
             <input
-              placeholder="Search…"
+              placeholder={t('shared.holdings.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           )}
           {filterable && (
             <select value={account} onChange={(e) => setAccount(e.target.value)}>
-              <option value="">All accounts</option>
+              <option value="">{t('shared.holdings.allAccounts')}</option>
               {accounts.map((a) => (
                 <option key={a}>{a}</option>
               ))}
@@ -562,30 +583,30 @@ export function HoldingsTable({
           <thead>
             <tr>
               {canExpand && <th className="hold-drill-caret-col" />}
-              {th('label', 'Holding')}
-              {th('category', 'Account')}
+              {th('label', t('shared.holdings.col.holding'))}
+              {th('category', t('shared.holdings.col.account'))}
               {bondColumns ? (
                 <>
-                  <th>Type</th>
-                  <th>Coupon</th>
-                  <th>Matures</th>
-                  <th>Face</th>
+                  <th>{t('shared.holdings.col.type')}</th>
+                  <th>{t('shared.holdings.col.coupon')}</th>
+                  <th>{t('shared.holdings.col.matures')}</th>
+                  <th>{t('shared.holdings.col.face')}</th>
                 </>
               ) : (
                 <>
-                  {th('quantity', 'Qty')}
-                  {th('cost_basis', 'Cost')}
-                  {th('price', 'Price')}
-                  {th('currency', 'Cur')}
+                  {th('quantity', t('shared.holdings.col.qty'))}
+                  {th('cost_basis', t('shared.holdings.col.cost'))}
+                  {th('price', t('shared.holdings.col.price'))}
+                  {th('currency', t('shared.holdings.col.cur'))}
                 </>
               )}
-              {th('_cost_base', 'Total Cost')}
-              {th('_base', `Value (${base})`)}
-              {showWeight && <th className="wt-col">Wt %</th>}
-              {showPL && th('_pl', `P&L (${base})`)}
-              {showPL && th('_plpct', 'P&L %')}
-              {showPL && th('_daily_pl', `Day (${base})`)}
-              {showPL && th('_daily_plpct', 'Day %')}
+              {th('_cost_base', t('shared.holdings.col.totalCost'))}
+              {th('_base', t('shared.holdings.col.value', { currency: base }))}
+              {showWeight && <th className="wt-col">{t('shared.holdings.col.weight')}</th>}
+              {showPL && th('_pl', t('shared.holdings.col.pl', { currency: base }))}
+              {showPL && th('_plpct', t('shared.holdings.col.plPct'))}
+              {showPL && th('_daily_pl', t('shared.holdings.col.day', { currency: base }))}
+              {showPL && th('_daily_plpct', t('shared.holdings.col.dayPct'))}
               {showActions && <th className="hold-actions-col" />}
               {askable && <th className="hold-ask-col" aria-hidden="true" />}
             </tr>
@@ -626,7 +647,7 @@ export function HoldingsTable({
           <tfoot>
             <tr className="tfoot">
               <td colSpan={canExpand ? 7 : 6} style={{ textAlign: 'right' }}>
-                Total
+                {t('shared.holdings.total')}
               </td>
               <td>{costRows.length ? fBase(totalCostBase) : '—'}</td>
               <td className={totalBase < 0 ? 'neg' : ''}>{fBase(totalBase)}</td>

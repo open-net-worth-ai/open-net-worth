@@ -3,6 +3,7 @@ import { sliceColor } from './donutParts'
 import { COPY } from './following.copy'
 import { signedPct } from './following.format'
 import { UNCHANGED, type Tile } from './sectorTiles'
+import { useT } from '../../../i18n'
 
 // A share too small to show at one decimal reads as under 0.1%, never as 0.0%.
 const pct1 = (n: number) => (n > 0 && n < 0.0005 ? '<0.1%' : `${(n * 100).toFixed(1)}%`)
@@ -29,6 +30,7 @@ interface Props {
  *  its share, with a legend naming every slice, its share and what they did with it last
  *  quarter. Tapping a slice or a legend row shows only its holdings; tapping it again shows all. */
 export function SectorPie({ tiles, picked, onPick, label, bySector }: Props) {
+  const tr = useT()
   const size = 152
   const c = size / 2
   const r = size * 0.38
@@ -84,7 +86,9 @@ export function SectorPie({ tiles, picked, onPick, label, bySector }: Props) {
         <text x={c} y={c + 18} className="fol-pie-l" textAnchor="middle">
           {shown
             ? short(shown.label)
-            : `${bySector ? 'sector' : 'stock'}${tiles.length === 1 ? '' : 's'}`}
+            : tiles.length === 1
+              ? tr(bySector ? 'intel.following.pie.sector' : 'intel.following.pie.stock')
+              : tr(bySector ? 'intel.following.pie.sectors' : 'intel.following.pie.stocks')}
         </text>
       </svg>
       {/* Two columns where there is room (a phone stacks them), each headed so its figures say
@@ -107,7 +111,15 @@ export function SectorPie({ tiles, picked, onPick, label, bySector }: Props) {
                     type="button"
                     className="fol-pie-row"
                     aria-pressed={picked === t.key}
-                    aria-label={`${t.label}, ${pct1(t.weight)}${moved ? `, ${changeOf(t)} this quarter` : ''}`}
+                    aria-label={
+                      moved
+                        ? tr('intel.following.pie.rowMoved', {
+                            label: t.label,
+                            pct: pct1(t.weight),
+                            change: changeOf(t),
+                          })
+                        : `${t.label}, ${pct1(t.weight)}`
+                    }
                     data-dim={focus != null && focus !== t.key ? '' : undefined}
                     onPointerEnter={() => setHover(t.key)}
                     onPointerLeave={() => setHover(null)}

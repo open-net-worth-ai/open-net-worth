@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import en from './i18n/locales/en/shell.json'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -22,7 +23,10 @@ describe('sidebar footer feedback item', () => {
     const footer = shell.slice(shell.indexOf('className="sidebar-util"'))
     expect(footer).toMatch(/onClick=\{\(\) => openReportProblem\(\)\}/)
     expect(footer).toContain('<Bug size={16} strokeWidth={1.6} aria-hidden="true" />')
-    expect(footer).toContain('<span className="sidebar-label">Send feedback</span>')
-    expect(footer).toMatch(/'Send feedback',\n\s*\)\}/)
+    expect(footer).toContain(
+      '<span className="sidebar-label">{tr(\'shell.sidebar.sendFeedback\')}</span>',
+    )
+    expect(footer).toMatch(/tr\('shell\.sidebar\.sendFeedback'\),\n\s*\)\}/)
+    expect(en['shell.sidebar.sendFeedback']).toBe('Send feedback')
   })
 })

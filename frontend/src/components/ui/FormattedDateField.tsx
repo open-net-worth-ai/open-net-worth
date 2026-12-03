@@ -5,6 +5,7 @@ import {
   parseNumericDate,
   type DateFormat,
 } from '../../utils/format'
+import { useT } from '../../i18n'
 
 export interface FormattedDateFieldProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -41,6 +42,7 @@ export function FormattedDateField({
   disabled,
   ...rest
 }: FormattedDateFieldProps) {
+  const t = useT()
   const [own, setOwn] = useState(String(defaultValue ?? ''))
   const [draft, setDraft] = useState<string | null>(null)
   const native = useRef<HTMLInputElement>(null)
@@ -107,7 +109,7 @@ export function FormattedDateField({
       <button
         type="button"
         className="ui-datefield__picker"
-        aria-label="Pick a date"
+        aria-label={t('ui.dateField.pick')}
         disabled={disabled}
         onClick={openPicker}
       >

@@ -18,6 +18,7 @@ import { useTheme } from '../../../theme'
 import { cssToken } from '../../../utils/chartTheme'
 import { Text } from '../../ui'
 import { purchaseCopy } from './assetCategoryRules'
+import { t, useT } from '../../../i18n'
 import { amountsHidden, subscribeAmountsHidden } from '../../../utils/amountMask'
 import { fmt, fmtK, monthYear } from './assetsData'
 import {
@@ -55,6 +56,7 @@ export function MarkChart({ a }: MarkChartProps) {
   // Every figure the chart draws. Correcting an older value, or a Purchase edit, changes neither
   // the current value nor the number of points — the chart must still redraw.
   const drawn = [a.value, a.cost, ...a.marks.flatMap((m) => [m.id, m.date, m.value])].join('|')
+  const tr = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const instRef = useRef<Chart | null>(null)
   const { resolved: theme } = useTheme()
@@ -75,7 +77,7 @@ export function MarkChart({ a }: MarkChartProps) {
 
     const datasets: Chart['data']['datasets'] = [
       {
-        label: 'Value',
+        label: t('assets.common.value'),
         data: series,
         borderColor: cssToken(COLOR_TOKEN[model.colorKey]),
         backgroundColor: rgbaFromToken(COLOR_TOKEN[model.colorKey], 0.14),
@@ -263,7 +265,7 @@ export function MarkChart({ a }: MarkChartProps) {
         <span>
           {/* The swatch is the line's own colour: good above the purchase price, bad below. */}
           <i style={{ background: `var(${COLOR_TOKEN[valueColorKey(a.value, a.cost)]})` }} />
-          Value
+          {tr('assets.common.value')}
         </span>
         {/* The dashed horizontal line IS this dataset (pushed above only when a.cost != null)
             — it had no legend entry at all, so it read as an unexplained line on the chart. */}
@@ -280,7 +282,7 @@ export function MarkChart({ a }: MarkChartProps) {
         )}
         {a.marks.length === 1 && (
           <Text size="xs" tone="muted">
-            One value so far — update it to see a trend
+            {tr('assets.chart.oneValue')}
           </Text>
         )}
       </div>

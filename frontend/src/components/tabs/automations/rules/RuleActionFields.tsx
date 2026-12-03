@@ -3,6 +3,7 @@
 // row that already has a category is treated, and whether Rules after this one still run.
 import { useState } from 'react'
 import { Plus, X } from '../../../../ui/icons'
+import { useT } from '../../../../i18n'
 import { Checkbox } from '../../../ui'
 import { TagField } from '../../accounts/TagField'
 import { AnchoredMenu } from '../ComboSelect'
@@ -15,14 +16,52 @@ export type { RuleChoices }
 
 type ActionKey = 'category' | 'split' | 'tags' | 'payee' | 'note' | 'memo' | 'route'
 
-const ACTIONS: ReadonlyArray<readonly [ActionKey, string]> = [
-  ['category', 'Set category'],
-  ['split', 'Split into lines'],
-  ['tags', 'Add tags'],
-  ['payee', 'Set payee'],
-  ['note', 'Add to description'],
-  ['memo', 'Add to memo'],
-  ['route', 'Move to account'],
+interface ActionDef {
+  key: ActionKey
+  labelKey: string
+  removeKey: string
+  /** Its label when it takes the place of the exclusive action already shown. */
+  insteadKey?: string
+}
+
+const ACTIONS: ReadonlyArray<ActionDef> = [
+  {
+    key: 'category',
+    labelKey: 'automations.rules.action.category',
+    removeKey: 'automations.rules.action.removeCategory',
+    insteadKey: 'automations.rules.action.categoryInstead',
+  },
+  {
+    key: 'split',
+    labelKey: 'automations.rules.action.split',
+    removeKey: 'automations.rules.action.removeSplit',
+    insteadKey: 'automations.rules.action.splitInstead',
+  },
+  {
+    key: 'tags',
+    labelKey: 'automations.rules.action.tags',
+    removeKey: 'automations.rules.action.removeTags',
+  },
+  {
+    key: 'payee',
+    labelKey: 'automations.rules.action.payee',
+    removeKey: 'automations.rules.action.removePayee',
+  },
+  {
+    key: 'note',
+    labelKey: 'automations.rules.action.note',
+    removeKey: 'automations.rules.action.removeNote',
+  },
+  {
+    key: 'memo',
+    labelKey: 'automations.rules.action.memo',
+    removeKey: 'automations.rules.action.removeMemo',
+  },
+  {
+    key: 'route',
+    labelKey: 'automations.rules.action.route',
+    removeKey: 'automations.rules.action.removeRoute',
+  },
 ]
 
 /** What clearing an action writes back to the form. */
@@ -57,10 +96,6 @@ function actionInUse(form: RuleForm, key: ActionKey): boolean {
 
 // A split sets the category per line, so a Rule either sets one category or splits.
 const EXCLUSIVE: Partial<Record<ActionKey, ActionKey>> = { category: 'split', split: 'category' }
-const swapNoun: Partial<Record<ActionKey, string>> = {
-  split: 'one category',
-  category: 'the split',
-}
 
 export function RuleActionFields({
   form,
@@ -71,21 +106,21 @@ export function RuleActionFields({
   choices: RuleChoices
   onChange: (patch: Partial<RuleForm>) => void
 }) {
+  const t = useT()
   // The actions this rule already uses (or a template asks for); a new rule starts with none.
   const [shown, setShown] = useState<ActionKey[]>(() => {
     const wanted = new Set(form.showActions ?? [])
-    return ACTIONS.map(([key]) => key).filter((key) => actionInUse(form, key) || wanted.has(key))
+    return ACTIONS.map(({ key }) => key).filter((key) => actionInUse(form, key) || wanted.has(key))
   })
   // In the order they were added: a later action never jumps above an earlier one.
-  const visible = shown.flatMap((key) => ACTIONS.filter(([k]) => k === key))
+  const visible = shown.flatMap((key) => ACTIONS.filter((action) => action.key === key))
   // A split sets a category on each line, so it TAKES THE PLACE of "Set category" (and the
   // other way round) — always offered, saying so, never hidden behind the one already there.
-  const addable = ACTIONS.filter(([key]) => !shown.includes(key)).map(([key, label]) => {
-    const other = EXCLUSIVE[key]
-    return [
-      key,
-      other && shown.includes(other) ? `${label} (instead of ${swapNoun[key]})` : label,
-    ] as const
+  const addable = ACTIONS.filter(({ key }) => !shown.includes(key)).map((action) => {
+    const other = EXCLUSIVE[action.key]
+    const label =
+      other && shown.includes(other) && action.insteadKey ? action.insteadKey : action.labelKey
+    return [action.key, t(label)] as const
   })
   const add = (key: ActionKey) => {
     const other = EXCLUSIVE[key]
@@ -105,18 +140,18 @@ export function RuleActionFields({
   return (
     <div className="rl-actions">
       {visible.length === 0 && (
-        <p className="a3-muted rl-empty">Add what this rule does to a matching transaction.</p>
+        <p className="a3-muted rl-empty">{t('automations.rules.actions.empty')}</p>
       )}
-      {visible.map(([key, label]) => (
+      {visible.map(({ key, labelKey, removeKey }) => (
         <div className="rl-action" key={key}>
           <div className="rl-action-head">
             <label className="a3-field-label" htmlFor={`rule-${key}`}>
-              {label}
+              {t(labelKey)}
             </label>
             <button
               type="button"
               className="rl-icon-btn"
-              aria-label={`Remove ${label.toLocaleLowerCase()}`}
+              aria-label={t(removeKey)}
               onClick={() => remove(key)}
             >
               <X size={14} aria-hidden="true" />
@@ -127,10 +162,10 @@ export function RuleActionFields({
       ))}
       {addable.length > 0 && (
         <AnchoredMenu
-          label="Add action"
+          label={t('automations.rules.actions.add')}
           trigger={
             <>
-              <Plus size={13} aria-hidden="true" /> Add action
+              <Plus size={13} aria-hidden="true" /> {t('automations.rules.actions.add')}
             </>
           }
           items={addable.map(([key, label]) => ({ label, onSelect: () => add(key) }))}
@@ -141,16 +176,16 @@ export function RuleActionFields({
           {categorised && (
             <Checkbox
               id="rule-override"
-              label="Replace a category already set"
-              description="Otherwise a transaction that already has one keeps it."
+              label={t('automations.rules.actions.override')}
+              description={t('automations.rules.actions.overrideHelp')}
               checked={form.override}
               onChange={(event) => onChange({ override: event.target.checked })}
             />
           )}
           <Checkbox
             id="rule-stop"
-            label="Stop after this rule"
-            description="Rules below it skip a transaction this one matched."
+            label={t('automations.rules.actions.stop')}
+            description={t('automations.rules.actions.stopHelp')}
             checked={form.stop}
             onChange={(event) => onChange({ stop: event.target.checked })}
           />
@@ -171,6 +206,7 @@ function ActionControl({
   choices: RuleChoices
   onChange: (patch: Partial<RuleForm>) => void
 }) {
+  const t = useT()
   const id = `rule-${actionKey}`
   const make = creators(form, choices)
   switch (actionKey) {
@@ -181,7 +217,7 @@ function ActionControl({
           value={form.category}
           options={choices.categories}
           colors={categoryColors(choices.categories)}
-          placeholder="Choose a category"
+          placeholder={t('automations.rules.actions.chooseCategory')}
           needed={!form.category}
           onChange={(category) => onChange({ category })}
           onCreate={make.category}
@@ -200,7 +236,7 @@ function ActionControl({
         <TagField
           id={id}
           value={form.tags}
-          placeholder="Search or create a tag…"
+          placeholder={t('automations.rules.actions.tagsPlaceholder')}
           onChange={(tags) => onChange({ tags })}
         />
       )
@@ -210,7 +246,7 @@ function ActionControl({
           id={id}
           value={form.payee}
           options={choices.payees}
-          placeholder="Choose a payee"
+          placeholder={t('automations.rules.actions.choosePayee')}
           needed={!form.payee}
           onChange={(payee) => onChange({ payee })}
           onCreate={make.payee}
@@ -221,7 +257,7 @@ function ActionControl({
         <Input
           id={id}
           value={form.noteAppend}
-          placeholder="Text added to the end, once"
+          placeholder={t('automations.rules.actions.appendPlaceholder')}
           onChange={(noteAppend) => onChange({ noteAppend })}
         />
       )
@@ -230,7 +266,7 @@ function ActionControl({
         <Input
           id={id}
           value={form.memoAppend}
-          placeholder="Text added to the end, once"
+          placeholder={t('automations.rules.actions.appendPlaceholder')}
           onChange={(memoAppend) => onChange({ memoAppend })}
         />
       )
@@ -241,12 +277,12 @@ function ActionControl({
             id={id}
             value={form.routeToAccount}
             options={choices.accounts}
-            placeholder="Choose an account"
+            placeholder={t('automations.rules.actions.chooseAccount')}
             needed={!form.routeToAccount}
             onChange={(routeToAccount) => onChange({ routeToAccount })}
           />
           <span className="a3-muted rl-action-note">
-            Applies to imported transactions while they are still in review.
+            {t('automations.rules.actions.routeNote')}
           </span>
         </>
       )

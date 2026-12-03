@@ -18,6 +18,7 @@ import {
   launchNote,
 } from './mcpClients'
 import type { McpLaunch, StdioVariant } from './mcpClients'
+import { useT } from '../../../../i18n'
 
 /** What the rendered snippet shows in place of the real bearer. */
 export const TOKEN_MASK = 'ONW_API_TOKEN_PASTED_ON_COPY'
@@ -31,6 +32,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function McpSection({ toast, openSection }: SectionProps) {
+  const t = useT()
   const [client, setClient] = useState('claude-desktop')
   // null until the user picks: the default follows what the server reports (Docker → remote).
   const [picked, setPicked] = useState<StdioVariant | null>(null)
@@ -65,18 +67,21 @@ export function McpSection({ toast, openSection }: SectionProps) {
   return (
     <Panel
       className="mcp-token"
-      title="Copy a config"
-      sub="For an app on your computer or your own network"
+      title={t('settings.mcp.token.title')}
+      sub={t('settings.mcp.token.sub')}
     >
       <span className="rd-help" style={{ display: 'block', lineHeight: 1.55 }}>
-        An app holding your API token acts as you: it can read your book and make changes. Every
-        change it makes is recorded and can be undone.
+        {t('settings.mcp.token.intro')}
       </span>
       <div>
         <div className="rd-bars-lbl" style={{ marginBottom: 7 }}>
-          Your app
+          {t('settings.mcp.token.yourApp')}
         </div>
-        <div className="rd-seg rd-seg--scroll" role="tablist" aria-label="MCP client">
+        <div
+          className="rd-seg rd-seg--scroll"
+          role="tablist"
+          aria-label={t('settings.mcp.token.clientLabel')}
+        >
           {MCP_CLIENTS.map((c) => (
             <button
               type="button"
@@ -86,7 +91,7 @@ export function McpSection({ toast, openSection }: SectionProps) {
               className={'rd-seg-b' + (client === c.id ? ' on' : '')}
               onClick={() => setClient(c.id)}
             >
-              {c.label}
+              {t(c.labelKey)}
             </button>
           ))}
         </div>
@@ -94,21 +99,20 @@ export function McpSection({ toast, openSection }: SectionProps) {
       <div>
         <span className="rd-help" style={{ display: 'block', lineHeight: 1.55 }}>
           <span className={'rd-badge ' + (local ? '' : 'warn')}>
-            {local ? 'Local (stdio)' : 'Needs a public URL'}
+            {local ? t('settings.mcp.token.local') : t('settings.mcp.token.needsPublic')}
           </span>{' '}
-          {g.where}
+          {t(g.whereKey)}
         </span>
         {!local && LOOPBACK.test(origin) ? (
           <span className="rd-help" style={{ display: 'block', lineHeight: 1.55, marginTop: 6 }}>
-            This instance is on {window.location.host}, which a hosted app can&apos;t reach — expose
-            it through a tunnel or a public deployment first.
+            {t('settings.mcp.token.loopback', { host: window.location.host })}
           </span>
         ) : null}
         {showVariants ? (
           <div
             className="rd-seg"
             role="tablist"
-            aria-label="How Open Net Worth runs"
+            aria-label={t('settings.mcp.token.howRuns')}
             style={{ marginTop: 9 }}
           >
             {STDIO_VARIANTS.map(([key, label]) => (
@@ -120,20 +124,20 @@ export function McpSection({ toast, openSection }: SectionProps) {
                 className={'rd-seg-b' + (variant === key ? ' on' : '')}
                 onClick={() => setPicked(key)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         ) : null}
         {showNpx ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 9 }}>
-            <Toggle on={npx} onChange={setNpx} label="Use npx instead" />
-            <span className="rd-help">Use npx instead (mcp-remote, needs Node.js)</span>
+            <Toggle on={npx} onChange={setNpx} label={t('settings.mcp.token.npx')} />
+            <span className="rd-help">{t('settings.mcp.token.npxHelp')}</span>
           </div>
         ) : null}
         {local ? (
           <span className="rd-help" style={{ display: 'block', lineHeight: 1.55, marginTop: 9 }}>
-            {launchNote(launch, ctx.variant, ctxFull.npx)}
+            {launchNote(launch, ctx.variant, ctxFull.npx, t)}
           </span>
         ) : null}
         {/* data-ctx-secret keeps this region out of the screen snapshot entirely — belt as
@@ -147,19 +151,18 @@ export function McpSection({ toast, openSection }: SectionProps) {
             onClick={() => {
               void navigator.clipboard
                 .writeText(copyable)
-                .then(() => toast('Copied ' + g.label + ' config — with your real token'))
-                .catch(() => toast('Could not copy — select the snippet manually'))
+                .then(() => toast(t('settings.mcp.token.copied', { app: t(g.labelKey) })))
+                .catch(() => toast(t('settings.mcp.token.copyFailed')))
             }}
           >
-            Copy config
+            {t('settings.mcp.token.copy')}
           </Btn>
           <Btn size="xs" variant="ghost" onClick={() => openSection?.('security')}>
-            Manage API token
+            {t('settings.mcp.token.manage')}
           </Btn>
         </div>
         <span className="rd-help" style={{ display: 'block', lineHeight: 1.55, marginTop: 9 }}>
-          One token for every app, kept in Security. Rotating it there disconnects every app
-          configured with the old one.
+          {t('settings.mcp.token.oneToken')}
         </span>
       </div>
     </Panel>

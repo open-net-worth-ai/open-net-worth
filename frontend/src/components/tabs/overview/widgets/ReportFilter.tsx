@@ -17,6 +17,8 @@ import { FilterCombo } from '../../accounts/pickers'
 import { KIND_LABEL, KIND_ORDER, type CatKind } from '../../accounts/categoryKinds'
 import type { WidgetDefinition, WidgetInstance } from '../types'
 import { CUSTOM_PERIOD, reportHasFilters, reportScope } from './reportScope'
+import { useT } from '../../../../i18n'
+import { settingOptionLabel } from '../optionLabel'
 
 const POPOVER_W = 320
 /** A period-only widget's menu: a menu's width — wider only while Custom shows From / To. */
@@ -32,6 +34,7 @@ interface Props {
 }
 
 export function ReportFilter({ instance, def, onPatch, label }: Props) {
+  const tr = useT()
   const sc = reportScope(instance, def)
   const popWidth = reportHasFilters(def)
     ? POPOVER_W
@@ -82,10 +85,15 @@ export function ReportFilter({ instance, def, onPatch, label }: Props) {
     sc.categories.length === 0
       ? ''
       : sc.categories.length === 1
-        ? (catLabel.get(sc.categories[0]!) ?? '1 category')
-        : `${sc.categories.length} categories`
+        ? (catLabel.get(sc.categories[0]!) ??
+          tr('dashboard.widgets.reportFilter.categoryCount', { count: 1 }))
+        : tr('dashboard.widgets.reportFilter.categoryCount', { count: sc.categories.length })
   const tagText =
-    sc.tags.length === 0 ? '' : sc.tags.length === 1 ? `#${sc.tags[0]}` : `${sc.tags.length} tags`
+    sc.tags.length === 0
+      ? ''
+      : sc.tags.length === 1
+        ? `#${sc.tags[0]}`
+        : tr('dashboard.widgets.reportFilter.tagCount', { count: sc.tags.length })
   const filtered = sc.categories.length > 0 || sc.tags.length > 0
   const summary = [label, catText, tagText].filter(Boolean).join(' · ')
   // A widget with a period alone opens a plain menu of periods; one that also filters by
@@ -100,10 +108,10 @@ export function ReportFilter({ instance, def, onPatch, label }: Props) {
     <div className="kebab-wrap ov-rf-wrap" ref={wrapRef}>
       <button
         type="button"
-        className={'ov-charttoggle__trigger ov-rf-trigger' + (filtered ? ' is-filtered' : '')}
+        className={'ov-charttoggle__trigger ov-rf-trigger' + (filtered ? ' is-filtered' : '')} // i18n-ignore
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Filter: ${summary}`}
+        aria-label={tr('dashboard.widgets.reportFilter.filterSummary', { summary })}
         title={summary}
         onClick={(e) => {
           e.stopPropagation()
@@ -115,11 +123,13 @@ export function ReportFilter({ instance, def, onPatch, label }: Props) {
       </button>
       {open && isMobile && (
         <BottomSheet
-          title={`Filter ${instance.title || def.title || 'widget'}`}
+          title={tr('dashboard.widgets.reportFilter.filterTitle', {
+            name: instance.title || def.title || tr('dashboard.widgets.reportFilter.widget'),
+          })}
           onClose={() => setOpen(false)}
           footer={
             <button type="button" className="ov-rf-done" onClick={() => setOpen(false)}>
-              Done
+              {tr('dashboard.widgets.reportFilter.done')}
             </button>
           }
         >
@@ -135,7 +145,7 @@ export function ReportFilter({ instance, def, onPatch, label }: Props) {
               (reportHasFilters(def) ? '' : ' ov-rf-pop--menu')
             }
             role="dialog"
-            aria-label="Filter this widget"
+            aria-label={tr('dashboard.widgets.reportFilter.filterThisWidget')}
             ref={popRef}
             style={
               pos
@@ -195,6 +205,7 @@ export function ReportFilterControls({
   def: WidgetDefinition
   onPatch: (patch: Partial<WidgetInstance>) => void
 }) {
+  const t = useT()
   const sc = reportScope(instance, def)
   const { data: cats } = useCategories()
   // A widget offers only the filters its definition declares (Savings rate: a period alone).
@@ -225,7 +236,7 @@ export function ReportFilterControls({
           className="ov-rf-reset"
           onClick={() => patch({ categories: [], tags: [] })}
         >
-          Clear categories and tags
+          {t('dashboard.widgets.reportFilter.clearFilters')}
         </button>
       )}
     </>
@@ -255,6 +266,7 @@ function PeriodSection({
   /** The options as a menu's rows (the header button of a widget with a period alone). */
   list?: boolean
 }) {
+  const tr = useT()
   const options = def.settings?.find((s) => s.key === 'period')?.options ?? []
   const from = typeof config.periodFrom === 'string' ? config.periodFrom : ''
   const to = typeof config.periodTo === 'string' ? config.periodTo : ''
@@ -274,7 +286,7 @@ function PeriodSection({
   if (list) {
     return (
       <>
-        <div role="menu" aria-label="Period">
+        <div role="menu" aria-label={tr('dashboard.widgets.reportFilter.period')}>
           {options.map((o) => (
             <button
               key={o}
@@ -282,12 +294,12 @@ function PeriodSection({
               role="menuitemradio"
               aria-checked={value === o}
               className={
-                'kebab-item ov-charttoggle__item' +
+                'kebab-item ov-charttoggle__item' + // i18n-ignore
                 (value === o ? ' ov-charttoggle__item--active' : '')
               }
               onClick={() => pick(o)}
             >
-              <span>{o}</span>
+              <span>{settingOptionLabel(tr, o)}</span>
               {value === o && <Check size={13} strokeWidth={2.4} aria-hidden="true" />}
             </button>
           ))}
@@ -298,11 +310,11 @@ function PeriodSection({
   }
   return (
     <section className="ov-rf-sec">
-      <h4 className="ov-rf-h">Period</h4>
+      <h4 className="ov-rf-h">{tr('dashboard.widgets.reportFilter.period')}</h4>
       <FilterCombo
         value={value}
-        options={options.map((o) => ({ value: o, label: o }))}
-        anyLabel="Period"
+        options={options.map((o) => ({ value: o, label: settingOptionLabel(tr, o) }))}
+        anyLabel={tr('dashboard.widgets.reportFilter.period')}
         clearable={false}
         onChange={pick}
       />
@@ -328,6 +340,7 @@ function CustomRange({
   onChange: (from: string, to: string) => void
 }) {
   const isMobile = useIsMobile()
+  const tr = useT()
   const thisYear = new Date().getFullYear()
   const years = new Set(Array.from({ length: 11 }, (_, i) => thisYear - i))
   for (const m of [from, to]) if (m) years.add(Number(m.slice(0, 4)))
@@ -345,7 +358,7 @@ function CustomRange({
     const cur = end === 'from' ? from : to
     const value = part === 'm' ? cur.slice(5, 7) : cur.slice(0, 4)
     const opts = part === 'm' ? MONTH_OPTS : yearOpts
-    const label = `${end === 'from' ? 'From' : 'To'} ${part === 'm' ? 'month' : 'year'}`
+    const label = tr(`dashboard.widgets.reportFilter.${end}${part === 'm' ? 'Month' : 'Year'}`)
     return isMobile ? (
       <select
         className="acct-advselect"
@@ -373,12 +386,12 @@ function CustomRange({
   return (
     <div className="ov-rf-range">
       <div className="acct-advrow">
-        <span className="acct-advlbl">From</span>
+        <span className="acct-advlbl">{tr('dashboard.widgets.reportFilter.from')}</span>
         {pickerFor('from', 'm')}
         {pickerFor('from', 'y')}
       </div>
       <div className="acct-advrow">
-        <span className="acct-advlbl">To</span>
+        <span className="acct-advlbl">{tr('dashboard.widgets.reportFilter.to')}</span>
         {pickerFor('to', 'm')}
         {pickerFor('to', 'y')}
       </div>
@@ -389,7 +402,8 @@ function CustomRange({
 /** A searchable list of checkboxes — Categories and Tags alike. */
 function CheckSection({
   title,
-  noun,
+  searchLabel,
+  noMatch,
   value,
   options,
   onChange,
@@ -397,7 +411,8 @@ function CheckSection({
   hint,
 }: {
   title: string
-  noun: string
+  searchLabel: string
+  noMatch: string
   value: string[]
   /** `group` heads a run of rows (a category's kind); options arrive ordered by it. */
   options: { id: string; label: string; group?: string }[]
@@ -405,6 +420,7 @@ function CheckSection({
   empty?: string
   hint?: string
 }) {
+  const t = useT()
   const [q, setQ] = useState('')
   const chosen = new Set(value)
   const needle = q.trim().toLowerCase()
@@ -422,7 +438,11 @@ function CheckSection({
     <section className="ov-rf-sec">
       <h4 className="ov-rf-h">
         {title}
-        <span className="ov-rf-h-note">{value.length ? `${value.length} chosen` : 'All'}</span>
+        <span className="ov-rf-h-note">
+          {value.length
+            ? t('dashboard.widgets.reportFilter.chosen', { count: value.length })
+            : t('dashboard.widgets.reportFilter.all')}
+        </span>
       </h4>
       {options.length === 0 && empty ? (
         <span className="ov-fs-ctl-hint">{empty}</span>
@@ -430,16 +450,14 @@ function CheckSection({
         <>
           <input
             className="ov-fs-input"
-            placeholder={`Search ${noun}`}
+            placeholder={searchLabel}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            aria-label={`Search ${noun}`}
+            aria-label={searchLabel}
           />
           <div className="ov-rf-list" role="group" aria-label={title}>
             {shown.length === 0 ? (
-              <span className="ov-fs-ctl-hint">
-                No {noun.replace(/s$/, '').replace(/ie$/, 'y')} matches.
-              </span>
+              <span className="ov-fs-ctl-hint">{noMatch}</span>
             ) : (
               shown.map((c, i) => {
                 // A heading where the kind changes, after the rows ticked when it opened.
@@ -478,6 +496,7 @@ function CategorySection({
   options: { id: string; label?: string; kind?: string }[]
   onChange: (next: string[]) => void
 }) {
+  const t = useT()
   const list = options
     .filter((c) => c.id !== 'split')
     .map((c) => {
@@ -492,8 +511,9 @@ function CategorySection({
     )
   return (
     <CheckSection
-      title="Categories"
-      noun="categories"
+      title={t('dashboard.widgets.reportFilter.categories')}
+      searchLabel={t('dashboard.widgets.reportFilter.searchCategories')}
+      noMatch={t('dashboard.widgets.reportFilter.noCategoryMatches')}
       value={value}
       options={list}
       onChange={onChange}
@@ -502,6 +522,7 @@ function CategorySection({
 }
 
 function TagSection({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+  const tr = useT()
   const tags = useTransactionTags()
   const known = new Set(tags)
   // A chosen tag no transaction carries any more stays listed, so it can still be removed.
@@ -511,15 +532,18 @@ function TagSection({ value, onChange }: { value: string[]; onChange: (next: str
   }))
   return (
     <CheckSection
-      title="Tags"
-      noun="tags"
+      title={tr('dashboard.widgets.reportFilter.tags')}
+      searchLabel={tr('dashboard.widgets.reportFilter.searchTags')}
+      noMatch={tr('dashboard.widgets.reportFilter.noTagMatches')}
       value={value}
       options={all}
       onChange={onChange}
-      empty="No tags yet. Add one to a transaction in Accounts to filter by it here."
+      empty={tr('dashboard.widgets.reportFilter.noTags')}
       hint={
         value.length
-          ? `Counts only transactions tagged ${value.map((t) => '#' + t).join(' or ')}.`
+          ? tr('dashboard.widgets.reportFilter.tagHint', {
+              tags: value.map((t) => '#' + t).join(tr('dashboard.widgets.reportFilter.or')),
+            })
           : undefined
       }
     />

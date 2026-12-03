@@ -8,6 +8,7 @@ import { FitPicker, MethodCard, Spark } from './MethodCard'
 import { METHODS, fitColor } from './methodsData'
 import type { FitId, MethodId } from './methodsData'
 import { Arrow } from '../icons'
+import { useT } from '../../../../i18n'
 
 export function FirstRun({
   onStart,
@@ -18,6 +19,7 @@ export function FirstRun({
   onLucius: (prompt: string) => void
   busy?: boolean
 }) {
+  const t = useT()
   const [fit, setFit] = useState<FitId | null>(null)
   const [sel, setSel] = useState<MethodId | null>('proportional')
   const [more, setMore] = useState(false)
@@ -30,12 +32,12 @@ export function FirstRun({
     <div className="bo-intro">
       <div className="bo-intro-head">
         <div>
-          <h2 className="bo-intro-title">How do you want to budget?</h2>
-          <p className="bo-intro-note">The figures below are examples, not your spending.</p>
+          <h2 className="bo-intro-title">{t('plan.lens.firstRun.title')}</h2>
+          <p className="bo-intro-note">{t('plan.lens.firstRun.note')}</p>
         </div>
         <FitPicker value={fit} onChange={pick} />
       </div>
-      <div className="bo-cards" role="radiogroup" aria-label="Budgeting method">
+      <div className="bo-cards" role="radiogroup" aria-label={t('plan.lens.firstRun.method')}>
         {METHODS.map((m) => (
           <div
             key={m.id}
@@ -62,7 +64,7 @@ export function FirstRun({
             iconLeft={<Spark size={15} />}
             onClick={() => onLucius('Help me choose a budgeting method')}
           >
-            Help me choose
+            {t('plan.lens.firstRun.helpChoose')}
           </Button>
         </span>
         <Button
@@ -73,7 +75,9 @@ export function FirstRun({
           onClick={() => chosen && onStart(chosen.id)}
           data-tour="setup-plan"
         >
-          {chosen ? `Start with ${chosen.name}` : 'Start'}
+          {chosen
+            ? t('plan.lens.firstRun.startWith', { name: t(chosen.nameKey) })
+            : t('plan.lens.firstRun.start')}
           <Arrow size={14} />
         </Button>
       </div>

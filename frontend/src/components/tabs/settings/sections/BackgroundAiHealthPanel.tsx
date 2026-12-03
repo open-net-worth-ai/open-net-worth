@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { authFetch } from '../../../../api/client'
 import { useCachedFetchState } from '../../../../state/queryCache'
 import { timeAgo } from '../../../../utils/format'
+import { useT } from '../../../../i18n'
 import { Badge, Btn, Empty, Panel, useSectionBusy } from '../ds'
 import type { BadgeTone } from '../ds'
 
@@ -31,10 +32,10 @@ interface BackgroundAiHealth {
 
 const HEALTH_PATH = '/api/ai/background-health'
 
-const STATUS: Record<BackgroundAiTask['status'], { label: string; tone: BadgeTone }> = {
-  working: { label: 'Working', tone: 'good' },
-  recovering: { label: 'Recovering', tone: 'warn' },
-  failing: { label: 'Failing', tone: 'bad' },
+const STATUS: Record<BackgroundAiTask['status'], { labelKey: string; tone: BadgeTone }> = {
+  working: { labelKey: 'settings.aiHealth.status.working', tone: 'good' },
+  recovering: { labelKey: 'settings.aiHealth.status.recovering', tone: 'warn' },
+  failing: { labelKey: 'settings.aiHealth.status.failing', tone: 'bad' },
 }
 
 async function getJson<T>(path: string): Promise<T> {
@@ -44,6 +45,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 function TaskRow({ task }: { task: BackgroundAiTask }) {
+  const t = useT()
   const status = STATUS[task.status] ?? STATUS.working
   return (
     <tr>
@@ -51,20 +53,21 @@ function TaskRow({ task }: { task: BackgroundAiTask }) {
         <span className="rd-telemetry-row-label">{task.label}</span>
         {task.problem ? <span className="rd-telemetry-row-samples">{task.problem}</span> : null}
       </th>
-      <td className="rd-telemetry-reliability" data-label="Status">
-        <Badge tone={status.tone}>{status.label}</Badge>
+      <td className="rd-telemetry-reliability" data-label={t('settings.aiHealth.col.status')}>
+        <Badge tone={status.tone}>{t(status.labelKey)}</Badge>
       </td>
-      <td className="rd-telemetry-metric" data-label="Last 24 hours">
-        {task.failures_24h} of {task.calls_24h} failed
+      <td className="rd-telemetry-metric" data-label={t('settings.aiHealth.col.last24h')}>
+        {t('settings.aiHealth.failedOf', { failed: task.failures_24h, calls: task.calls_24h })}
       </td>
-      <td className="rd-telemetry-metric" data-label="Last success">
-        {task.last_success_at ? timeAgo(task.last_success_at) : 'Never'}
+      <td className="rd-telemetry-metric" data-label={t('settings.aiHealth.col.lastSuccess')}>
+        {task.last_success_at ? timeAgo(task.last_success_at) : t('settings.aiHealth.never')}
       </td>
     </tr>
   )
 }
 
 export function BackgroundAiHealthPanel() {
+  const t = useT()
   const [retrying, setRetrying] = useState(false)
   const query = useCachedFetchState<BackgroundAiHealth>(
     HEALTH_PATH,
@@ -88,39 +91,34 @@ export function BackgroundAiHealthPanel() {
   }
 
   return (
-    <Panel
-      title="Background AI tasks"
-      sub="Work the AI does on its own — Intel analysis, news screening, briefings — over the last 24 hours"
-    >
+    <Panel title={t('settings.aiHealth.title')} sub={t('settings.aiHealth.sub')}>
       <span className="rd-help">
-        Counted since the server started{since ? ` (${timeAgo(since)})` : ''}; a restart clears it.
-        A failing task skips its work until the AI answers again.
+        {since
+          ? t('settings.aiHealth.countedSinceAgo', { ago: timeAgo(since) })
+          : t('settings.aiHealth.countedSince')}
       </span>
 
       {showError ? (
         <Empty
-          title="Could not load background AI tasks"
-          body="Something went wrong reaching the server."
+          title={t('settings.aiHealth.loadFailed')}
+          body={t('settings.aiHealth.loadFailed.body')}
           action={
             <Btn size="xs" onClick={() => void retry()}>
-              {retrying ? 'Retrying…' : 'Retry'}
+              {retrying ? t('settings.aiHealth.retrying') : t('settings.aiHealth.retry')}
             </Btn>
           }
         />
       ) : showEmpty ? (
-        <Empty
-          title="No background AI tasks have run yet"
-          body="Each task appears here after its first AI call."
-        />
+        <Empty title={t('settings.aiHealth.empty')} body={t('settings.aiHealth.empty.body')} />
       ) : (
         <div className="rd-telemetry-table-wrap">
-          <table className="rd-telemetry-table" aria-label="Background AI tasks">
+          <table className="rd-telemetry-table" aria-label={t('settings.aiHealth.title')}>
             <thead>
               <tr>
-                <th scope="col">Task</th>
-                <th scope="col">Status</th>
-                <th scope="col">Last 24 hours</th>
-                <th scope="col">Last success</th>
+                <th scope="col">{t('settings.aiHealth.col.task')}</th>
+                <th scope="col">{t('settings.aiHealth.col.status')}</th>
+                <th scope="col">{t('settings.aiHealth.col.last24h')}</th>
+                <th scope="col">{t('settings.aiHealth.col.lastSuccess')}</th>
               </tr>
             </thead>
             <tbody>

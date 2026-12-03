@@ -3,6 +3,7 @@ import { Check, Plus, Search, Tags, X } from '../../../ui/icons'
 import { TextField } from '../../ui'
 import { useIsCoarsePointer } from '../../../hooks/useIsCoarsePointer'
 import type { Category } from './types'
+import { useT } from '../../../i18n'
 
 export interface ReviewChoiceOption {
   id: string
@@ -53,6 +54,7 @@ export function ReviewChipChooser({
   /** Offered as "Create “name”" when the search matches no option by name. */
   onCreate?: (name: string) => void
 }) {
+  const t = useT()
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   // On a touch screen, focusing the field on open throws the on-screen keyboard over the
@@ -131,7 +133,7 @@ export function ReviewChipChooser({
             <button
               type="button"
               className="acct-review-category-search-close"
-              aria-label="Close search"
+              aria-label={t('accounts.reviewCategory.closeSearch')}
               onClick={close}
             >
               <X size={16} aria-hidden="true" />
@@ -171,7 +173,7 @@ export function ReviewChipChooser({
                 }}
               >
                 <Plus size={14} aria-hidden="true" />
-                Create “{typed}”
+                {t('accounts.reviewCategory.create', { name: typed })}
               </button>
             )}
           </div>
@@ -213,7 +215,7 @@ export function ReviewChipChooser({
         ))}
         <button type="button" className="acct-review-choice" onClick={() => setSearching(true)}>
           <Search size={14} aria-hidden="true" />
-          Other
+          {t('accounts.reviewCategory.other')}
         </button>
       </div>
     </div>
@@ -233,17 +235,18 @@ export function ReviewCategoryChoices({
   onChange: (id: string | null) => void
   onCreate?: (name: string) => void
 }) {
+  const t = useT()
   return (
     <ReviewChipChooser
-      caption="Choose a category"
+      caption={t('accounts.reviewCategory.caption')}
       options={categories}
       selected={selected}
       suggestedIds={suggestedIds}
       onChange={onChange}
       icon={Tags}
-      none="Uncategorized"
-      searchLabel="Search categories"
-      placeholder="Find a category…"
+      none={t('accounts.reviewCategory.uncategorized')}
+      searchLabel={t('accounts.reviewCategory.searchLabel')}
+      placeholder={t('accounts.reviewCategory.placeholder')}
       resultsTestId="review-category-results"
       onCreate={onCreate}
     />

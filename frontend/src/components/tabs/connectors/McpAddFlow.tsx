@@ -30,6 +30,8 @@
 // `flex: none` with only the body scrolling, so the step's buttons cannot live inside the body.
 
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Btn } from './primitives'
 import { Icons } from './icons'
 import { PermissionLadderSwitch } from './PermissionLadderSwitch'
@@ -227,6 +229,7 @@ export function useMcpAddFlow({
   /** `dormant`: saved switched off without a connection test (the form's Save). */
   onSaved: (name: string, toolCount: number, opts?: { dormant?: boolean }) => void
 }): McpAddFlow {
+  const tr = useT()
   const [step, setStep] = useState<McpStep>('form')
   const [form, setFormState] = useState<McpConnectionForm>(() =>
     editing ? formFromEditTarget(editing) : EMPTY_MCP_FORM,
@@ -390,7 +393,7 @@ export function useMcpAddFlow({
           const found = candidates.find((s) => !known.has(s.id))
           if (!found) {
             setOauthStatus('error')
-            setOauthError("Signed in, but couldn't find the new server — try again.")
+            setOauthError(tr('connectors.mcpAddFlow.signedInNotFound'))
             return
           }
           oauthServerIdRef.current = found.id
@@ -525,7 +528,7 @@ export function useMcpAddFlow({
       if (activeTokenRef.current !== token) return
       stopPolling()
       if (!result || result.last_status !== 'ok') {
-        setError(result?.last_error || 'Could not reach the server.')
+        setError(result?.last_error || tr('connectors.mcpAddFlow.couldNotReach'))
         setStep('error')
         return
       }
@@ -566,7 +569,7 @@ export function useMcpAddFlow({
       const serverId = editing ? editing.serverId : oauthServerIdRef.current
       if (!serverId) {
         // Defensive only — reached only if `signed_in` landed without a resolved id.
-        setError('Sign in above, then test the connection.')
+        setError(tr('connectors.mcpAddFlow.signInFirst'))
         setStep('error')
         return
       }
@@ -613,7 +616,7 @@ export function useMcpAddFlow({
       if (activeTokenRef.current !== token) return
       stopPolling()
       if (!result.ok) {
-        setError(result.error || 'Could not reach the server.')
+        setError(result.error || tr('connectors.mcpAddFlow.couldNotReach'))
         const asked = result.needs_auth ?? null
         setNeedsAuth(asked && asked !== form.auth ? asked : null)
         setStep('error')
@@ -687,7 +690,7 @@ export function useMcpAddFlow({
       // path routes there) must not read this as an abandoned sign-in and delete what was just
       // saved. `oauthCreatedId` was already snapshotted above; only null the live ref.
       if (oauthCreatedId) oauthServerIdRef.current = null
-      onSaved(form.name || 'MCP server', tools.length)
+      onSaved(form.name || tr('connectors.mcpAddFlow.defaultName'), tools.length)
     })()
   }
 
@@ -794,19 +797,20 @@ export function useMcpAddFlow({
 /** An add at an address a server already uses: say which, that this adds ANOTHER one, and —
  *  for a sign-in — that the vendor may hand back the account already added (UAT 2026-11-19). */
 function SameAddressNote({ flow }: { flow: McpAddFlow }): JSX.Element {
+  const t = useT()
   const { of, signIn } = flow.sameAddress!
   const oauth = signIn || flow.form.auth === 'oauth'
-  const own = oauth ? 'sign-in' : flow.form.auth === 'key' ? 'key' : 'connection'
+  const another = oauth
+    ? t('connectors.mcpAddFlow.sameAddress.anotherSignIn', { of })
+    : flow.form.auth === 'key'
+      ? t('connectors.mcpAddFlow.sameAddress.anotherKey', { of })
+      : t('connectors.mcpAddFlow.sameAddress.anotherConnection', { of })
   return (
     <div className="cn-errorbox cn-errorbox-warn" role="note">
-      <div className="cn-errorbox-text">
-        You already added {of} at this address. This adds another one, with its own {own}, tools and
-        permissions.
-      </div>
+      <div className="cn-errorbox-text">{another}</div>
       {oauth ? (
         <div className="cn-errorbox-note">
-          Sign out of {of} in your browser first, or its sign-in may put you straight back into the
-          account you already added.
+          {t('connectors.mcpAddFlow.sameAddress.signOutFirst', { of })}
         </div>
       ) : null}
     </div>
@@ -861,10 +865,13 @@ function connectingBaseline(flow: McpAddFlow): {
  * grows below it.
  */
 function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
+  const t = useT()
   const local = flow.form.transport === 'local'
   // Keyed off the TRANSPORT, not "whichever field is non-empty": the form keeps both, so a
   // user who typed a URL and then switched to Local was told we were testing the URL.
-  const target = (local ? flow.form.command : flow.form.url) || 'server'
+  const target =
+    (local ? flow.form.command : flow.form.url) ||
+    t('connectors.mcpAddFlow.connecting.defaultTarget')
   const { elapsed } = flow.activity
   const { lines, quietFor, stalled, slow } = connectingBaseline(flow)
   return (
@@ -874,11 +881,15 @@ function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
           <span className="cn-spinner xl" />
         </span>
         <div className="cn-connecting-status">
-          Testing connection to {target} and listing tools…
+          {t('connectors.mcpAddFlow.connecting.status', { target })}
         </div>
         {/* `role=timer` so a screen reader treats the clock as a live region rather than
             announcing every tick as new content. */}
-        <span role="timer" aria-label={`Elapsed ${clock(elapsed)}`} className="cn-connecting-clock">
+        <span
+          role="timer"
+          aria-label={t('connectors.mcpAddFlow.connecting.elapsed', { time: clock(elapsed) })}
+          className="cn-connecting-clock"
+        >
           {clock(elapsed)}
         </span>
       </div>
@@ -889,16 +900,19 @@ function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
         // more urgently. Swapped for that explanation, not stacked with it, once slow fires.
         <span className="rd-help cn-connecting-note">
           {local
-            ? 'A first connect can take a few minutes while the package installs — every ' +
-              'connect after that is fast.'
-            : 'This usually takes just a few seconds.'}
+            ? t('connectors.mcpAddFlow.connecting.localNote')
+            : t('connectors.mcpAddFlow.connecting.remoteNote')}
         </span>
       )}
 
       {lines.length > 0 && (
         // The child's own words, verbatim but bounded — the backend keeps a rolling tail and
         // sanitizes every line, so nothing here can forge a fence or run away in length.
-        <div className="cn-probe-log" aria-live="polite" aria-label="Command output">
+        <div
+          className="cn-probe-log"
+          aria-live="polite"
+          aria-label={t('connectors.mcpAddFlow.connecting.output')}
+        >
           {lines.map((line, i) => (
             <div key={`${i}-${line}`} className="cn-probe-log-line">
               {line}
@@ -910,7 +924,9 @@ function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
       {stalled && (
         // Stated, not implied: without this the log block looks the same whether the command
         // is mid-download or wedged, and only one of those is worth waiting out.
-        <span className="rd-help cn-connecting-note">No new output for {clock(quietFor)}.</span>
+        <span className="rd-help cn-connecting-note">
+          {t('connectors.mcpAddFlow.connecting.quiet', { time: clock(quietFor) })}
+        </span>
       )}
 
       {slow && (
@@ -919,11 +935,11 @@ function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
               about it — a remote endpoint that is slow is just slow, and explaining npm to
               someone waiting on an HTTPS handshake is noise dressed as help. */}
           {local
-            ? 'Still working. The first connect to a local server downloads the package before ' +
-              'the server starts, which can take a few minutes on a large one — later connects ' +
-              'take seconds.'
-            : 'Still working. The endpoint has not answered yet.'}
-          {local && lines.length === 0 ? ' This command has not printed anything yet.' : null}
+            ? t('connectors.mcpAddFlow.connecting.slowLocal')
+            : t('connectors.mcpAddFlow.connecting.slowRemote')}
+          {local && lines.length === 0 ? (
+            <> {t('connectors.mcpAddFlow.connecting.noOutput')}</>
+          ) : null}
         </span>
       )}
     </div>
@@ -931,6 +947,7 @@ function McpConnectingState({ flow }: { flow: McpAddFlow }): JSX.Element {
 }
 
 export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
+  const t = useT()
   const { form, setForm } = flow
   // Only the connecting step claims the body's leftover height (`flex: 1`) — `.cn-connecting`
   // inside it top-anchors its hero and lets later content (log, stalled/slow text) grow
@@ -972,24 +989,26 @@ export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
               padding: '11px 13px',
             }}
           >
-            <Icons.warn /> {flow.error || 'Could not reach the server.'}
+            <Icons.warn /> {flow.error || t('connectors.mcpAddFlow.couldNotReach')}
           </div>
           {flow.needsAuth ? (
             <div className="cn-authhint" role="status">
               <span>
                 {flow.needsAuth === 'oauth'
-                  ? 'This server needs you to sign in. Switch Authentication to OAuth, then connect again.'
-                  : 'This server needs a key. Switch Authentication to API key and paste it.'}
+                  ? t('connectors.mcpAddFlow.error.needsOAuth')
+                  : t('connectors.mcpAddFlow.error.needsKey')}
               </span>
               <Btn size="xs" variant="primary" onClick={() => flow.switchAuth(flow.needsAuth!)}>
-                {flow.needsAuth === 'oauth' ? 'Switch to OAuth' : 'Use an API key'}
+                {flow.needsAuth === 'oauth'
+                  ? t('connectors.mcpAddFlow.error.switchToOAuth')
+                  : t('connectors.mcpAddFlow.error.useApiKey')}
               </Btn>
             </div>
           ) : null}
           <span className="rd-help">
             {flow.canSave
-              ? 'Fix the URL, command, or credentials and test again — or Save to keep it, switched off, and test it later from its settings.'
-              : 'Fix the URL, command, or credentials above and test again.'}
+              ? t('connectors.mcpAddFlow.error.fixOrSave')
+              : t('connectors.mcpAddFlow.error.fix')}
           </span>
         </div>
       )}
@@ -1006,13 +1025,13 @@ export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
               gap: 6,
             }}
           >
-            <Icons.check /> Reachable —{' '}
-            {flow.tools.length === 1 ? '1 tool' : `${flow.tools.length} tools`} found
+            <Icons.check />{' '}
+            {t('connectors.mcpAddFlow.review.reachable', { count: flow.tools.length })}
           </div>
 
           <div className="rd-field full">
             <span className="rd-label" id="mcp-name-label">
-              Name
+              {t('connectors.mcpAddFlow.review.name')}
             </span>
             <input
               className="rd-input"
@@ -1028,17 +1047,21 @@ export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
               // (`flow.oauth`'s doc comment) — offering "customize" there would let this field
               // show an id `finish()` does not actually save under.
               <span className="rd-help">
-                Server ID{' '}
-                <code className="rd-code" style={{ padding: '2px 6px', display: 'inline' }}>
-                  {form.serverId}
-                </code>{' '}
-                • fixed — it namespaces this server&apos;s tools and the permissions you set for
-                them.
+                <Trans
+                  k="connectors.mcpAddFlow.review.serverIdFixed"
+                  values={{
+                    id: (
+                      <code className="rd-code" style={{ padding: '2px 6px', display: 'inline' }}>
+                        {form.serverId}
+                      </code>
+                    ),
+                  }}
+                />
               </span>
             ) : form.serverIdCustom ? (
               <div style={{ marginTop: 6 }}>
                 <span className="rd-label" id="mcp-id-label">
-                  Server ID
+                  {t('connectors.mcpAddFlow.review.serverId')}
                 </span>
                 <input
                   className="rd-input"
@@ -1051,21 +1074,28 @@ export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
             ) : (
               // Collapsed and automatic — never required, never on equal footing with Name.
               <span className="rd-help">
-                Server ID{' '}
-                <code className="rd-code" style={{ padding: '2px 6px', display: 'inline' }}>
-                  {form.serverId}
-                </code>{' '}
-                •{' '}
-                <a
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    setForm((f) => ({ ...f, serverIdCustom: true }))
+                <Trans
+                  k="connectors.mcpAddFlow.review.serverIdAuto"
+                  values={{
+                    id: (
+                      <code className="rd-code" style={{ padding: '2px 6px', display: 'inline' }}>
+                        {form.serverId}
+                      </code>
+                    ),
+                    link: (c) => (
+                      <a
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          setForm((f) => ({ ...f, serverIdCustom: true }))
+                        }}
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {c}
+                      </a>
+                    ),
                   }}
-                  style={{ color: 'var(--accent)' }}
-                >
-                  customize
-                </a>
+                />
               </span>
             )}
           </div>
@@ -1090,10 +1120,10 @@ export function McpAddFlowBody({ flow }: { flow: McpAddFlow }): JSX.Element {
 
           <div>
             <div className="cn-sublabel" style={{ marginBottom: 4 }}>
-              Tool permissions
+              {t('connectors.mcpAddFlow.review.toolPermissions')}
             </div>
             <div className="rd-help" style={{ marginBottom: 8, fontSize: 12.5 }}>
-              Choose when Lucius is allowed to use these tools.
+              {t('connectors.mcpAddFlow.review.toolPermissionsHelp')}
             </div>
             <PermissionLadderSwitch
               groups={flow.toolGroups}
@@ -1122,21 +1152,23 @@ export function McpAddFlowFooter({
   flow: McpAddFlow
   onCancel: () => void
 }): JSX.Element {
-  if (flow.step === 'connecting') return <Btn disabled>Testing…</Btn>
+  const t = useT()
+  if (flow.step === 'connecting')
+    return <Btn disabled>{t('connectors.mcpAddFlow.footer.testing')}</Btn>
   // Save keeps what was typed without a passing test (stored switched off) — on the form, and on
   // the failed test too, where real keys still to come is the usual reason it failed.
   const save = flow.canSave ? (
     <Btn disabled={flow.saving} onClick={flow.saveDormant}>
-      {flow.saving ? 'Saving…' : 'Save'}
+      {flow.saving ? t('connectors.common.saving') : t('connectors.common.save')}
     </Btn>
   ) : null
   if (flow.step === 'error') {
     return (
       <>
-        <Btn onClick={flow.back}>Back</Btn>
+        <Btn onClick={flow.back}>{t('connectors.common.back')}</Btn>
         {save}
         <Btn variant="primary" onClick={flow.runConnect}>
-          Retry
+          {t('connectors.common.retry')}
         </Btn>
       </>
     )
@@ -1145,7 +1177,7 @@ export function McpAddFlowFooter({
     const editing = flow.mode === 'edit'
     return (
       <>
-        <Btn onClick={onCancel}>Discard</Btn>
+        <Btn onClick={onCancel}>{t('connectors.mcpAddFlow.footer.discard')}</Btn>
         <Btn
           variant="primary"
           disabled={flow.saving || !flow.form.name.trim()}
@@ -1153,21 +1185,23 @@ export function McpAddFlowFooter({
         >
           {flow.saving
             ? editing
-              ? 'Saving…'
-              : 'Adding…'
+              ? t('connectors.common.saving')
+              : t('connectors.mcpAddFlow.footer.adding')
             : editing
-              ? 'Save changes'
-              : 'Add server'}
+              ? t('connectors.mcpAddFlow.footer.saveChanges')
+              : t('connectors.mcpAddFlow.footer.addServer')}
         </Btn>
       </>
     )
   }
   return (
     <>
-      <Btn onClick={onCancel}>Cancel</Btn>
+      <Btn onClick={onCancel}>{t('connectors.common.cancel')}</Btn>
       {save}
       <Btn variant="primary" disabled={!flow.canConnect} onClick={flow.runConnect}>
-        {flow.form.auth === 'oauth' && flow.oauth.status === 'pending' ? 'Signing in…' : 'Connect'}
+        {flow.form.auth === 'oauth' && flow.oauth.status === 'pending'
+          ? t('connectors.mcpAddFlow.footer.signingIn')
+          : t('connectors.common.connect')}
       </Btn>
     </>
   )

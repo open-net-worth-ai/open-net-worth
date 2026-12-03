@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, Cluster, ErrorState, Loading, Modal, Stack, Text } from '../ui'
 import { authFetch } from '../../api/client'
 import type { Skill, StarterSkill } from '../../types/skills'
+import { useT } from '../../i18n'
 
 interface BrowseStartersModalProps {
   onClose: () => void
@@ -14,6 +15,7 @@ interface BrowseStartersModalProps {
  * "Add" → POST /api/skills/starters/{id} → {ok, skill, already?} → refresh + onAdded.
  */
 export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalProps) {
+  const t = useT()
   const [starters, setStarters] = useState<StarterSkill[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -33,14 +35,14 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
           const msg =
             typeof d?.detail === 'string'
               ? d.detail
-              : `Could not load starters (HTTP ${res.status})`
+              : t('skills.starters.loadFailed', { status: res.status })
           if (!cancelled) setLoadError(msg)
           return
         }
         const data: StarterSkill[] = await res.json()
         if (!cancelled) setStarters(data)
       } catch {
-        if (!cancelled) setLoadError('Could not reach the server.')
+        if (!cancelled) setLoadError(t('skills.common.unreachable'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -49,6 +51,7 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once; `t` only words the error
   }, [])
 
   async function addStarter(starter: StarterSkill) {
@@ -61,7 +64,9 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
       if (!res.ok) {
         const d = await res.json().catch(() => null)
         const msg =
-          typeof d?.detail === 'string' ? d.detail : `Could not add starter (HTTP ${res.status})`
+          typeof d?.detail === 'string'
+            ? d.detail
+            : t('skills.starters.addFailed', { status: res.status })
         setAddError(msg)
         return
       }
@@ -69,7 +74,7 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
       setAdded((prev) => new Set([...prev, starter.id]))
       onAdded(d.skill)
     } catch {
-      setAddError('Could not reach the server.')
+      setAddError(t('skills.common.unreachable'))
     } finally {
       setAdding(null)
     }
@@ -79,20 +84,19 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
     <Modal
       open
       size="md"
-      title="Browse starter skills"
+      title={t('skills.menu.starters')}
       onClose={onClose}
       footer={
         <Cluster justify="end" gap="--space-2">
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t('skills.common.close')}
           </Button>
         </Cluster>
       }
     >
       <Stack gap="--space-4">
         <Text tone="muted" size="sm">
-          Add built-in starter skills to your library. These seed the most common routines — you can
-          customise them afterwards.
+          {t('skills.starters.intro')}
         </Text>
 
         {addError && (
@@ -104,13 +108,13 @@ export function BrowseStartersModal({ onClose, onAdded }: BrowseStartersModalPro
         )}
 
         {loading ? (
-          <Loading label="Loading starters…" />
+          <Loading label={t('skills.starters.loading')} />
         ) : loadError ? (
           <ErrorState message={loadError} />
         ) : starters.length === 0 ? (
           <div style={{ padding: 'var(--space-6)', textAlign: 'center' }}>
             <Text tone="faint" size="sm">
-              You already have all available starter skills.
+              {t('skills.starters.allInstalled')}
             </Text>
           </div>
         ) : (
@@ -142,6 +146,7 @@ function StarterRow({
   isAdding: boolean
   onAdd: () => void
 }) {
+  const t = useT()
   return (
     <div className="starter-row">
       <div className="starter-row__info">
@@ -158,7 +163,7 @@ function StarterRow({
       </div>
       <div className="starter-row__action">
         {isAdded ? (
-          <Badge tone="muted">Added</Badge>
+          <Badge tone="muted">{t('skills.starters.added')}</Badge>
         ) : (
           <Button
             variant="secondary"
@@ -167,7 +172,7 @@ function StarterRow({
             disabled={isAdding}
             onClick={onAdd}
           >
-            Add
+            {t('skills.starters.add')}
           </Button>
         )}
       </div>

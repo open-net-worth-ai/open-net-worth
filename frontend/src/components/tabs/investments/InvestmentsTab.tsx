@@ -14,6 +14,7 @@ import type { ComputedRow } from '../../../types/portfolio'
 import { useRegisterHandles, useRegisterScreenPrompts } from '../../../lucius/useScreenContract'
 import { Container, Stack, PageTabs, Button, TabSkeleton, ErrorState } from '../../ui'
 import { Grid2X2 } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 import type { SegmentedOption } from '../../ui'
 import { ASSET_CLASS_LABEL, ASSET_CLASS_ORDER } from '../../../utils/constants'
 import { useInvestmentSignals } from '../../../hooks/useInvestmentSignals'
@@ -71,16 +72,21 @@ type InvTab =
   | 'equity'
 // 'analysis' exists whenever the cockpit column can't sit beside the feed. That includes a
 // phone and a desktop viewport whose usable Investments pane is narrowed by Lucius.
-const SEGMENTS: SegmentedOption<InvTab>[] = [
-  { value: 'holdings', label: 'Holdings' },
-  { value: 'watchlist', label: 'Watchlists' },
-  { value: 'analysis', label: 'Analysis' },
-  { value: 'performance', label: 'Performance' },
-  { value: 'income', label: 'Income' },
-  { value: 'activity', label: 'Activity' },
-  { value: 'options', label: 'Options' },
-  { value: 'equity', label: 'Equity Compensation' },
+const SEGMENTS: (Omit<SegmentedOption<InvTab>, 'label'> & { labelKey: string })[] = [
+  { value: 'holdings', labelKey: 'investments.investmentsTab.sub.holdings' },
+  { value: 'watchlist', labelKey: 'investments.investmentsTab.sub.watchlist' },
+  { value: 'analysis', labelKey: 'investments.investmentsTab.sub.analysis' },
+  { value: 'performance', labelKey: 'investments.investmentsTab.sub.performance' },
+  { value: 'income', labelKey: 'investments.investmentsTab.sub.income' },
+  { value: 'activity', labelKey: 'investments.investmentsTab.sub.activity' },
+  { value: 'options', labelKey: 'investments.investmentsTab.sub.options' },
+  { value: 'equity', labelKey: 'investments.investmentsTab.sub.equity' },
 ]
+const GROUP_KEYS: Record<string, string> = {
+  asset_class: 'investments.investmentsTab.group.assetClass',
+  account: 'investments.investmentsTab.group.account',
+  currency: 'investments.investmentsTab.group.currency',
+}
 // The sub-tab is remembered for the VISIT (sessionStorage), not forever: within a visit
 // Investments returns to the tab you were on, a fresh visit opens on Holdings (owner,
 // 2026-10-10, same rule as Plan and the Dashboard). A deep link names its tab with ?sub=.
@@ -176,6 +182,7 @@ export function InvestmentsTab({
   onNavigate,
   subTabRequest,
 }: Props) {
+  const t = useT()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const { paneAnchorRef, cockpitInSubtab } = useCompactInvestmentsPane(isMobile)
@@ -306,14 +313,14 @@ export function InvestmentsTab({
     {
       id: 'holdings-all',
       type: 'table',
-      label: 'All holdings',
+      label: 'All holdings', // i18n-ignore: Lucius's handle name
       descriptor: 'Full positions table with values, weights and P&L',
       source: 'holdings:all',
     },
     {
       id: 'net-worth-1y',
       type: 'series',
-      label: 'Net worth – 1Y',
+      label: 'Net worth – 1Y', // i18n-ignore: Lucius's handle name
       descriptor: '1-year daily net-worth series',
       source: 'net_worth_series:1Y',
     },
@@ -326,33 +333,45 @@ export function InvestmentsTab({
       // 'Plan a tax-efficient trim' / 'Tax at my next vest' were dropped —
       // the tax feature was removed, so Lucius could only answer these from general
       // reasoning with no real figures behind it, no hedge.
-      holdings: ["Explain today's moves", 'Rebalance toward my targets', 'Where am I overweight?'],
+      holdings: [
+        t('investments.prompt.explainMoves'),
+        t('investments.prompt.rebalance'),
+        t('investments.prompt.overweight'),
+      ],
       watchlist: [
-        "What's moving on my watchlist?",
-        'Which watched names are near their 52-week low?',
-        'Compare my watchlist with what I hold',
+        t('investments.prompt.watchlistMoving'),
+        t('investments.prompt.watchlistNearLow'),
+        t('investments.prompt.watchlistCompare'),
       ],
       analysis: [
-        'Where am I overweight?',
-        'Rebalance toward my targets',
-        "What's my concentration risk?",
+        t('investments.prompt.overweight'),
+        t('investments.prompt.rebalance'),
+        t('investments.prompt.concentrationRisk'),
       ],
-      performance: ['Am I beating SPY?', 'What drove my return?', 'Show my risk-adjusted return'],
+      performance: [
+        t('investments.prompt.beatingSpy'),
+        t('investments.prompt.drove'),
+        t('investments.prompt.riskAdjusted'),
+      ],
       income: [
-        'Project my next 12 months',
-        'Which holdings pay the most?',
-        "When's my next dividend?",
+        t('investments.prompt.project12'),
+        t('investments.prompt.payMost'),
+        t('investments.prompt.nextDividend'),
       ],
-      activity: ['Summarize this month', 'How much did I invest?', 'Export my transactions'],
+      activity: [
+        t('investments.prompt.summarizeMonth'),
+        t('investments.prompt.howMuchInvested'),
+        t('investments.prompt.exportTxns'),
+      ],
       options: [
-        "What's my assignment risk?",
-        'Roll my covered calls',
-        'How much premium have I collected?',
+        t('investments.prompt.assignmentRisk'),
+        t('investments.prompt.rollCalls'),
+        t('investments.prompt.premium'),
       ],
       equity: [
-        'When do my next vests hit?',
-        'How many units are still unvested?',
-        'Draft a sell-to-cover plan',
+        t('investments.prompt.nextVests'),
+        t('investments.prompt.unvested'),
+        t('investments.prompt.sellToCover'),
       ],
     }
     return map[activeTab] ?? map.holdings
@@ -387,7 +406,7 @@ export function InvestmentsTab({
     counts[c] = mergedBase.filter((r) => r.cls === c).length
   })
   const filters = [
-    { id: 'all', label: 'All' },
+    { id: 'all', label: t('investments.investmentsTab.filterAll') },
     ...presentClasses
       .filter((c) => d.sections.some((s) => s.cls === c))
       .map((c) => ({ id: c, label: classLabel(c) })),
@@ -465,11 +484,15 @@ export function InvestmentsTab({
   // only the second one gets a spinner, never the "add your first holding" pitch.
   const holdingsPanel = d.empty ? (
     loading || d.loading ? (
-      <TabSkeleton variant="holdings" label="Loading your holdings…" header={false} />
+      <TabSkeleton
+        variant="holdings"
+        label={t('investments.investmentsTab.loadingHoldings')}
+        header={false}
+      />
     ) : loadFailed ? (
       <ErrorState
-        title="Your holdings couldn’t load"
-        message="Nothing is missing from your book. It couldn’t be read just now, so try again or ask Lucius what went wrong."
+        title={t('investments.investmentsTab.loadFailedTitle')}
+        message={t('investments.investmentsTab.loadFailedMessage')}
         onRetry={refresh}
       />
     ) : (
@@ -507,8 +530,12 @@ export function InvestmentsTab({
               </svg>
               <input
                 className="mk-search"
-                aria-label="Search holdings"
-                placeholder={isMobile ? 'Search…' : 'Search holdings…'}
+                aria-label={t('investments.investmentsTab.searchHoldings')}
+                placeholder={
+                  isMobile
+                    ? t('investments.investmentsTab.searchShort')
+                    : t('investments.investmentsTab.searchPlaceholder')
+                }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onFocus={() => setSearchFocus(true)}
@@ -520,7 +547,7 @@ export function InvestmentsTab({
               className="mk-pane-filter"
               presentation={isMobile ? 'sheet' : 'popover'}
               accountOptions={[
-                { id: '', label: 'All accounts' },
+                { id: '', label: t('investments.investmentsTab.allAccounts') },
                 ...accounts.map((a) => ({ id: a, label: a })),
               ]}
               accountValue={acct}
@@ -531,9 +558,9 @@ export function InvestmentsTab({
                 className="mk-toolsel mk-account-filter"
                 value={acct}
                 onChange={(e) => setAcct(e.target.value)}
-                aria-label="Filter by account"
+                aria-label={t('investments.investmentsTab.filterByAccount')}
               >
-                <option value="">All accounts</option>
+                <option value="">{t('investments.investmentsTab.allAccounts')}</option>
                 {accounts.map((a) => (
                   <option key={a} value={a}>
                     {a}
@@ -545,7 +572,11 @@ export function InvestmentsTab({
               <div
                 className={`mk-group-wrap${groupBy === 'none' ? '' : ' is-active'}`}
                 title={
-                  groupBy === 'none' ? 'No grouping' : `Grouped by ${groupBy.replace('_', ' ')}`
+                  groupBy === 'none'
+                    ? t('investments.investmentsTab.noGrouping')
+                    : t('investments.investmentsTab.groupedBy', {
+                        group: t(GROUP_KEYS[groupBy] ?? ''),
+                      })
                 }
               >
                 <Grid2X2 size={17} strokeWidth={1.7} aria-hidden="true" />
@@ -555,24 +586,32 @@ export function InvestmentsTab({
                   onChange={(e) => setGroupBy(e.target.value as GroupByKey)}
                   aria-label={
                     groupBy === 'none'
-                      ? 'Grouping: No grouping'
-                      : `Grouping: ${groupBy.replace('_', ' ')}`
+                      ? t('investments.investmentsTab.groupingNone')
+                      : t('investments.investmentsTab.grouping', {
+                          group: t(GROUP_KEYS[groupBy] ?? ''),
+                        })
                   }
                 >
-                  <option value="none">No grouping</option>
-                  <option value="asset_class">Group: Asset class</option>
-                  <option value="account">Group: Account</option>
-                  <option value="currency">Group: Currency</option>
+                  <option value="none">{t('investments.investmentsTab.noGrouping')}</option>
+                  <option value="asset_class">
+                    {t('investments.investmentsTab.groupAssetClass')}
+                  </option>
+                  <option value="account">{t('investments.investmentsTab.groupAccount')}</option>
+                  <option value="currency">{t('investments.investmentsTab.groupCurrency')}</option>
                 </select>
               </div>
             )}
-            <div className="mk-density" role="radiogroup" aria-label="Holdings density">
+            <div
+              className="mk-density"
+              role="radiogroup"
+              aria-label={t('investments.investmentsTab.density')}
+            >
               <button
                 type="button"
                 role="radio"
                 aria-checked={density === 'cards'}
-                aria-label="Card view"
-                title="Card view"
+                aria-label={t('investments.investmentsTab.cardView')}
+                title={t('investments.investmentsTab.cardView')}
                 className={density === 'cards' ? 'on' : ''}
                 onClick={() => setDensity('cards')}
               >
@@ -593,8 +632,8 @@ export function InvestmentsTab({
                 type="button"
                 role="radio"
                 aria-checked={density === 'table'}
-                aria-label="Table view"
-                title="Table view"
+                aria-label={t('investments.investmentsTab.tableView')}
+                title={t('investments.investmentsTab.tableView')}
                 className={density === 'table' ? 'on' : ''}
                 onClick={() => setDensity('table')}
               >
@@ -619,13 +658,17 @@ export function InvestmentsTab({
               className="mk-add-holding"
               onClick={() => setAddHolding(true)}
             >
-              Add
+              {t('investments.investmentsTab.add')}
             </Button>
           </div>
 
           {/* Every width, phone included: asset class is pills, the filter button is account-only. */}
           <div className="intel-feed-bar">
-            <div className="mk-chips" role="tablist" aria-label="Filter holdings by class">
+            <div
+              className="mk-chips"
+              role="tablist"
+              aria-label={t('investments.investmentsTab.filterByClass')}
+            >
               {filters.map((ff) => (
                 <button
                   key={ff.id}
@@ -644,7 +687,7 @@ export function InvestmentsTab({
         </div>
 
         {filteredRows.length === 0 ? (
-          <div className="mk-empty-filter">No holdings match your filters.</div>
+          <div className="mk-empty-filter">{t('investments.investmentsTab.noMatch')}</div>
         ) : density === 'cards' ? (
           <FeedCards
             groups={groups}
@@ -670,9 +713,7 @@ export function InvestmentsTab({
         )}
 
         {fees && fees.total_fees_base > 0 && (
-          <p className="mk-feedbar-note">
-            Trading fees paid (all-time): fees reflected in cost basis and proceeds.
-          </p>
+          <p className="mk-feedbar-note">{t('investments.investmentsTab.feesNote')}</p>
         )}
       </div>
 
@@ -693,7 +734,11 @@ export function InvestmentsTab({
         data-ctx-region="content"
         data-ctx-title="Investments"
       >
-        <TabSkeleton variant="holdings" label="Loading investments…" header={false} />
+        <TabSkeleton
+          variant="holdings"
+          label={t('investments.investmentsTab.loadingInvestments')}
+          header={false}
+        />
       </Container>
     )
   }
@@ -736,7 +781,7 @@ export function InvestmentsTab({
             ariaLabel="Investments view"
             value={activeTab}
             onChange={setInvtab}
-            tabs={segments.map((s) => ({ key: s.value, label: s.label as string }))}
+            tabs={segments.map((s) => ({ key: s.value, label: t(s.labelKey) }))}
           />
 
           {/* Stable min-height so switching sub-tabs (or a first-load <Loading/>,

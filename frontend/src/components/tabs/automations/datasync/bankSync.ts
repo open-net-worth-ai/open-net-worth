@@ -1,6 +1,7 @@
 import { authFetch } from '../../../../api/client'
 import { invalidateQueryCache, useQueryCache } from '../../../../state/queryCache'
 import { detailOf, type RunSummary } from '../../imports/runs'
+import { t } from '../../../../i18n'
 
 // Bank sync without AI (ADR 2026-11-13): a bank connector's rows booked by fixed rules, its
 // schedule, read budget and review list. Every read goes through the shared query cache; a write
@@ -167,7 +168,7 @@ export function useBankSyncs(enabled: boolean) {
       if (!enabled) return []
       const body = await readJson<{ connectors: BankSyncStatus[] }>(
         BASE,
-        'Could not read the bank syncs.',
+        t('automations.datasync.api.readSyncs'),
       )
       return body?.connectors ?? []
     },
@@ -181,7 +182,8 @@ export function useBankSync(provider: string, enabled = true, poll = false) {
   const key = `${BASE}/${provider}`
   return useQueryCache<BankSyncStatus | null>(
     key,
-    async () => (enabled ? readJson<BankSyncStatus>(key, 'Could not read this bank sync.') : null),
+    async () =>
+      enabled ? readJson<BankSyncStatus>(key, t('automations.datasync.api.readSync')) : null,
     { enabled, refetchInterval: poll ? 2000 : undefined },
   )
 }
@@ -189,7 +191,10 @@ export function useBankSync(provider: string, enabled = true, poll = false) {
 export function useBankSyncRuns(provider: string) {
   const key = `${BASE}/${provider}/runs`
   return useQueryCache<RunSummary[]>(key, async () => {
-    const body = await readJson<{ runs: RunSummary[] }>(key, 'Could not read the sync history.')
+    const body = await readJson<{ runs: RunSummary[] }>(
+      key,
+      t('automations.datasync.api.readHistory'),
+    )
     return body?.runs ?? []
   })
 }
@@ -200,7 +205,10 @@ export function useBankReviews(provider: string | null, enabled = true) {
     key,
     async () => {
       if (!enabled) return []
-      const body = await readJson<{ items: BankReview[] }>(key, 'Could not read the review list.')
+      const body = await readJson<{ items: BankReview[] }>(
+        key,
+        t('automations.datasync.api.readReviews'),
+      )
       return body?.items ?? []
     },
     { enabled },
@@ -219,7 +227,7 @@ export async function bankSyncSend<T = unknown>(
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   invalidateQueryCache(isBankSyncKey)
-  if (!r.ok) throw new Error(await detailOf(r, 'That didn’t work. Try again in a moment.'))
+  if (!r.ok) throw new Error(await detailOf(r, t('automations.datasync.run.didntWorkLater')))
   return (await r.json()) as T
 }
 

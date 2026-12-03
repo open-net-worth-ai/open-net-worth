@@ -20,6 +20,8 @@ import type { SectionProps } from '../ds'
 // One currency list for the whole app — this section and first run read the same module, so
 // they cannot drift. The 14-code array that used to live here could not serve CHF/KRW/BRL/AED.
 import { CURRENCY_OPTIONS } from '../../../firstrun/currencies'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 interface ProfileShape {
   base_currency?: string
@@ -56,6 +58,7 @@ function timeZoneOptions(extra: Array<string | null | undefined>): string[] {
 }
 
 export function CurrencySection({ toast }: SectionProps) {
+  const t = useT()
   const {
     data: profile,
     initialLoading,
@@ -85,9 +88,9 @@ export function CurrencySection({ toast }: SectionProps) {
       }
       const state = (await res.json()) as Pick<ProfileShape, 'timezone' | 'timezone_source'>
       setCachedQueryData<ProfileShape>(PROFILE_KEY, (prev) => ({ ...(prev ?? {}), ...state }))
-      toast('Time zone updated')
+      toast(t('settings.currency.timezone.updated'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.currency.unreachable'))
       void refresh()
     }
   }
@@ -112,7 +115,7 @@ export function CurrencySection({ toast }: SectionProps) {
       invalidateQueryCache('/api/fire')
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.currency.unreachable'))
       void refresh()
     }
   }
@@ -134,15 +137,9 @@ export function CurrencySection({ toast }: SectionProps) {
 
   return (
     <>
-      <Panel
-        title="Base currency"
-        sub="Every balance and total is converted to this and displayed in it"
-      >
+      <Panel title={t('settings.currency.base.title')} sub={t('settings.currency.base.sub')}>
         <div className="rd-formgrid">
-          <Field
-            label="Base currency"
-            help="Accounts keep their own native currency — this is the display and reporting unit"
-          >
+          <Field label={t('settings.currency.base.label')} help={t('settings.currency.base.help')}>
             <Select
               value={ccy}
               onChange={(e) => {
@@ -162,30 +159,35 @@ export function CurrencySection({ toast }: SectionProps) {
         </div>
       </Panel>
 
-      <Panel
-        title="Number & date format"
-        sub="How amounts and dates are written throughout the app"
-      >
+      <Panel title={t('settings.currency.format.title')} sub={t('settings.currency.format.sub')}>
         <div className="rd-formgrid">
-          <Field label="Date format">
+          <Field label={t('settings.currency.format.date')}>
             <Select
               value={(profile?.date_format as string) || ''}
-              onChange={(e) => void save({ date_format: e.target.value }, 'Date format updated')}
+              onChange={(e) =>
+                void save(
+                  { date_format: e.target.value },
+                  t('settings.currency.format.dateUpdated'),
+                )
+              }
             >
-              <option value="">Browser default</option>
+              <option value="">{t('settings.currency.format.browserDefault')}</option>
               <option value="dmy">31/12/2026</option>
               <option value="mdy">12/31/2026</option>
               <option value="iso">2026-12-31</option>
             </Select>
           </Field>
-          <Field label="Number format">
+          <Field label={t('settings.currency.format.number')}>
             <Select
               value={(profile?.number_format as string) || ''}
               onChange={(e) =>
-                void save({ number_format: e.target.value }, 'Number format updated')
+                void save(
+                  { number_format: e.target.value },
+                  t('settings.currency.format.numberUpdated'),
+                )
               }
             >
-              <option value="">Browser default</option>
+              <option value="">{t('settings.currency.format.browserDefault')}</option>
               <option value="comma">1,234,567.89</option>
               <option value="space">1 234 567,89</option>
               <option value="dot">1.234.567,89</option>
@@ -195,25 +197,25 @@ export function CurrencySection({ toast }: SectionProps) {
       </Panel>
 
       <Panel
-        title="Time zone"
-        sub="Decides what 'today' is and what time Lucius thinks it is — and when daily digests arrive"
+        title={t('settings.currency.timezone.title')}
+        sub={t('settings.currency.timezone.sub')}
       >
         <div className="rd-formgrid">
           <Field
-            label="Time zone"
+            label={t('settings.currency.timezone.label')}
             help={
               <>
                 <span>
                   {profile?.timezone_source === 'user'
-                    ? 'Set by you'
+                    ? t('settings.currency.timezone.setByYou')
                     : profile?.timezone
-                      ? 'Detected from this browser — change it if that is wrong'
-                      : 'Not set yet — the server clock is used until one is saved'}
+                      ? t('settings.currency.timezone.detected')
+                      : t('settings.currency.timezone.notSet')}
                 </span>
                 {browserZone && profile?.timezone && profile.timezone !== browserZone && (
                   <span className="rd-help-action">
                     <Btn size="xs" onClick={() => void saveTimezone(browserZone)}>
-                      Use this browser's ({browserZone})
+                      {t('settings.currency.timezone.useBrowser', { zone: browserZone })}
                     </Btn>
                   </span>
                 )}
@@ -233,11 +235,11 @@ export function CurrencySection({ toast }: SectionProps) {
 
       {pending && (
         <Modal
-          title={`Switch base currency to ${pending}?`}
+          title={t('settings.currency.switch.title', { currency: pending })}
           onClose={() => setPending(null)}
           footer={
             <>
-              <Btn onClick={() => setPending(null)}>Cancel</Btn>
+              <Btn onClick={() => setPending(null)}>{t('settings.currency.cancel')}</Btn>
               <Btn
                 variant="primary"
                 onClick={() => {
@@ -245,22 +247,23 @@ export function CurrencySection({ toast }: SectionProps) {
                   setPending(null)
                   void save(
                     { base_currency: next },
-                    'Base currency is now ' + next + ' — re-check your manual amounts',
+                    t('settings.currency.switch.done', { currency: next }),
                   )
                 }}
               >
-                Switch to {pending}
+                {t('settings.currency.switch.confirm', { currency: pending })}
               </Btn>
             </>
           }
         >
           <p style={{ margin: 0 }}>
-            Account balances and transactions <b>do</b> convert — they carry a native currency.
-            Amounts you typed in by hand will <b>not</b>: the same numbers will simply be read as{' '}
-            {pending}. You'll want to re-enter these afterwards.
+            <Trans
+              k="settings.currency.switch.body"
+              values={{ b: (c) => <b>{c}</b>, currency: pending }}
+            />
           </p>
           {preview === null ? (
-            <span className="rd-help">Checking which amounts are affected…</span>
+            <span className="rd-help">{t('settings.currency.switch.checking')}</span>
           ) : preview.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {preview.map((f) => (
@@ -276,15 +279,12 @@ export function CurrencySection({ toast }: SectionProps) {
               ))}
             </div>
           ) : (
-            <span className="rd-help">
-              You have no hand-typed amounts, so nothing needs re-entering.
-            </span>
+            <span className="rd-help">{t('settings.currency.switch.none')}</span>
           )}
           {preview?.some((f) => whereItLives(f.label) === 'profile') ||
           preview?.some((f) => whereItLives(f.label) === 'plan') ? (
             <span className="rd-help">
-              Income, expenses and the low-balance threshold live on <b>Profile</b>; retirement
-              spend lives in <b>Plan → FIRE Settings</b>.
+              <Trans k="settings.currency.switch.where" values={{ b: (c) => <b>{c}</b> }} />
             </span>
           ) : null}
         </Modal>

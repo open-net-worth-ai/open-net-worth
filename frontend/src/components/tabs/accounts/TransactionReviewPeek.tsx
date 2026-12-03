@@ -3,6 +3,7 @@ import { sourceLine, type ReviewDraft } from './transactionReview'
 import { SourceIcon } from './pickers'
 import { ReviewChoices, ReviewSummary } from './ReviewSummary'
 import type { Account, Category, Txn } from './types'
+import { useT } from '../../../i18n'
 
 /**
  * The rear card: a preview of the NEXT transaction, drawn on the same surface AND with the
@@ -25,6 +26,7 @@ export function TransactionReviewPeek({
   categories: Category[]
   suggestedCategoryIds: string[]
 }) {
+  const t = useT()
   return (
     <div
       className="acct-review-card acct-review-card--rear"
@@ -38,7 +40,7 @@ export function TransactionReviewPeek({
         <div className="acct-review-card-head">
           <b>
             <Wallet size={16} aria-hidden="true" />
-            {account?.name ?? 'Unknown account'}
+            {account?.name ?? t('accounts.reviewCard.unknownAccount')}
           </b>
           <span className="acct-review-source">
             <SourceIcon source={txn.source} variant="mono" />
@@ -58,7 +60,7 @@ export function TransactionReviewPeek({
       {/* The front card's Tags and bottom row, as decoration — spans, never buttons. */}
       {draft.tags.length > 0 && (
         <div className="acct-review-tags-block">
-          <span className="acct-review-category-caption">Tags</span>
+          <span className="acct-review-category-caption">{t('accounts.reviewCard.tags')}</span>
           <span className="acct-review-tags">
             {draft.tags.map((tag) => (
               <span key={tag} className="acct-review-tag is-chosen">
@@ -67,7 +69,7 @@ export function TransactionReviewPeek({
             ))}
             <span className="acct-review-tag is-add">
               <Plus size={12} aria-hidden="true" />
-              Tag
+              {t('accounts.reviewCard.tag')}
             </span>
           </span>
         </div>
@@ -75,16 +77,16 @@ export function TransactionReviewPeek({
       <span className="acct-review-expand-row">
         <span className="acct-review-expand">
           <Info size={14} aria-hidden="true" />
-          Details
+          {t('accounts.reviewCard.details')}
         </span>
         <span className="acct-review-expand">
           <Pencil size={14} aria-hidden="true" />
-          Edit
+          {t('accounts.reviewCard.edit')}
         </span>
         {draft.tags.length === 0 && (
           <span className="acct-review-expand">
             <Plus size={14} aria-hidden="true" />
-            Tag
+            {t('accounts.reviewCard.tag')}
           </span>
         )}
       </span>

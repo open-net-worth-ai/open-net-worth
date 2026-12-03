@@ -19,11 +19,7 @@ import {
   toolRows,
 } from './toolPermissions'
 import type { AutomationToolValue, ToolLists } from './toolPermissions'
-
-const VALUE_OPTIONS = [
-  { value: 'always_allow', label: LEVEL_LABELS.always_allow },
-  { value: 'blocked', label: LEVEL_LABELS.blocked },
-]
+import { useT } from '../../../i18n'
 
 /** The most picker rows drawn at once — the catalogue is a few hundred tools, so narrow it by
  *  typing rather than render them all. */
@@ -45,6 +41,12 @@ export function AutomationToolPermissions({
   modeLabel: string
   onSave: (lists: ToolLists) => void
 }) {
+  const t = useT()
+  // Built at render: LEVEL_LABELS reads the interface language when it is read.
+  const valueOptions = [
+    { value: 'always_allow', label: LEVEL_LABELS.always_allow },
+    { value: 'blocked', label: LEVEL_LABELS.blocked },
+  ]
   const { data } = useCachedFetchState<ToolPermissionsResponse>(
     TOOL_PERMISSIONS_KEY,
     listToolPermissions,
@@ -101,10 +103,10 @@ export function AutomationToolPermissions({
   return (
     <>
       {rows.length > 0 && (
-        <div className="a3-perm" role="table" aria-label="Tool permissions in this Automation">
+        <div className="a3-perm" role="table" aria-label={t('automations.permissions.tableAria')}>
           <div className="a3-perm-row head" role="row">
-            <span>Tool</span>
-            <span className="a3-perm-head-value">In this Automation</span>
+            <span>{t('automations.permissions.tool')}</span>
+            <span className="a3-perm-head-value">{t('automations.permissions.inThis')}</span>
           </div>
           {rows.map((row) => {
             const title = row.tool ? listedTitle(row.tool) : row.label
@@ -121,10 +123,10 @@ export function AutomationToolPermissions({
                   <span className="a3-perm-select">
                     <Select
                       dense
-                      aria-label={`Permission for ${title} in this Automation`}
+                      aria-label={t('automations.permissions.rowAria', { title })}
                       value={row.value}
                       disabled={busy}
-                      options={VALUE_OPTIONS}
+                      options={valueOptions}
                       onChange={(event) =>
                         onSave(setTool(lists, row.tool!, event.target.value as AutomationToolValue))
                       }
@@ -137,8 +139,8 @@ export function AutomationToolPermissions({
                 <button
                   type="button"
                   className="a3-iconbtn danger"
-                  aria-label={`Remove ${title}`}
-                  title="Remove"
+                  aria-label={t('automations.permissions.removeAria', { title })}
+                  title={t('automations.permissions.remove')}
                   disabled={busy}
                   onClick={() =>
                     onSave(
@@ -163,16 +165,20 @@ export function AutomationToolPermissions({
           disabled={busy}
           onClick={() => setOpen((on) => !on)}
         >
-          <Plus size={12} aria-hidden="true" /> Add tool
+          <Plus size={12} aria-hidden="true" /> {t('automations.permissions.addTool')}
         </button>
         {open && (
-          <div className="a3-perm-picker" role="dialog" aria-label="Add a tool">
+          <div
+            className="a3-perm-picker"
+            role="dialog"
+            aria-label={t('automations.permissions.addAria')}
+          >
             <input
               type="search"
               autoFocus
               value={query}
-              placeholder="Search every tool…"
-              aria-label="Search tools"
+              placeholder={t('automations.permissions.searchPlaceholder')}
+              aria-label={t('automations.permissions.searchAria')}
               onChange={(event) => setQuery(event.target.value)}
             />
             <div className="a3-perm-list">
@@ -183,7 +189,7 @@ export function AutomationToolPermissions({
                     <span className="a3-perm-cand-sub">
                       {ownerLabel(row.connector_id)}
                       {globalLabel(listedName(row))
-                        ? ` · Globally: ${globalLabel(listedName(row))}`
+                        ? ` · ${t('automations.permissions.globally', { level: globalLabel(listedName(row))! })}`
                         : ''}
                       {row.description ? ` — ${row.description}` : ''}
                     </span>
@@ -191,7 +197,9 @@ export function AutomationToolPermissions({
                   <button
                     type="button"
                     className="a3-perm-pick"
-                    aria-label={`Always allow ${listedTitle(listedName(row))} in this Automation`}
+                    aria-label={t('automations.permissions.alwaysAllowAria', {
+                      title: listedTitle(listedName(row)),
+                    })}
                     onClick={() => choose(listedName(row), 'always_allow')}
                   >
                     {LEVEL_LABELS.always_allow}
@@ -199,7 +207,9 @@ export function AutomationToolPermissions({
                   <button
                     type="button"
                     className="a3-perm-pick danger"
-                    aria-label={`Block ${listedTitle(listedName(row))} in this Automation`}
+                    aria-label={t('automations.permissions.blockAria', {
+                      title: listedTitle(listedName(row)),
+                    })}
                     onClick={() => choose(listedName(row), 'blocked')}
                   >
                     {LEVEL_LABELS.blocked}
@@ -207,18 +217,24 @@ export function AutomationToolPermissions({
                 </div>
               ))}
               {candidates.length === 0 && (
-                <div className="a3-block-note">{data ? 'No tool matches.' : 'Loading tools…'}</div>
+                <div className="a3-block-note">
+                  {data
+                    ? t('automations.permissions.noMatch')
+                    : t('automations.permissions.loading')}
+                </div>
               )}
               {candidates.length > PICKER_LIMIT && (
                 <div className="a3-block-note">
-                  {candidates.length - PICKER_LIMIT} more — keep typing to narrow the list.
+                  {t('automations.permissions.more', { count: candidates.length - PICKER_LIMIT })}
                 </div>
               )}
             </div>
           </div>
         )}
       </div>
-      <div className="a3-block-note">Everything else: global setting · {modeLabel} mode</div>
+      <div className="a3-block-note">
+        {t('automations.permissions.everythingElse', { mode: modeLabel })}
+      </div>
     </>
   )
 }

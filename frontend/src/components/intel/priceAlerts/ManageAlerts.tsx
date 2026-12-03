@@ -11,6 +11,8 @@ import type { AlertRecord } from './alertModel'
 import { AlertRow, SuggestionSet, TickerSettings } from './ManageAlertsParts'
 import type { SuggestionView } from './ManageAlertsParts'
 import { BuildWithLucius, alertsBuildPrompt } from '../BuildWithLucius'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export type { SuggestionView } from './ManageAlertsParts'
 
@@ -54,6 +56,7 @@ export interface ManageAlertsProps {
 
 export function ManageAlerts(p: ManageAlertsProps) {
   const { sym, ccy, price, alerts: mine, feeds, sugg } = p
+  const t = useT()
   const live = mine.filter((x) => x.enabled !== false)
   const gapOf = (r: AlertRecord): number =>
     price && r.kind !== 'move' ? toFire(foldOp(r.op), r.value, price) : Number.POSITIVE_INFINITY
@@ -101,13 +104,13 @@ export function ManageAlerts(p: ManageAlertsProps) {
           </button>
           {p.canRemove && p.onRemove && (
             <button type="button" className="pa-del" onClick={p.onRemove}>
-              Remove from watchlist
+              {t('intel.priceAlerts.manage.removeFromWatchlist')}
             </button>
           )}
           {p.error && <span className="pa-err">{p.error}</span>}
           <div className="pa-foot-r">
             <Button variant="primary" size="sm" onClick={p.onNew}>
-              New alert
+              {t('intel.priceAlerts.newAlert')}
             </Button>
           </div>
         </div>
@@ -120,12 +123,13 @@ export function ManageAlerts(p: ManageAlertsProps) {
             {fmt(price)}
           </Money>
         ) : (
-          <span className="pa-head-px">Price unavailable</span>
+          <span className="pa-head-px">{t('intel.priceAlerts.manage.priceUnavailable')}</span>
         )}
         {p.chg != null && (
           <span className={'pa-head-ch' + (p.chg < 0 ? ' pa-head-ch--dn' : '')}>
-            {p.chg >= 0 ? '+' : ''}
-            {p.chg.toFixed(2)}% today
+            {t('intel.priceAlerts.manage.pctToday', {
+              pct: `${p.chg >= 0 ? '+' : ''}${p.chg.toFixed(2)}`,
+            })}
           </span>
         )}
         {p.hasItem && (
@@ -133,11 +137,11 @@ export function ManageAlerts(p: ManageAlertsProps) {
             type="button"
             className={'pa-mute' + (p.muted ? ' pa-mute--on' : '')}
             aria-pressed={p.muted}
-            aria-label={`Mute ${sym}`}
+            aria-label={t('intel.priceAlerts.manage.muteSym', { sym })}
             title={
               p.muted
-                ? `Muted: no price alerts or news scans for ${sym}`
-                : `Stop price alerts and news scans for ${sym}`
+                ? t('intel.priceAlerts.manage.mutedTitle', { sym })
+                : t('intel.priceAlerts.manage.muteTitle', { sym })
             }
             onClick={() => p.onMute(!p.muted)}
           >
@@ -146,24 +150,30 @@ export function ManageAlerts(p: ManageAlertsProps) {
             ) : (
               <Bell size={13} strokeWidth={2.2} />
             )}
-            {p.muted ? 'Muted' : 'Mute'}
+            {p.muted ? t('intel.priceAlerts.manage.muted') : t('intel.priceAlerts.manage.mute')}
           </button>
         )}
       </div>
 
       {levels.length > 0 && price != null && (
         <>
-          <div className="pa-scale-title">Alert levels</div>
+          <div className="pa-scale-title">{t('intel.priceAlerts.manage.levels')}</div>
           <div
             ref={scaleRef}
             className={'pa-scale' + (tickRowCount > 1 ? ` pa-scale--${tickRowCount}rows` : '')}
           >
             <span className="pa-nowlab" style={{ left: pct(price) + '%' }}>
-              now{' '}
-              <Money>
-                {ccy}
-                {fmt(price)}
-              </Money>
+              <Trans
+                k="intel.priceAlerts.manage.now"
+                values={{
+                  price: (
+                    <Money>
+                      {ccy}
+                      {fmt(price)}
+                    </Money>
+                  ),
+                }}
+              />
             </span>
             <span className="pa-now" style={{ left: pct(price) + '%' }} />
             {levels.map((r, i) => {
@@ -194,16 +204,23 @@ export function ManageAlerts(p: ManageAlertsProps) {
           </div>
           {p.lo != null && p.hi != null && (
             <div className="pa-range">
-              52w low{' '}
-              <Money>
-                {ccy}
-                {fmt(p.lo)}
-              </Money>{' '}
-              · high{' '}
-              <Money>
-                {ccy}
-                {fmt(p.hi)}
-              </Money>
+              <Trans
+                k="intel.priceAlerts.manage.range52w"
+                values={{
+                  low: (
+                    <Money>
+                      {ccy}
+                      {fmt(p.lo)}
+                    </Money>
+                  ),
+                  high: (
+                    <Money>
+                      {ccy}
+                      {fmt(p.hi)}
+                    </Money>
+                  ),
+                }}
+              />
             </div>
           )}
         </>
@@ -211,13 +228,13 @@ export function ManageAlerts(p: ManageAlertsProps) {
 
       {mine.length === 0 ? (
         <EmptyState
-          title={`No alerts on ${sym} yet`}
-          body="Lucius tracks the price either way — it just won't tell you until there's a level worth hearing about."
+          title={t('intel.priceAlerts.manage.emptyTitle', { sym })}
+          body={t('intel.priceAlerts.manage.emptyBody')}
           action={
             <div className="asd-alerts-start asd-alerts-start--center">
               <BuildWithLucius sym={sym} prompt={alertsBuildPrompt(sym)} />
               <Button variant="secondary" size="sm" onClick={p.onNew}>
-                New alert
+                {t('intel.priceAlerts.newAlert')}
               </Button>
             </div>
           }
@@ -233,7 +250,10 @@ export function ManageAlerts(p: ManageAlertsProps) {
             onAddAll={p.onAddAll}
             onDismiss={p.onDismissSuggestion}
           />
-          <Panel title="Alerts" badge={`${live.length} of ${mine.length} on`}>
+          <Panel
+            title={t('intel.priceAlerts.manage.alerts')}
+            badge={t('intel.priceAlerts.manage.onBadge', { on: live.length, total: mine.length })}
+          >
             <div className="pa-list">
               {sorted.map(({ r, gap }, i) => (
                 <AlertRow

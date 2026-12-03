@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { Badge, Button, Cluster, Modal, Stack, Text } from '../ui'
 import { authFetch } from '../../api/client'
 import type { Skill } from '../../types/skills'
+import { useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 interface UploadSkillModalProps {
   onClose: () => void
@@ -17,6 +19,7 @@ interface UploadSkillModalProps {
  * The installed skill is always DISABLED — the user must enable it via the detail pane toggle.
  */
 export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps) {
+  const t = useT()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -25,7 +28,7 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
 
   async function uploadFile(file: File) {
     if (!file.name.endsWith('.zip')) {
-      setUploadError('Only .zip files are accepted.')
+      setUploadError(t('skills.upload.zipOnly'))
       return
     }
     setUploading(true)
@@ -41,7 +44,7 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
             ? d.detail
             : Array.isArray(d?.detail)
               ? d.detail.map((x: { msg?: string }) => x.msg).join('; ')
-              : `Upload failed (HTTP ${res.status})`
+              : t('skills.upload.failed', { status: res.status })
         setUploadError(detail)
         return
       }
@@ -49,7 +52,7 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
       const skill: Skill = d.skill
       setInstalled(skill)
     } catch {
-      setUploadError('Could not reach the server.')
+      setUploadError(t('skills.common.unreachable'))
     } finally {
       setUploading(false)
     }
@@ -89,12 +92,12 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
     <Modal
       open
       size="md"
-      title="Upload a skill"
+      title={t('skills.menu.upload')}
       onClose={onClose}
       footer={
         <Cluster justify="end" gap="--space-2">
           <Button variant="ghost" onClick={installed ? () => onInstalled(installed) : onClose}>
-            {installed ? 'Done' : 'Cancel'}
+            {installed ? t('skills.upload.done') : t('skills.common.cancel')}
           </Button>
         </Cluster>
       }
@@ -103,21 +106,24 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
         {!installed ? (
           <>
             <Text tone="muted" size="sm">
-              Upload a <code>.zip</code> with a standard <code>SKILL.md</code> (frontmatter{' '}
-              <code>name</code> + <code>description</code> + instructions). Skills use ordinary tool
-              discovery and never alter tool policy. Add <code>references/*.md</code> for docs, or{' '}
-              <code>scripts/*.py</code> for a script skill. Installs <strong>disabled</strong> —
-              review, then enable it.{' '}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault()
-                  void downloadTemplate()
+              <Trans
+                k="skills.upload.intro"
+                values={{
+                  code: (c) => <code>{c}</code>,
+                  b: (c) => <strong>{c}</strong>,
+                  link: (c) => (
+                    <a
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        void downloadTemplate()
+                      }}
+                    >
+                      {c}
+                    </a>
+                  ),
                 }}
-              >
-                Download a template
-              </a>
-              .
+              />
             </Text>
 
             {/* Drop zone */}
@@ -125,7 +131,7 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
               className={`upload-dropzone${dragOver ? ' upload-dropzone--drag-over' : ''}`}
               role="button"
               tabIndex={0}
-              aria-label="Drop a .zip file here or click to browse"
+              aria-label={t('skills.upload.dropAria')}
               onClick={() => !uploading && fileInputRef.current?.click()}
               onKeyDown={(e) => {
                 if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
@@ -150,15 +156,15 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
               />
               {uploading ? (
                 <Text tone="faint" size="sm">
-                  Installing…
+                  {t('skills.upload.installing')}
                 </Text>
               ) : (
                 <>
                   <Text size="md" weight={600}>
-                    Drop a .zip file here
+                    {t('skills.upload.drop')}
                   </Text>
                   <Text tone="faint" size="sm">
-                    or click to browse
+                    {t('skills.upload.browse')}
                   </Text>
                 </>
               )}
@@ -177,14 +183,16 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
           <Stack gap="--space-4">
             <div className="upload-installed-banner">
               <Text size="sm" weight={600}>
-                This skill is installed but <span style={{ color: 'var(--warn)' }}>DISABLED</span>.
-                Enable it with the toggle in its detail pane.
+                <Trans
+                  k="skills.upload.installedDisabled"
+                  values={{ warn: (c) => <span style={{ color: 'var(--warn)' }}>{c}</span> }}
+                />
               </Text>
             </div>
 
             <Stack gap="--space-2">
               <Text size="sm" weight={600}>
-                {installed.name || '(unnamed)'}
+                {installed.name || t('skills.tree.unnamed')}
               </Text>
               {installed.description && (
                 <Text tone="muted" size="sm">
@@ -192,15 +200,17 @@ export function UploadSkillModal({ onClose, onInstalled }: UploadSkillModalProps
                 </Text>
               )}
               <Cluster gap="--space-2" wrap>
-                {installed.has_scripts && <Badge tone="neutral">Includes code</Badge>}
-                <Badge tone="muted">Disabled</Badge>
+                {installed.has_scripts && (
+                  <Badge tone="neutral">{t('skills.upload.includesCode')}</Badge>
+                )}
+                <Badge tone="muted">{t('skills.detail.disabled')}</Badge>
                 {installed.author && (
                   <Badge tone="muted">
                     {installed.author === 'builtin'
-                      ? 'Open Net Worth'
+                      ? 'Open Net Worth' // i18n-ignore
                       : installed.author === 'lucius'
-                        ? 'Lucius'
-                        : 'You'}
+                        ? 'Lucius' // i18n-ignore
+                        : t('skills.upload.authorYou')}
                   </Badge>
                 )}
               </Cluster>

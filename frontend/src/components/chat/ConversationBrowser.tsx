@@ -5,6 +5,7 @@ import { ConversationIcon, type ConversationKind } from './ConversationMenu'
 import { ConversationStatusBadge, conversationStatusLabel } from './ConversationStatusBadge'
 import { isBackgroundConversation, type ConversationMeta } from '../../hooks/useConversations'
 import type { ConvRowStatus } from '../../types/chat'
+import { useT } from '../../i18n'
 
 /**
  * The full list of conversations, over the whole Lucius panel.
@@ -42,6 +43,7 @@ export function ConversationBrowser({
   /** Which filter it opens on — "View all runs" should land on runs, not ask again. */
   initialKind?: 'all' | ConversationKind
 }) {
+  const t = useT()
   // Esc goes back to the conversation — same as the sidebar it opened from.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -70,10 +72,15 @@ export function ConversationBrowser({
   }, [conversations, query, kind])
 
   return (
-    <div className="conv-browser" role="dialog" aria-label="All conversations">
+    <div className="conv-browser" role="dialog" aria-label={t('chat.browser.all')}>
       <div className="conv-browser-head">
-        <span className="conv-browser-t">All conversations</span>
-        <button type="button" className="conv-browser-x" onClick={onClose} aria-label="Close">
+        <span className="conv-browser-t">{t('chat.browser.all')}</span>
+        <button
+          type="button"
+          className="conv-browser-x"
+          onClick={onClose}
+          aria-label={t('chat.close')}
+        >
           <X size={18} strokeWidth={1.6} />
         </button>
       </div>
@@ -81,23 +88,27 @@ export function ConversationBrowser({
       <div className="conv-browser-tools">
         <label className="conv-browser-search">
           <Search size={13} aria-hidden="true" />
-          <span className="ui-visually-hidden">Search conversations</span>
+          <span className="ui-visually-hidden">{t('chat.browser.searchLabel')}</span>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search…"
+            placeholder={t('chat.browser.searchPlaceholder')}
             autoFocus
           />
         </label>
-        <div className="conv-seg conv-seg--browser" role="tablist" aria-label="Filter">
+        <div
+          className="conv-seg conv-seg--browser"
+          role="tablist"
+          aria-label={t('chat.browser.filter')}
+        >
           {(
             [
-              ['all', 'All'],
-              ['chat', 'Chats'],
-              ['automation', 'Runs'],
-              ['capture', 'Captures'],
+              ['all', 'chat.browser.filterAll'],
+              ['chat', 'chat.groups.chats'],
+              ['automation', 'chat.browser.filterRuns'],
+              ['capture', 'chat.groups.captures'],
             ] as const
-          ).map(([value, label]) => (
+          ).map(([value, labelKey]) => (
             <button
               key={value}
               type="button"
@@ -106,7 +117,7 @@ export function ConversationBrowser({
               className={`conv-seg-btn${kind === value ? ' on' : ''}`}
               onClick={() => setKind(value)}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>
@@ -115,7 +126,9 @@ export function ConversationBrowser({
       <div className="conv-browser-list">
         {rows.length === 0 ? (
           <div className="conv-browser-empty">
-            {query.trim() ? `Nothing matching “${query.trim()}”.` : 'Nothing here yet.'}
+            {query.trim()
+              ? t('chat.browser.noMatch', { query: query.trim() })
+              : t('chat.browser.empty')}
           </div>
         ) : (
           // A DIV wrapping a button, not a button itself — the kebab is a button too, and a

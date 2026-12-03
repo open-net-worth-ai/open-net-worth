@@ -7,6 +7,7 @@ import { EntityRow } from '../../../lucius/EntityRow'
 import type { DerivedBook } from './useInvestmentsBook'
 import { Button } from '../../ui'
 import { UntrackedSlice } from './UntrackedHoldings'
+import { useT } from '../../../i18n'
 
 function clsDisplayName(cls: string): string {
   return ASSET_CLASS_LABEL[cls] ?? cls.charAt(0).toUpperCase() + cls.slice(1).replace(/_/g, ' ')
@@ -49,6 +50,7 @@ function Card({
 }
 
 export function Allocation({ alloc, d, onSaveTargets }: Props) {
+  const t = useT()
   // Drift (pp) at/above which a class is flagged "off target" — the server's ONE constant
   // (rebalance.DRIFT_FLAG_PP), never a number of our own (MATH-37).
   const thresholdPp = d.thresholdPp
@@ -67,7 +69,7 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
 
   if (editing) {
     return (
-      <Card title="Adjust target mix">
+      <Card title={t('investments.allocation.adjustTitle')}>
         <div className="mk-tgt-edit">
           {alloc.map((a) => (
             <div className="mk-tgt-erow" key={a.cls}>
@@ -95,7 +97,7 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
           ))}
         </div>
         <div className="mk-tgt-sum">
-          <span>Must total 100%</span>
+          <span>{t('investments.allocation.mustTotal')}</span>
           <b style={{ color: balanced ? 'var(--good)' : 'var(--warn)' }}>{Math.round(sum)}%</b>
         </div>
         <div className="mk-tgt-foot">
@@ -112,10 +114,10 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
               setEditing(false)
             }}
           >
-            Save targets
+            {t('investments.allocation.saveTargets')}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-            Cancel
+            {t('investments.allocation.cancel')}
           </Button>
         </div>
       </Card>
@@ -124,10 +126,12 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
 
   return (
     <Card
-      title={hasTargets ? 'Allocation vs target' : 'Allocation'}
+      title={
+        hasTargets ? t('investments.allocation.titleVsTarget') : t('investments.allocation.title')
+      }
       meta={
         <button className="mk-card-edit" onClick={start}>
-          {hasTargets ? 'Adjust' : 'Set targets'}
+          {hasTargets ? t('investments.allocation.adjust') : t('investments.allocation.setTargets')}
         </button>
       }
     >
@@ -143,7 +147,11 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
               type="allocation_slice"
               id={`asset_class:${a.cls}`}
               label={clsDisplayName(a.cls)}
-              sublabel={hasTargets ? `${a.cur}% • target ${a.tgt}%` : `${a.cur}%`}
+              sublabel={
+                hasTargets
+                  ? t('investments.allocation.sublabel', { cur: a.cur, tgt: a.tgt })
+                  : `${a.cur}%`
+              }
               item={a}
               toFields={(it) => ({ axis: 'asset_class', selector: it.cls })}
             >
@@ -183,12 +191,12 @@ export function Allocation({ alloc, d, onSaveTargets }: Props) {
         {hasTargets ? (
           <>
             <span className="mk-tgt-key">
-              <i /> target
+              <i /> {t('investments.allocation.target')}
             </span>
-            <span>• over the investment book (excl. cash)</span>
+            <span>{t('investments.allocation.overBook')}</span>
           </>
         ) : (
-          <span>No target set. Over the investment book (excl. cash).</span>
+          <span>{t('investments.allocation.noTarget')}</span>
         )}
       </div>
     </Card>

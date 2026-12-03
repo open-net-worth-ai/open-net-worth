@@ -7,13 +7,14 @@ import type { ConfirmSpec } from './ConfirmDialog'
 import { AddNewsSourceForm } from './AddNewsSourceForm'
 import { NewsSourceRow } from './NewsSourceRow'
 import type { NewsSource } from './NewsSourceRow'
+import { useT, type MessageKey } from '../../i18n'
 
 type LoadState = 'loading' | 'ready' | 'error'
 
 // Exported so MonitorsWorkspace's "News sources" sub-view (the one real caller, embedded=true)
 // renders the SAME subtitle text instead of a second hand-copied literal drifting from this one.
-export const NEWS_SOURCES_SUBTITLE =
-  'Every feed Lucius checks for headlines, filings, and breaking news — see how fast each one arrives, turn any of them off, or add your own.'
+// A catalog KEY: translate it where it renders (`t(NEWS_SOURCES_SUBTITLE_KEY)`).
+export const NEWS_SOURCES_SUBTITLE_KEY: MessageKey = 'intel.newsSources.subtitle'
 
 const COL_COUNT = 6
 
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function NewsSourcesPanel({ embedded = false }: Props) {
+  const t = useT()
   const [sources, setSources] = useState<NewsSource[]>([])
   const [state, setState] = useState<LoadState>('loading')
   const [banner, setBanner] = useState<string | null>(null)
@@ -75,49 +77,50 @@ export function NewsSourcesPanel({ embedded = false }: Props) {
       })
       if (!res.ok) {
         setSources((cur) => cur.map((s) => (s.id === row.id ? row : s)))
-        setBanner('Could not update — try again.')
+        setBanner(t('intel.newsSources.updateFailed'))
         return
       }
       const updated: NewsSource = await res.json()
       setSources((cur) => cur.map((s) => (s.id === row.id ? updated : s)))
     } catch {
       setSources((cur) => cur.map((s) => (s.id === row.id ? row : s)))
-      setBanner('Could not update — try again.')
+      setBanner(t('intel.newsSources.updateFailed'))
     }
   }
 
   function requestDelete(row: NewsSource) {
     setConfirm({
-      title: `Delete "${row.label}"?`,
-      body: "Lucius stops fetching this feed immediately. This can't be undone — you'll need to re-add the URL to bring it back.",
-      confirmLabel: 'Delete feed',
+      title: t('intel.newsSources.delete.title', { label: row.label }),
+      body: t('intel.newsSources.delete.body'),
+      confirmLabel: t('intel.newsSources.delete.confirm'),
       onConfirm: async () => {
         setConfirm(null)
         try {
           const res = await authFetch(`/api/intel/sources/${row.id}`, { method: 'DELETE' })
           if (!res.ok) {
-            setBanner('Could not update — try again.')
+            setBanner(t('intel.newsSources.updateFailed'))
             return
           }
           setSources((cur) => cur.filter((s) => s.id !== row.id))
         } catch {
-          setBanner('Could not update — try again.')
+          setBanner(t('intel.newsSources.updateFailed'))
         }
       },
     })
   }
 
-  if (state === 'loading') return <Loading label="Loading news sources…" />
-  if (state === 'error') return <ErrorState message="Could not load news sources." onRetry={load} />
+  if (state === 'loading') return <Loading label={t('intel.newsSources.loading')} />
+  if (state === 'error')
+    return <ErrorState message={t('intel.newsSources.loadFailed')} onRetry={load} />
 
   if (sources.length === 0) {
     return (
       <EmptyState
-        title="No sources found"
-        body="Lucius couldn't find its source registry — this usually means the built-in seed didn't run. Try reloading, or check the server logs."
+        title={t('intel.newsSources.emptyTitle')}
+        body={t('intel.newsSources.emptyBody')}
         action={
           <Button variant="secondary" size="sm" onClick={() => load()}>
-            Retry
+            {t('intel.newsSources.retry')}
           </Button>
         }
       />
@@ -129,30 +132,23 @@ export function NewsSourcesPanel({ embedded = false }: Props) {
 
   const body = (
     <>
-      <p className="intel-mon-hint">
-        Latency is measured from when a story is published to when Lucius first sees it — median and
-        p75 over the last 7 days. This is about how fast a source arrives, not how often Lucius
-        checks it.
-      </p>
-      <p className="intel-mon-hint">
-        Cadence is the fastest Lucius will check a source: Hot ≈ 90 seconds, Fast ≈ 5 minutes, Slow
-        ≈ 30 minutes. Changing it here only affects this one source.
-      </p>
+      <p className="intel-mon-hint">{t('intel.newsSources.latencyHint')}</p>
+      <p className="intel-mon-hint">{t('intel.newsSources.cadenceHint')}</p>
       {banner && <div className="intel-wlc-add-err">{banner}</div>}
       <div className="intel-src-table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Source</th>
-              <th>Kind</th>
-              <th>Cadence</th>
-              <th>Health</th>
-              <th>On</th>
+              <th>{t('intel.newsSources.col.source')}</th>
+              <th>{t('intel.newsSources.col.kind')}</th>
+              <th>{t('intel.newsSources.col.cadence')}</th>
+              <th>{t('intel.newsSources.col.health')}</th>
+              <th>{t('intel.newsSources.col.on')}</th>
               <th aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
-            <SectionDivider label={`Built-in sources • ${builtin.length}`} />
+            <SectionDivider label={t('intel.newsSources.builtin', { count: builtin.length })} />
             {builtin.map((s) => (
               <NewsSourceRow
                 key={s.id}
@@ -162,12 +158,12 @@ export function NewsSourcesPanel({ embedded = false }: Props) {
                 onDeleteRequest={requestDelete}
               />
             ))}
-            <SectionDivider label={`Your feeds • ${user.length}`} />
+            <SectionDivider label={t('intel.newsSources.yours', { count: user.length })} />
             {user.length === 0 && (
               <tr>
                 <td colSpan={COL_COUNT}>
                   <Text size="sm" tone="muted">
-                    You haven&rsquo;t added any feeds yet.
+                    {t('intel.newsSources.noUserFeeds')}
                   </Text>
                 </td>
               </tr>
@@ -193,8 +189,8 @@ export function NewsSourcesPanel({ embedded = false }: Props) {
 
   return (
     <div className="intel-mm-sources">
-      <h3 className="intel-mm-list-title">News sources</h3>
-      <p className="intel-mm-settings-sub">{NEWS_SOURCES_SUBTITLE}</p>
+      <h3 className="intel-mm-list-title">{t('intel.newsSources.title')}</h3>
+      <p className="intel-mm-settings-sub">{t(NEWS_SOURCES_SUBTITLE_KEY)}</p>
       {body}
     </div>
   )

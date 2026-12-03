@@ -17,6 +17,7 @@ import type { ChartEvent, TooltipOptions } from 'chart.js'
 import { useAmountsHidden, useMaskText } from '../../../utils/amountMask'
 import { fBase, fBaseCompact, fPct } from '../../../utils/format'
 import { OvChart, amountsHidden, kTick, resolveColor } from './charts'
+import { useT } from '../../../i18n'
 
 export interface BreakdownRow {
   key: string
@@ -70,6 +71,7 @@ function BreakdownLegend({
   hiddenCount?: number
   select?: RowSelect
 }) {
+  const t = useT()
   const maskText = useMaskText()
   return (
     <div className="ov-breakdown-list">
@@ -104,7 +106,9 @@ function BreakdownLegend({
           </div>
         )
       })}
-      {!!hiddenCount && hiddenCount > 0 && <div className="ov-more">+{hiddenCount} more</div>}
+      {!!hiddenCount && hiddenCount > 0 && (
+        <div className="ov-more">{t('dashboard.breakdown.more', { count: hiddenCount })}</div>
+      )}
     </div>
   )
 }
@@ -221,6 +225,7 @@ function BreakdownDonut({
     total,
     rows.map(({ key, label, value, color }) => [key, label, value, color]),
   ])
+  const t = useT()
   const [hover, setHover] = useState<{ sig: string; index: number; x: number; y: number } | null>(
     null,
   )
@@ -286,7 +291,7 @@ function BreakdownDonut({
         style={{ fontSize: centerFontSize(size, valueText) }}
       >
         <span className="ov-breakdown-donut-value money">{valueText}</span>
-        <span className="ov-breakdown-donut-label">total</span>
+        <span className="ov-breakdown-donut-label">{t('dashboard.breakdown.total')}</span>
       </div>
       {/* The chart canvas and widget body both clip their contents. */}
       {hover &&

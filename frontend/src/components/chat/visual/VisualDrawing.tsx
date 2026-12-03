@@ -11,6 +11,7 @@ import {
   readTheme,
 } from './drawingFrame'
 import { loadFrameFonts } from './drawingFonts'
+import { useT } from '../../../i18n'
 
 // No `allow-same-origin`: the drawing's scripts get an opaque origin, never the app's session.
 const SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals'
@@ -33,6 +34,7 @@ export function VisualDrawing({
   title?: string | null
   draft?: boolean
 }) {
+  const t = useT()
   const frame = useRef<HTMLIFrameElement>(null)
   const renderedDoc = useRef<string | null>(null)
   const loaderReady = useRef(false)
@@ -127,7 +129,7 @@ export function VisualDrawing({
     <iframe
       ref={frame}
       className="ivis-frame"
-      title={title || 'Drawing'}
+      title={title || t('chat.visual.drawing')}
       sandbox={SANDBOX}
       src={FRAME_URL}
       onLoad={onLoad}

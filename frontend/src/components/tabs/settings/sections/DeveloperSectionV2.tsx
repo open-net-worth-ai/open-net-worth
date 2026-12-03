@@ -8,6 +8,7 @@ import { SqlAccessPanel } from '../SqlAccessPanel'
 import { Panel, Toggle, row, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
 import { Extensions, LogViewer } from './DeveloperSection'
+import { useT } from '../../../../i18n'
 
 async function getJson<T>(path: string): Promise<T> {
   const r = await authFetch(path)
@@ -16,6 +17,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 function CodeExecutionV2({ toast }: SectionProps) {
+  const t = useT()
   const { data, initialLoading, refresh } = useCachedFetchState<{ enabled: boolean }>(
     '/api/config/code-execution',
     () => getJson<{ enabled: boolean }>('/api/config/code-execution'),
@@ -32,38 +34,34 @@ function CodeExecutionV2({ toast }: SectionProps) {
         body: JSON.stringify(next),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.developer.saveFailed', { status: r.status }))
         return
       }
       void refresh()
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.developer.unreachable'))
     }
   }
 
   return (
-    <Panel title="Code execution" sub="Lucius can write & run short Python on this server">
+    <Panel title={t('settings.developer.code.title')} sub={t('settings.developer.code.sub')}>
       <span className="rd-help" style={{ display: 'block', lineHeight: 1.55 }}>
-        When on, Lucius can write a small script during a chat and run it in an isolated subprocess
-        to do a calculation. The sandbox scrubs secrets from the environment, enforces
-        CPU/memory/file limits, and the script sees only the JSON data Lucius passes it — it cannot
-        read or write your ledger or accounts, and has no network. This switch only turns the
-        feature on or off: whether Lucius asks first is the Run code setting in Settings →
-        Permissions.
+        {t('settings.developer.code.introV2')}
       </span>
       {row(
-        'Code execution',
-        codeExec
-          ? 'On. Run code asks you first by default — change it in Settings → Permissions.'
-          : "Lucius's run_code is blocked. This is the safe default.",
+        t('settings.developer.code.title'),
+        codeExec ? t('settings.developer.code.onHelpV2') : t('settings.developer.code.offHelp'),
         <Toggle
           on={codeExec}
           disabled={!data}
           onChange={(v) =>
-            void patch({ enabled: v }, v ? 'Code execution enabled' : 'Code execution blocked')
+            void patch(
+              { enabled: v },
+              v ? t('settings.developer.code.enabled') : t('settings.developer.code.blocked'),
+            )
           }
-          label="Code execution"
+          label={t('settings.developer.code.title')}
         />,
       )}
     </Panel>
@@ -71,6 +69,7 @@ function CodeExecutionV2({ toast }: SectionProps) {
 }
 
 function ScriptSkillsV2({ toast }: SectionProps) {
+  const t = useT()
   const kill = useCachedFetchState<{ enabled: boolean }>(
     '/api/config/script-skills',
     () => getJson<{ enabled: boolean }>('/api/config/script-skills'),
@@ -90,12 +89,12 @@ function ScriptSkillsV2({ toast }: SectionProps) {
 
   return (
     <Panel
-      title="Bundled script skills"
-      sub="The feature switch — whether a script asks first is its permission in Settings → Permissions"
+      title={t('settings.developer.scripts.title')}
+      sub={t('settings.developer.scripts.subV2')}
     >
       {row(
-        'Bundled script skills',
-        'The instance kill switch. When off, no script-bearing skill can run its Python, whatever else is set.',
+        t('settings.developer.scripts.title'),
+        t('settings.developer.scripts.killHelpV2'),
         <Toggle
           on={scripts}
           disabled={!kill.data}
@@ -104,13 +103,17 @@ function ScriptSkillsV2({ toast }: SectionProps) {
               try {
                 await put(v)
                 void kill.refresh()
-                toast(v ? 'Script skills enabled' : 'Script skills blocked')
+                toast(
+                  v
+                    ? t('settings.developer.scripts.enabled')
+                    : t('settings.developer.scripts.blocked'),
+                )
               } catch {
-                toast('Could not save — try again')
+                toast(t('settings.developer.saveRetry'))
               }
             })()
           }}
-          label="Bundled script skills"
+          label={t('settings.developer.scripts.title')}
         />,
       )}
     </Panel>

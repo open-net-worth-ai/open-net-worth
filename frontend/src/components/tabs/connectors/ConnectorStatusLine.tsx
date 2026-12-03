@@ -1,17 +1,19 @@
 // The "Last fetched …" line every provider config section renders — replaces each file's own
 // "Last synced {timeAgo} • N accounts linked • N imported" line (that count now lives in
 // ConnectorAccountsList). See .claude/rfcs/connectors-as-data-sources-ui-spec.md §1.2.A.
+import { useT } from '../../../i18n'
 import { Text, type TextTone } from '../../ui'
 import { timeAgo } from './timeAgo'
 
+/** Status → its phrase's message key. */
 const STATUS_PHRASE: Record<string, string> = {
-  ok: 'up to date',
-  not_configured: 'not set up yet',
-  disabled: 'paused',
-  auth_error: 'credentials need attention',
-  rate_limited: 'rate limited by the provider',
-  connect_error: "couldn't reach the provider",
-  error: 'error',
+  ok: 'connectors.connectorStatusLine.ok',
+  not_configured: 'connectors.connectorStatusLine.notConfigured',
+  disabled: 'connectors.connectorStatusLine.disabled',
+  auth_error: 'connectors.connectorStatusLine.authError',
+  rate_limited: 'connectors.connectorStatusLine.rateLimited',
+  connect_error: 'connectors.connectorStatusLine.connectError',
+  error: 'connectors.connectorStatusLine.error',
 }
 
 const STATUS_TONE: Record<string, TextTone> = {
@@ -31,18 +33,20 @@ export function ConnectorStatusLine({
   lastSyncedAt: string | null
   lastStatus: string
 }) {
+  const t = useT()
   if (!lastSyncedAt) {
     return (
       <Text size="xs" tone="faint">
-        Last fetched: never
+        {t('connectors.connectorStatusLine.never')}
       </Text>
     )
   }
-  const phrase = STATUS_PHRASE[lastStatus] ?? lastStatus
+  const phraseKey = STATUS_PHRASE[lastStatus]
+  const phrase = phraseKey ? t(phraseKey) : lastStatus
   const tone = STATUS_TONE[lastStatus] ?? 'faint'
   return (
     <Text size="xs" tone={tone}>
-      Last fetched {timeAgo(lastSyncedAt)} · {phrase}
+      {t('connectors.connectorStatusLine.lastFetched', { ago: timeAgo(lastSyncedAt, t), phrase })}
     </Text>
   )
 }

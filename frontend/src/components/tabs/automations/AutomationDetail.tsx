@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { Automation, AutomationRun } from '../../../api/automations'
 import { Button, Modal, PageTabs, Switch, type PermissionMode } from '../../ui'
-import { fScheduleWhen } from '../../../utils/format'
+import { fScheduleWhen, lowerRelativeDay } from '../../../utils/format'
 import { AutomationCostPanel } from './AutomationCostPanel'
 import { AutomationHistory } from './AutomationHistory'
 import { AutomationMenu } from './AutomationMenu'
@@ -24,6 +24,7 @@ import {
   automationTriggerLabel,
   type AutomationOptions,
 } from './AutomationTriggerSummary'
+import { useT, type MessageKey, type TFunction } from '../../../i18n'
 
 export function AutomationDetail({
   automation,
@@ -56,6 +57,7 @@ export function AutomationDetail({
   onRevoke: (index: number) => void
   onBack?: () => void
 }) {
+  const t = useT()
   const layoutRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
   const [tab, setTab] = useState<'setup' | 'history'>('setup')
@@ -83,9 +85,9 @@ export function AutomationDetail({
   return (
     <div className="a3-wrap" data-od-id="automation-detail">
       {onBack && (
-        <nav className="a3-crumb" aria-label="Breadcrumb">
+        <nav className="a3-crumb" aria-label={t('automations.detail.breadcrumb')}>
           <button type="button" onClick={onBack}>
-            Automations
+            {t('automations.detail.crumbRoot')}
           </button>
           <span aria-hidden="true">/</span>
           <span className="cur" aria-current="page">
@@ -103,26 +105,31 @@ export function AutomationDetail({
         <div className="a3-detail-bar">
           <div className="a3-detail-state">
             {finished ? (
-              <span className="a3-tag">Finished</span>
+              <span className="a3-tag">{t('automations.detail.finished')}</span>
             ) : (
               <Switch
                 id={`automation-status-${automation.id}`}
                 checked={!paused}
                 disabled={busy}
                 onChange={() => onStatusChange(paused ? 'active' : 'paused')}
-                aria-label={`${paused ? 'Resume' : 'Pause'} ${automation.name}`}
+                aria-label={t(
+                  paused ? 'automations.detail.resumeAria' : 'automations.detail.pauseAria',
+                  { name: automation.name },
+                )}
               />
             )}
             <span>
               {finished
-                ? 'Its schedule has run out. Edit the trigger to run it again.'
+                ? t('automations.detail.stateFinished')
                 : paused
-                  ? 'Resume it to put it back on watch.'
+                  ? t('automations.detail.statePaused')
                   : automation.next_run_at
-                    ? `Next run: ${fScheduleWhen(automation.next_run_at)}`
+                    ? t('automations.detail.stateNext', {
+                        when: fScheduleWhen(automation.next_run_at),
+                      })
                     : automation.trigger.kind === 'event'
-                      ? 'Runs whenever this happens'
-                      : 'Runs only when you start it.'}
+                      ? t('automations.detail.stateEvent')
+                      : t('automations.detail.stateManual')}
             </span>
           </div>
           <div className="a3-detail-actions">
@@ -133,7 +140,7 @@ export function AutomationDetail({
                 iconLeft={<Square size={12} aria-hidden="true" />}
                 onClick={() => onStopRun(runningRun)}
               >
-                Stop
+                {t('automations.detail.stop')}
               </Button>
             ) : (
               <Button
@@ -143,14 +150,14 @@ export function AutomationDetail({
                 iconLeft={<Play size={12} aria-hidden="true" />}
                 onClick={onRunNow}
               >
-                Run now
+                {t('automations.detail.runNow')}
               </Button>
             )}
             <AutomationMenu
-              label="More actions"
+              label={t('automations.detail.moreActions')}
               items={[
                 {
-                  label: 'Edit automation',
+                  label: t('automations.detail.edit'),
                   icon: (
                     <span className="a3-menu-ic">
                       <Pencil size={14} aria-hidden="true" />
@@ -159,7 +166,7 @@ export function AutomationDetail({
                   onSelect: onEdit,
                 },
                 {
-                  label: 'Delete automation',
+                  label: t('automations.detail.delete'),
                   danger: true,
                   icon: (
                     <span className="a3-menu-ic">
@@ -181,19 +188,20 @@ export function AutomationDetail({
         {compact && (
           <div className="a3-subtabs">
             <PageTabs
-              ariaLabel="Automation sections"
+              ariaLabel={t('automations.detail.sectionsAria')}
               value={tab}
               onChange={setTab}
               tabs={[
-                { key: 'setup', label: 'Setup' },
-                { key: 'history', label: 'History', badge: runs.length },
+                { key: 'setup', label: t('automations.detail.tabSetup') },
+                { key: 'history', label: t('automations.detail.tabHistory'), badge: runs.length },
               ]}
             />
           </div>
         )}
         <div className="a3-col-setup">
-          <DetailSection title="Instructions" odId="instructions">
+          <DetailSection title={t('automations.detail.instructions')} odId="instructions">
             <div
+              // i18n-ignore
               className={`a3-instr${longInstructions ? ' clamped clickable' : ''}`}
               role={longInstructions ? 'button' : undefined}
               tabIndex={longInstructions ? 0 : undefined}
@@ -206,11 +214,11 @@ export function AutomationDetail({
             </div>
             {longInstructions && (
               <button type="button" className="a3-linkbtn" onClick={() => setShowAll(true)}>
-                Show all
+                {t('automations.detail.showAll')}
               </button>
             )}
           </DetailSection>
-          <DetailSection title="Trigger" odId="trigger">
+          <DetailSection title={t('automations.detail.trigger')} odId="trigger">
             <div className="a3-trigger-detail a3-trigger-line">
               <TriggerIcon size={14} aria-hidden="true" />
               <span className="grow">
@@ -219,43 +227,43 @@ export function AutomationDetail({
             </div>
             <div className="a3-block-note">
               {finished
-                ? 'Finished — no runs left on this schedule.'
+                ? t('automations.detail.noteFinished')
                 : paused
-                  ? 'Paused — nothing will fire it.'
+                  ? t('automations.detail.notePaused')
                   : automation.trigger.kind === 'event' && automation.trigger.limit !== 'each'
-                    ? 'A burst inside the window collapses into one run.'
+                    ? t('automations.detail.noteBurst')
                     : null}
             </div>
           </DetailSection>
-          <DetailSection title="Model" odId="model">
+          <DetailSection title={t('automations.detail.model')} odId="model">
             <div className="a3-model-detail">
               <Zap size={14} aria-hidden="true" />
-              <b>{automation.model || 'Default'}</b>
+              <b>{automation.model || t('automations.detail.modelDefault')}</b>
               <span>•</span>
-              <span>{effortLabel(automation.effort)} effort</span>
+              <span>{effortLabel(t, automation.effort)}</span>
             </div>
           </DetailSection>
-          <DetailSection title="Permission Mode" odId="permission-mode">
+          <DetailSection title={t('automations.detail.permissionMode')} odId="permission-mode">
             {(() => {
               const mode = permissionModeInfo(automation.permission_mode ?? 'auto')
               const ModeIcon = mode.Icon
               return (
                 <div className="a3-model-detail">
                   <ModeIcon size={14} aria-hidden="true" />
-                  <b>{mode.short}</b>
+                  <b>{t(mode.short)}</b>
                   <span>•</span>
-                  <span>{mode.description}</span>
+                  <span>{t(mode.description)}</span>
                 </div>
               )
             })()}
           </DetailSection>
-          <DetailSection title="Cost & usage" odId="cost-and-usage">
+          <DetailSection title={t('automations.detail.cost')} odId="cost-and-usage">
             <AutomationCostPanel automation={automation} runs={runs} />
           </DetailSection>
           <DetailSection
             title={
               <>
-                Always allowed <Check size={13} aria-hidden="true" />
+                {t('automations.detail.alwaysAllowed')} <Check size={13} aria-hidden="true" />
               </>
             }
             odId="always-allowed"
@@ -270,10 +278,12 @@ export function AutomationDetail({
                 {(automation.always_allowed ?? []).flatMap((permission, index) =>
                   (permission.tools?.length ? permission.tools : [null]).map((tool) => (
                     <div
+                      // i18n-ignore: a source name compared, not shown
                       className={`a3-allow-row${permission.src === 'Open Net Worth' ? ' internal' : ''}`}
                       key={`${permission.src}-${index}-${tool ?? permission.desc}`}
                     >
                       <span className="mark" style={permissionMarkStyle(permission.src)}>
+                        {/* i18n-ignore: a source name compared; ONW is a brand mark */}
                         {permission.src === 'Open Net Worth' ? 'ONW' : initials(permission.src)}
                       </span>
                       <b>{permission.src}</b>
@@ -281,8 +291,11 @@ export function AutomationDetail({
                       <button
                         type="button"
                         className="a3-iconbtn danger revoke"
-                        aria-label={`Revoke ${permission.src}: ${tool ?? permission.desc}`}
-                        title="Revoke"
+                        aria-label={t('automations.detail.revokeAria', {
+                          source: permission.src,
+                          tool: tool ?? permission.desc,
+                        })}
+                        title={t('automations.detail.revoke')}
                         disabled={busy}
                         onClick={() => onRevoke(index)}
                       >
@@ -293,32 +306,30 @@ export function AutomationDetail({
                 )}
               </div>
             )}
-            <div className="a3-block-note">Approvals you grant during a run appear here.</div>
+            <div className="a3-block-note">{t('automations.detail.approvalsNote')}</div>
           </DetailSection>
         </div>
         <div className="a3-block a3-col-history" data-od-id="run-history">
           <DetailSection
-            title="History"
-            meta={`${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`}
+            title={t('automations.detail.history')}
+            meta={t('automations.detail.runCount', { count: runs.length })}
             bare
           >
             <AutomationHistory
               runs={runs}
               selectedRunId={selectedRunId}
               onSelectRun={onSelectRun}
-              emptyMessage={emptyHistoryMessage(automation)}
+              emptyMessage={emptyHistoryMessage(t, automation)}
             />
           </DetailSection>
           {selectedRun && <AutomationRunCard run={selectedRun} onClose={onCloseRun} />}
           {runs.length > 0 && (
-            <div className="a3-history-note">
-              Open any run to read what it did — and keep talking to it.
-            </div>
+            <div className="a3-history-note">{t('automations.detail.historyNote')}</div>
           )}
         </div>
       </div>
       <Modal open={showAll} size="xl" title={automation.name} onClose={() => setShowAll(false)}>
-        <div className="a3-modal-kicker">Instructions</div>
+        <div className="a3-modal-kicker">{t('automations.detail.instructions')}</div>
         <div className="a3-modal-instructions">{automation.instructions}</div>
       </Modal>
     </div>
@@ -349,29 +360,41 @@ function DetailSection({
   )
 }
 
-function effortLabel(value: string) {
-  return value ? value[0]!.toUpperCase() + value.slice(1) : 'Medium'
+const EFFORT_LABELS: Record<string, MessageKey> = {
+  low: 'automations.detail.effort.low',
+  medium: 'automations.detail.effort.medium',
+  high: 'automations.detail.effort.high',
+  xhigh: 'automations.detail.effort.xhigh',
+  max: 'automations.detail.effort.max',
+}
+
+function effortLabel(t: TFunction, value: string) {
+  if (!value) return t('automations.detail.effort.medium')
+  const known = EFFORT_LABELS[value]
+  return known
+    ? t(known)
+    : t('automations.detail.effort.other', { level: value[0]!.toUpperCase() + value.slice(1) })
 }
 
 // Mirrors PermissionModeControl's own icon-per-mode mapping (ui/) — same three-way choice,
 // read-only here since this screen doesn't own editing.
 const PERMISSION_MODE_INFO: Record<
   PermissionMode,
-  { short: string; description: string; Icon: LucideIcon }
+  { short: MessageKey; description: MessageKey; Icon: LucideIcon }
 > = {
   manual: {
-    short: 'Manual',
-    description: 'Lucius pauses so you can approve each action.',
+    short: 'automations.detail.mode.manual',
+    description: 'automations.detail.mode.manualDesc',
     Icon: Hand,
   },
   auto: {
-    short: 'Auto',
-    description: 'Lucius runs on its own and pauses to ask if anything looks unsafe.',
+    short: 'automations.detail.mode.auto',
+    description: 'automations.detail.mode.autoDesc',
     Icon: FastForward,
   },
   skip: {
-    short: 'Skip',
-    description: 'Lucius never pauses, even for unsafe actions.',
+    short: 'automations.detail.mode.skip',
+    description: 'automations.detail.mode.skipDesc',
     Icon: TriangleAlert,
   },
 }
@@ -389,14 +412,16 @@ function initials(value: string) {
 function firstSentence(value: string) {
   return (value.trim().split(/(?<=[.!?])\s|\n/)[0] ?? '').trim()
 }
-function emptyHistoryMessage(automation: Automation) {
-  if (automation.status === 'completed')
-    return 'No runs kept. Its schedule has run out — edit the trigger to run it again.'
-  if (automation.trigger.kind === 'event')
-    return 'Hasn’t fired yet — it runs when the trigger happens, or hit Run now.'
+function emptyHistoryMessage(t: TFunction, automation: Automation) {
+  if (automation.status === 'completed') return t('automations.detail.emptyFinished')
+  if (automation.trigger.kind === 'event') return t('automations.detail.emptyEvent')
   if (automation.trigger.kind === 'schedule')
-    return `Hasn’t run yet. It first runs ${automation.next_run_at ? fScheduleWhen(automation.next_run_at).replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase()) : automationTriggerLabel(automation.trigger)} — or hit Run now.`
-  return 'Hasn’t run yet. Hit Run now to start it.'
+    return t('automations.detail.emptySchedule', {
+      when: automation.next_run_at
+        ? lowerRelativeDay(fScheduleWhen(automation.next_run_at))
+        : automationTriggerLabel(automation.trigger),
+    })
+  return t('automations.detail.emptyManual')
 }
 function permissionMarkStyle(source: string): React.CSSProperties {
   const color =

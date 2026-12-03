@@ -8,18 +8,37 @@ import {
   type BankRowView,
   type BankUndoneRow,
 } from './bankSync'
+import { t as translate, useT } from '../../../../i18n'
 import './bankSync.css'
 
 // The bank sync's review list (ADR 2026-11-13): what the bank changed after booking, and rows it
 // couldn't book without asking. Nothing here is applied until you choose.
 
-const ACTIONS: Record<BankReview['kind'], { accept: string; dismiss: string }> = {
-  modified: { accept: 'Use the bank’s version', dismiss: 'Keep mine' },
-  posted: { accept: 'Use the posted amount', dismiss: 'Keep mine' },
-  vanished: { accept: 'Delete it', dismiss: 'Keep it' },
-  duplicate: { accept: 'Same transaction', dismiss: 'Ignore it' },
-  undone: { accept: 'Book all again', dismiss: 'Forget them' },
-  transfer_pair: { accept: 'Make it one transfer', dismiss: 'Keep them separate' },
+const ACTIONS: Record<BankReview['kind'], { acceptKey: string; dismissKey: string }> = {
+  modified: {
+    acceptKey: 'automations.datasync.review.action.useBank',
+    dismissKey: 'automations.datasync.review.action.keepMine',
+  },
+  posted: {
+    acceptKey: 'automations.datasync.review.action.usePosted',
+    dismissKey: 'automations.datasync.review.action.keepMine',
+  },
+  vanished: {
+    acceptKey: 'automations.datasync.review.action.delete',
+    dismissKey: 'automations.datasync.review.action.keepIt',
+  },
+  duplicate: {
+    acceptKey: 'automations.datasync.review.action.same',
+    dismissKey: 'automations.datasync.review.action.ignore',
+  },
+  undone: {
+    acceptKey: 'automations.datasync.review.action.bookAllAgain',
+    dismissKey: 'automations.datasync.review.action.forgetThem',
+  },
+  transfer_pair: {
+    acceptKey: 'automations.datasync.review.action.oneTransfer',
+    dismissKey: 'automations.datasync.review.action.keepSeparate',
+  },
 }
 
 type Decide = (item: BankReview, action: 'accept' | 'dismiss' | 'book', ref?: string) => void
@@ -38,25 +57,25 @@ function money(v: BankRowView): string {
 }
 
 function row(v: BankRowView | null | undefined): string {
-  if (!v) return 'gone from your book'
+  if (!v) return translate('automations.datasync.review.goneFromBook')
   return [v.date ? fDate(v.date) : '', v.description || '', money(v)].filter(Boolean).join(' · ')
 }
 
 function headline(item: BankReview): string {
   const d = item.detail
-  const bank = item.provider_label || 'The bank'
-  if (item.kind === 'modified') return `${bank} changed a transaction you have booked.`
-  if (item.kind === 'posted') return 'A pending transaction posted at a different amount.'
-  if (item.kind === 'vanished') return `${bank} no longer lists a transaction you have booked.`
-  if (item.kind === 'transfer_pair')
-    return 'These two look like one transfer between your accounts, such as a card payment.'
-  if (d.undone) return 'You undid the sync that booked this, so it was not booked again.'
+  const bank = item.provider_label || translate('automations.datasync.review.theBank')
+  if (item.kind === 'modified') return translate('automations.datasync.review.modified', { bank })
+  if (item.kind === 'posted') return translate('automations.datasync.review.posted')
+  if (item.kind === 'vanished') return translate('automations.datasync.review.vanished', { bank })
+  if (item.kind === 'transfer_pair') return translate('automations.datasync.review.transferPair')
+  if (d.undone) return translate('automations.datasync.review.undoneOne')
   return d.reason
-    ? 'This looks like a transaction already in your book.'
-    : 'Possibly already booked.'
+    ? translate('automations.datasync.review.alreadyInBook')
+    : translate('automations.datasync.review.possibly')
 }
 
 export function BankSyncReviews({ provider }: { provider: string | null }) {
+  const t = useT()
   const reviews = useBankReviews(provider)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -67,8 +86,12 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
   if (reviews.error && !reviews.data)
     return (
       <ErrorState
-        title="The review list couldn’t load"
-        message={reviews.error instanceof Error ? reviews.error.message : 'Try again.'}
+        title={t('automations.datasync.review.loadFailed')}
+        message={
+          reviews.error instanceof Error
+            ? reviews.error.message
+            : t('automations.datasync.review.tryAgain')
+        }
         onRetry={() => void reviews.refresh()}
       />
     )
@@ -91,8 +114,14 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
         linked += 1
       }
     } catch (e) {
-      const why = e instanceof Error ? e.message : 'That didn’t work.'
-      setError(`Linked ${linked} of ${duplicates.length}. ${why}`)
+      const why = e instanceof Error ? e.message : t('automations.datasync.didntWork')
+      setError(
+        t('automations.datasync.review.linkedSome', {
+          linked,
+          total: duplicates.length,
+          why,
+        }),
+      )
     } finally {
       setBusy(null)
     }
@@ -107,7 +136,7 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
         ...(ref ? { ref } : {}),
       })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That didn’t work.')
+      setError(e instanceof Error ? e.message : t('automations.datasync.didntWork'))
     } finally {
       setBusy(null)
     }
@@ -116,10 +145,10 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
   return (
     <section className="a3-block a3-attention" data-od-id="bank-sync-reviews">
       <div className="a3-block-h">
-        Needs your review
+        {t('automations.datasync.needsReview')}
         <span className="count">{items.length}</span>
       </div>
-      <div className="a3-block-note">Nothing here changes until you choose.</div>
+      <div className="a3-block-note">{t('automations.datasync.review.note')}</div>
       {duplicates.length > 1 && (
         <div className="bs-actions">
           <Button
@@ -128,7 +157,7 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
             loading={busy === 'all'}
             onClick={() => setConfirmAll(true)}
           >
-            Same transaction for all {duplicates.length}
+            {t('automations.datasync.review.sameForAll', { count: duplicates.length })}
           </Button>
         </div>
       )}
@@ -137,7 +166,7 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
           {error}
         </div>
       )}
-      <ul className="bs-reviews" aria-label="Bank changes to review">
+      <ul className="bs-reviews" aria-label={t('automations.datasync.review.listAria')}>
         {shown.map((item) =>
           item.kind === 'undone' ? (
             <UndoneRun key={item.id} item={item} busy={busy} onDecide={decide} />
@@ -149,7 +178,9 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
       {items.length > SHOWN && (
         <div className="bs-actions">
           <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Show fewer' : `Show all ${items.length}`}
+            {showAll
+              ? t('automations.datasync.review.showFewer')
+              : t('automations.datasync.review.showAll', { count: items.length })}
           </Button>
         </div>
       )}
@@ -157,12 +188,9 @@ export function BankSyncReviews({ provider }: { provider: string | null }) {
         data={
           confirmAll
             ? {
-                title: `Link all ${duplicates.length} to transactions already in your book?`,
-                body:
-                  'Each bank row is linked to the transaction it was matched to, and none is ' +
-                  'booked again. Two identical charges really can be two payments: book any of ' +
-                  'those separately first.',
-                confirmLabel: 'Same transaction for all',
+                title: t('automations.datasync.review.linkAllTitle', { count: duplicates.length }),
+                body: t('automations.datasync.review.linkAllBody'),
+                confirmLabel: t('automations.datasync.review.linkAllConfirm'),
               }
             : null
         }
@@ -182,6 +210,7 @@ function ReviewRow({
   busy: string | null
   onDecide: Decide
 }) {
+  const t = useT()
   const d = item.detail
   const labels = ACTIONS[item.kind]
   const bankSide = item.kind === 'duplicate' || item.kind === 'posted' ? d.row : d.after
@@ -191,32 +220,30 @@ function ReviewRow({
       <dl className="bs-review-rows">
         {!d.undone && (
           <>
-            <dt>In your book</dt>
+            <dt>{t('automations.datasync.parts.inBook')}</dt>
             <dd>{row(d.current)}</dd>
           </>
         )}
         {item.kind === 'transfer_pair' && (
           <>
-            <dt>and</dt>
+            <dt>{t('automations.datasync.review.and')}</dt>
             <dd>{row(d.other)}</dd>
           </>
         )}
         {item.kind !== 'vanished' && item.kind !== 'transfer_pair' && (
           <>
-            <dt>From the bank</dt>
+            <dt>{t('automations.datasync.review.fromBank')}</dt>
             <dd>{row(bankSide)}</dd>
             {d.pair && (
               <>
-                <dt>and</dt>
+                <dt>{t('automations.datasync.review.and')}</dt>
                 <dd>{row(d.pair)}</dd>
               </>
             )}
           </>
         )}
       </dl>
-      {d.user_edited && (
-        <p className="bs-warn">You edited this transaction; the bank’s version would replace it.</p>
-      )}
+      {d.user_edited && <p className="bs-warn">{t('automations.datasync.review.userEdited')}</p>}
       <div className="bs-actions">
         {!d.undone && (
           <Button
@@ -226,7 +253,7 @@ function ReviewRow({
             loading={busy === `${item.id}:accept`}
             onClick={() => onDecide(item, 'accept')}
           >
-            {labels.accept}
+            {t(labels.acceptKey)}
           </Button>
         )}
         {item.kind === 'duplicate' && (
@@ -237,7 +264,9 @@ function ReviewRow({
             loading={busy === `${item.id}:book`}
             onClick={() => onDecide(item, 'book')}
           >
-            {d.undone ? 'Book again' : 'Book it separately'}
+            {d.undone
+              ? t('automations.datasync.review.bookAgain')
+              : t('automations.datasync.review.bookSeparately')}
           </Button>
         )}
         <Button
@@ -247,7 +276,7 @@ function ReviewRow({
           loading={busy === `${item.id}:dismiss`}
           onClick={() => onDecide(item, 'dismiss')}
         >
-          {d.undone ? 'Dismiss' : labels.dismiss}
+          {d.undone ? t('automations.datasync.review.dismiss') : t(labels.dismissKey)}
         </Button>
       </div>
     </li>
@@ -255,7 +284,9 @@ function ReviewRow({
 }
 
 function undoneRow(e: BankUndoneRow): string {
-  return e.pair ? `${row(e.row)} and ${row(e.pair)}` : row(e.row)
+  return e.pair
+    ? translate('automations.datasync.review.pairRow', { row: row(e.row), pair: row(e.pair) })
+    : row(e.row)
 }
 
 // A sync you undid: its rows held back from the next sync as ONE decision, however many there
@@ -269,24 +300,28 @@ function UndoneRun({
   busy: string | null
   onDecide: Decide
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const rows = item.detail.rows ?? []
   const n = rows.length
   const first = rows[0]
   const one = n === 1 && first !== undefined
   const at = item.detail.run_at ? new Date(item.detail.run_at) : null
-  const when = at && !isNaN(at.getTime()) ? ` from ${fDate(at)}, ${fTime(at)}` : ''
+  const when =
+    at && !isNaN(at.getTime())
+      ? t('automations.datasync.review.undoneWhen', { date: fDate(at), time: fTime(at) })
+      : ''
   const listId = `bs-undone-${item.id}`
   return (
     <li className="bs-review">
       <div className="bs-review-head">
         {one
-          ? `You undid the sync${when}, so this wasn’t booked again.`
-          : `You undid the sync${when}, so its ${n} transactions weren’t booked again.`}
+          ? t('automations.datasync.review.undoneRunOne', { when })
+          : t('automations.datasync.review.undoneRunMany', { when, count: n })}
       </div>
       {one ? (
         <dl className="bs-review-rows">
-          <dt>From the bank</dt>
+          <dt>{t('automations.datasync.review.fromBank')}</dt>
           <dd>{undoneRow(first)}</dd>
         </dl>
       ) : (
@@ -298,13 +333,15 @@ function UndoneRun({
             aria-controls={listId}
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? 'Hide them' : `Show the ${n} transactions`}
+            {open
+              ? t('automations.datasync.review.hideThem')
+              : t('automations.datasync.review.showThem', { count: n })}
           </button>
           {open && (
             <ul
               className="bs-undone-rows"
               id={listId}
-              aria-label="Transactions from the undone sync"
+              aria-label={t('automations.datasync.review.undoneListAria')}
             >
               {rows.map((e) => (
                 <li key={e.refs[0]} className="bs-undone-row">
@@ -316,7 +353,7 @@ function UndoneRun({
                     loading={busy === `${item.id}:book:${e.refs[0]}`}
                     onClick={() => onDecide(item, 'book', e.refs[0])}
                   >
-                    Book again
+                    {t('automations.datasync.review.bookAgain')}
                   </Button>
                 </li>
               ))}
@@ -332,7 +369,9 @@ function UndoneRun({
           loading={busy === `${item.id}:book`}
           onClick={() => onDecide(item, 'book')}
         >
-          {one ? 'Book again' : `Book all ${n} again`}
+          {one
+            ? t('automations.datasync.review.bookAgain')
+            : t('automations.datasync.review.bookAllN', { count: n })}
         </Button>
         <Button
           size="sm"
@@ -341,7 +380,9 @@ function UndoneRun({
           loading={busy === `${item.id}:dismiss`}
           onClick={() => onDecide(item, 'dismiss')}
         >
-          {one ? 'Forget it' : 'Forget them'}
+          {one
+            ? t('automations.datasync.review.forgetIt')
+            : t('automations.datasync.review.action.forgetThem')}
         </Button>
       </div>
     </li>

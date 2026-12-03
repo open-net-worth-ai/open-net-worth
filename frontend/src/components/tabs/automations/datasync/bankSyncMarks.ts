@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useFlag } from '../../../../hooks/useFlag'
+import { t as translate, useT, type TFunction } from '../../../../i18n'
 import { fDate, timeAgo } from '../../../../utils/format'
 import { useBankSyncs, type BankSyncAccount, type BankSyncStatus } from './bankSync'
 
@@ -37,28 +38,50 @@ export function readState(
   return { status: s.last_status, error: s.last_error }
 }
 
-export function markFor(s: BankSyncStatus, a: BankSyncAccount): SyncMark | null {
+export function markFor(
+  s: BankSyncStatus,
+  a: BankSyncAccount,
+  t: TFunction = translate,
+): SyncMark | null {
   if (s.mode !== 'data' || !a.sync) return null
   if (a.access_ended)
-    return { tone: 'bad', text: `${s.label}: access ended. Renew it to keep syncing.` }
+    return { tone: 'bad', text: t('automations.datasync.mark.accessEnded', { label: s.label }) }
   const read = readState(s, a)
   if (read.status && SIGN_IN.has(read.status))
-    return { tone: 'bad', text: `${s.label}: the bank needs you to sign in again.` }
+    return { tone: 'bad', text: t('automations.datasync.mark.signIn', { label: s.label }) }
   if (read.status === 'account_gone')
     return {
       tone: 'bad',
-      text: `${s.label}: the bank no longer lists this account. Link it again.`,
+      text: t('automations.datasync.mark.accountGone', { label: s.label }),
     }
   if (read.status && STOPPED.has(read.status))
-    return { tone: 'bad', text: `${s.label}: the last sync failed. ${read.error ?? ''}`.trim() }
+    return {
+      tone: 'bad',
+      text: t('automations.datasync.mark.failed', {
+        label: s.label,
+        error: read.error ?? '',
+      }).trim(),
+    }
   if (a.access_renew_soon && a.access_ends_at)
-    return { tone: 'warn', text: `${s.label}: access ends ${fDate(a.access_ends_at)}. Renew it.` }
+    return {
+      tone: 'warn',
+      text: t('automations.datasync.mark.accessEnds', {
+        label: s.label,
+        date: fDate(a.access_ends_at),
+      }),
+    }
   const run = s.last_run
   return {
     tone: 'ok',
     text: run
-      ? `Synced by ${s.label} ${timeAgo(run.finished_at || run.started_at).replace(/^\d+s ago$/, 'just now')}`
-      : `Synced by ${s.label}`,
+      ? t('automations.datasync.mark.syncedAgo', {
+          label: s.label,
+          ago:
+            Date.now() - new Date(run.finished_at || run.started_at).getTime() < 60_000
+              ? t('automations.datasync.mark.justNow')
+              : timeAgo(run.finished_at || run.started_at),
+        })
+      : t('automations.datasync.mark.synced', { label: s.label }),
   }
 }
 
@@ -66,13 +89,14 @@ export function markFor(s: BankSyncStatus, a: BankSyncAccount): SyncMark | null 
 export function useBankSyncMarks(): Map<string, SyncMark> {
   const on = useFlag('bank_data_sync') === true
   const syncs = useBankSyncs(on).data
+  const t = useT()
   return useMemo(() => {
     const marks = new Map<string, SyncMark>()
     for (const s of syncs ?? [])
       for (const a of s.accounts ?? []) {
-        const mark = markFor(s, a)
+        const mark = markFor(s, a, t)
         if (mark && a.account_id) marks.set(a.account_id, mark)
       }
     return marks
-  }, [syncs])
+  }, [syncs, t])
 }

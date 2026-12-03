@@ -22,6 +22,7 @@ import {
   type PaperAsset,
   type PaperPreview,
 } from '../../../api/paperTrading'
+import { t as translateNow, useT } from '../../../i18n'
 
 const PREVIEW_DEBOUNCE_MS = 300
 
@@ -45,6 +46,7 @@ export function OrderTicket({
   onClose: () => void
   onPlaced: (toast: string) => void
 }) {
+  const tr = useT()
   // A fresh form each time the ticket opens: the parent mounts it anew (a new `key`), so these
   // start from `initial` and nothing has to be reset by hand.
   const [side, setSide] = useState<OrderSide>(initial?.side ?? 'buy')
@@ -121,14 +123,14 @@ export function OrderTicket({
       const results = await fetchPaperSearch(q)
       const exact = results.find((r) => r.symbol.toUpperCase() === q.toUpperCase())
       const hit = exact ?? results[0]
-      if (!hit) setSymbolError(`Nothing found for ${q}`)
+      if (!hit) setSymbolError(translateNow('intel.paper.ticket.nothingFound', { q }))
       else {
         setAsset(hit)
         setSymbol(hit.symbol)
         setSymbolError(null)
       }
     } catch {
-      setSymbolError('The search did not answer. Try again.')
+      setSymbolError(translateNow('intel.paper.ticket.searchFailed'))
     }
   }
 
@@ -153,12 +155,12 @@ export function OrderTicket({
   const breaches = (!rejected && preview?.mandate_breaches) || []
   const money = (n: number) => fCurrency(n, preview?.estimate?.currency ?? homeCurrency)
   const unitLabel = asset?.unit
-    ? `Quantity (${asset.unit})`
+    ? tr('intel.paper.ticket.quantityUnit', { unit: asset.unit })
     : asset?.kind === 'crypto'
-      ? 'Coins'
+      ? tr('intel.paper.ticket.coins')
       : asset?.kind === 'fund_nav'
-        ? 'Units'
-        : 'Shares'
+        ? tr('intel.paper.ticket.units')
+        : tr('intel.paper.ticket.shares')
   return (
     <Modal
       open={open}
@@ -166,7 +168,7 @@ export function OrderTicket({
       size="md"
       title={
         <span className="paper-title">
-          Paper order <Tag>Paper</Tag>
+          {tr('intel.paper.ticket.title')} <Tag>{tr('intel.paper.tag')}</Tag>
         </span>
       }
       subtitle={portfolioName}
@@ -179,33 +181,33 @@ export function OrderTicket({
           onClick={() => void place()}
         >
           {breaches.length > 0
-            ? 'Place anyway'
+            ? tr('intel.paper.ticket.placeAnyway')
             : side === 'buy'
-              ? 'Place paper buy'
-              : 'Place paper sell'}
+              ? tr('intel.paper.ticket.placeBuy')
+              : tr('intel.paper.ticket.placeSell')}
         </Button>
       }
     >
       <div className="paper-form">
         <SegmentedControl
-          ariaLabel="Side"
+          ariaLabel={tr('intel.paper.ticket.side')}
           tone="primary"
           options={[
-            { value: 'buy', label: 'Buy' },
-            { value: 'sell', label: 'Sell' },
+            { value: 'buy', label: tr('intel.paper.ticket.buy') },
+            { value: 'sell', label: tr('intel.paper.ticket.sell') },
           ]}
           value={side}
           onChange={setSide}
         />
         <FormField
-          label="Symbol"
+          label={tr('intel.paper.ticket.symbol')}
           htmlFor="pt-symbol"
           error={symbolError}
           help={asset ? `${asset.name} · ${asset.kind_label}` : undefined}
         >
           <TextField
             id="pt-symbol"
-            placeholder="AAPL, BTC, VWCE.DE, gold"
+            placeholder={tr('intel.paper.ticket.symbolPlaceholder')}
             value={symbol}
             autoComplete="off"
             invalid={!!symbolError}
@@ -218,13 +220,13 @@ export function OrderTicket({
           />
         </FormField>
         {!isFund && (
-          <FormField label="Order type">
+          <FormField label={tr('intel.paper.ticket.orderType')}>
             <SegmentedControl
-              ariaLabel="Order type"
+              ariaLabel={tr('intel.paper.ticket.orderType')}
               options={[
-                { value: 'market', label: 'Market' },
-                { value: 'limit', label: 'Limit' },
-                { value: 'stop', label: 'Stop' },
+                { value: 'market', label: tr('intel.paper.ticket.market') },
+                { value: 'limit', label: tr('intel.paper.ticket.limit') },
+                { value: 'stop', label: tr('intel.paper.ticket.stop') },
               ]}
               value={type}
               onChange={setType}
@@ -243,7 +245,11 @@ export function OrderTicket({
           </FormField>
           {(orderType === 'limit' || orderType === 'stop') && (
             <FormField
-              label={orderType === 'limit' ? 'Limit price' : 'Stop price'}
+              label={
+                orderType === 'limit'
+                  ? tr('intel.paper.ticket.limitPrice')
+                  : tr('intel.paper.ticket.stopPrice')
+              }
               htmlFor="pt-price"
             >
               <NumberField
@@ -256,14 +262,14 @@ export function OrderTicket({
             </FormField>
           )}
           {orderType !== 'market' && orderType !== 'nav' && (
-            <FormField label="Good for" htmlFor="pt-tif">
+            <FormField label={tr('intel.paper.ticket.goodFor')} htmlFor="pt-tif">
               <Select
                 id="pt-tif"
                 value={tif}
                 onChange={(e) => setTif(e.target.value as 'day' | 'gtc')}
                 options={[
-                  { value: 'day', label: 'Today' },
-                  { value: 'gtc', label: 'Until cancelled' },
+                  { value: 'day', label: tr('intel.paper.ticket.today') },
+                  { value: 'gtc', label: tr('intel.paper.ticket.gtc') },
                 ]}
               />
             </FormField>
@@ -272,12 +278,12 @@ export function OrderTicket({
         {canExtend && (
           <Checkbox
             id="pt-extended"
-            label="Pre- and after-market too"
+            label={tr('intel.paper.ticket.extended')}
             checked={extended}
             onChange={(e) => setExtended(e.target.checked)}
           />
         )}
-        <FormField label="Why (optional)" htmlFor="pt-note">
+        <FormField label={tr('intel.paper.ticket.why')} htmlFor="pt-note">
           <TextArea
             id="pt-note"
             rows={2}
@@ -289,11 +295,15 @@ export function OrderTicket({
         {preview?.thesis && <div className="paper-next">{preview.thesis.label}</div>}
         {preview?.estimate && !rejected && (
           <div className="paper-preview">
-            <span className="k">{orderType === 'limit' ? 'Limit' : 'Expected fill'}</span>
+            <span className="k">
+              {orderType === 'limit'
+                ? tr('intel.paper.ticket.limit')
+                : tr('intel.paper.ticket.expectedFill')}
+            </span>
             <span>{preview.price != null ? preview.price.toFixed(2) : '—'}</span>
-            <span className="k tot">Total</span>
+            <span className="k tot">{tr('intel.paper.ticket.total')}</span>
             <span className="tot">{money(preview.estimate.total)}</span>
-            <span className="k">Cash left after</span>
+            <span className="k">{tr('intel.paper.ticket.cashAfter')}</span>
             <span>
               {preview.cash_after_home != null
                 ? fCurrency(preview.cash_after_home, homeCurrency)
@@ -308,7 +318,7 @@ export function OrderTicket({
         )}
         {breaches.length > 0 && (
           <div className="paper-breach" role="alert">
-            <strong>Breaks this portfolio's mandate</strong>
+            <strong>{tr('intel.paper.ticket.breaks')}</strong>
             {breaches.map((b) => (
               <span key={b.rule}>{b.message}</span>
             ))}

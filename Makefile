@@ -182,6 +182,7 @@ build: docs-site-embed
 	cd frontend && npm run lint:entity-rows
 	cd frontend && npm run lint:tokens
 	cd frontend && npm run lint:breakpoints
+	cd frontend && npm run lint:i18n
 	cd frontend && npm run build
 
 ## docs-lint: lint docs/product/**/*.md against the corpus contract (frontmatter schema,
@@ -474,6 +475,7 @@ ui-gate:
 	cd frontend && npm run lint:entity-rows
 	cd frontend && npm run lint:tokens
 	cd frontend && npm run lint:breakpoints
+	cd frontend && npm run lint:i18n
 	cd frontend && node scripts/visual-qa.mjs --boot
 
 ## qa-si100: browser-level check for SI-100 (refused duplicates named on the Booked screen).

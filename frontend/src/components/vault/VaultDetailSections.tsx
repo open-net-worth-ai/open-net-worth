@@ -26,29 +26,41 @@ import { Switch } from '../ui/Switch'
 import { TextField } from '../ui/TextField'
 import { ItemActionDialog, type ItemAction } from './ItemActionDialog'
 import { removalActions } from './vaultFormat'
+import { useT } from '../../i18n'
 
 const ICON = { size: 16, strokeWidth: 1.8 } as const
 
 /** Where the item is managed: a receipt's transaction, a statement's account, an asset. */
 function LinkedTile({ item }: { item: VaultItem }) {
   const navigate = useNavigate()
+  const t = useT()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const go = (to: string, search: Record<string, string>) => void navigate({ to, search } as any)
   let tile: [string, string, ReactNode, () => void] | null = null
   if (item.kind === 'receipt' && item.transaction_id) {
     const txn = item.transaction_id
     tile = [
-      'View transaction',
-      'Transaction',
+      t('vault.detail.viewTransaction'),
+      t('vault.detail.transaction'),
       <ArrowLeftRight {...ICON} />,
       () => go('/accounts', { txn }),
     ]
   } else if (item.kind === 'statement' && item.account_id) {
     const account = item.account_id
-    tile = ['Open account', 'Account', <Landmark {...ICON} />, () => go('/accounts', { account })]
+    tile = [
+      t('vault.detail.openAccount'),
+      t('vault.detail.account'),
+      <Landmark {...ICON} />,
+      () => go('/accounts', { account }),
+    ]
   } else if (item.kind === 'asset' && item.asset_id) {
     const id = item.asset_id
-    tile = ['Open asset', 'Asset', <Box {...ICON} />, () => go('/assets', { id })]
+    tile = [
+      t('vault.detail.openAsset'),
+      t('vault.detail.asset'),
+      <Box {...ICON} />,
+      () => go('/assets', { id }),
+    ]
   }
   if (!tile) return null
   const [name, label, icon, onClick] = tile
@@ -70,6 +82,7 @@ export function ActionBar({
   onAsked?: () => void
 }) {
   const mention = useLuciusMention()
+  const t = useT()
   const [asked, setAsked] = useState(false)
   return (
     <div className="vault-action-bar">
@@ -77,7 +90,7 @@ export function ActionBar({
         <button
           type="button"
           className="vault-action-tile vault-action-tile--lucius"
-          aria-label={asked ? 'Added to your message' : 'Ask Lucius about this'}
+          aria-label={asked ? t('vault.detail.addedToMessage') : t('vault.detail.askLuciusAbout')}
           onClick={() => {
             mention({ type: 'document', ref: item.id, label: item.title }, { open: false })
             setAsked(true)
@@ -85,7 +98,7 @@ export function ActionBar({
           }}
         >
           {asked ? <Check {...ICON} /> : <LuciusMark {...ICON} />}
-          <span>{asked ? 'Added' : 'Ask Lucius'}</span>
+          <span>{asked ? t('vault.detail.added') : t('vault.detail.askLucius')}</span>
         </button>
       )}
       <LinkedTile item={item} />
@@ -96,12 +109,12 @@ export function ActionBar({
           onClick={() => void downloadArtifact(artifact)}
         >
           <Download {...ICON} />
-          <span>Download</span>
+          <span>{t('vault.detail.download')}</span>
         </button>
       ) : item.file_url ? (
         <a className="vault-action-tile" href={item.file_url} download={item.filename || true}>
           <Download {...ICON} />
-          <span>Download</span>
+          <span>{t('vault.detail.download')}</span>
         </a>
       ) : null}
     </div>
@@ -112,6 +125,7 @@ export function ActionBar({
  *  "Lucius can read" switch, flipped (owner: "i can't see we can control that in the document
  *  modal"). */
 export function SettingsCard({ item }: { item: VaultItem }) {
+  const t = useT()
   const [year, setYear] = useState(item.year ? String(item.year) : '')
   const [error, setError] = useState<string | null>(null)
   // The switch moves on the tap; the stored value takes over once it changes.
@@ -136,15 +150,15 @@ export function SettingsCard({ item }: { item: VaultItem }) {
   }
   return (
     <section className="vault-section">
-      <h3 className="vault-section-title">Settings</h3>
+      <h3 className="vault-section-title">{t('vault.detail.settings')}</h3>
       <div className="vault-card">
         {item.kind === 'file' && (
           <label className="vault-card-row">
-            <span>Year</span>
+            <span>{t('vault.detail.year')}</span>
             <TextField
               className="vault-card-control vault-card-control--year"
               inputMode="numeric"
-              placeholder="e.g. 2025"
+              placeholder={t('vault.detail.yearPlaceholder')}
               value={year}
               onChange={(e) => setYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
               onBlur={commitYear}
@@ -154,14 +168,14 @@ export function SettingsCard({ item }: { item: VaultItem }) {
         )}
         <div className="vault-card-row">
           <span className="vault-card-text">
-            <span>Private</span>
+            <span>{t('vault.detail.private')}</span>
             <span className="vault-card-help">
-              Lucius can't read a Private file — not even when you ask.
-              {item.kind === 'asset' && ' The same as “Lucius can read” on its asset’s page.'}
+              {t('vault.detail.privateHelp')}
+              {item.kind === 'asset' && ` ${t('vault.detail.privateHelpAsset')}`}
             </span>
           </span>
           <Switch
-            aria-label="Private"
+            aria-label={t('vault.detail.private')}
             checked={privateShown}
             onChange={(e) => {
               setPrivatePending({ value: e.target.checked, basis: item.private })
@@ -178,9 +192,10 @@ export function SettingsCard({ item }: { item: VaultItem }) {
 /** The user's own words about the item — shown once written, selectable so a number in it
  *  can be copied; written from Manage. */
 export function NoteCard({ note }: { note: string }) {
+  const tr = useT()
   return (
     <section className="vault-section">
-      <h3 className="vault-section-title">Note</h3>
+      <h3 className="vault-section-title">{tr('vault.detail.note')}</h3>
       <p className="vault-note">{note}</p>
     </section>
   )
@@ -188,14 +203,15 @@ export function NoteCard({ note }: { note: string }) {
 
 /** The item's tags — each shows everything that has it. */
 export function TagsRow({ tags, onTag }: { tags: string[]; onTag?: (tag: string) => void }) {
+  const tr = useT()
   return (
-    <div className="vault-tags" role="group" aria-label="Tags">
+    <div className="vault-tags" role="group" aria-label={tr('vault.detail.tags')}>
       {tags.map((t) => (
         <button
           key={t}
           type="button"
           className="vault-tag"
-          aria-label={`Show everything tagged ${t}`}
+          aria-label={tr('vault.detail.showTagged', { tag: t })}
           onClick={() => onTag?.(t)}
         >
           <span className="vault-tag-hash" aria-hidden="true">
@@ -211,9 +227,10 @@ export function TagsRow({ tags, onTag }: { tags: string[]; onTag?: (tag: string)
 /** Rename, the note and the tags, then the removals this kind allows — each confirmed first. */
 export function ManageCard({ item, onRemoved }: { item: VaultItem; onRemoved: () => void }) {
   const [action, setAction] = useState<ItemAction | null>(null)
+  const t = useT()
   return (
     <section className="vault-section">
-      <h3 className="vault-section-title">Manage</h3>
+      <h3 className="vault-section-title">{t('vault.detail.manage')}</h3>
       <div className="vault-card">
         <button
           type="button"
@@ -221,7 +238,7 @@ export function ManageCard({ item, onRemoved }: { item: VaultItem; onRemoved: ()
           onClick={() => setAction('rename')}
         >
           <Pencil size={16} strokeWidth={1.7} aria-hidden="true" />
-          <span>Rename</span>
+          <span>{t('vault.detail.rename')}</span>
         </button>
         <button
           type="button"
@@ -229,7 +246,7 @@ export function ManageCard({ item, onRemoved }: { item: VaultItem; onRemoved: ()
           onClick={() => setAction('note')}
         >
           <StickyNote size={16} strokeWidth={1.7} aria-hidden="true" />
-          <span>{item.note ? 'Edit note' : 'Add a note'}</span>
+          <span>{item.note ? t('vault.detail.editNote') : t('vault.detail.addNote')}</span>
         </button>
         <button
           type="button"
@@ -237,7 +254,7 @@ export function ManageCard({ item, onRemoved }: { item: VaultItem; onRemoved: ()
           onClick={() => setAction('tags')}
         >
           <Tags size={16} strokeWidth={1.7} aria-hidden="true" />
-          <span>{item.tags?.length ? 'Edit tags' : 'Add tags'}</span>
+          <span>{item.tags?.length ? t('vault.detail.editTags') : t('vault.detail.addTags')}</span>
         </button>
         {removalActions(item).map((removal) => (
           <button

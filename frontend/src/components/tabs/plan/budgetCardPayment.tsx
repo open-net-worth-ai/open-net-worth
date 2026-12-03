@@ -16,6 +16,8 @@ import { NotesSection, TgtCard } from './budgetTarget'
 import { PaymentBreakdownBox, buildActivityQuery, type PaymentBreakdown } from './budgetActivity'
 import type { LocalCat } from './useBudgetModel'
 import { cardPaymentStatus } from './cardPaymentStatus'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const fMoney = (n: number) => PD.fBaseCents(n)
 
@@ -40,6 +42,7 @@ export function CardPaymentPanel({
   /** In the side panel; false floats it as a modal instead. */
   inline?: boolean
 }) {
+  const t = useT()
   // undefined = loading, null = couldn't load
   const [bd, setBd] = useState<PaymentBreakdown | null | undefined>(undefined)
   const query = buildActivityQuery(c, month)
@@ -60,7 +63,7 @@ export function CardPaymentPanel({
   const avail = c.availableForPayment ?? 0
   const body = (
     <>
-      <TgtCard title="Payment">
+      <TgtCard title={t('plan.budgetCardPayment.payment')}>
         <div className={'pl-pay-status ' + s.tone}>
           <div className="pl-pay-status-title">{s.title}</div>
           <div className="pl-pay-status-txt">{s.text}</div>
@@ -74,7 +77,10 @@ export function CardPaymentPanel({
               size="dense"
               onClick={() => onAssign(Math.round((c.assigned + s.toAssign) * 100) / 100)}
             >
-              Assign <span className="mask">{fMoney(s.toAssign)}</span>
+              <Trans
+                k="plan.budgetCardPayment.assign"
+                values={{ amount: <span className="mask">{fMoney(s.toAssign)}</span> }}
+              />
             </Button>
             {s.clearRed !== undefined && s.clearRed < s.toAssign - 0.005 && (
               <Button
@@ -82,12 +88,15 @@ export function CardPaymentPanel({
                 size="dense"
                 onClick={() => onAssign(Math.round((c.assigned + (s.clearRed ?? 0)) * 100) / 100)}
               >
-                Just clear the red · <span className="mask">{fMoney(s.clearRed)}</span>
+                <Trans
+                  k="plan.budgetCardPayment.clearRed"
+                  values={{ amount: <span className="mask">{fMoney(s.clearRed)}</span> }}
+                />
               </Button>
             )}
             {s.why && (
               <details className="pl-pay-why">
-                <summary>Why is this?</summary>
+                <summary>{t('plan.budgetCardPayment.why')}</summary>
                 <p className="pl-pay-status-txt">{s.why}</p>
               </details>
             )}
@@ -95,42 +104,50 @@ export function CardPaymentPanel({
         )}
         <div className="pl-tgt-rows">
           <div className="pl-tgt-row">
-            <span>Available for payment</span>
+            <span>{t('plan.budgetCardPayment.availableForPayment')}</span>
             <b className="mask">{fMoney(avail)}</b>
           </div>
           <div className="pl-tgt-row">
-            <span>Current balance</span>
+            <span>{t('plan.budgetCardPayment.currentBalance')}</span>
             <b className="mask">{fMoney(owed)}</b>
           </div>
         </div>
       </TgtCard>
-      <TgtCard title="This month">
+      <TgtCard title={t('plan.budgetCardPayment.thisMonth')}>
         {bd === undefined ? (
-          <div role="status" aria-label="Loading this month's activity">
+          <div role="status" aria-label={t('plan.budgetCardPayment.loadingActivity')}>
             <Skeleton height={12} width="80%" />
             <Skeleton height={12} width="60%" style={{ marginTop: 8 }} />
           </div>
         ) : bd === null ? (
-          <div className="pl-pay-status-txt">Couldn't load this month's activity.</div>
+          <div className="pl-pay-status-txt">{t('plan.budgetCardPayment.loadFailed')}</div>
         ) : (
           <PaymentBreakdownBox b={bd} />
         )}
       </TgtCard>
       <NotesSection note={note} onSave={onSaveNote} />
       <Button variant="secondary" size="dense" onClick={onOpenAccounts}>
-        Open in Accounts
+        {t('plan.budgetCardPayment.openInAccounts')}
       </Button>
     </>
   )
   if (!inline)
     return (
-      <PlanningModal onClose={onBack} label={'Payment for ' + c.label} className="pl-tgt-modal">
+      <PlanningModal
+        onClose={onBack}
+        label={t('plan.budgetCardPayment.paymentFor', { label: c.label })}
+        className="pl-tgt-modal"
+      >
         <div className="pl-modal-head">
           <h3>
             <span className="pl-cdot" style={{ background: c.color, marginRight: 8 }} />
-            {c.label} • Payment
+            {t('plan.budgetCardPayment.labelPayment', { label: c.label })}
           </h3>
-          <button className="pl-modal-x" onClick={onBack} aria-label="Close">
+          <button
+            className="pl-modal-x"
+            onClick={onBack}
+            aria-label={t('plan.budgetCardPayment.close')}
+          >
             <X size={16} />
           </button>
         </div>
@@ -145,7 +162,7 @@ export function CardPaymentPanel({
           <span className="pl-tgt-rail-name">{c.label}</span>
         </span>
         <Button variant="secondary" size="dense" onClick={onBack}>
-          <Arrow dir="left" size={12} /> Back
+          <Arrow dir="left" size={12} /> {t('plan.budgetCardPayment.back')}
         </Button>
       </div>
       {body}

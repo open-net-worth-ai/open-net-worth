@@ -11,6 +11,7 @@ import { VoiceCallSettings } from './VoiceCallSettings'
 import { VoiceCallSignal } from './VoiceCallSignal'
 import { VoiceOrb } from './VoiceOrb'
 import { useSwipeToMinimize } from './useSwipeToMinimize'
+import { useT } from '../../../i18n'
 
 // The call's view (`voice_calls` flag). `screen` is the phone's full-screen call; `card` is the
 // call strip above the composer — the ONLY form on a computer, and the phone's call folded down
@@ -33,6 +34,7 @@ export function VoiceCallStage({
   /** Away from the chat there is no message box to fold down to. */
   onType?: () => void
 }) {
+  const t = useT()
   const call = useVoiceCall()
   const now = useCallClock(call)
   const status = callStatus(call, now, busy)
@@ -55,8 +57,13 @@ export function VoiceCallStage({
   }, [screen])
 
   const dialog = screen
-    ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Voice call with Lucius', tabIndex: -1 }
-    : { role: 'group', 'aria-label': 'Voice call' }
+    ? {
+        role: 'dialog',
+        'aria-modal': true,
+        'aria-label': t('chat.voice.pill.callAria'),
+        tabIndex: -1,
+      }
+    : { role: 'group', 'aria-label': t('chat.voice.stage.groupAria') }
   return (
     <div
       ref={root}
@@ -78,8 +85,8 @@ export function VoiceCallStage({
               className="lx-callstage-min"
               data-ended={ended || undefined}
               tabIndex={ended ? -1 : undefined}
-              aria-label="Minimise call"
-              title="Minimise"
+              aria-label={t('chat.voice.stage.minimiseCall')}
+              title={t('chat.voice.stage.minimise')}
               onClick={minimizeCall}
             >
               <ChevronDown size={22} />
@@ -87,7 +94,11 @@ export function VoiceCallStage({
           )}
           <span className="lx-callstage-when">
             {signal && <VoiceCallSignal signal={signal} />}
-            <span className="lx-callstage-clock" role="timer" aria-label="Call duration">
+            <span
+              className="lx-callstage-clock"
+              role="timer"
+              aria-label={t('chat.voice.stage.duration')}
+            >
               {top}
             </span>
           </span>
@@ -98,8 +109,8 @@ export function VoiceCallStage({
               className="lx-callstage-min"
               data-ended={ended || undefined}
               tabIndex={ended ? -1 : undefined}
-              aria-label="Open call"
-              title="Open call"
+              aria-label={t('chat.voice.openCall')}
+              title={t('chat.voice.openCall')}
               onClick={expandCall}
             >
               <Maximize2 size={16} />
@@ -119,6 +130,7 @@ export function VoiceCallStage({
           {/* The wide strip's own heading: who, then what — the line or, while connected,
               the clock. Hidden in the stacked layouts, which show line and clock in place. */}
           <span className="lx-callstage-name" aria-hidden="true">
+            {/* i18n-ignore */}
             Lucius
           </span>
           <span
@@ -140,13 +152,13 @@ export function VoiceCallStage({
                 <button
                   type="button"
                   className="lx-callstage-btn"
-                  aria-label="Type a message"
+                  aria-label={t('chat.voice.stage.typeMessage')}
                   disabled={ended}
                   onClick={onType}
                 >
                   <Keyboard size={20} />
                 </button>
-                <span className="lx-callstage-label">Type</span>
+                <span className="lx-callstage-label">{t('chat.voice.stage.type')}</span>
               </div>
             )}
             <div className="lx-callstage-ctl lx-callstage-ctl--mic">
@@ -154,26 +166,28 @@ export function VoiceCallStage({
                 type="button"
                 className="lx-callstage-btn"
                 aria-pressed={call.muted}
-                aria-label={call.muted ? 'Unmute' : 'Mute'}
+                aria-label={call.muted ? t('chat.voice.unmute') : t('chat.voice.mute')}
                 disabled={ended}
                 onClick={() => void toggleMute()}
               >
                 {screen && <VoiceCallMicLight live={call.phase === 'live'} />}
                 {call.muted ? <MicOff size={screen ? 26 : 14} /> : <Mic size={screen ? 26 : 14} />}
               </button>
-              <span className="lx-callstage-label">{call.muted ? 'Unmute' : 'Mute'}</span>
+              <span className="lx-callstage-label">
+                {call.muted ? t('chat.voice.unmute') : t('chat.voice.mute')}
+              </span>
             </div>
             <div className="lx-callstage-ctl lx-callstage-ctl--end">
               <button
                 type="button"
                 className="lx-callstage-btn lx-callstage-btn--end"
-                aria-label="End call"
+                aria-label={t('chat.voice.endCall')}
                 disabled={ended}
                 onClick={() => void hangUp()}
               >
                 <PhoneOff size={screen ? 20 : 14} />
               </button>
-              <span className="lx-callstage-label">End</span>
+              <span className="lx-callstage-label">{t('chat.voice.stage.end')}</span>
             </div>
           </div>
         }

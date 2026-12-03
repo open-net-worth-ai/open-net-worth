@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type {
   DesktopBridge,
   DesktopClientBridge,
@@ -38,7 +39,7 @@ export const DESKTOP_SETTINGS_KEY = 'native:desktop-settings'
 
 export function fetchDesktopSettings(): Promise<DesktopSettings> {
   const bridge = desktopBridge()
-  return bridge ? bridge.getSettings() : Promise.reject(new Error('Desktop is unavailable'))
+  return bridge ? bridge.getSettings() : Promise.reject(new Error(t('misc.desktop.unavailable')))
 }
 
 export function desktopClientBridge(): DesktopClientBridge | undefined {
@@ -105,7 +106,7 @@ export async function queueWatchedImport(job: {
   filename: string
 }): Promise<void> {
   const response = await authFetch(`/api/uploads/${encodeURIComponent(job.attachment_id)}/file`)
-  if (!response.ok) throw new Error('Could not open this imported file. Try again.')
+  if (!response.ok) throw new Error(t('misc.desktop.importOpenFailed'))
   const blob = await response.blob()
   const file = new File([blob], job.filename, { type: blob.type })
   jobs.set(file, { id: job.id, attachmentId: job.attachment_id })

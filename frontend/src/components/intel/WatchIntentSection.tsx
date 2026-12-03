@@ -8,6 +8,7 @@ import { fPrice, getCurrencySymbol } from '../../utils/format'
 import { ThesisEditor } from './ThesisEditor'
 import { ThesisRoleBadge, ThesisStart, ThesisView } from './ThesisView'
 import { thesisHasContent, thesisRole } from './thesisFields'
+import { useT } from '../../i18n'
 
 // "Why you're watching" — the stock's investment thesis, shown and edited with the same ThesisView
 // and ThesisEditor as the asset page's Your Thesis card: read first, Edit swaps in the form. Its
@@ -34,6 +35,7 @@ export function WatchIntentSection({ sym, instrumentId, price = null, onSaved }:
   const key = `/api/investment-theses/for?instrument_id=${instrumentId ?? ''}&ticker=${sym}`
   const query = useQueryCache(key, () => fetchThesisFor({ instrumentId, ticker: sym }))
   const [editing, setEditing] = useState(false)
+  const t = useT()
   // The saved thesis shows at once; the refetch's copy replaces it as soon as it lands.
   const [justSaved, setJustSaved] = useState<{
     over: InvestmentThesis | null
@@ -50,24 +52,26 @@ export function WatchIntentSection({ sym, instrumentId, price = null, onSaved }:
     hasContent && !editing ? (
       <button type="button" className="asd-rail-manage" onClick={() => setEditing(true)}>
         <Pencil size={12} aria-hidden="true" />
-        Edit
+        {t('intel.thesis.edit')}
       </button>
     ) : undefined
 
   return (
     <Panel
-      title="Why you're watching"
-      subtitle={`Turns ${sym}'s price moves into alerts about your thesis, not just the price.`}
+      title={t('intel.thesis.watching.title')}
+      subtitle={t('intel.thesis.watching.subtitle', { sym })}
       badge={role && !editing ? <ThesisRoleBadge role={role} /> : undefined}
       actions={actions}
     >
       {query.initialLoading ? (
         <Text size="sm" tone="muted">
-          Loading…
+          {t('intel.thesis.loading')}
         </Text>
       ) : !ctx ? (
         <Text size="sm" tone="muted">
-          {query.error ? 'Couldn’t load the thesis.' : `Open ${sym}’s page once to start a thesis.`}
+          {query.error
+            ? t('intel.thesis.watching.loadFailed')
+            : t('intel.thesis.watching.openPage', { sym })}
         </Text>
       ) : editing ? (
         <ThesisEditor

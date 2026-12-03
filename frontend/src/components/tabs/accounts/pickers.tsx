@@ -9,7 +9,20 @@ import { LuciusMark, Plus, X, Check, ChevronLeft, ChevronRight, Settings } from 
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { fDate } from '../../../utils/format'
 import type { Account, Category } from './types'
-import { TYPE_LABELS, TYPE_ORDER } from './categories'
+import { TYPE_ORDER } from './categories'
+import { useLocale, useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+
+// Account-type group headings in the account picker, by type.
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  cash: 'accounts.pickers.type.cash',
+  fixed_deposit: 'accounts.pickers.type.fixed_deposit',
+  investment: 'accounts.pickers.type.investment',
+  retirement: 'accounts.pickers.type.retirement',
+  receivable: 'accounts.pickers.type.receivable',
+  credit: 'accounts.pickers.type.credit',
+  loan: 'accounts.pickers.type.loan',
+}
 
 // ── Anchored fixed-position popover ──────────────────────────────────────────
 // Lifts a picker out of the register's clipping scroll container.
@@ -105,6 +118,7 @@ export function IconChevrons({
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {/* i18n-ignore */}
       <path d={dir === 'left' ? 'M17 6l-6 6 6 6M11 6l-6 6 6 6' : 'M7 6l6 6-6 6M13 6l6 6-6 6'} />
     </svg>
   )
@@ -153,19 +167,20 @@ export function SourceIcon({
    *  glyphs (owner, 2026-09-22). The register keeps its ✦. */
   variant?: 'default' | 'mono'
 }) {
+  const t = useT()
   if (source === 'ai')
     return variant === 'mono' ? (
-      <span className="acct-src-ic" title="Added by Lucius">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.lucius')}>
         <LuciusMark size={13} aria-hidden="true" />
       </span>
     ) : (
-      <span className="acct-src-ic lucius" title="Added by Lucius">
+      <span className="acct-src-ic lucius" title={t('accounts.pickers.src.lucius')}>
         <LuciusMark size="1em" aria-hidden="true" />
       </span>
     )
   if (source === 'bank')
     return (
-      <span className="acct-src-ic" title="Bank sync">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.bank')}>
         <svg
           width="13"
           height="13"
@@ -185,7 +200,7 @@ export function SourceIcon({
     )
   if (source === 'import')
     return (
-      <span className="acct-src-ic" title="Imported (file)">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.import')}>
         <svg
           width="13"
           height="13"
@@ -204,7 +219,7 @@ export function SourceIcon({
     )
   if (source === 'reconcile')
     return (
-      <span className="acct-src-ic" title="Reconcile adjustment">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.reconcile')}>
         <svg
           width="13"
           height="13"
@@ -222,7 +237,7 @@ export function SourceIcon({
     )
   if (source === 'automation')
     return (
-      <span className="acct-src-ic" title="Added by an automation">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.automation')}>
         <svg
           width="13"
           height="13"
@@ -243,7 +258,7 @@ export function SourceIcon({
     )
   if (source === 'agent')
     return (
-      <span className="acct-src-ic agent" title="Added by an agent">
+      <span className="acct-src-ic agent" title={t('accounts.pickers.src.agent')}>
         <svg
           width="13"
           height="13"
@@ -265,7 +280,7 @@ export function SourceIcon({
   // the row fell through to "Manual entry", which it has never been (ADR 2026-07-28).
   if (source === 'opening')
     return (
-      <span className="acct-src-ic" title="Starting balance">
+      <span className="acct-src-ic" title={t('accounts.pickers.src.opening')}>
         <svg
           width="13"
           height="13"
@@ -282,7 +297,7 @@ export function SourceIcon({
       </span>
     )
   return (
-    <span className="acct-payee-sub" title="Manual entry">
+    <span className="acct-payee-sub" title={t('accounts.pickers.src.manual')}>
       –
     </span>
   )
@@ -498,7 +513,7 @@ export function EditCombo({
               {it.type === 'create' ? (
                 <>
                   <Plus className="acct-combo-plus" size={12} aria-hidden="true" />
-                  Create "<b>{it.label}</b>"
+                  <Trans k="accounts.pickers.createQuoted" values={{ name: <b>{it.label}</b> }} />
                 </>
               ) : (
                 <>
@@ -553,6 +568,7 @@ export function FilterCombo({
   popW?: number
   clearable?: boolean
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
@@ -628,7 +644,7 @@ export function FilterCombo({
         <button
           type="button"
           className="acct-filtercombo-clear"
-          aria-label="Clear"
+          aria-label={t('accounts.pickers.clear')}
           onMouseDown={(e) => {
             e.preventDefault()
             onChange('')
@@ -689,7 +705,9 @@ export function FilterCombo({
                 )}
               </button>
             ))}
-            {matches.length === 0 && <div className="acct-payf-empty">No matches</div>}
+            {matches.length === 0 && (
+              <div className="acct-payf-empty">{t('accounts.pickers.noMatches')}</div>
+            )}
           </div>
         </div>
       )}
@@ -720,6 +738,7 @@ export function AddAccountSelect({
   autoOpen,
   note,
 }: AddAccountSelectProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const [q, setQ] = useState('')
@@ -730,7 +749,7 @@ export function AddAccountSelect({
   // Type-to-filter (like the payee field): the search box narrows the grouped list as you type.
   const grouped = TYPE_ORDER.map((g) => ({
     key: g,
-    label: TYPE_LABELS[g],
+    label: TYPE_LABEL_KEYS[g] ? t(TYPE_LABEL_KEYS[g]) : g,
     items: accounts
       .filter((a) => a.type === g && (!ql || a.name.toLowerCase().includes(ql)))
       .sort((a, b) => Number(!!note?.(a)) - Number(!!note?.(b))),
@@ -829,7 +848,9 @@ export function AddAccountSelect({
         }}
         onKeyDown={onKey}
       >
-        <span className="acct-acctsel-nm">{cur ? cur.name : 'Select account'}</span>
+        <span className="acct-acctsel-nm">
+          {cur ? cur.name : t('accounts.pickers.selectAccount')}
+        </span>
         <svg
           className="acct-acctsel-caret"
           width="12"
@@ -849,7 +870,7 @@ export function AddAccountSelect({
           <input
             ref={searchRef}
             className="acct-sel-search"
-            placeholder="Search accounts…"
+            placeholder={t('accounts.pickers.searchAccounts')}
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
@@ -857,7 +878,9 @@ export function AddAccountSelect({
             }}
             onKeyDown={onKey}
           />
-          {grouped.length === 0 && <div className="acct-sel-empty">No accounts match “{q}”</div>}
+          {grouped.length === 0 && (
+            <div className="acct-sel-empty">{t('accounts.pickers.noAccountsMatch', { q })}</div>
+          )}
           {grouped.map((g) => (
             <div className="acct-acctsel-grp" key={g.key}>
               <div className="acct-acctsel-h">{g.label}</div>
@@ -894,20 +917,14 @@ export function AddAccountSelect({
   )
 }
 
-const MONF = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
+// Month and weekday NAMES follow the interface language (the day numbers in the grid and the
+// stored value do not); the week row starts on Sunday, matching the grid. 2024-01-07 is a Sunday.
+const monthTitle = (locale: string, d: Date) =>
+  `${new Intl.DateTimeFormat(locale, { month: 'long' }).format(d)} ${d.getFullYear()}`
+const weekdayInitials = (locale: string) =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(2024, 0, 7 + i)),
+  )
 function ymd(d: Date): string {
   return (
     d.getFullYear() +
@@ -926,6 +943,8 @@ export interface AddDateFieldProps {
 }
 
 export function AddDateField({ value, onChange, advance, autoFocus }: AddDateFieldProps) {
+  const t = useT()
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
   const sel = value
     ? (() => {
@@ -1011,7 +1030,7 @@ export function AddDateField({ value, onChange, advance, autoFocus }: AddDateFie
       }
     }
   }
-  const label = value ? fDate(value, 'numeric', 'always') : 'Date'
+  const label = value ? fDate(value, 'numeric', 'always') : t('accounts.pickers.date')
   const fx = useAnchoredFixed(open, ref as React.RefObject<HTMLElement>, 244)
   return (
     <div className="acct-datef" ref={ref}>
@@ -1057,13 +1076,11 @@ export function AddDateField({ value, onChange, advance, autoFocus }: AddDateFie
                 e.preventDefault()
                 setView(new Date(vy, vm - 1, 1))
               }}
-              aria-label="Previous month"
+              aria-label={t('accounts.pickers.prevMonth')}
             >
               <ChevronLeft size={14} aria-hidden="true" />
             </button>
-            <span className="acct-datef-title">
-              {MONF[vm]} {vy}
-            </span>
+            <span className="acct-datef-title">{monthTitle(locale, view)}</span>
             <button
               type="button"
               className="acct-datef-nav"
@@ -1071,13 +1088,13 @@ export function AddDateField({ value, onChange, advance, autoFocus }: AddDateFie
                 e.preventDefault()
                 setView(new Date(vy, vm + 1, 1))
               }}
-              aria-label="Next month"
+              aria-label={t('accounts.pickers.nextMonth')}
             >
               <ChevronRight size={14} aria-hidden="true" />
             </button>
           </div>
           <div className="acct-datef-dow">
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+            {weekdayInitials(locale).map((d, i) => (
               <span key={i}>{d}</span>
             ))}
           </div>
@@ -1120,7 +1137,7 @@ export function AddDateField({ value, onChange, advance, autoFocus }: AddDateFie
                 )
               }}
             >
-              Today
+              {t('accounts.pickers.today')}
             </button>
           </div>
         </div>
@@ -1152,6 +1169,7 @@ export function AddPayeeField({
   onSelectTransfer,
   autoOpen,
 }: AddPayeeFieldProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const ref = useRef<HTMLDivElement | null>(null)
@@ -1182,12 +1200,20 @@ export function AddPayeeField({
         color?: undefined
         _i: number
       }
+  // "To/From X" is matched in English and in the shown language, so a value typed (or put in
+  // the field by the add row) in either still finds its account.
+  const toFromPrefix = t('accounts.pickers.toFrom', { name: '' }).trim().toLowerCase()
   const transferMatches = accounts
-    .filter((a) => a.id !== fromAccountId && ('to/from ' + a.name.toLowerCase()).includes(ql))
+    .filter(
+      (a) =>
+        a.id !== fromAccountId &&
+        (('to/from ' + a.name.toLowerCase()).includes(ql) ||
+          t('accounts.pickers.toFrom', { name: a.name }).toLowerCase().includes(ql)),
+    )
     .map((a) => ({
       type: 'transfer' as const,
       id: a.id,
-      label: 'To/From ' + a.name,
+      label: t('accounts.pickers.toFrom', { name: a.name }),
       _i: 0,
     }))
   const payeeMatches = options
@@ -1200,7 +1226,7 @@ export function AddPayeeField({
       _i: 0,
     }))
   const exact = options.some((o) => o.label.toLowerCase() === ql)
-  const showCreate = ql && !exact && !ql.startsWith('to/from')
+  const showCreate = ql && !exact && !ql.startsWith('to/from') && !ql.startsWith(toFromPrefix)
   const createItem: TItem[] = showCreate
     ? [{ type: 'create', value: value.trim(), label: value.trim(), _i: 0 }]
     : []
@@ -1282,7 +1308,7 @@ export function AddPayeeField({
         <>
           <Plus className="acct-payf-plus" size={12} aria-hidden="true" />
           <span>
-            Create "<b>{it.label}</b>"
+            <Trans k="accounts.pickers.createQuoted" values={{ name: <b>{it.label}</b> }} />
           </span>
         </>
       ) : it.type === 'transfer' ? (
@@ -1297,7 +1323,7 @@ export function AddPayeeField({
       <input
         className="acct-addin"
         data-addfield
-        placeholder="Payee"
+        placeholder={t('accounts.pickers.payee')}
         value={value}
         onFocus={() => {
           setOpen(true)
@@ -1334,14 +1360,18 @@ export function AddPayeeField({
           <div className="acct-payf-scroll" ref={popRef}>
             {xfer.length > 0 && (
               <>
-                <div className="acct-payf-h">Payments &amp; transfers</div>
+                <div className="acct-payf-h">{t('accounts.pickers.paymentsTransfers')}</div>
                 {xfer.map(renderItem)}
               </>
             )}
             <div className="acct-payf-h">
-              {showCreate && pays.length <= 1 ? 'New payee' : 'Saved payees'}
+              {showCreate && pays.length <= 1
+                ? t('accounts.pickers.newPayee')
+                : t('accounts.pickers.savedPayees')}
             </div>
-            {pays.length === 0 && <div className="acct-payf-empty">No saved payees</div>}
+            {pays.length === 0 && (
+              <div className="acct-payf-empty">{t('accounts.pickers.noSavedPayees')}</div>
+            )}
             {pays.map(renderItem)}
           </div>
           <button
@@ -1353,7 +1383,7 @@ export function AddPayeeField({
             }}
           >
             <Settings className="acct-payf-mic" size={12} aria-hidden="true" />
-            Manage payees
+            {t('accounts.pickers.managePayees')}
           </button>
         </div>
       )}
@@ -1362,13 +1392,16 @@ export function AddPayeeField({
 }
 
 // Group display order for the category picker — groups are now kind-driven (not hardcoded vocab).
-const CAT_GRP_ORDER = [
-  'Income',
-  'Refund to a budget envelope',
-  'Expenses',
-  'Transfer',
-  'Investment',
+// Callers pass the group's display label, so each is matched in English and in the shown language.
+const CAT_GRP_ORDER: [string, string][] = [
+  ['Income', 'accounts.pickers.group.income'],
+  ['Refund to a budget envelope', 'accounts.pickers.group.refund'],
+  ['Expenses', 'accounts.pickers.group.expenses'],
+  ['Transfer', 'accounts.pickers.group.transfer'],
+  ['Investment', 'accounts.pickers.group.investment'],
 ]
+const catGroupRank = (t: TFunction, label: string) =>
+  CAT_GRP_ORDER.findIndex(([en, key]) => label === en || label === t(key))
 
 export interface AddCategoryFieldProps {
   value: string
@@ -1393,9 +1426,10 @@ export function AddCategoryField({
   onCreate,
   autoFocus,
   clearable,
-  placeholder = 'Category…',
+  placeholder,
   createNeedsName,
 }: AddCategoryFieldProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const [q, setQ] = useState('')
@@ -1422,16 +1456,16 @@ export function AddCategoryField({
     const seen: Record<string, { label: string; items: typeof options }> = {}
     const out: { label: string; items: typeof options }[] = []
     options.forEach((o) => {
-      const g = o.group || 'Other'
+      const g = o.group || t('accounts.pickers.group.other')
       if (!seen[g]) {
         seen[g] = { label: g, items: [] }
         out.push(seen[g])
       }
       seen[g].items.push(o)
     })
-    out.sort((a, b) => CAT_GRP_ORDER.indexOf(a.label) - CAT_GRP_ORDER.indexOf(b.label))
+    out.sort((a, b) => catGroupRank(t, a.label) - catGroupRank(t, b.label))
     return out
-  }, [options])
+  }, [options, t])
   // Type-to-filter (like the payee field).
   const grouped = ql
     ? groupedAll
@@ -1518,7 +1552,9 @@ export function AddCategoryField({
         onKeyDown={onKey}
       >
         {cur && <i className="acct-acctsel-dot" style={{ background: cur.color }} />}
-        <span className="acct-acctsel-nm">{cur ? cur.label : placeholder}</span>
+        <span className="acct-acctsel-nm">
+          {cur ? cur.label : (placeholder ?? t('accounts.pickers.categoryPlaceholder'))}
+        </span>
         <svg
           className="acct-acctsel-caret"
           width="12"
@@ -1538,7 +1574,7 @@ export function AddCategoryField({
           <input
             ref={searchRef}
             className="acct-sel-search"
-            placeholder="Search categories…"
+            placeholder={t('accounts.pickers.searchCategories')}
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
@@ -1555,7 +1591,7 @@ export function AddCategoryField({
                 setOpen(false)
               }}
             >
-              — None —
+              {t('accounts.pickers.none')}
             </button>
           )}
           {onCreate && (!createNeedsName || q.trim()) && (
@@ -1572,12 +1608,14 @@ export function AddCategoryField({
                 })
               }}
             >
-              <Plus className="acct-catnew-plus" size={12} aria-hidden="true" /> New category
-              {q ? ` “${q}”` : ''}
+              <Plus className="acct-catnew-plus" size={12} aria-hidden="true" />{' '}
+              {q
+                ? t('accounts.pickers.newCategoryNamed', { name: q })
+                : t('accounts.pickers.newCategory')}
             </button>
           )}
           {grouped.length === 0 && !onCreate && (
-            <div className="acct-sel-empty">No categories match “{q}”</div>
+            <div className="acct-sel-empty">{t('accounts.pickers.noCategoriesMatch', { q })}</div>
           )}
           {grouped.map((g) => (
             <div className="acct-acctsel-grp" key={g.label}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CallState } from './voiceCall'
 import type { OrbState } from './VoiceOrb'
+import { t } from '../../../i18n'
 
 // What a call says about itself, shared by the bar, the stage and the pill so the three never
 // disagree. `line` is the stage's status: it never changes with who is speaking — that is shown,
@@ -28,28 +29,43 @@ export interface CallStatus {
 export function callStatus(call: CallState, now: number, busy: boolean): CallStatus {
   switch (call.phase) {
     case 'connecting':
-      return { text: 'Calling…', line: 'Calling…', short: 'Calling…', time: '' }
+      return {
+        text: t('chat.voice.status.calling'),
+        line: t('chat.voice.status.calling'),
+        short: t('chat.voice.status.calling'),
+        time: '',
+      }
     case 'ringing':
-      return { text: 'Ringing…', line: 'Ringing…', short: 'Ringing…', time: '' }
+      return {
+        text: t('chat.voice.status.ringing'),
+        line: t('chat.voice.status.ringing'),
+        short: t('chat.voice.status.ringing'),
+        time: '',
+      }
     case 'reconnecting':
       return {
-        text: 'Reconnecting…',
-        line: 'Your connection dropped. Reconnecting…',
-        short: 'Reconnecting…',
+        text: t('chat.voice.status.reconnecting'),
+        line: t('chat.voice.status.connectionDropped'),
+        short: t('chat.voice.status.reconnecting'),
         time: '',
       }
     case 'ended': {
-      const t = clock(call.endedSeconds ?? 0)
+      const time = clock(call.endedSeconds ?? 0)
       // The top already says it ("Call ended · 2:14"): once is enough.
-      return { text: `Call ended · ${t}`, line: '', short: 'Call ended', time: '' }
+      return {
+        text: t('chat.voice.status.endedAt', { time }),
+        line: '',
+        short: t('chat.voice.status.ended'),
+        time: '',
+      }
     }
     default: {
       const secs = call.connectedAt ? Math.max(0, Math.round((now - call.connectedAt) / 1000)) : 0
       if (call.offline) {
         return {
-          text: 'Reconnecting…',
-          line: 'Your connection dropped. Reconnecting…',
-          short: 'Reconnecting…',
+          text: t('chat.voice.status.reconnecting'),
+          line: t('chat.voice.status.connectionDropped'),
+          short: t('chat.voice.status.reconnecting'),
           time: clock(secs),
         }
       }
@@ -58,19 +74,21 @@ export function callStatus(call: CallState, now: number, busy: boolean): CallSta
           // Says what it means for you, not whose fault it is: the app can't tell a home network
           // from a speech service's hiccup, and "Lucius's connection dropped" read as the product
           // breaking (owner, 2026-11-05).
-          text: 'Poor connection',
-          line: 'Poor connection. Lucius may not hear you.',
-          stripLine: 'Poor connection',
-          short: 'Poor connection',
+          text: t('chat.voice.status.poor'),
+          line: t('chat.voice.status.poorLine'),
+          stripLine: t('chat.voice.status.poor'),
+          short: t('chat.voice.status.poor'),
           time: clock(secs),
         }
       }
       // Muted needs no words: the pressed Unmute button already says it (owner, 2026-11-03).
-      const line = busy ? 'Lucius is working…' : ''
+      const line = busy ? t('chat.voice.status.luciusWorking') : ''
       return {
-        text: busy ? 'Lucius is working…' : `Connected · ${clock(secs)}`,
+        text: busy
+          ? t('chat.voice.status.luciusWorking')
+          : t('chat.voice.status.connected', { time: clock(secs) }),
         line,
-        short: busy ? 'Working…' : clock(secs),
+        short: busy ? t('chat.voice.status.working') : clock(secs),
         time: clock(secs),
       }
     }
@@ -79,16 +97,22 @@ export function callStatus(call: CallState, now: number, busy: boolean): CallSta
 
 export type CallSignal = { bars: 0 | 1 | 3 | 4; label: string }
 
+// `label` is a message key here; callSignal hands it out translated.
 const SIGNALS: Record<NonNullable<CallState['quality']>, CallSignal> = {
-  excellent: { bars: 4, label: 'excellent' },
-  good: { bars: 3, label: 'good' },
-  poor: { bars: 1, label: 'poor' },
-  lost: { bars: 0, label: 'lost' },
+  excellent: { bars: 4, label: 'chat.voice.signal.excellent' },
+  good: { bars: 3, label: 'chat.voice.signal.good' },
+  poor: { bars: 1, label: 'chat.voice.signal.poor' },
+  lost: { bars: 0, label: 'chat.voice.signal.lost' },
 }
 
 /** The call screen's signal bars, only while a call is connected. What the call already knows
  *  outranks LiveKit's rating, which lags a few seconds behind a drop. */
 export function callSignal(call: CallState): CallSignal | null {
+  const s = signalOf(call)
+  return s && { ...s, label: t(s.label) }
+}
+
+function signalOf(call: CallState): CallSignal | null {
   if (call.phase === 'reconnecting') return SIGNALS.lost
   if (call.phase !== 'live') return null
   if (call.offline) return SIGNALS.lost

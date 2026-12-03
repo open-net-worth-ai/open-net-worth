@@ -4,16 +4,17 @@
 import { useRouter } from '@tanstack/react-router'
 import { Button, Text } from '../../ui'
 import { useFlag } from '../../../hooks/useFlag'
+import { useT, type TFunction } from '../../../i18n'
 import { ALL_TEMPLATES, templateKeyForConnector } from '../automations/automationTemplates'
 import { useBankSyncs } from '../automations/datasync/bankSync'
 
 /** "every 6 hours" / "every hour" — the template's own interval, so the copy can't drift. */
-function cadence(templateKey: string | null): string | null {
+function cadence(t: TFunction, templateKey: string | null): string | null {
   const trigger = ALL_TEMPLATES.find((t) => t.key === templateKey)?.trigger
   if (!trigger || trigger.kind !== 'schedule' || trigger.type !== 'interval') return null
   const hours = Math.round((trigger.seconds ?? 0) / 3600)
   if (hours < 1) return null
-  return hours === 1 ? 'every hour' : `every ${hours} hours`
+  return t('connectors.connectorNextStep.every', { count: hours })
 }
 
 export function ConnectorNextStep({
@@ -30,6 +31,7 @@ export function ConnectorNextStep({
   /** Inside a setup step that supplies its own frame and title — render the body only. */
   bare?: boolean
 }) {
+  const t = useT()
   // Optional: these forms also render outside the router (tests, previews).
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined
   const templateKey = templateKeyForConnector(provider)
@@ -40,8 +42,8 @@ export function ConnectorNextStep({
   const bankSyncs = useBankSyncs(useFlag('bank_data_sync') === true)
   const hasBankSync = (bankSyncs.data ?? []).some((s) => s.provider === provider)
   if (linkedCount === 0 || hasBankSync) return null
-  const every = cadence(templateKey)
-  const target = linkedCount === 1 ? 'your linked account' : 'your linked accounts'
+  const every = cadence(t, templateKey)
+  const target = t('connectors.connectorNextStep.target', { count: linkedCount })
 
   const openTemplate = () => {
     if (!templateKey) return
@@ -53,30 +55,40 @@ export function ConnectorNextStep({
   const body = (
     <>
       <Text size="xs" tone="muted">
-        Linking doesn&apos;t import anything yet.{' '}
+        {t('connectors.connectorNextStep.noImportYet')}{' '}
         {templateKey
-          ? `Set up an automation and Lucius will add new transactions from ${providerLabel} to ${target}${every ? ` ${every}` : ''}.`
-          : `Ask Lucius to add transactions from ${providerLabel} to ${target}.`}
+          ? every
+            ? t('connectors.connectorNextStep.automationEvery', {
+                provider: providerLabel,
+                target,
+                every,
+              })
+            : t('connectors.connectorNextStep.automation', { provider: providerLabel, target })
+          : t('connectors.connectorNextStep.askLucius', { provider: providerLabel, target })}
         {unlinkedCount > 0 &&
-          ` ${unlinkedCount} ${unlinkedCount === 1 ? "account isn't" : "accounts aren't"} linked, so ${unlinkedCount === 1 ? "it'll" : "they'll"} be skipped.`}
+          ` ${t('connectors.connectorNextStep.skipped', { count: unlinkedCount })}`}
       </Text>
       <div className="conn-next-actions">
         {templateKey && (
           <Button size="sm" variant="primary" onClick={openTemplate}>
-            Set up automation
+            {t('connectors.connectorNextStep.setUp')}
           </Button>
         )}
         <Text size="xs" tone="faint">
-          Or ask Lucius now: “Fetch my {providerLabel} transactions.”
+          {t('connectors.connectorNextStep.orAsk', { provider: providerLabel })}
         </Text>
       </div>
     </>
   )
   if (bare) return <div className="conn-next-body">{body}</div>
   return (
-    <div className="conn-next" role="region" aria-label="Next step">
+    <div
+      className="conn-next"
+      role="region"
+      aria-label={t('connectors.connectorNextStep.regionLabel')}
+    >
       <Text size="sm" tone="ink" weight={600}>
-        Next: bring in transactions
+        {t('connectors.connectorNextStep.title')}
       </Text>
       {body}
     </div>

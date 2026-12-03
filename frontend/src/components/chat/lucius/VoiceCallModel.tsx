@@ -3,11 +3,13 @@ import { useModels } from '../../../hooks/useModels'
 import { useLuciusChat } from '../../../state/luciusChat'
 import { ModelPicker } from '../../ui'
 import { useVoiceCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // The model pill on the full call screen IS the conversation's model: one model per conversation,
 // typed or spoken (owner, 2026-11-06). Saved at once, because on a call no typed message will carry
 // it to the server, and his next answer reads it from there. The call goes on throughout.
 export function VoiceCallModel({ disabled }: { disabled: boolean }) {
+  const t = useT()
   const { models, defaultModel } = useModels(true)
   const { activeId, conversationModel, conversations, setConversationModel } = useLuciusChat()
   const call = useVoiceCall()
@@ -35,10 +37,10 @@ export function VoiceCallModel({ disabled }: { disabled: boolean }) {
         className="lx-callstage-model"
         size="sm"
         noSearchFocus
-        label="Chat model"
+        label={t('chat.lucius.model.chatModel')}
         models={models}
         value={model}
-        defaultLabel="Default"
+        defaultLabel={t('chat.lucius.model.default')}
         defaultModelId={defaultModel}
         onChange={(next) => void change(next)}
         disabled={disabled}

@@ -10,6 +10,7 @@ import { ModelPicker } from '../../ui'
 import { fUsd, sumSessionCost } from '../../../utils/costFormat'
 import type { Message } from '../../../types/chat'
 import { Check } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 // The model/effort/cost cluster: [cost] [model picker] [effort dropdown].
 //
@@ -41,6 +42,7 @@ export function ModelEffortCluster({
   effort,
   onEffortChange,
 }: Props) {
+  const t = useT()
   const modelInfo = useModels(true)
   // Explicit human picks stay authoritative even if their provider is later disabled; the
   // backend then rejects them loudly. Automation fallbacks are validated before they reach
@@ -73,29 +75,32 @@ export function ModelEffortCluster({
 
   const modelTitle =
     (activeModel
-      ? `This chat runs on ${activeModel}`
-      : `This chat runs on the default model${
-          modelInfo.defaultModel ? ` (${modelInfo.defaultModel})` : ''
-        }`) +
-    (modelInfo.source === 'fallback' ? ' — model list unavailable (showing known models)' : '')
+      ? t('chat.lucius.model.runsOn', { model: activeModel })
+      : modelInfo.defaultModel
+        ? t('chat.lucius.model.runsOnDefaultNamed', { model: modelInfo.defaultModel })
+        : t('chat.lucius.model.runsOnDefault')) +
+    (modelInfo.source === 'fallback' ? t('chat.lucius.model.fallback') : '')
 
   const current = clampEffortChoice(effort, effortChoices)
 
   return (
     <div className="lx-me-cluster">
       {sessionCost > 0 && (
-        <span className="lx-me-cost chat-session-cost" title={`Session cost: ${fUsd(sessionCost)}`}>
+        <span
+          className="lx-me-cost chat-session-cost"
+          title={t('chat.lucius.model.sessionCost', { cost: fUsd(sessionCost) })}
+        >
           {fUsd(sessionCost)}
         </span>
       )}
       <ModelPicker
         className="lx-me-model"
-        label="Chat model"
+        label={t('chat.lucius.model.chatModel')}
         size="sm"
         title={modelTitle}
         models={modelInfo.models}
         value={activeModel}
-        defaultLabel="Default"
+        defaultLabel={t('chat.lucius.model.default')}
         defaultModelId={modelInfo.defaultModel}
         onChange={onModelChange}
         trailing={showEffort ? effortChoiceLabel(current) : null}
@@ -104,7 +109,7 @@ export function ModelEffortCluster({
             ? [
                 {
                   key: 'effort',
-                  label: 'Effort',
+                  label: t('chat.lucius.model.effort'),
                   value: effortChoiceLabel(current),
                   content: (close) => (
                     <EffortChoices
@@ -146,8 +151,9 @@ export function EffortChoices({
   choices: EffortChoice[]
   onChange: (next: EffortChoice) => void
 }) {
+  const t = useT()
   return (
-    <div className="mp-list" role="radiogroup" aria-label="Reasoning effort">
+    <div className="mp-list" role="radiogroup" aria-label={t('chat.lucius.model.reasoningEffort')}>
       {choices.map((lvl) => (
         <button
           key={lvl}

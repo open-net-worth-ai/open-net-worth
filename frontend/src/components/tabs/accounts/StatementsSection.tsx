@@ -30,6 +30,8 @@ import { Download, FileText, ChevronDown, ChevronRight, Trash2 } from '../../../
 import { fCur } from './data'
 import { formatElapsed, progressPhaseLabel } from './importHelpers'
 import { useDocumentVisible, useStatementParseStatus } from '../../../hooks/useImportProgress'
+import { t, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 interface StatementRow {
   id: string
@@ -69,23 +71,29 @@ function periodFact(s: StatementRow): string | null {
   if (s.period_start) {
     return `${fDate(s.period_start)} → ${s.period_end ? fDate(s.period_end, 'short', 'always') : '…'}`
   }
-  return s.statement_date ? `Statement ${fDate(s.statement_date)}` : null
+  return s.statement_date
+    ? t('accounts.statements.statementOn', { date: fDate(s.statement_date) })
+    : null
 }
 function rowsFact(s: StatementRow): string | null {
   if (!s.rows_read) return null
-  const rows = `${s.rows_read} row${s.rows_read === 1 ? '' : 's'}`
+  const rows = t('accounts.statements.rows', { count: s.rows_read })
   if (s.added == null) return rows
-  return s.linked ? `${rows} · ${s.added} new · ${s.linked} linked` : `${rows} · ${s.added} new`
+  return s.linked
+    ? t('accounts.statements.rowsNewLinked', { rows, added: s.added, linked: s.linked })
+    : t('accounts.statements.rowsNew', { rows, added: s.added })
 }
 function uploadedFact(s: StatementRow, withTime = false): string | null {
   if (!s.created_at) return null
-  return `Uploaded ${withTime ? fDateTime(s.created_at) : fDate(s.created_at)}`
+  return t('accounts.statements.uploaded', {
+    date: withTime ? fDateTime(s.created_at) : fDate(s.created_at),
+  })
 }
 function aiCostFact(s: StatementRow): string | null {
   if (typeof s.llm_cost_usd !== 'number') return null
   return s.llm_cost_usd > 0
-    ? `AI read ≈ $${Math.max(s.llm_cost_usd, 0.01).toFixed(2)}`
-    : 'No AI cost'
+    ? t('accounts.statements.aiCost', { cost: Math.max(s.llm_cost_usd, 0.01).toFixed(2) })
+    : t('accounts.statements.noAiCost')
 }
 function Facts({ facts }: { facts: (string | null)[] }) {
   return (
@@ -100,13 +108,14 @@ function Facts({ facts }: { facts: (string | null)[] }) {
 }
 /** The balance check in words, or nothing when the file printed no balances to check. */
 function BalanceBadge({ s }: { s: StatementRow }) {
+  const tr = useT()
   const r = s.reconcile
   if (!r) return null
-  const hint = 'Opening + money in − money out, against the closing balance the statement prints'
+  const hint = tr('accounts.statements.balanceHint')
   if (r.status === 'ok')
     return (
       <span title={hint}>
-        <Badge tone="pos">✓ Balance matches</Badge>
+        <Badge tone="pos">{tr('accounts.statements.balanceMatches')}</Badge>
       </span>
     )
   if (r.status === 'off')
@@ -114,14 +123,18 @@ function BalanceBadge({ s }: { s: StatementRow }) {
       <span title={hint}>
         <Badge tone="warn">
           {typeof r.delta === 'number' ? (
-            <>
-              Balance off by{' '}
-              <span className="money">
-                {fCur(Math.abs(r.delta), s.currency || 'SGD', { cents: true })}
-              </span>
-            </>
+            <Trans
+              k="accounts.statements.balanceOffBy"
+              values={{
+                amount: (
+                  <span className="money">
+                    {fCur(Math.abs(r.delta), s.currency || 'SGD', { cents: true })}
+                  </span>
+                ),
+              }}
+            />
           ) : (
-            'Balance off'
+            tr('accounts.statements.balanceOff')
           )}
         </Badge>
       </span>
@@ -129,7 +142,7 @@ function BalanceBadge({ s }: { s: StatementRow }) {
   if (r.status === 'ok_if_flipped')
     return (
       <span title={hint}>
-        <Badge tone="warn">Balance matches with signs flipped</Badge>
+        <Badge tone="warn">{tr('accounts.statements.balanceFlipped')}</Badge>
       </span>
     )
   return null
@@ -239,28 +252,36 @@ export function FileViewerBody({
    *  the app has the browser's pinch-zoom off, so the pages zoom themselves ("can't zoom in"). */
   pageItemId?: string
 }) {
+  const tr = useT()
   const isMobile = useIsMobile()
-  if (state.kind === 'loading') return <div className="acct-stmtview-hint">Loading…</div>
+  if (state.kind === 'loading')
+    return <div className="acct-stmtview-hint">{tr('accounts.statements.loading')}</div>
   if (state.kind === 'error')
     return (
       <div className="acct-stmtview-hint">
-        {errorMessage || "Couldn't load the file — try the download instead."}
+        {errorMessage || tr('accounts.statements.fileLoadFailed')}
       </div>
     )
   if (state.kind === 'other')
-    return (
-      <div className="acct-stmtview-hint">
-        No in-app preview for this file type — use the download.
-      </div>
-    )
+    return <div className="acct-stmtview-hint">{tr('accounts.statements.noPreview')}</div>
   if (state.kind === 'pdf' && isMobile && pageItemId)
-    return <DocumentReader itemId={pageItemId} title={filename || 'file'} />
+    return <DocumentReader itemId={pageItemId} title={filename || tr('accounts.statements.file')} />
   if (state.kind === 'pdf')
-    return <iframe className="acct-stmtview-frame" src={state.url} title={filename || 'file'} />
+    return (
+      <iframe
+        className="acct-stmtview-frame"
+        src={state.url}
+        title={filename || tr('accounts.statements.file')}
+      />
+    )
   if (state.kind === 'image')
     return (
       <div className="acct-receiptview-zoom">
-        <ZoomImage className="acct-receiptview-img" src={state.url} alt={filename || 'receipt'} />
+        <ZoomImage
+          className="acct-receiptview-img"
+          src={state.url}
+          alt={filename || tr('accounts.statements.receipt')}
+        />
       </div>
     )
   return <pre className="acct-stmtview-text">{state.text}</pre>
@@ -270,6 +291,7 @@ export function FileViewerBody({
  *  CSV/Excel spreadsheet grid, images, text (owner, 2026-10-26: "even the statement viewer is
  *  not supporting full files like we have in that documents tab"). */
 function StatementFile({ statementId }: { statementId: string }) {
+  const tr = useT()
   const [loaded, setLoaded] = useState<{ id: string; item: VaultItem | null } | null>(null)
   useEffect(() => {
     let alive = true
@@ -281,11 +303,10 @@ function StatementFile({ statementId }: { statementId: string }) {
       alive = false
     }
   }, [statementId])
-  if (loaded?.id !== statementId) return <div className="acct-stmtview-hint">Loading…</div>
+  if (loaded?.id !== statementId)
+    return <div className="acct-stmtview-hint">{tr('accounts.statements.loading')}</div>
   if (!loaded.item)
-    return (
-      <div className="acct-stmtview-hint">Couldn't load the file — try the download instead.</div>
-    )
+    return <div className="acct-stmtview-hint">{tr('accounts.statements.fileLoadFailed')}</div>
   return <DocumentPreview item={loaded.item} />
 }
 
@@ -298,6 +319,7 @@ export function StatementViewer({
   stmt: StatementRow
   onClose: () => void
 }) {
+  const tr = useT()
   const [hydrated, setHydrated] = useState<StatementRow | null>(null)
   const stmt = hydrated ?? stmtProp
   useEffect(() => {
@@ -320,12 +342,19 @@ export function StatementViewer({
     stmt.period_start
       ? `${fDate(stmt.period_start, 'short', 'always')} → ${stmt.period_end ? fDate(stmt.period_end, 'short', 'always') : '…'}`
       : null,
-    stmt.statement_date ? `Issued ${fDate(stmt.statement_date, 'short', 'always')}` : null,
+    stmt.statement_date
+      ? tr('accounts.statements.issued', { date: fDate(stmt.statement_date, 'short', 'always') })
+      : null,
     stmt.amount_due != null
-      ? `Due ${stmt.payment_due_date ? fDate(stmt.payment_due_date, 'short', 'always') : '—'} • ${fCur(stmt.amount_due, stmt.currency || 'SGD', { cents: true })}`
+      ? tr('accounts.statements.dueAmount', {
+          date: stmt.payment_due_date ? fDate(stmt.payment_due_date, 'short', 'always') : '—',
+          amount: fCur(stmt.amount_due, stmt.currency || 'SGD', { cents: true }),
+        })
       : null,
     stmt.minimum_payment != null && stmt.minimum_payment > 0
-      ? `min ${fCur(stmt.minimum_payment, stmt.currency || 'SGD', { cents: true })}`
+      ? tr('accounts.statements.minimum', {
+          amount: fCur(stmt.minimum_payment, stmt.currency || 'SGD', { cents: true }),
+        })
       : null,
   ]
     .filter(Boolean)
@@ -349,12 +378,7 @@ export function StatementViewer({
     loadDiff()
   }, [loadDiff])
   const removeTxn = async (id: string) => {
-    if (
-      !window.confirm(
-        'Remove this transaction from your ledger? (It looks like a duplicate of a statement row.)',
-      )
-    )
-      return
+    if (!window.confirm(tr('accounts.statements.removeConfirm'))) return
     const r = await authFetch(`/api/transactions/${id}`, { method: 'DELETE' })
     if (r.ok) loadDiff()
   }
@@ -364,7 +388,7 @@ export function StatementViewer({
       open
       onClose={onClose}
       size="xl"
-      title={stmt.filename || 'Statement'}
+      title={stmt.filename || tr('accounts.statements.statement')}
       subtitle={facts ? <MaskedText>{facts}</MaskedText> : undefined}
       footer={
         <Button
@@ -377,7 +401,7 @@ export function StatementViewer({
             a.click()
           }}
         >
-          <Download size={14} aria-hidden="true" /> Download original
+          <Download size={14} aria-hidden="true" /> {tr('accounts.statements.downloadOriginal')}
         </Button>
       }
     >
@@ -389,11 +413,9 @@ export function StatementViewer({
             onClick={() => setDiffOpen((o) => !o)}
             aria-expanded={diffOpen}
           >
-            <Badge tone="warn">⚠ ledger check</Badge>
+            <Badge tone="warn">{tr('accounts.statements.ledgerCheck')}</Badge>
             <span className="acct-stmtview-check-t">
-              {diff.length} transaction{diff.length === 1 ? '' : 's'} in your ledger during this
-              period {diff.length === 1 ? 'is' : 'are'} not on this statement — duplicates to
-              remove, or worth a closer look.
+              {tr('accounts.statements.ledgerCheckBody', { count: diff.length })}
             </span>
             <span className="acct-stmtview-check-caret">
               {diffOpen ? (
@@ -408,12 +430,12 @@ export function StatementViewer({
               <div key={d.id} className="acct-stmtview-check-row">
                 <span className="nums">{d.date ? fDate(d.date, 'short', 'always') : ''}</span>
                 <span className="acct-stmtview-check-note">{d.note || '—'}</span>
-                <Badge tone="muted">{d.source || d.kind || 'row'}</Badge>
+                <Badge tone="muted">{d.source || d.kind || tr('accounts.statements.row')}</Badge>
                 <Money className="nums">
                   {d.amount != null ? fCur(d.amount, d.currency || 'SGD', { cents: true }) : ''}
                 </Money>
                 <Button size="sm" variant="danger" onClick={() => removeTxn(d.id)}>
-                  Remove
+                  {tr('accounts.statements.remove')}
                 </Button>
               </div>
             ))}
@@ -441,6 +463,7 @@ function LifecycleStatementRow({
   onDownload: (s: StatementRow) => void
   onDelete: (s: StatementRow) => void
 }) {
+  const tr = useT()
   const visible = useDocumentVisible()
   const isParsing = s.parse_status === 'parsing'
   const [errorOpen, setErrorOpen] = useState(false)
@@ -448,8 +471,8 @@ function LifecycleStatementRow({
   const stage = snapshot?.progress?.stages[snapshot.progress.stages.length - 1]
   // The badge already says "Reading…" — the line says which stage, and for how long.
   const liveLine = snapshot?.progress
-    ? `${stage ? progressPhaseLabel(stage.stage, stage.page, stage.pages, stage.label) : 'Starting'} · ${formatElapsed(snapshot.progress.elapsed_s)}`
-    : 'Starting'
+    ? `${stage ? progressPhaseLabel(stage.stage, stage.page, stage.pages, stage.label) : tr('accounts.statements.starting')} · ${formatElapsed(snapshot.progress.elapsed_s)}`
+    : tr('accounts.statements.starting')
 
   return (
     <div className="acct-stmt-row">
@@ -465,19 +488,25 @@ function LifecycleStatementRow({
                 className="acct-stmt-name"
                 onClick={() => onReview?.(s.id, s.filename, s.created_at)}
               >
-                {s.filename || 'statement'}
+                {s.filename || tr('accounts.statements.statementFallback')}
               </button>
             ) : (
-              <span className="acct-stmt-name-plain">{s.filename || 'statement'}</span>
+              <span className="acct-stmt-name-plain">
+                {s.filename || tr('accounts.statements.statementFallback')}
+              </span>
             )}
             {/* One status badge per row, the same vocabulary as a filed row's "imported"
                 (owner, 2026-10-06: "show clearly the status — parsed, parsing, imported"). */}
-            {isParsing && <Badge tone="neutral">Reading…</Badge>}
-            {s.parse_status === 'ready' && <Badge tone="warn">Ready to review</Badge>}
-            {s.parse_status === 'interrupted' && <Badge tone="warn">Reading stopped</Badge>}
+            {isParsing && <Badge tone="neutral">{tr('accounts.statements.reading')}</Badge>}
+            {s.parse_status === 'ready' && (
+              <Badge tone="warn">{tr('accounts.statements.readyToReview')}</Badge>
+            )}
+            {s.parse_status === 'interrupted' && (
+              <Badge tone="warn">{tr('accounts.statements.readingStopped')}</Badge>
+            )}
             {s.parse_status === 'failed' && (
-              <span title={s.parse_error || 'Could not read this file'}>
-                <Badge tone="neg">Couldn’t read</Badge>
+              <span title={s.parse_error || tr('accounts.statements.couldNotRead')}>
+                <Badge tone="neg">{tr('accounts.statements.couldntRead')}</Badge>
               </span>
             )}
           </Cluster>
@@ -487,7 +516,7 @@ function LifecycleStatementRow({
               <Facts facts={[periodFact(s), rowsFact(s), uploadedFact(s), aiCostFact(s)]} />
             )}
             {s.parse_status === 'interrupted' && (
-              <span className="imp-metafact">Reading was interrupted</span>
+              <span className="imp-metafact">{tr('accounts.statements.interrupted')}</span>
             )}
             {s.parse_status === 'failed' &&
               (s.parse_error ? (
@@ -497,7 +526,7 @@ function LifecycleStatementRow({
                   onClick={() => setErrorOpen((o) => !o)}
                   aria-expanded={errorOpen}
                 >
-                  <span className="imp-metafact">Couldn’t read this file</span>
+                  <span className="imp-metafact">{tr('accounts.statements.couldntReadFile')}</span>
                   <span className="acct-stmt-err-caret">
                     {errorOpen ? (
                       <ChevronDown size="1em" aria-hidden="true" />
@@ -507,7 +536,7 @@ function LifecycleStatementRow({
                   </span>
                 </button>
               ) : (
-                <span className="imp-metafact">Couldn’t read this file</span>
+                <span className="imp-metafact">{tr('accounts.statements.couldntReadFile')}</span>
               ))}
             {s.parse_status === 'failed' && errorOpen && s.parse_error && (
               <span className="acct-stmt-err-detail">{s.parse_error}</span>
@@ -524,7 +553,7 @@ function LifecycleStatementRow({
             size="sm"
             onClick={() => onReview?.(s.id, s.filename, s.created_at)}
           >
-            {isParsing ? 'Open' : 'Review'}
+            {isParsing ? tr('accounts.statements.open') : tr('accounts.statements.review')}
           </Button>
         )}
         {(s.parse_status === 'interrupted' || s.parse_status === 'failed') && (
@@ -534,20 +563,22 @@ function LifecycleStatementRow({
             size="sm"
             onClick={() => onRerun(s)}
           >
-            Re-run
+            {tr('accounts.statements.rerun')}
           </Button>
         )}
         {!isParsing && (
           <ActionMenu
-            label={`More actions for ${s.filename || 'statement'}`}
+            label={tr('accounts.statements.moreActions', {
+              name: s.filename || tr('accounts.statements.statementFallback'),
+            })}
             items={[
               {
-                label: 'Download',
+                label: tr('accounts.statements.download'),
                 icon: <Download size={14} strokeWidth={1.5} aria-hidden />,
                 onSelect: () => onDownload(s),
               },
               {
-                label: 'Delete',
+                label: tr('accounts.statements.delete'),
                 tone: 'danger',
                 icon: <Trash2 size={14} strokeWidth={1.5} aria-hidden />,
                 onSelect: () => onDelete(s),
@@ -580,6 +611,7 @@ export function StatementsModal({
    *  review step for this statement's already-cached parse (no re-upload). */
   onReviewStatement?: (statementId: string, filename?: string, uploadedAt?: string) => void
 }) {
+  const tr = useT()
   const [viewing, setViewing] = useState<StatementRow | null>(null)
 
   // Read through the query cache: reopening shows the last list at once and refreshes it
@@ -595,7 +627,8 @@ export function StatementsModal({
   }, [listUrl])
   const list = useQueryCache(listUrl, fetchList, { version: anyWriteV })
   const rows = list.data ?? null
-  const error = list.error != null && rows === null ? 'Could not load statements.' : ''
+  const error =
+    list.error != null && rows === null ? tr('accounts.statements.loadFailedMessage') : ''
   const reload = () => void list.refresh().catch(() => {})
 
   // Lifecycle rows (parsing/failed/interrupted/ready-not-yet-reviewed) sort ABOVE ordinary
@@ -632,24 +665,34 @@ export function StatementsModal({
   }
 
   return (
-    <Modal open onClose={onClose} size="xl" title="Statements" subtitle={accountName}>
-      {error && <ErrorState title="Couldn't load statements" message={error} onRetry={reload} />}
-      {!error && rows === null && <Loading label="Loading statements…" />}
+    <Modal
+      open
+      onClose={onClose}
+      size="xl"
+      title={tr('accounts.statements.title')}
+      subtitle={accountName}
+    >
+      {error && (
+        <ErrorState title={tr('accounts.statements.loadFailed')} message={error} onRetry={reload} />
+      )}
+      {!error && rows === null && <Loading label={tr('accounts.statements.loadingStatements')} />}
       {!error && rows !== null && rows.length === 0 && (
         <EmptyState
           icon={<FileText size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title="No statements yet"
-          body="Import a bank or card statement and it files here — with its period, due date, amount, and the balance check against the statement's own figures."
+          title={tr('accounts.statements.emptyTitle')}
+          body={tr('accounts.statements.emptyBody')}
           action={
             <Cluster gap="--space-3" justify="center">
               {onImport && (
                 <Button size="sm" variant="primary" onClick={onImport}>
-                  Import a statement
+                  {tr('accounts.statements.importStatement')}
                 </Button>
               )}
               <LuciusCta
-                label="Add with Lucius"
-                message={`Help me add statements for my ${accountName ?? 'account'}. I can send a PDF or screenshot instead of importing it myself.`}
+                label={tr('accounts.statements.addWithLucius')}
+                message={tr('accounts.statements.luciusMessage', {
+                  account: accountName ?? tr('accounts.statements.accountFallback'),
+                })}
                 onAskLucius={onAskLucius}
               />
             </Cluster>
@@ -679,17 +722,23 @@ export function StatementsModal({
                       <button
                         type="button"
                         className="acct-stmt-name"
-                        title="View the statement"
+                        title={tr('accounts.statements.view')}
                         onClick={() => setViewing(s)}
                       >
-                        {s.filename || 'statement'}
+                        {s.filename || tr('accounts.statements.statementFallback')}
                       </button>
                       <Badge tone="pos">
-                        {s.imported_at ? `Imported ${fDate(s.imported_at)}` : 'Imported'}
+                        {s.imported_at
+                          ? tr('accounts.statements.importedOn', { date: fDate(s.imported_at) })
+                          : tr('accounts.statements.imported')}
                       </Badge>
                       <BalanceBadge s={s} />
                       {(s.account_ids?.length ?? 0) > 1 && (
-                        <Badge tone="neutral">{s.account_ids!.length} accounts</Badge>
+                        <Badge tone="neutral">
+                          {tr('accounts.statements.accountsCount', {
+                            count: s.account_ids!.length,
+                          })}
+                        </Badge>
                       )}
                     </Cluster>
                     <div className="imp-metaline">
@@ -706,21 +755,25 @@ export function StatementsModal({
                         {fCur(s.amount_due, s.currency || 'SGD', { cents: true })}
                       </Money>
                       {s.payment_due_date && (
-                        <span className="acct-stmt-due">Due {fDate(s.payment_due_date)}</span>
+                        <span className="acct-stmt-due">
+                          {tr('accounts.statements.due', { date: fDate(s.payment_due_date) })}
+                        </span>
                       )}
                     </Stack>
                   </div>
                 )}
                 <ActionMenu
-                  label={`More actions for ${s.filename || 'statement'}`}
+                  label={tr('accounts.statements.moreActions', {
+                    name: s.filename || tr('accounts.statements.statementFallback'),
+                  })}
                   items={[
                     {
-                      label: 'Download',
+                      label: tr('accounts.statements.download'),
                       icon: <Download size={14} strokeWidth={1.5} aria-hidden />,
                       onSelect: () => download(s),
                     },
                     {
-                      label: 'Delete',
+                      label: tr('accounts.statements.delete'),
                       tone: 'danger',
                       icon: <Trash2 size={14} strokeWidth={1.5} aria-hidden />,
                       onSelect: () => removeStatement(s),
@@ -735,13 +788,15 @@ export function StatementsModal({
       {viewing && <StatementViewer stmt={viewing} onClose={() => setViewing(null)} />}
       <ConfirmModal
         open={deleting !== null}
-        title={`Delete ${deleting?.filename || 'this statement'}?`}
+        title={tr('accounts.statements.deleteTitle', {
+          name: deleting?.filename || tr('accounts.statements.thisStatement'),
+        })}
         body={
           deleting?.batch_ids?.length
-            ? 'The file is removed. The transactions it added stay in your ledger.'
-            : 'The file and its review are removed.'
+            ? tr('accounts.statements.deleteBodyBooked')
+            : tr('accounts.statements.deleteBody')
         }
-        confirmLabel="Delete"
+        confirmLabel={tr('accounts.statements.delete')}
         danger
         onConfirm={() => void confirmRemove()}
         onClose={() => setDeleting(null)}

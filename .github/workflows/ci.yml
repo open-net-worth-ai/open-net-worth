@@ -382,6 +382,11 @@ jobs:
         run: |
           npm ci
           npm run build
+      # No interface text written inline: it all goes through the i18n catalogs
+      # (docs/TRANSLATING.md), so German and Vietnamese stay complete.
+      - name: npm run lint:i18n
+        working-directory: frontend
+        run: npm run lint:i18n
 
   # --- test-frontend: the vitest suite. It never ran in CI, so 72 tests drifted from the UI
   # unnoticed on main; now it gates `ci ok` like the backend suite.

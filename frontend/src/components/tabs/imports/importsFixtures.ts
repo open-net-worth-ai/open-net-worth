@@ -1,3 +1,4 @@
+/* i18n-ignore-file */
 // Synthetic runs for the Imports & sync tests: never a real plan, name or figure.
 
 import type { Preview, PreviewCategory, RunRecord } from './runs'

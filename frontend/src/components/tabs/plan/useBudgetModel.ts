@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as PD from './planData'
 import { useUndoPill } from './useUndoPill'
+import { t, t as i18nT } from '../../../i18n'
 import { authFetch } from '../../../api/client'
 import { useBudget, monthLabel as serverMonthLabel, nextMonth } from '../../../hooks/useBudget'
 import type { BudgetCategoryRow, BudgetGroup as ServerGroup } from '../../../hooks/useBudget'
@@ -77,14 +78,32 @@ const HISTORY_AUTO_MODES: Record<string, string> = {
   // `auto_assign_preview`) — it just never had a frontend entry point.
   'Average Spent': 'average_spent',
 }
+// Message keys (the toast after applying a mode), translated when shown.
 const AUTO_MSGS: Record<string, string> = {
-  Underfunded: 'Funded all targets',
-  'Assigned Last Month': "Matched last month's assignments",
-  'Spent Last Month': "Assigned last month's spending",
-  'Average Assigned': 'Assigned your monthly average',
-  'Average Spent': 'Assigned your average spending',
-  'Reset Available Amounts': "Reset every envelope's available amount to zero",
-  'Reset Assigned Amounts': 'Released all assignments to Ready to Assign',
+  Underfunded: 'plan.useBudgetModel.autoMsgUnderfunded',
+  'Assigned Last Month': 'plan.useBudgetModel.autoMsgAssignedLastMonth',
+  'Spent Last Month': 'plan.useBudgetModel.autoMsgSpentLastMonth',
+  'Average Assigned': 'plan.useBudgetModel.autoMsgAverageAssigned',
+  'Average Spent': 'plan.useBudgetModel.autoMsgAverageSpent',
+  'Reset Available Amounts': 'plan.useBudgetModel.autoMsgResetAvailable',
+  'Reset Assigned Amounts': 'plan.useBudgetModel.autoMsgResetAssigned',
+}
+
+/** The auto-assign modes' DISPLAY labels, by the English mode id that `onPick`, the preview and
+ *  the server mapping key on (the id itself is never shown translated). */
+export const AUTO_MODE_LABEL_KEY: Record<string, string> = {
+  Underfunded: 'plan.useBudgetModel.modeUnderfunded',
+  'Assigned Last Month': 'plan.useBudgetModel.modeAssignedLastMonth',
+  'Spent Last Month': 'plan.useBudgetModel.modeSpentLastMonth',
+  'Average Assigned': 'plan.useBudgetModel.modeAverageAssigned',
+  'Average Spent': 'plan.useBudgetModel.modeAverageSpent',
+  'Reset Available Amounts': 'plan.useBudgetModel.modeResetAvailableAmounts',
+  'Reset Assigned Amounts': 'plan.useBudgetModel.modeResetAssignedAmounts',
+  'Top up overspent envelopes': 'plan.useBudgetModel.modeTopUpOverspent',
+}
+export function autoModeLabel(mode: string): string {
+  const key = AUTO_MODE_LABEL_KEY[mode]
+  return key ? t(key) : mode
 }
 
 // ── The identity's envelope-side term, per assignment (ADR 2026-09-09) ────────────────────
@@ -215,8 +234,10 @@ export function stableColor(key: string): string {
 }
 
 // A write's server rejection surfaces its real {detail} rather than a generic message.
-function errMsg(err: unknown, fallback = 'Something went wrong'): string {
-  return err instanceof Error && err.message ? err.message : fallback
+function errMsg(err: unknown, fallback?: string): string {
+  return err instanceof Error && err.message
+    ? err.message
+    : (fallback ?? t('plan.useBudgetModel.somethingWentWrong'))
 }
 
 function ownColor(row: BudgetCategoryRow, colorMap: Map<string, string>): string | undefined {
@@ -489,7 +510,7 @@ export function useBudgetModel() {
       body: JSON.stringify(change),
     })
     if (!r.ok) {
-      let detail = `Request failed (${r.status})`
+      let detail = t('plan.useBudgetModel.requestFailed', { status: r.status })
       try {
         const body = await r.json()
         if (body?.detail) detail = String(body.detail)
@@ -575,7 +596,9 @@ export function useBudgetModel() {
       assign(key, newValue)
         .then(() =>
           captureUndo(
-            delta > 0 ? `Assigned ${PD.fSmart(delta)}` : `Released ${PD.fSmart(-delta)}`,
+            delta > 0
+              ? t('plan.useBudgetModel.undoAssigned', { amount: PD.fSmart(delta) })
+              : t('plan.useBudgetModel.undoReleased', { amount: PD.fSmart(-delta) }),
             () => assign(key, prevAssigned),
           ),
         )
@@ -657,7 +680,7 @@ export function useBudgetModel() {
         ),
       )
       applyOptimisticTerms(prev.steps.map((s) => s.delta))
-      toast(AUTO_MSGS[prev.label] ?? 'Applied')
+      toast(t(AUTO_MSGS[prev.label] ?? 'plan.useBudgetModel.applied'))
       const serverMode = HISTORY_AUTO_MODES[prev.label]
       const forMonth = month
       void (async () => {
@@ -668,10 +691,13 @@ export function useBudgetModel() {
             for (const s of prev.steps) await assign(s.key, s.next)
           }
           refresh()
-          captureUndo(`Auto-assign • ${PD.fSmart(Math.abs(prev.total))}`, async () => {
-            for (const s of prev.steps) await assign(s.key, s.cur)
-            refresh()
-          })
+          captureUndo(
+            t('plan.useBudgetModel.undoAutoAssign', { amount: PD.fSmart(Math.abs(prev.total)) }),
+            async () => {
+              for (const s of prev.steps) await assign(s.key, s.cur)
+              refresh()
+            },
+          )
         } catch (err) {
           refresh()
           toast(errMsg(err))
@@ -698,7 +724,7 @@ export function useBudgetModel() {
             // that names the price: lead with what left Ready to Assign, not with the reassuring
             // half. Deliberately NOT a confirm dialog — an extra click on every cover would cost
             // more than the sentence does.
-            say('−' + PD.fSmart(amt) + ' from Ready to Assign — ' + c.label + ' is covered')
+            say(t('plan.useBudgetModel.covered', { amount: PD.fSmart(amt), label: c.label }))
           }
           break
         }
@@ -706,7 +732,7 @@ export function useBudgetModel() {
           const amt = c.needed
           if (amt > 0.005) {
             assignTo(key, A + amt, toast)
-            say('Funded ' + c.label + ' • ' + PD.fSmart(amt))
+            say(t('plan.useBudgetModel.funded', { label: c.label, amount: PD.fSmart(amt) }))
           }
           break
         }
@@ -714,7 +740,7 @@ export function useBudgetModel() {
           const ex = c.available - (c.target || 0)
           if (ex > 0.005) {
             assignTo(key, A - ex, toast)
-            say('Moved ' + PD.fSmart(ex) + ' from ' + c.label + ' to Ready to Assign')
+            say(t('plan.useBudgetModel.movedToRta', { amount: PD.fSmart(ex), from: c.label }))
           }
           break
         }
@@ -724,21 +750,21 @@ export function useBudgetModel() {
           const amt = PD.envelopeUnderfunded(PD.targetProgress(c).toGo, c.available)
           if (amt > 0.005) {
             assignTo(key, A + amt, toast)
-            say('Assigned ' + PD.fSmart(amt) + ' to ' + c.label)
+            say(t('plan.useBudgetModel.assignedTo', { amount: PD.fSmart(amt), label: c.label }))
           }
           break
         }
         case 'Reset Available Amount': {
           if (Math.abs(c.available) > 0.005) {
             assignTo(key, A - c.available, toast)
-            say('Reset ' + c.label + ' available to ' + PD.fBase(0))
+            say(t('plan.useBudgetModel.resetAvailable', { label: c.label, amount: PD.fBase(0) }))
           }
           break
         }
         case 'Reset Assigned Amount': {
           if (Math.abs(A) > 0.005) {
             assignTo(key, 0, toast)
-            say('Reset ' + c.label + ' assigned to ' + PD.fBase(0))
+            say(t('plan.useBudgetModel.resetAssigned', { label: c.label, amount: PD.fBase(0) }))
           }
           break
         }
@@ -755,9 +781,9 @@ export function useBudgetModel() {
             const { steps } = await autoAssignPreview(month, mode)
             const step = steps.find((s) => s.envelope_id === key)
             assignTo(key, step?.new_assigned ?? amount ?? A, toast)
-            say(kind + ' for ' + c.label)
+            say(t('plan.useBudgetModel.modeFor', { mode: autoModeLabel(kind), label: c.label }))
           } catch (err) {
-            toast?.(errMsg(err, 'Failed to preview auto-assign'))
+            toast?.(errMsg(err, t('plan.useBudgetModel.previewFailed')))
           }
         }
       }
@@ -808,10 +834,14 @@ export function useBudgetModel() {
       // the other leg moves the headline on its own.
       applyOptimisticTerms([...(from ? [-amt] : []), ...(to ? [amt] : [])])
       const toastMsg = toIsRta
-        ? `Moved ${PD.fSmart(amt)} from ${from!.label} to Ready to Assign`
+        ? t('plan.useBudgetModel.movedToRta', { amount: PD.fSmart(amt), from: from!.label })
         : fromIsRta
-          ? `Assigned ${PD.fSmart(amt)} from Ready to Assign to ${to!.label}`
-          : `Moved ${PD.fSmart(amt)} from ${from!.label} to ${to!.label}`
+          ? t('plan.useBudgetModel.assignedFromRta', { amount: PD.fSmart(amt), to: to!.label })
+          : t('plan.useBudgetModel.moved', {
+              amount: PD.fSmart(amt),
+              from: from!.label,
+              to: to!.label,
+            })
       toast(toastMsg)
       // FEB-01: capture-THEN-confirm — arming the pill before the server responds meant a
       // REFUSED move (e.g. releasing more than is assigned) still left a "working" undo whose
@@ -819,7 +849,11 @@ export function useBudgetModel() {
       // user never asked for. Only the server's OK arms the inverse; a refusal reverts via
       // refresh() and offers no undo for a write that never landed.
       serverMove(fromKey, toKey, amt)
-        .then(() => captureUndo(`Moved ${PD.fSmart(amt)}`, () => serverMove(toKey, fromKey, amt)))
+        .then(() =>
+          captureUndo(t('plan.useBudgetModel.undoMoved', { amount: PD.fSmart(amt) }), () =>
+            serverMove(toKey, fromKey, amt),
+          ),
+        )
         .catch((err) => {
           refresh()
           toast(errMsg(err))
@@ -876,7 +910,7 @@ export function useBudgetModel() {
           })),
         ),
       )
-      toast('Target saved')
+      toast(i18nT('plan.useBudgetModel.targetSaved'))
       const type = t.cad === 'custom' ? 'by_date' : (t.cad as 'weekly' | 'monthly' | 'yearly' | '')
       const date = t.cad === 'custom' ? t.due : t.cad === 'yearly' ? t.yDue : undefined
       serverSetTarget(
@@ -903,7 +937,7 @@ export function useBudgetModel() {
       const type = cat.cad === 'custom' ? 'by_date' : (cat.cad ?? '')
       const amount = cat.tamt ?? cat.target ?? 0
       if (!type || amount <= 0) {
-        toast('Set a target first')
+        toast(t('plan.useBudgetModel.setTargetFirst'))
         return
       }
       setModel((gs) =>
@@ -912,7 +946,11 @@ export function useBudgetModel() {
           cats: g.cats.map((c) => (c.key === cat.key ? { ...c, snoozed: snooze } : c)),
         })),
       )
-      toast(snooze ? cat.label + ' target snoozed this month' : cat.label + ' target un-snoozed')
+      toast(
+        t(snooze ? 'plan.useBudgetModel.targetSnoozed' : 'plan.useBudgetModel.targetUnsnoozed', {
+          label: cat.label,
+        }),
+      )
       serverSetTarget(
         cat.key,
         type as 'weekly' | 'monthly' | 'yearly' | 'by_date',
@@ -951,7 +989,7 @@ export function useBudgetModel() {
           })),
         ),
       )
-      toast('Target removed')
+      toast(t('plan.useBudgetModel.targetRemoved'))
       serverSetTarget(key, '', 0).catch((err) => {
         refresh()
         toast(errMsg(err))
@@ -1013,12 +1051,13 @@ export function useBudgetModel() {
           const env = await serverCreateEnvelope(label, gid, color)
           for (const key of categoryIds) await serverAddCategoryToEnvelope(env.id, key)
           const labels = categoryIds.map(
-            (k) => categories.find((c) => c.id === k)?.label ?? 'Uncategorized',
+            (k) =>
+              categories.find((c) => c.id === k)?.label ?? t('plan.useBudgetModel.uncategorized'),
           )
           toast?.(
             labels.length
-              ? `Envelope “${label}” created — funds ${labels.join(', ')}`
-              : `Envelope “${label}” created — link categories from its ⋯ menu`,
+              ? t('plan.useBudgetModel.envelopeCreatedFunds', { label, labels: labels.join(', ') })
+              : t('plan.useBudgetModel.envelopeCreated', { label }),
           )
         } catch (err) {
           refresh()
@@ -1041,10 +1080,10 @@ export function useBudgetModel() {
           cats: g.cats.map((c) => (c.envelopeId === envelopeId ? { ...c, color } : c)),
         })),
       )
-      toast('Color updated')
+      toast(t('plan.useBudgetModel.colorUpdated'))
       serverSetEnvelopeColor(envelopeId, color).catch((err) => {
         refresh()
-        toast(errMsg(err, 'Failed to update color'))
+        toast(errMsg(err, t('plan.useBudgetModel.colorFailed')))
       })
     },
     [serverSetEnvelopeColor, refresh],
@@ -1064,7 +1103,7 @@ export function useBudgetModel() {
       return serverDeleteEnvelope(envelopeId, month)
         .then((result) => {
           toast(
-            `Envelope “${envelopeName}” deleted` +
+            t('plan.useBudgetModel.envelopeDeleted', { name: envelopeName }) +
               // Deleting an envelope drops its row out of `held_in_envelopes`, releasing a
               // positive balance to Ready to Assign. A hole does NOT die with the envelope
               // (ADR 2026-09-10): the detached categories are unlinked, and unlinked cash
@@ -1072,19 +1111,23 @@ export function useBudgetModel() {
               // roll — so Ready to Assign is not charged now. Same fact the confirmation
               // modal states before the click (`DeleteEnvelopeModal`).
               (result.delta_rta > 0.005
-                ? ` — ${PD.fSmart(result.delta_rta)} returned to Ready to Assign`
+                ? t('plan.useBudgetModel.envelopeDeletedReturned', {
+                    amount: PD.fSmart(result.delta_rta),
+                  })
                 : result.available < -0.005
-                  ? ` — its ${PD.fSmart(-result.available)} overspend is still held until month-end`
+                  ? t('plan.useBudgetModel.envelopeDeletedHeld', {
+                      amount: PD.fSmart(-result.available),
+                    })
                   : ''),
           )
-          captureUndo('Envelope deleted', async () => {
+          captureUndo(t('plan.useBudgetModel.undoEnvelopeDeleted'), async () => {
             await serverUndoDeleteEnvelope(result.undo_token)
             refresh()
           })
           return result
         })
         .catch((err) => {
-          toast(errMsg(err, 'Failed to delete envelope'))
+          toast(errMsg(err, t('plan.useBudgetModel.deleteEnvelopeFailed')))
           throw err
         })
     },
@@ -1121,8 +1164,8 @@ export function useBudgetModel() {
       )
       toast?.(
         reassignLabel
-          ? 'Category deleted — activity moved to ' + reassignLabel
-          : 'Category deleted',
+          ? t('plan.useBudgetModel.categoryDeletedMoved', { label: reassignLabel })
+          : t('plan.useBudgetModel.categoryDeleted'),
       )
       return serverDeleteCategory(key, !!reassignToKey, reassignToKey).catch((err) => {
         refresh()
@@ -1139,8 +1182,8 @@ export function useBudgetModel() {
   const renameEnvelope = useCallback(
     (envelopeId: string, name: string, toast: (msg: string) => void) => {
       serverRenameEnvelope(envelopeId, name)
-        .then(() => toast('Envelope renamed'))
-        .catch((err) => toast(errMsg(err, 'Failed to rename envelope')))
+        .then(() => toast(t('plan.useBudgetModel.envelopeRenamed')))
+        .catch((err) => toast(errMsg(err, t('plan.useBudgetModel.renameEnvelopeFailed'))))
     },
     [serverRenameEnvelope],
   )
@@ -1154,8 +1197,10 @@ export function useBudgetModel() {
       toast: (msg: string) => void,
     ) => {
       serverMergeEnvelope(sourceEnvelopeId, targetEnvelopeId)
-        .then(() => toast(`Merged ${sourceName} into ${targetName}`))
-        .catch((err) => toast(errMsg(err, 'Failed to merge envelopes')))
+        .then(() =>
+          toast(t('plan.useBudgetModel.merged', { source: sourceName, target: targetName })),
+        )
+        .catch((err) => toast(errMsg(err, t('plan.useBudgetModel.mergeFailed'))))
     },
     [serverMergeEnvelope],
   )
@@ -1177,14 +1222,12 @@ export function useBudgetModel() {
           // ENV-RES-06 — Unbudgeted only surfaces a category with THIS-MONTH activity, so a
           // dormant unlinked category (an annual bill, say) can vanish from view entirely; point
           // at the two real re-link paths instead of promising a row that may not exist.
-          toast(
-            `${categoryLabel} unlinked from ${envelopeName} — link it again via any envelope's Add categories…, or from Manage categories`,
-          )
-          captureUndo(`${categoryLabel} unlinked`, () =>
+          toast(t('plan.useBudgetModel.unlinked', { label: categoryLabel, envelope: envelopeName }))
+          captureUndo(t('plan.useBudgetModel.undoUnlinked', { label: categoryLabel }), () =>
             serverAddCategoryToEnvelope(envelopeId, categoryId),
           )
         })
-        .catch((err) => toast(errMsg(err, 'Failed to remove category')))
+        .catch((err) => toast(errMsg(err, t('plan.useBudgetModel.removeCategoryFailed'))))
     },
     [serverSplitCategory, serverAddCategoryToEnvelope, captureUndo],
   )
@@ -1207,10 +1250,10 @@ export function useBudgetModel() {
       return serverAddCategories(targetEnvelopeId, picks)
         .then(() => {
           toast(
-            `Added ${picks.length} ${picks.length === 1 ? 'category' : 'categories'} to ${targetName}`,
+            t('plan.useBudgetModel.categoriesAdded', { count: picks.length, target: targetName }),
           )
           if (!picks.some((p) => p.soleMember)) {
-            captureUndo('Categories added', async () => {
+            captureUndo(t('plan.useBudgetModel.undoCategoriesAdded'), async () => {
               for (const p of picks) {
                 await serverSplitCategory(targetEnvelopeId, p.categoryId)
                 // One that came from outside every envelope goes back there: nothing to re-link.
@@ -1220,7 +1263,7 @@ export function useBudgetModel() {
             })
           }
         })
-        .catch((err) => toast(errMsg(err, 'Failed to add categories')))
+        .catch((err) => toast(errMsg(err, t('plan.useBudgetModel.addCategoriesFailed'))))
     },
     [serverAddCategories, serverSplitCategory, serverAddCategoryToEnvelope, captureUndo],
   )
@@ -1239,12 +1282,12 @@ export function useBudgetModel() {
       return serverAddCategoryToEnvelope(targetEnvelopeId, categoryId)
         .then(() => {
           // CONF-7 — prototype copy (budget.jsx:1269).
-          toast(`${categoryLabel} now draws from ${targetName}`)
-          captureUndo(`${categoryLabel} linked`, () =>
+          toast(t('plan.useBudgetModel.nowDrawsFrom', { label: categoryLabel, target: targetName }))
+          captureUndo(t('plan.useBudgetModel.undoLinked', { label: categoryLabel }), () =>
             serverSplitCategory(targetEnvelopeId, categoryId),
           )
         })
-        .catch((err) => toast(errMsg(err, 'Failed to add to envelope')))
+        .catch((err) => toast(errMsg(err, t('plan.useBudgetModel.addToEnvelopeFailed'))))
     },
     [serverAddCategoryToEnvelope, serverSplitCategory, captureUndo],
   )
@@ -1328,7 +1371,7 @@ export function useBudgetModel() {
           cats: g.cats.map((c) => ({ ...c, hidden: false })),
         })),
       )
-      toast('All hidden envelopes restored') // CONF-7 — prototype copy (budget.jsx:1174), post-rename
+      toast(t('plan.useBudgetModel.allRestored')) // CONF-7 — prototype copy (budget.jsx:1174), post-rename
       Promise.all(hiddenCatKeys.map((k) => serverUnhideCategory(k))).catch((err) => {
         refresh()
         toast(errMsg(err))
@@ -1353,7 +1396,7 @@ export function useBudgetModel() {
           ...gs,
         ]),
       )
-      toast('Group “' + name + '” added')
+      toast(t('plan.useBudgetModel.groupAdded', { name }))
       createGroup(name).catch((err) => {
         refresh()
         toast(errMsg(err))
@@ -1387,11 +1430,11 @@ export function useBudgetModel() {
         backed.length === 0 &&
         g.cats.every((c) => c.categoryIds.length === 0)
       ) {
-        toast(`"${g.name}" has no categories yet — link one before hiding the group`)
+        toast(t('plan.useBudgetModel.groupEmptyCannotHide', { name: g.name }))
         return
       }
       setModel((gs) => gs.map((x) => (x.id === gid ? { ...x, hidden: true } : x)))
-      toast('Group “' + g.name + '” hidden')
+      toast(t('plan.useBudgetModel.groupHidden', { name: g.name }))
       // Persist by hiding every visible, category-backed member server-side (the agreed
       // semantics for group-hide — the group reappears on unhide via unhideGroup). `c.key` is
       // the envelope id (docs/adr/2026-07-05-envelope-id-native.md) — the hide endpoint needs
@@ -1407,7 +1450,11 @@ export function useBudgetModel() {
   const deleteGroupConfirmed = useCallback(
     (gid: string, targetLabel: string | null, toast: (msg: string) => void) => {
       setModel((gs) => recompute(gs.filter((g) => g.id !== gid)))
-      toast(targetLabel ? 'Group deleted — activity moved to ' + targetLabel : 'Group deleted')
+      toast(
+        targetLabel
+          ? t('plan.useBudgetModel.groupDeletedMoved', { label: targetLabel })
+          : t('plan.useBudgetModel.groupDeleted'),
+      )
       serverDeleteGroup(gid).catch((err) => {
         refresh()
         toast(errMsg(err))

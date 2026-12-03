@@ -111,42 +111,54 @@ const loadDeveloperSection = () => import('./settings/sections/DeveloperSectionS
 const DeveloperSection = lazyChunk(() =>
   loadDeveloperSection().then((m) => ({ default: m.DeveloperSectionSwitch })),
 )
+import { t as translateNow, translate, useT, type MessageKey } from '../../i18n'
 import './settings/settings.css'
 
-export const SECTIONS = [
-  { key: 'profile', label: 'Profile' },
-  { key: 'model', label: 'AI' },
-  { key: 'chat', label: 'Chat' },
-  { key: 'memory', label: 'Memory' },
-  { key: 'permissions', label: 'Permissions' },
-  { key: 'dedup', label: 'Duplicate Detection' },
-  { key: 'intel', label: 'Intelligence' },
-  { key: 'appearance', label: 'Appearance' },
-  { key: 'desktop', label: 'Desktop' },
-  { key: 'shortcuts', label: 'Phone shortcuts' },
-  { key: 'mcp', label: 'MCP' },
-  { key: 'currency', label: 'Currency & format' },
-  { key: 'security', label: 'Security' },
-  { key: 'data', label: 'Data' },
-  { key: 'terminal', label: 'Terminal' },
-  { key: 'help', label: 'Help' },
-  { key: 'developer', label: 'Developer' },
-  { key: 'aiUsage', label: 'Cost & Performance' },
+const SECTION_DEFS = [
+  { key: 'profile', labelKey: 'settings.section.profile' },
+  { key: 'model', labelKey: 'settings.section.model' },
+  { key: 'chat', labelKey: 'settings.section.chat' },
+  { key: 'memory', labelKey: 'settings.section.memory' },
+  { key: 'permissions', labelKey: 'settings.section.permissions' },
+  { key: 'dedup', labelKey: 'settings.section.dedup' },
+  { key: 'intel', labelKey: 'settings.section.intel' },
+  { key: 'appearance', labelKey: 'settings.section.appearance' },
+  { key: 'desktop', labelKey: 'settings.section.desktop' },
+  { key: 'shortcuts', labelKey: 'settings.section.shortcuts' },
+  { key: 'mcp', labelKey: 'settings.section.mcp' },
+  { key: 'currency', labelKey: 'settings.section.currency' },
+  { key: 'security', labelKey: 'settings.section.security' },
+  { key: 'data', labelKey: 'settings.section.data' },
+  { key: 'terminal', labelKey: 'settings.section.terminal' },
+  { key: 'help', labelKey: 'settings.section.help' },
+  { key: 'developer', labelKey: 'settings.section.developer' },
+  { key: 'aiUsage', labelKey: 'settings.section.aiUsage' },
 ] as const
 
-export type Section = (typeof SECTIONS)[number]['key']
+// `label` is read when it is used — never frozen at module load — so it follows the language.
+export const SECTIONS = SECTION_DEFS.map((s) => ({
+  ...s,
+  get label(): string {
+    return translateNow(s.labelKey)
+  },
+}))
+
+export type Section = (typeof SECTION_DEFS)[number]['key']
 
 // The phone presents the sections as a DRILL-DOWN list rather than a tab row: all sections do not
 // fit a phone's width, so the row scrolled horizontally and most sections sat off-screen with
 // no affordance saying so. A grouped menu shows every section at once and matches what a phone user
 // expects settings to be. Desktop keeps the rail — it has the width for it.
-const SECTION_GROUPS: { title: string; keys: Section[] }[] = [
-  { title: 'Account', keys: ['profile', 'security'] },
-  { title: 'Assistant', keys: ['model', 'chat', 'memory', 'permissions'] },
-  { title: 'App', keys: ['appearance', 'desktop', 'currency', 'dedup', 'intel'] },
-  { title: 'Phone & other apps', keys: ['shortcuts', 'mcp'] },
-  { title: 'Advanced', keys: ['data', 'terminal', 'developer', 'aiUsage'] },
-  { title: 'Support', keys: ['help'] },
+const SECTION_GROUPS: { titleKey: string; keys: Section[] }[] = [
+  { titleKey: 'settings.group.account', keys: ['profile', 'security'] },
+  { titleKey: 'settings.group.assistant', keys: ['model', 'chat', 'memory', 'permissions'] },
+  {
+    titleKey: 'settings.group.app',
+    keys: ['appearance', 'desktop', 'currency', 'dedup', 'intel'],
+  },
+  { titleKey: 'settings.group.phoneApps', keys: ['shortcuts', 'mcp'] },
+  { titleKey: 'settings.group.advanced', keys: ['data', 'terminal', 'developer', 'aiUsage'] },
+  { titleKey: 'settings.group.support', keys: ['help'] },
 ]
 
 // Hovering a section starts its chunk download, so the click usually finds it already there.
@@ -212,32 +224,27 @@ const SECTION_ICONS: Record<Exclude<Section, 'model'>, ComponentType<IconProps>>
   developer: Code2,
 }
 
-// extra words that should match a section in search but aren't in its label
-const SECTION_TERMS: Record<Section, string> = {
-  profile:
-    'name age income expenses fire retirement notes lucius country nationality residence employment tax',
-  model: 'ai anthropic openai claude provider api key routing auto local ollama custom endpoint',
-  aiUsage: 'ai usage cost spend tokens telemetry performance latency speed retry models providers',
-  chat: 'chat suggestions follow-up cost thinking reasoning multi-turn conversation',
-  memory:
-    'memory remember forget facts recall sensitive import export past chats search lucius knows',
-  permissions: 'tool grants revoke confirm approval write send email unattended tasks',
-  dedup: 'duplicate merge import matching',
-  intel:
-    'intel intelligence monitoring price alert check news scan interval rss freshness outlet web search budget digest pre-market notify telegram webhook email crash threshold spike watch explained read opinion lean suggestion advice verbosity brief summary lucius',
-  appearance: 'theme accent colour color logo name',
-  desktop: 'desktop background tray startup login notifications folder statements imports',
-  currency: 'base currency sgd usd date number format week',
-  security: 'password token auth session login loopback',
-  data: 'backup restore reset export danger uploads files credits market data yahoo finance coingecko crypto api key',
-  terminal:
-    'terminal shell console command line ssh bash claude code codex login sign in subscription server',
-  help: 'help docs documentation guide manual support how to getting started',
-  shortcuts:
-    'iphone ios android apple pay shortcut phone spend log home screen tap to pay tasker macrodroid capture setup code',
-  mcp: 'mcp claude desktop cursor vs code copilot chatgpt cline continue client external ai apps api token connect stdio onw oauth claude.ai connector connected apps revoke',
-  developer:
-    'extensions logs script skills python code execution sql database query queries read-only lucius reads',
+// Extra words that should match a section in search but aren't in its label. Searched in the
+// interface language AND in English, so an English term still finds its section.
+const SECTION_TERMS: Record<Section, MessageKey> = {
+  profile: 'settings.section.profile.terms',
+  model: 'settings.section.model.terms',
+  aiUsage: 'settings.section.aiUsage.terms',
+  chat: 'settings.section.chat.terms',
+  memory: 'settings.section.memory.terms',
+  permissions: 'settings.section.permissions.terms',
+  dedup: 'settings.section.dedup.terms',
+  intel: 'settings.section.intel.terms',
+  appearance: 'settings.section.appearance.terms',
+  desktop: 'settings.section.desktop.terms',
+  currency: 'settings.section.currency.terms',
+  security: 'settings.section.security.terms',
+  data: 'settings.section.data.terms',
+  terminal: 'settings.section.terminal.terms',
+  help: 'settings.section.help.terms',
+  shortcuts: 'settings.section.shortcuts.terms',
+  mcp: 'settings.section.mcp.terms',
+  developer: 'settings.section.developer.terms',
 }
 
 const BODY: Record<Exclude<Section, 'profile'>, ComponentType<SectionProps>> = {
@@ -277,6 +284,7 @@ export function Settings({
   onReviewDefaultChange,
   gatewayMode = false,
 }: SettingsProps) {
+  const t = useT()
   const terminalAvailable = useTerminalAvailable(gatewayMode)
   const sectionAvailable = (key: string) =>
     key === 'desktop'
@@ -405,14 +413,27 @@ export function Settings({
   const availableSections = SECTIONS.filter((s) => sectionAvailable(s.key))
   const shown = needle
     ? availableSections.filter((s) =>
-        (s.label + ' ' + SECTION_TERMS[s.key]).toLowerCase().includes(needle),
+        [
+          t(s.labelKey),
+          t(SECTION_TERMS[s.key]),
+          translate('en', s.labelKey),
+          translate('en', SECTION_TERMS[s.key]),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle),
       )
     : availableSections
 
   const close = () => onClose?.()
 
   const closeBtn = (
-    <button type="button" className="rd-set-x" onClick={close} aria-label="Close settings">
+    <button
+      type="button"
+      className="rd-set-x"
+      onClick={close}
+      aria-label={t('settings.shell.close')}
+    >
       <X size={16} strokeWidth={1.8} aria-hidden="true" />
     </button>
   )
@@ -423,7 +444,7 @@ export function Settings({
     <Modal
       open
       onClose={close}
-      title="Settings"
+      title={t('settings.shell.title')}
       size="workspace"
       className="onw-settings"
       overlayClassName="onw-settings-overlay"
@@ -443,19 +464,25 @@ export function Settings({
                 type="button"
                 className="rd-set-x"
                 onClick={() => (back ? back.onBack() : setDrilled(false))}
-                aria-label={back ? `Back to ${back.label}` : 'Back to all settings'}
+                aria-label={
+                  back
+                    ? t('settings.shell.backTo', { label: back.label })
+                    : t('settings.shell.backToAll')
+                }
               >
                 <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
               </button>
             ) : (
               closeBtn
             )}
-            <span className="rd-set-sheettitle">{drilled ? active.label : 'Settings'}</span>
+            <span className="rd-set-sheettitle">
+              {drilled ? t(active.labelKey) : t('settings.shell.title')}
+            </span>
           </div>
         </>
       ) : null}
       {isMobile ? null : (
-        <nav className="rd-set-nav" aria-label="Settings section">
+        <nav className="rd-set-nav" aria-label={t('settings.shell.sectionNav')}>
           {/* No search on a phone: all sections are visible in the drill-down menu, so the
             field was a permanent row of chrome buying nothing. */}
           {isMobile ? null : (
@@ -466,15 +493,15 @@ export function Settings({
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search"
-                aria-label="Search settings"
+                placeholder={t('settings.shell.search')}
+                aria-label={t('settings.shell.searchLabel')}
               />
               {q ? (
                 <button
                   type="button"
                   className="rd-set-search-x"
                   onClick={() => setQ('')}
-                  aria-label="Clear search"
+                  aria-label={t('settings.shell.clearSearch')}
                 >
                   <X size={12} strokeWidth={2.2} aria-hidden="true" />
                 </button>
@@ -484,14 +511,14 @@ export function Settings({
           {isMobile ? (
             shown.length ? (
               <PageTabs
-                tabs={shown.map((s) => ({ key: s.key, label: s.label }))}
+                tabs={shown.map((s) => ({ key: s.key, label: t(s.labelKey) }))}
                 value={section}
                 onChange={setSec}
-                ariaLabel="Settings section"
+                ariaLabel={t('settings.shell.sectionNav')}
                 className="rd-set-pagetabs"
               />
             ) : (
-              <span className="rd-set-nohits">No matching settings</span>
+              <span className="rd-set-nohits">{t('settings.shell.noHits')}</span>
             )
           ) : (
             <div className="rd-set-navlist">
@@ -502,14 +529,16 @@ export function Settings({
                   onClick={() => setSec(s.key)}
                   onPointerEnter={() => void SECTION_LOADERS[s.key]?.()}
                   aria-current={section === s.key ? 'page' : undefined}
-                  aria-label={s.label}
+                  aria-label={t(s.labelKey)}
                   className={'rd-set-navitem' + (section === s.key ? ' on' : '')}
                 >
                   <span className="ic">{sectionIcon(s.key)}</span>
-                  <span className="rd-set-navlabel">{s.label}</span>
+                  <span className="rd-set-navlabel">{t(s.labelKey)}</span>
                 </button>
               ))}
-              {!shown.length ? <span className="rd-set-nohits">No matching settings</span> : null}
+              {!shown.length ? (
+                <span className="rd-set-nohits">{t('settings.shell.noHits')}</span>
+              ) : null}
             </div>
           )}
           <SettingsVersion />
@@ -531,7 +560,7 @@ export function Settings({
                 </button>
               </div>
             ) : (
-              <h2 className="rd-set-h">{active.label}</h2>
+              <h2 className="rd-set-h">{t(active.labelKey)}</h2>
             )}
             {closeBtn}
           </div>
@@ -545,7 +574,7 @@ export function Settings({
             ref={bodyRef}
             tabIndex={-1}
             data-autofocus=""
-            data-screen-label={'Settings — ' + section}
+            data-screen-label={'Settings — ' + section} // i18n-ignore: Lucius's screen context
             aria-busy={busyCount > 0 || undefined}
           >
             {isMobile && !drilled ? (
@@ -563,14 +592,14 @@ export function Settings({
                   <span className="rd-set-meavatar" aria-hidden="true">
                     {myInitials}
                   </span>
-                  <span className="rd-set-mename">{myName || 'Your profile'}</span>
+                  <span className="rd-set-mename">{myName || t('settings.shell.yourProfile')}</span>
                   <span className="rd-set-menuchev" aria-hidden="true">
                     <ChevronRight size={18} strokeWidth={1.8} />
                   </span>
                 </button>
                 {SECTION_GROUPS.map((g) => (
-                  <div className="rd-set-menugroup" key={g.title}>
-                    <h3 className="rd-set-menuhead">{g.title}</h3>
+                  <div className="rd-set-menugroup" key={g.titleKey}>
+                    <h3 className="rd-set-menuhead">{t(g.titleKey)}</h3>
                     <div className="rd-set-menucard">
                       {g.keys.flatMap((k) => {
                         const item = availableSections.find((x) => x.key === k)
@@ -587,7 +616,7 @@ export function Settings({
                             }}
                           >
                             <span className="rd-set-menuic">{sectionIcon(k)}</span>
-                            <span className="rd-set-menulabel">{item.label}</span>
+                            <span className="rd-set-menulabel">{t(item.labelKey)}</span>
                             <span className="rd-set-menuchev" aria-hidden="true">
                               <ChevronRight size={18} strokeWidth={1.8} />
                             </span>

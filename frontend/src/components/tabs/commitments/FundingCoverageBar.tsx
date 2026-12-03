@@ -17,6 +17,9 @@ import type { MeterSegment } from '../../ui'
 import type { CoverageBar } from './detailFunding'
 import type { FundingSource } from '../../../types/commitments'
 import type { PositionMeta } from './fundingValue'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+import { fundingTypeLabel } from './labels'
 
 const HOVER_INTENT_MS = 150
 
@@ -32,14 +35,14 @@ interface Props {
 // The "gap" (unfunded) segment, appended after the real funding-type segments when there's a
 // shortfall — a plain, non-interactive entry (Meter renders it as a <div> since it carries no
 // event handlers), matching the original hand-rolled bar exactly.
-function gapSegment(gap: number, scaleMax: number): MeterSegment | null {
+function gapSegment(gap: number, scaleMax: number, t: TFunction): MeterSegment | null {
   if (gap <= 0) return null
   return {
     id: 'gap',
     pct: (gap / scaleMax) * 100,
     className: 'gap',
-    title: `Unfunded: ${fBase(gap)}`,
-    ariaLabel: `Unfunded: ${fBase(gap)}`,
+    title: t('commitments.funding.unfundedAmount', { amount: fBase(gap) }),
+    ariaLabel: t('commitments.funding.unfundedAmount', { amount: fBase(gap) }),
     content: <span className="money">{fCompactCurrency(gap)}</span>,
   }
 }
@@ -52,6 +55,7 @@ export function FundingCoverageBar({
   fundingPlan,
   positions,
 }: Props) {
+  const t = useT()
   const [hovered, setHovered] = useState<{ type: string; rect: DOMRect } | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -119,7 +123,7 @@ export function FundingCoverageBar({
       id: s.type,
       pct: s.pct,
       className: s.type,
-      ariaLabel: `${s.label}: ${fBase(s.val)}`,
+      ariaLabel: `${fundingTypeLabel(t, s.type)}: ${fBase(s.val)}`,
       ariaExpanded: hovered?.type === s.type,
       content: <span className="money">{fCompactCurrency(s.val)}</span>,
       onClick: (e: MouseEvent<HTMLButtonElement>) =>
@@ -131,7 +135,7 @@ export function FundingCoverageBar({
         scheduleOpen(s.type, e.currentTarget.getBoundingClientRect()),
       onBlur: () => scheduleClose(),
     }))
-  const gapSeg = gapSegment(gap, scaleMax)
+  const gapSeg = gapSegment(gap, scaleMax, t)
   const meterSegments = gapSeg ? [...typeSegments, gapSeg] : typeSegments
 
   return (
@@ -140,13 +144,16 @@ export function FundingCoverageBar({
         variant="linear"
         size="lg"
         segments={meterSegments}
-        ariaLabel={`Funding coverage: ${fBase(Math.max(0, remaining - gap))} of ${fBase(remaining)} covered`}
+        ariaLabel={t('commitments.funding.coverageAria', {
+          covered: fBase(Math.max(0, remaining - gap)),
+          total: fBase(remaining),
+        })}
       />
       {hovered && hoveredSeg && (
         <FundingSourcesPopover
           anchorRect={hovered.rect}
           type={hoveredSeg.type}
-          typeLabel={hoveredSeg.label}
+          typeLabel={fundingTypeLabel(t, hoveredSeg.type)}
           typeTotal={hoveredSeg.val}
           sources={hoveredSeg.sources}
           fundingPlan={fundingPlan}
@@ -158,7 +165,13 @@ export function FundingCoverageBar({
       <div className="c2-fund-scale">
         <span className="money">{fBase(0)}</span>
         <span>
-          <span className="money">{fBase(remaining)}</span> to cover
+          <Trans
+            k="commitments.funding.toCover"
+            values={{
+              amount: fBase(remaining),
+              money: (ch) => <span className="money">{ch}</span>,
+            }}
+          />
         </span>
       </div>
     </>

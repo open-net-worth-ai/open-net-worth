@@ -21,7 +21,7 @@ export function pulseRow(over: Partial<WatchPulseRow> = {}): WatchPulseRow {
     market_state: 'REGULAR',
     nearest_alert: null,
     findings: [
-      { kind: 'big_move', tone: 'good', weight: 38, severity: 'medium', text: 'Up 8.0% today' },
+      { kind: 'big_move', tone: 'good', weight: 38, severity: 'medium', text: 'Up 8.0% today' }, // i18n-ignore
     ],
     score: 38,
     fit: null,

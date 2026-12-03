@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { authFetch } from '../../api/client'
 import { Button, Cluster, Stack, Text } from '../ui'
 import { ReportProblemButton } from '../ReportProblemButton'
+import { useT } from '../../i18n'
 
 interface BundleFile {
   name: string
@@ -43,6 +44,7 @@ function label(name: string): string {
 }
 
 export function StepRestore({ onDone, onBack }: StepRestoreProps) {
+  const t = useT()
   const [file, setFile] = useState<File | null>(null)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [busy, setBusy] = useState(false)
@@ -58,12 +60,12 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
       const res = await authFetch('/api/data/import/validate', { method: 'POST', body })
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
-        setError(detail?.detail || `Could not read that file (${res.status}).`)
+        setError(detail?.detail || t('onboarding.restore.readFailed', { status: res.status }))
         return
       }
       setReport(await res.json())
     } catch {
-      setError('Could not reach the server. Check it is running and try again.')
+      setError(t('onboarding.serverUnreachable'))
     } finally {
       setBusy(false)
     }
@@ -80,12 +82,12 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
       const res = await authFetch('/api/data/import', { method: 'POST', body })
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
-        setError(detail?.detail || `The import did not complete (${res.status}).`)
+        setError(detail?.detail || t('onboarding.restore.importFailed', { status: res.status }))
         return
       }
       onDone()
     } catch {
-      setError('Could not reach the server. Check it is running and try again.')
+      setError(t('onboarding.serverUnreachable'))
     } finally {
       setBusy(false)
     }
@@ -97,8 +99,7 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
   return (
     <Stack gap="--space-6" className="firstrun-restore">
       <Text as="p" tone="muted" className="firstrun-lead">
-        Bring back a portable export from another machine. Nothing is written until you have seen
-        what is inside it.
+        {t('onboarding.restore.lead')}
       </Text>
 
       <label className="firstrun-drop">
@@ -118,35 +119,33 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
         />
         <Stack gap="--space-2">
           <Text size="sm" weight={600}>
-            {file ? file.name : 'Choose a backup file'}
+            {file ? file.name : t('onboarding.restore.choose')}
           </Text>
           <Text size="xs" tone="faint">
-            An Open Net Worth export .zip from Settings › Data
+            {t('onboarding.restore.chooseHint')}
           </Text>
         </Stack>
       </label>
 
       {busy && !report && (
         <Text as="p" size="sm" tone="muted">
-          Reading the bundle…
+          {t('onboarding.restore.reading')}
         </Text>
       )}
 
       {report && !report.ok && (
         <Stack gap="--space-2">
-          {(report.errors.length ? report.errors : ['This file is not a valid bundle.']).map(
-            (e) => (
-              <Text key={e} as="p" size="sm" tone="bad">
-                {e}
-              </Text>
-            ),
-          )}
+          {(report.errors.length ? report.errors : [t('onboarding.restore.invalid')]).map((e) => (
+            <Text key={e} as="p" size="sm" tone="bad">
+              {e}
+            </Text>
+          ))}
           <Cluster>
             <ReportProblemButton
               size="sm"
               error={(report.errors.length
                 ? report.errors
-                : ['This file is not a valid bundle.']
+                : [t('onboarding.restore.invalid')]
               ).join('\n')}
             />
           </Cluster>
@@ -158,12 +157,12 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
           <div className="firstrun-rows">
             {report.base_currency && (
               <div className="firstrun-row firstrun-row--kv">
-                <span className="firstrun-row__label">App currency</span>
+                <span className="firstrun-row__label">{t('onboarding.currency.title')}</span>
                 <span className="firstrun-row__value">{report.base_currency}</span>
               </div>
             )}
             <div className="firstrun-row firstrun-row--kv">
-              <span className="firstrun-row__label">Records</span>
+              <span className="firstrun-row__label">{t('onboarding.restore.records')}</span>
               <span className="firstrun-row__value">{total.toLocaleString()}</span>
             </div>
             {rows.map((f) => (
@@ -188,8 +187,7 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
           ))}
 
           <Text as="p" size="xs" tone="faint">
-            This replaces everything on this instance. A checkpoint is taken first, so it can be
-            undone.
+            {t('onboarding.restore.replaces')}
           </Text>
         </Stack>
       )}
@@ -207,11 +205,11 @@ export function StepRestore({ onDone, onBack }: StepRestoreProps) {
 
       <Cluster justify="between">
         <Button variant="secondary" onClick={onBack} disabled={busy}>
-          Set up instead
+          {t('onboarding.restore.setUpInstead')}
         </Button>
         {report?.ok && (
           <Button variant="primary" loading={busy} onClick={() => void commit()}>
-            Restore this backup
+            {t('onboarding.restore.submit')}
           </Button>
         )}
       </Cluster>

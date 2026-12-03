@@ -21,6 +21,7 @@ import { monthSpan, reportScope, tagsText } from './reportScope'
 import { ReportFilter } from './ReportFilter'
 import { useElementSize } from '../../../../hooks/useElementWidth'
 import { useIsMobile } from '../../../../hooks/useIsMobile'
+import { useT } from '../../../../i18n'
 
 /** The least height the card lays the chart out at; a taller graph scrolls inside the card. */
 const CARD_CHART_MIN = 240
@@ -60,6 +61,7 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
   onOpenRegister,
   onPatch,
 }) => {
+  const t = useT()
   const month = lastFullMonth()
   const sc = reportScope(instance, def)
   // Plan's rule: the full graph (groups and their categories) when the card is wide enough,
@@ -73,9 +75,7 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
   const [drilled, setDrilled] = useState<{ id: string; label: string } | null>(null)
   const span = spanOf(g, month)
   const cats = sc.categories.length
-    ? sc.categories.length === 1
-      ? '1 category'
-      : `${sc.categories.length} categories`
+    ? t('dashboard.widgets.reports.categoryCount', { count: sc.categories.length })
     : ''
   // What the card is narrowed to, for its empty state and its accessible name.
   const where = [span, cats, tagsText(sc.tags)].filter(Boolean).join(' · ')
@@ -90,7 +90,7 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
   const link =
     onNavigate && def.source?.tab ? (
       <button type="button" className="ov-panel-link" onClick={() => onNavigate(def.source!.tab)}>
-        Open in Plan
+        {t('dashboard.widgets.cashFlowCard.openInPlan')}
       </button>
     ) : undefined
   // Both sides of the flow net a refund against its category, which Plan → Cash Flow does not
@@ -98,7 +98,7 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
   const footer = (
     <div className="ov-mf-foot">
       <Text as="span" size="xs" tone="faint">
-        Net of refunds and reimbursements
+        {t('dashboard.widgets.cashFlowCard.netOfRefunds')}
       </Text>
       {link}
     </div>
@@ -118,7 +118,9 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
       <WidgetShell title={instance.title} base={def.title} actions={filter}>
         <WidgetPlaceholder
           detail={
-            !g ? "Couldn't load the money flow." : `No income or spending recorded in ${where}.`
+            !g
+              ? t('dashboard.widgets.cashFlowCard.loadError')
+              : t('dashboard.widgets.cashFlowCard.noFlow', { where })
           }
         />
       </WidgetShell>
@@ -127,7 +129,9 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
   const meta = (
     <>
       <span className="money">{fBaseCompact(g.shortfall > 0 ? g.shortfall : g.saved)}</span>
-      {g.shortfall > 0 ? ' over' : ' saved'}
+      {g.shortfall > 0
+        ? t('dashboard.widgets.cashFlowCard.over')
+        : t('dashboard.widgets.cashFlowCard.saved')}
     </>
   )
   return (
@@ -153,7 +157,11 @@ export const CashFlowCard: ComponentType<WidgetContentProps> = ({
         ) : (
           <MoneyFlowChart
             graph={g}
-            label={`Money flow for ${where}: ${fBase(g.income_total)} in, ${fBase(g.spend_total)} out`}
+            label={t('dashboard.widgets.cashFlowCard.chartLabel', {
+              where,
+              in: fBase(g.income_total),
+              out: fBase(g.spend_total),
+            })}
             shareOf={g.shortfall > 0 ? 'spending' : 'income'}
             onDrill={compact ? (n) => setDrilled({ id: n.id, label: n.label }) : undefined}
             onOpenCategory={
@@ -187,6 +195,7 @@ function DrilledGroup({
   onBack: () => void
   onOpenRegister?: (filter: RegisterDeepLink) => void
 }) {
+  const t = useT()
   const query = useCashFlowGraph(month, false, scope)
   const full = query.data
   const drilled = full ? drillGroup(full, group.id) : null
@@ -195,7 +204,8 @@ function DrilledGroup({
     <>
       <div className="ov-mf-drill">
         <button type="button" className="ov-mf-drill-back" onClick={onBack}>
-          <ChevronLeft size={14} aria-hidden="true" /> All groups
+          <ChevronLeft size={14} aria-hidden="true" />{' '}
+          {t('dashboard.widgets.cashFlowCard.allGroups')}
         </button>
         <span className="ov-mf-drill-title">
           {group.label}
@@ -210,11 +220,13 @@ function DrilledGroup({
       {query.initialLoading && !full ? (
         <Skeleton height="100%" />
       ) : !drilled || !full ? (
-        <WidgetPlaceholder detail={`No categories to show for ${group.label} in ${where}.`} />
+        <WidgetPlaceholder
+          detail={t('dashboard.widgets.cashFlowCard.noCategories', { group: group.label, where })}
+        />
       ) : (
         <MoneyFlowChart
           graph={drilled}
-          label={`${group.label} in ${where}, by category`}
+          label={t('dashboard.widgets.cashFlowCard.drillLabel', { group: group.label, where })}
           shareOf={group.label}
           fill
           minHeight={CARD_CHART_MIN}

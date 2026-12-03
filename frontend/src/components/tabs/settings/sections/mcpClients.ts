@@ -3,6 +3,7 @@
 // The shapes genuinely differ per client (VS Code uses "servers" + "type"; hosted clients need
 // a PUBLIC url, not localhost), so one generic snippet would be wrong for most of them. Every
 // JSON block is built with JSON.stringify so a Windows path (backslashes) is escaped correctly.
+import { t, type MessageKey, type TFunction } from '../../../../i18n'
 
 /** What `GET /api/mcp/connect-info` says about launching the stdio bridge on this machine. */
 export interface McpLaunch {
@@ -33,10 +34,11 @@ export const FALLBACK_LAUNCH: McpLaunch = {
  *  the only form that works for Docker, where nothing in the container exists on the host. */
 export type StdioVariant = 'installed' | 'source' | 'remote'
 
-export const STDIO_VARIANTS: ReadonlyArray<readonly [StdioVariant, string]> = [
-  ['installed', 'Installed (onw)'],
-  ['source', 'Running from source'],
-  ['remote', 'Docker or another computer'],
+/** Each variant with the message key of its label. */
+export const STDIO_VARIANTS: ReadonlyArray<readonly [StdioVariant, MessageKey]> = [
+  ['installed', 'settings.mcp.variant.installed'],
+  ['source', 'settings.mcp.variant.source'],
+  ['remote', 'settings.mcp.variant.remote'],
 ]
 
 export const defaultVariant = (launch: McpLaunch): StdioVariant =>
@@ -54,9 +56,9 @@ export interface SnippetContext {
 
 export interface McpClientGuide {
   id: string
-  label: string
+  labelKey: MessageKey
   transport: 'local' | 'remote'
-  where: string
+  whereKey: MessageKey
   snippet: (ctx: SnippetContext) => string
 }
 
@@ -131,26 +133,23 @@ ${json({ mcpServers: { [NAME]: remoteServer(ctx) } })}`
 export const MCP_CLIENTS: McpClientGuide[] = [
   {
     id: 'claude-desktop',
-    label: 'Claude Desktop',
+    labelKey: 'settings.mcp.client.claudeDesktop',
     transport: 'local',
-    where:
-      'In Claude Desktop: Settings → Developer → Edit Config opens claude_desktop_config.json. Paste this in, then restart Claude Desktop. Open Net Worth must be running.',
+    whereKey: 'settings.mcp.client.claudeDesktop.where',
     snippet: (ctx) => json({ mcpServers: { [NAME]: stdioServer(ctx) } }),
   },
   {
     id: 'cursor',
-    label: 'Cursor',
+    labelKey: 'settings.mcp.client.cursor',
     transport: 'local',
-    where:
-      'Add to ~/.cursor/mcp.json (global) or .cursor/mcp.json (per-project). Cursor takes a stdio command OR a remote url.',
+    whereKey: 'settings.mcp.client.cursor.where',
     snippet: (ctx) => stdioOrRemote(ctx, 'remote URL (a reachable/hosted instance)'),
   },
   {
     id: 'vscode',
-    label: 'VS Code (Copilot)',
+    labelKey: 'settings.mcp.client.vscode',
     transport: 'local',
-    where:
-      'Add to .vscode/mcp.json (workspace) or your user mcp.json. VS Code uses "servers" — not "mcpServers" — and needs a "type" field.',
+    whereKey: 'settings.mcp.client.vscode.where',
     snippet: (ctx) => {
       const stdio = json({ servers: { [NAME]: stdioServer(ctx, 'stdio') } })
       if (ctx.launch.desktop) return stdio
@@ -162,62 +161,35 @@ ${stdio}`
   },
   {
     id: 'http',
-    label: 'Generic HTTP / remote',
+    labelKey: 'settings.mcp.client.http',
     transport: 'remote',
-    where:
-      'Any remote-MCP client (Perplexity, hosted agents, custom). Point it at /mcp with a Bearer token. Hosted clients need a PUBLIC url.',
+    whereKey: 'settings.mcp.client.http.where',
     snippet: (ctx) => json(remoteServer(ctx)),
   },
   {
     id: 'other',
-    label: 'Cline / Continue / other',
+    labelKey: 'settings.mcp.client.other',
     transport: 'local',
-    where:
-      'Most other MCP clients accept the same mcpServers (stdio) form, or a remote url + Bearer header.',
+    whereKey: 'settings.mcp.client.other.where',
     snippet: (ctx) => stdioOrRemote(ctx, 'remote URL'),
   },
 ]
 
 /** One plain sentence on what the stdio `command` is and when it needs a hand. */
-export function launchNote(launch: McpLaunch, variant: StdioVariant, npx = false): string {
-  if (launch.desktop) {
-    return (
-      'The command is the Python bundled inside this app — nothing else to install. This app ' +
-      'picks a new address each time it starts, so the bridge finds it through ONW_ROOT (your ' +
-      'book folder); Open Net Worth must be running. If you move the app, copy the config again.'
-    )
-  }
-  if (variant === 'remote' && npx && !launch.desktop) {
-    return (
-      'Runs mcp-remote, a generic MCP bridge with no Open Net Worth code, through npx — needs ' +
-      'Node.js on the computer running the AI app, and nothing else. Copy this config from that ' +
-      'computer, so the address is one it can reach. If your AI app can\'t find "npx", use the ' +
-      'full path printed by `which npx` (Windows: `where npx`).'
-    )
-  }
-  if (variant === 'remote') {
-    return (
-      'For Docker, or an AI app on another computer: on the computer running the AI app, install ' +
-      'the bridge with uv tool install open-net-worth — no server needed there. It only passes ' +
-      'messages to this address, so it needs no update when this instance updates. Copy this ' +
-      "config from that computer, so the address is one it can reach. If your AI app can't find " +
-      '"onw", use the full path printed by `which onw` (Windows: `where onw`).'
-    )
-  }
+export function launchNote(
+  launch: McpLaunch,
+  variant: StdioVariant,
+  npx = false,
+  tr: TFunction = t,
+): string {
+  if (launch.desktop) return tr('settings.mcp.launch.desktop')
+  if (variant === 'remote' && npx && !launch.desktop) return tr('settings.mcp.launch.npx')
+  if (variant === 'remote') return tr('settings.mcp.launch.remote')
   if (variant === 'source') {
     return launch.source_root
-      ? 'For a git checkout: cwd is the checkout this instance runs from. Needs python3 on your PATH.'
-      : `For a git checkout: replace ${SOURCE_CWD_PLACEHOLDER} with your checkout's absolute path. Needs python3 on your PATH.`
+      ? tr('settings.mcp.launch.sourceKnown')
+      : tr('settings.mcp.launch.sourceUnknown', { path: SOURCE_CWD_PLACEHOLDER })
   }
-  if (launch.command_found) {
-    return (
-      'The command is the full path to onw on the computer running Open Net Worth — AI apps ' +
-      "often don't search your shell's PATH. Use this config on that same computer."
-    )
-  }
-  return (
-    'Needs the onw command on the computer running Open Net Worth (uv tool install ' +
-    'open-net-worth). If your AI app reports it can\'t find "onw", replace it with the full path ' +
-    'printed by `which onw` (Windows: `where onw`).'
-  )
+  if (launch.command_found) return tr('settings.mcp.launch.found')
+  return tr('settings.mcp.launch.notFound')
 }

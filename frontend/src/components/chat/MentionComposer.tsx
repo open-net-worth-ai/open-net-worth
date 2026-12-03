@@ -23,6 +23,7 @@ import { colorFor, C } from '../../lucius/mentionColors'
 import { isSafeCssColor } from '../../utils/mentionable'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { connectorLook } from './toolActivity/useToolOwnerLogos'
+import { useT } from '../../i18n'
 
 export type ComposerTrigger = { kind: '@' | '/'; query: string }
 
@@ -317,6 +318,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     },
     ref,
   ) {
+    const tr = useT()
     const editorRef = useRef<HTMLDivElement>(null)
     // The phrase dictation is revising (``dictate``), and the space it starts with.
     const dictationNode = useRef<Text | null>(null)
@@ -725,7 +727,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
         data-placeholder={placeholder ?? ''}
         role="textbox"
         aria-multiline="true"
-        aria-label="Message"
+        aria-label={tr('chat.composer.message')}
         contentEditable={!disabled}
         suppressContentEditableWarning
         onInput={() => {

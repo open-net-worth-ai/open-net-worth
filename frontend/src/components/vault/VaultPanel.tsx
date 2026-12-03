@@ -18,6 +18,7 @@ import {
   tagCounts,
   type VaultFilter,
 } from './vaultFormat'
+import { t as translateNow, useT } from '../../i18n'
 import './vault.css'
 
 // Documents (internally the Vault) — the user's files, statements, receipts and saved artifacts
@@ -40,7 +41,11 @@ function useUploads(onSingle: (item: VaultItem) => void) {
       try {
         added.push(await addVaultFile(file))
       } catch (e) {
-        failed.push(e instanceof Error ? e.message : `${file.name} could not be added`)
+        failed.push(
+          e instanceof Error
+            ? e.message
+            : translateNow('vault.panel.addFailed', { name: file.name }),
+        )
       }
       setUploading((n) => n - 1)
     }
@@ -68,6 +73,7 @@ function VaultFilters({
   tag: string | null
   onTag: (tag: string | null) => void
 }) {
+  const tr = useT()
   const rowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = rowRef.current
@@ -82,7 +88,7 @@ function VaultFilters({
       ref={rowRef}
       className="vault-filters"
       role="group"
-      aria-label="Show"
+      aria-label={tr('vault.panel.show')}
       onScroll={(e) => markSideFades(e.currentTarget)}
     >
       {VAULT_FILTERS.map((f) => {
@@ -98,7 +104,7 @@ function VaultFilters({
               if (f.key === 'all') onTag(null)
             }}
           >
-            {f.label}
+            {tr(f.labelKey)}
             {counts && <span className="vault-filter-n">{counts[f.key] ?? 0}</span>}
           </button>
         )
@@ -112,7 +118,7 @@ function VaultFilters({
             type="button"
             className={`vault-filter${on ? ' is-on' : ''}`}
             aria-pressed={on}
-            aria-label={`Tag ${t.tag}`}
+            aria-label={tr('vault.panel.tagAria', { tag: t.tag })}
             onClick={() => onTag(on ? null : t.tag)}
           >
             <span className="vault-filter-hash" aria-hidden="true">
@@ -142,6 +148,7 @@ export function VaultPanel({
    *  by default in a sheet: the phone's covers its chat, and a drag would steal iOS long-press. */
   draggableRows?: boolean
 }) {
+  const t = useT()
   const { data, error, initialLoading, refresh } = useVault()
   const [filter, setFilter] = useState<VaultFilter>('all')
   const [query, setQuery] = useState('')
@@ -172,7 +179,7 @@ export function VaultPanel({
   return (
     <section
       className={`vault-panel vault-panel--${layout}${dragging ? ' is-dragging' : ''}`}
-      aria-label="Documents"
+      aria-label={t('vault.panel.documents')}
       // In the phone sheet the dialog opens focused on the panel itself — never on its first
       // button, which lit up "Add files" with a focus ring on every open (owner report).
       {...(layout === 'sheet' ? { tabIndex: -1, 'data-autofocus': true } : {})}
@@ -208,20 +215,22 @@ export function VaultPanel({
           <span className="vault-head-icon" aria-hidden="true">
             <FolderLock size={18} strokeWidth={1.6} />
           </span>
-          <h2 className="vault-title">Documents</h2>
+          <h2 className="vault-title">{t('vault.panel.documents')}</h2>
           <Button
             size="sm"
             iconLeft={<Upload size={14} strokeWidth={1.7} />}
             loading={uploading > 0}
             onClick={() => inputRef.current?.click()}
           >
-            {uploading > 0 ? `Adding ${uploading}…` : 'Add files'}
+            {uploading > 0
+              ? t('vault.panel.adding', { count: uploading })
+              : t('vault.panel.addFiles')}
           </Button>
           <button
             type="button"
             className="vault-icon-btn"
             onClick={onClose}
-            aria-label="Close Documents"
+            aria-label={t('vault.panel.close')}
           >
             <X size={18} strokeWidth={1.6} />
           </button>
@@ -231,8 +240,8 @@ export function VaultPanel({
             <Search size={14} strokeWidth={1.7} aria-hidden="true" />
             <input
               type="search"
-              placeholder="Search documents"
-              aria-label="Search documents"
+              placeholder={t('vault.panel.search')}
+              aria-label={t('vault.panel.search')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -252,7 +261,7 @@ export function VaultPanel({
             <VaultListSkeleton />
           ) : error && !data ? (
             <ErrorState
-              title="Couldn't load documents"
+              title={t('vault.panel.loadFailed')}
               message={error instanceof Error ? error.message : String(error)}
               onRetry={() => void refresh()}
             />
@@ -261,16 +270,18 @@ export function VaultPanel({
           ) : (
             <EmptyState
               icon={<FolderLock size={22} strokeWidth={1.4} />}
-              title={query || tag || filter !== 'all' ? 'Nothing matches' : 'No documents yet'}
+              title={
+                query || tag || filter !== 'all' ? t('vault.panel.noMatch') : t('vault.panel.empty')
+              }
               body={
                 query || tag || filter !== 'all'
-                  ? 'Try another search or filter.'
-                  : 'Add tax forms, policies and deeds here. Imported statements, receipts and anything you save from a chat show up on their own.'
+                  ? t('vault.panel.noMatchBody')
+                  : t('vault.panel.emptyBody')
               }
             />
           )}
         </div>
-        {dragging && <div className="vault-drop">Drop to add to Documents</div>}
+        {dragging && <div className="vault-drop">{t('vault.panel.drop')}</div>}
       </div>
       {selected && (
         <VaultItemDetail

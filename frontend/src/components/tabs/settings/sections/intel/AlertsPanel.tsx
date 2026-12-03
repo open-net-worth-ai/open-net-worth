@@ -6,6 +6,19 @@ import { NOTIFY_KINDS, notifyRoutes, visibleChannels } from '../../../../intel/m
 import { InfoPopover } from '../../../../ui/InfoPopover'
 import { Panel } from '../../ds'
 import type { PanelProps } from './fields'
+import { useT, type MessageKey } from '../../../../../i18n'
+
+const KIND_KEYS: Record<NotifyKind, { label: MessageKey; sub: MessageKey }> = {
+  price_alerts: {
+    label: 'settings.intel.alerts.kind.price',
+    sub: 'settings.intel.alerts.kind.price.sub',
+  },
+  watch_alerts: {
+    label: 'settings.intel.alerts.kind.watch',
+    sub: 'settings.intel.alerts.kind.watch.sub',
+  },
+  news: { label: 'settings.intel.alerts.kind.news', sub: 'settings.intel.alerts.kind.news.sub' },
+}
 
 function RoutesGrid({
   routes,
@@ -16,15 +29,16 @@ function RoutesGrid({
   channels: AlertChannel[]
   onChange: (kind: NotifyKind, next: string[]) => void
 }) {
+  const t = useT()
   return (
     <div className="rd-nroutes-wrap">
       <table className="rd-nroutes">
         <thead>
           <tr>
             <th scope="col">
-              <span className="sr-only">Kind of update</span>
+              <span className="sr-only">{t('settings.intel.alerts.kindHeader')}</span>
             </th>
-            <th scope="col">In-app</th>
+            <th scope="col">{t('settings.intel.alerts.inApp')}</th>
             {channels.map((ch) => (
               <th scope="col" key={ch.id}>
                 <span className="rd-nroutes-ch">
@@ -34,8 +48,8 @@ function RoutesGrid({
                       width={220}
                       text={
                         Object.values(routes).some((ids) => ids.includes(ch.id))
-                          ? `${ch.label} is turned off in Connectors, so it's skipped until you turn it back on.`
-                          : `${ch.label} isn't set up yet. Connect it in Connectors to send updates there.`
+                          ? t('settings.intel.alerts.channelOff', { channel: ch.label })
+                          : t('settings.intel.alerts.channelNotSetUp', { channel: ch.label })
                       }
                     />
                   )}
@@ -48,11 +62,18 @@ function RoutesGrid({
           {NOTIFY_KINDS.map((k) => (
             <tr key={k.id}>
               <th scope="row">
-                <span className="rd-nroutes-kind">{k.label}</span>
-                <span className="rd-nroutes-sub">{k.sub}</span>
+                <span className="rd-nroutes-kind">{t(KIND_KEYS[k.id].label)}</span>
+                <span className="rd-nroutes-sub">{t(KIND_KEYS[k.id].sub)}</span>
               </th>
               <td>
-                <input type="checkbox" checked disabled aria-label={`${k.label} in-app`} />
+                <input
+                  type="checkbox"
+                  checked
+                  disabled
+                  aria-label={t('settings.intel.alerts.kindInApp', {
+                    kind: t(KIND_KEYS[k.id].label),
+                  })}
+                />
               </td>
               {channels.map((ch) => {
                 const on = routes[k.id].includes(ch.id)
@@ -65,8 +86,15 @@ function RoutesGrid({
                       type="checkbox"
                       checked={on}
                       disabled={!ch.available && !on}
-                      title={stale ? `${ch.label} is off in Connectors — skipped` : undefined}
-                      aria-label={`${k.label} via ${ch.label}`}
+                      title={
+                        stale
+                          ? t('settings.intel.alerts.channelSkipped', { channel: ch.label })
+                          : undefined
+                      }
+                      aria-label={t('settings.intel.alerts.kindVia', {
+                        kind: t(KIND_KEYS[k.id].label),
+                        channel: ch.label,
+                      })}
                       onChange={(e) =>
                         onChange(
                           k.id,
@@ -88,18 +116,19 @@ function RoutesGrid({
 }
 
 export function AlertsPanel({ cfg, save, channels }: PanelProps & { channels: AlertChannel[] }) {
+  const t = useT()
   const routes = notifyRoutes(cfg)
 
   const setRoute = (kind: NotifyKind, next: string[]) => {
-    const label = NOTIFY_KINDS.find((k) => k.id === kind)?.label ?? 'Notifications'
-    save({ notify_routes: { ...routes, [kind]: next } }, `${label} updated`)
+    const label = t(KIND_KEYS[kind].label)
+    save(
+      { notify_routes: { ...routes, [kind]: next } },
+      t('settings.intel.alerts.updated', { label }),
+    )
   }
 
   return (
-    <Panel
-      title="Alerts"
-      sub="Where each kind of update reaches you. Everything always shows in the app too."
-    >
+    <Panel title={t('settings.intel.alerts.title')} sub={t('settings.intel.alerts.sub')}>
       <RoutesGrid
         routes={routes}
         channels={visibleChannels(channels, Object.values(routes).flat())}

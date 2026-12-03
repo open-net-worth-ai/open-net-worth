@@ -7,6 +7,7 @@ import { FileText } from '../../../../ui/icons'
 import { Btn, Modal } from '../ds'
 import { fmtSize, isPreviewableImage } from './uploadFiles'
 import type { UploadRow } from './uploadFiles'
+import { useT } from '../../../../i18n'
 
 function imageSrc(u: UploadRow): string {
   return `/api/uploads/${encodeURIComponent(u.id)}/image`
@@ -19,6 +20,7 @@ export function UploadedFileRow({
   upload: UploadRow
   onDelete: (u: UploadRow) => void
 }) {
+  const t = useT()
   const [broken, setBroken] = useState(false)
   const [open, setOpen] = useState(false)
   const showThumb = isPreviewableImage(u) && !broken
@@ -30,7 +32,7 @@ export function UploadedFileRow({
           type="button"
           className="rd-row-ic rd-row-thumb"
           onClick={() => setOpen(true)}
-          aria-label={`Preview ${u.filename}`}
+          aria-label={t('settings.uploadedFile.preview', { name: u.filename })}
         >
           <img src={imageSrc(u)} alt="" loading="lazy" onError={() => setBroken(true)} />
         </button>
@@ -48,7 +50,7 @@ export function UploadedFileRow({
       </div>
       <div className="rd-row-actions">
         <Btn size="xs" variant="ghost" onClick={() => onDelete(u)}>
-          Delete
+          {t('settings.uploadedFile.delete')}
         </Btn>
       </div>
       {open && (
@@ -57,7 +59,7 @@ export function UploadedFileRow({
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Btn onClick={() => setOpen(false)}>Close</Btn>
+              <Btn onClick={() => setOpen(false)}>{t('settings.uploadedFile.close')}</Btn>
               <Btn
                 variant="danger"
                 onClick={() => {
@@ -65,7 +67,7 @@ export function UploadedFileRow({
                   onDelete(u)
                 }}
               >
-                Delete
+                {t('settings.uploadedFile.delete')}
               </Btn>
             </>
           }

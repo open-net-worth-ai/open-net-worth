@@ -2,6 +2,7 @@
 // what is left after the fixed lines, or the remainder (which also takes any rounding). Lines
 // are computed on the amount the transaction moved, in its own currency.
 import { Plus, Trash2 } from '../../../../ui/icons'
+import { useT } from '../../../../i18n'
 import { TagField } from '../../accounts/TagField'
 import { OptionSelect, Select } from '../automationFormControls'
 import {
@@ -13,10 +14,10 @@ import {
 } from './ruleModel'
 import { categoryColors, creators, type RuleChoices } from './ruleCreators'
 
-const KINDS: ReadonlyArray<readonly [SplitKind, string]> = [
-  ['fixed', 'Fixed amount'],
-  ['percent', 'Percent of the rest'],
-  ['remainder', 'The remainder'],
+const KINDS: ReadonlyArray<{ kind: SplitKind; labelKey: string }> = [
+  { kind: 'fixed', labelKey: 'automations.rules.split.fixed' },
+  { kind: 'percent', labelKey: 'automations.rules.split.percent' },
+  { kind: 'remainder', labelKey: 'automations.rules.split.remainder' },
 ]
 
 export function RuleSplitFields({
@@ -28,20 +29,27 @@ export function RuleSplitFields({
   choices: RuleChoices
   onChange: (splits: SplitForm[]) => void
 }) {
+  const t = useT()
+  const kinds = KINDS.map(({ kind, labelKey }) => [kind, t(labelKey)] as const)
   const lines = form.splits
   const update = (index: number, patch: Partial<SplitForm>) =>
     onChange(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)))
   return (
     <div className="rl-splits" id="rule-split">
       {lines.map((line, index) => (
-        <div className="rl-split" key={index} role="group" aria-label={`Line ${index + 1}`}>
+        <div
+          className="rl-split"
+          key={index}
+          role="group"
+          aria-label={t('automations.rules.split.line', { n: index + 1 })}
+        >
           <span className="rl-split-n">{index + 1}</span>
           <div className="rl-split-fields">
             <div className="rl-split-top">
               <Select
                 id={`rule-split-${index}-kind`}
                 value={line.kind}
-                options={KINDS}
+                options={kinds}
                 onChange={(kind) => update(index, { kind: kind as SplitKind })}
               />
               {line.kind !== 'remainder' && (
@@ -52,8 +60,14 @@ export function RuleSplitFields({
                     min={0}
                     max={line.kind === 'percent' ? 100 : undefined}
                     className="a3-mini-select rl-split-value"
-                    aria-label={line.kind === 'percent' ? 'Percent' : 'Amount'}
-                    placeholder={line.kind === 'percent' ? '%' : 'Amount'}
+                    aria-label={t(
+                      line.kind === 'percent'
+                        ? 'automations.rules.split.percentLabel'
+                        : 'automations.rules.split.amount',
+                    )}
+                    placeholder={
+                      line.kind === 'percent' ? '%' : t('automations.rules.split.amount')
+                    }
                     value={line.value}
                     onChange={(event) =>
                       update(index, {
@@ -70,7 +84,7 @@ export function RuleSplitFields({
                   value={line.category}
                   options={choices.categories}
                   colors={categoryColors(choices.categories)}
-                  placeholder="Category"
+                  placeholder={t('automations.rules.split.category')}
                   needed={!line.category}
                   onChange={(category) => update(index, { category })}
                   onCreate={creators(form, choices).category}
@@ -79,7 +93,7 @@ export function RuleSplitFields({
               <button
                 type="button"
                 className="rl-icon-btn"
-                aria-label={`Remove line ${index + 1}`}
+                aria-label={t('automations.rules.split.removeLine', { n: index + 1 })}
                 onClick={() => onChange(lines.filter((_, i) => i !== index))}
               >
                 <Trash2 size={14} aria-hidden="true" />
@@ -88,13 +102,13 @@ export function RuleSplitFields({
             <div className="rl-split-bottom">
               <TagField
                 value={line.tags}
-                placeholder="Tags for this line…"
+                placeholder={t('automations.rules.split.tagsPlaceholder')}
                 onChange={(tags) => update(index, { tags })}
               />
               <input
                 className="a3-mini-select"
-                aria-label={`Line ${index + 1} memo`}
-                placeholder="Memo for this line"
+                aria-label={t('automations.rules.split.lineMemo', { n: index + 1 })}
+                placeholder={t('automations.rules.split.memoPlaceholder')}
                 value={line.memo}
                 onChange={(event) => update(index, { memo: event.target.value })}
               />
@@ -109,7 +123,7 @@ export function RuleSplitFields({
         disabled={lines.length >= MAX_SPLIT_LINES}
         onClick={() => onChange([...lines, blankSplit(lines.length === 0 ? 'fixed' : 'remainder')])}
       >
-        <Plus size={13} aria-hidden="true" /> Add line
+        <Plus size={13} aria-hidden="true" /> {t('automations.rules.split.addLine')}
       </button>
     </div>
   )

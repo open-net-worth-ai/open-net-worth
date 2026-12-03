@@ -24,7 +24,7 @@ export function buildPartialPaymentInstallments(
     const balanceRow: Installment = {
       ...inst,
       id: `${inst.id}-bal-${Date.now()}`,
-      label: `${inst.label} — balance`,
+      label: `${inst.label} — balance`, // i18n-ignore — stored installment label
       amount: round2(inst.amount - amountPaid),
       status: inst.status,
       paid_txn_id: null,

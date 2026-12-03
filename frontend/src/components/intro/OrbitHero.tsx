@@ -2,6 +2,7 @@
 // ring turns once a minute; each icon turns back the other way so it stays upright.
 import type { CSSProperties } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { useT } from '../../i18n'
 import './intro.css'
 
 export interface OrbitItem {
@@ -12,9 +13,10 @@ export interface OrbitItem {
 }
 
 export function OrbitHero({ title, items }: { title: [string, string]; items: OrbitItem[] }) {
+  const t = useT()
   return (
     <div className="fi-orbit">
-      <ul className="fi-orbit-ring" aria-label="What this screen holds">
+      <ul className="fi-orbit-ring" aria-label={t('onboarding.orbit.label')}>
         {items.map(({ label, Icon, color }, n) => (
           <li
             key={label}

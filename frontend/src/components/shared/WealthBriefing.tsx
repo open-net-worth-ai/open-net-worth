@@ -5,6 +5,7 @@ import { fetchCachedQuery } from '../../state/queryCache'
 import { fDateTime } from '../../utils/format'
 import { BRIEFING_REGENERATE_EVENT } from './briefingFocus'
 import { Settings, RefreshCw, ChevronDown, ChevronUp } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 interface BriefingData {
   note: string
@@ -35,16 +36,28 @@ const DEFAULT_PREFS: BriefingPrefs = {
   custom_focus: '',
 }
 
-const SECTION_TOGGLES: { key: keyof BriefingPrefs; label: string; hint: string }[] = [
+const SECTION_TOGGLES: { key: keyof BriefingPrefs; labelKey: string; hintKey: string }[] = [
   {
     key: 'holdings_news',
-    label: 'Holdings & news',
-    hint: 'News affecting the stocks/assets you hold',
+    labelKey: 'shared.briefing.section.holdingsNews',
+    hintKey: 'shared.briefing.section.holdingsNewsHint',
   },
-  { key: 'spending', label: 'Spending pulse', hint: 'Over-budget, large charges, recently logged' },
-  { key: 'accounts', label: 'Cash & debt', hint: 'Account balances, card utilisation' },
-  { key: 'fx', label: 'FX moves', hint: 'Currency rates for your foreign holdings' },
-  { key: 'upcoming_actions', label: 'Upcoming actions', hint: 'Items due in the next two weeks' },
+  {
+    key: 'spending',
+    labelKey: 'shared.briefing.section.spending',
+    hintKey: 'shared.briefing.section.spendingHint',
+  },
+  {
+    key: 'accounts',
+    labelKey: 'shared.briefing.section.accounts',
+    hintKey: 'shared.briefing.section.accountsHint',
+  },
+  { key: 'fx', labelKey: 'shared.briefing.section.fx', hintKey: 'shared.briefing.section.fxHint' },
+  {
+    key: 'upcoming_actions',
+    labelKey: 'shared.briefing.section.upcoming',
+    hintKey: 'shared.briefing.section.upcomingHint',
+  },
 ]
 
 interface Props {
@@ -62,6 +75,7 @@ interface Props {
 }
 
 export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
+  const t = useT()
   const [data, setData] = useState<BriefingData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -87,13 +101,13 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
       if (json.error) {
         // Behind a note already on screen, a failed rewrite keeps that note.
         if (quiet) return
-        setError(json.note || 'Could not generate your briefing.')
+        setError(json.note || t('shared.briefing.generateError'))
         setData(null)
       } else {
         setData(json)
       }
     } catch (e) {
-      if (!quiet) setError(e instanceof Error ? e.message : 'Failed to load')
+      if (!quiet) setError(e instanceof Error ? e.message : t('shared.briefing.loadError'))
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -171,7 +185,7 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
       // Preferences changed → regenerate the note so it reflects the new sections
       await fetchBriefing(true)
     } catch {
-      setError('Failed to save preferences')
+      setError(t('shared.briefing.savePrefsError'))
     } finally {
       setSaving(false)
     }
@@ -191,6 +205,7 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
       {!hideTitle && (
         <div className="briefing-header">
           <div className="briefing-header-left" onClick={() => setCollapsed((c) => !c)}>
+            {/* i18n-ignore — product name */}
             <span className="briefing-label">Lucius</span>
             {data && <span className="briefing-date">{fDateTime(data.generated_at)}</span>}
           </div>
@@ -199,16 +214,16 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
               <button
                 className={`briefing-settings-btn${settingsOpen ? ' active' : ''}`}
                 onClick={() => setSettingsOpen((o) => !o)}
-                title="Customise this briefing"
-                aria-label="Customise this briefing"
+                title={t('shared.briefing.customise')}
+                aria-label={t('shared.briefing.customise')}
               >
                 <Settings size={14} aria-hidden="true" />
               </button>
               {settingsOpen && (
                 <div className="briefing-settings-pop">
-                  <div className="briefing-settings-title">What Lucius covers</div>
+                  <div className="briefing-settings-title">{t('shared.briefing.whatCovers')}</div>
                   <div className="briefing-settings-list">
-                    {SECTION_TOGGLES.map(({ key, label, hint }) => (
+                    {SECTION_TOGGLES.map(({ key, labelKey, hintKey }) => (
                       <label className="briefing-toggle" key={key}>
                         <input
                           type="checkbox"
@@ -217,23 +232,25 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
                           disabled={saving}
                         />
                         <span className="briefing-toggle-text">
-                          <span className="briefing-toggle-label">{label}</span>
-                          <span className="briefing-toggle-hint">{hint}</span>
+                          <span className="briefing-toggle-label">{t(labelKey)}</span>
+                          <span className="briefing-toggle-hint">{t(hintKey)}</span>
                         </span>
                       </label>
                     ))}
                   </div>
-                  <div className="briefing-settings-title">Tell Lucius what to focus on</div>
+                  <div className="briefing-settings-title">{t('shared.briefing.focusTitle')}</div>
                   <textarea
                     className="briefing-focus-input"
-                    placeholder="e.g. Watch my ONWAI Inc exit timing; flag any big spending."
+                    placeholder={t('shared.briefing.focusPlaceholder')}
                     value={prefs.custom_focus}
                     onChange={(e) => setPrefs({ ...prefs, custom_focus: e.target.value })}
                     onBlur={() => savePrefs(prefs)}
                     rows={3}
                   />
                   <div className="briefing-settings-foot">
-                    {saving ? 'Saving & regenerating…' : 'Changes regenerate the note'}
+                    {saving
+                      ? t('shared.briefing.savingRegenerating')
+                      : t('shared.briefing.changesRegenerate')}
                   </div>
                 </div>
               )}
@@ -242,14 +259,18 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
               className="briefing-refresh-btn"
               onClick={() => fetchBriefing(true)}
               disabled={refreshing || loading}
-              aria-label={refreshing ? undefined : 'Refresh briefing'}
+              aria-label={refreshing ? undefined : t('shared.briefing.refresh')}
             >
-              {refreshing ? 'Generating…' : <RefreshCw size={14} aria-hidden="true" />}
+              {refreshing ? (
+                t('shared.briefing.generating')
+              ) : (
+                <RefreshCw size={14} aria-hidden="true" />
+              )}
             </button>
             <button
               className="briefing-collapse-btn"
               onClick={() => setCollapsed((c) => !c)}
-              aria-label={collapsed ? 'Expand briefing' : 'Collapse briefing'}
+              aria-label={collapsed ? t('shared.briefing.expand') : t('shared.briefing.collapse')}
               aria-expanded={!collapsed}
             >
               {collapsed ? (
@@ -270,13 +291,14 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
               <div className="briefing-skeleton" style={{ width: '88%' }} />
               <div className="briefing-skeleton" style={{ width: '92%' }} />
               <div className="briefing-skeleton" style={{ width: '76%' }} />
-              <p className="briefing-loading-label">Searching news and generating note…</p>
+              <p className="briefing-loading-label">{t('shared.briefing.searching')}</p>
             </div>
           )}
 
           {error && !loading && (
             <p className="briefing-error">
-              {error} • <button onClick={() => fetchBriefing()}>retry</button>
+              {error} •{' '}
+              <button onClick={() => fetchBriefing()}>{t('shared.briefing.retry')}</button>
             </p>
           )}
 
@@ -294,8 +316,12 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
                     <button
                       key={`a${i}`}
                       className="briefing-chip"
-                      onClick={() => onChatSuggest?.(`${data.note}\n\nHelp me with this: ${a}`)}
-                      title="Ask Lucius to help with this"
+                      onClick={() =>
+                        onChatSuggest?.(
+                          t('shared.briefing.helpPrompt', { note: data.note, action: a }),
+                        )
+                      }
+                      title={t('shared.briefing.askHelp')}
                     >
                       {a}
                     </button>

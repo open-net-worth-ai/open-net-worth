@@ -30,6 +30,8 @@ import { OvChart, TICK, GRID, amountsHidden, areaFill, kTick, resolveColor } fro
 import { useFire } from '../../../../hooks/useFire'
 import { usePlanningSummary, useCashflowProjections } from '../../../../hooks/serverState'
 import type { PlanningSummary } from '../../../../types/aggregates'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 // ── shared: small icons + a footer "All X →" link ───────────────────────────
 
@@ -62,6 +64,7 @@ function ChevronIcon({ dir }: { dir: -1 | 1 }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {/* i18n-ignore */}
       <path d={dir < 0 ? 'M15 18l-6-6 6-6' : 'M9 6l6 6-6 6'} />
     </svg>
   )
@@ -98,7 +101,14 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
   const data = budget.data ?? null
   const loading = budget.initialLoading
   const error = !!budget.error && data == null
-  const footer = <FooterLink label="All envelopes" tab={def.source?.tab} onNavigate={onNavigate} />
+  const t = useT()
+  const footer = (
+    <FooterLink
+      label={t('dashboard.widgets.cashflowPlanning.allEnvelopes')}
+      tab={def.source?.tab}
+      onNavigate={onNavigate}
+    />
+  )
 
   if (loading) {
     return (
@@ -110,7 +120,7 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
   if (error || !data) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Couldn't load this month's budget — try reloading." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.budgetError')} />
       </WidgetShell>
     )
   }
@@ -125,8 +135,12 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
   // "369% of budget" when the only budgets were savings envelopes.
   const budgetLine =
     budgetedTotal > 0
-      ? `${fBase(budgetedSpent)} of ${fBase(budgetedTotal)} budgeted (${pctOfBudget}%)`
-      : 'No budgets set'
+      ? t('dashboard.widgets.cashflowPlanning.budgetLine', {
+          spent: fBase(budgetedSpent),
+          total: fBase(budgetedTotal),
+          pct: pctOfBudget,
+        })
+      : t('dashboard.widgets.cashflowPlanning.noBudgets')
 
   const cap = rowCap(instance, def) ?? undefined
   const visible = cap ? rows.slice(0, cap) : rows
@@ -137,14 +151,16 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
       title={instance.title}
       base={def.title}
       meta={
-        <>
-          <Money as="span">{fBase(totalSpent)}</Money> spent
-        </>
+        <Trans
+          k="dashboard.widgets.cashflowPlanning.spentMeta"
+          values={{ amount: <Money as="span">{fBase(totalSpent)}</Money> }}
+        />
       }
       subtitle={
-        <>
-          Month to date • <MaskedText>{budgetLine}</MaskedText> • {pace}% through the month
-        </>
+        <Trans
+          k="dashboard.widgets.cashflowPlanning.monthToDate"
+          values={{ budget: <MaskedText>{budgetLine}</MaskedText>, pace }}
+        />
       }
       footer={footer}
     >
@@ -173,7 +189,7 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
                       / <Money as="span">{fBase(r.assigned)}</Money>
                     </span>
                   ) : (
-                    <span>· no budget</span>
+                    <span>{t('dashboard.widgets.cashflowPlanning.noBudget')}</span>
                   )}
                 </span>
               </div>
@@ -181,12 +197,12 @@ const Spending: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
           })}
           {extra > 0 && (
             <div className="ov-more">
-              +{extra} more envelope{extra === 1 ? '' : 's'}
+              {t('dashboard.widgets.cashflowPlanning.moreEnvelopes', { count: extra })}
             </div>
           )}
         </>
       ) : (
-        <WidgetPlaceholder detail="No budget activity yet this month." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.noBudgetActivity')} />
       )}
     </WidgetShell>
   )
@@ -201,6 +217,7 @@ const Cashflow: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   const data = budget.data?.cashflow ?? null
   const loading = budget.initialLoading
   const error = !!budget.error && data == null
+  const t = useT()
 
   if (loading) {
     return (
@@ -212,7 +229,7 @@ const Cashflow: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   if (error || !data) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Couldn't load this month's cash flow." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.cashflowError')} />
       </WidgetShell>
     )
   }
@@ -238,17 +255,20 @@ const Cashflow: ComponentType<WidgetContentProps> = ({ instance, def }) => {
             {shown.net >= 0 ? '+' : '−'}
             <Money as="span">{fBaseCompact(Math.abs(shown.net))}</Money>
           </Text>{' '}
-          net
+          {t('dashboard.widgets.cashflowPlanning.net')}
         </>
       }
     >
       {fellBack && (
         <Text as="p" size="xs" tone="muted" className="ov-rep-note">
-          {`${fMonth(fellBack.month, 'long')}. Nothing yet in ${fMonth(budget.data!.month, 'long')}.`}
+          {t('dashboard.widgets.cashflowPlanning.fellBack', {
+            shown: fMonth(fellBack.month, 'long'),
+            current: fMonth(budget.data!.month, 'long'),
+          })}
         </Text>
       )}
       <div className="ov-cf-row ov-responsive-metric-row">
-        <span className="ov-cf-lbl">In</span>
+        <span className="ov-cf-lbl">{t('dashboard.widgets.cashflowPlanning.in')}</span>
         <span className="ov-cf-bar ov-responsive-metric-bar">
           <span
             className="ov-cf-fill"
@@ -260,10 +280,10 @@ const Cashflow: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         </span>
       </div>
       <div className="ov-cf-sub ov-responsive-metric-detail">
-        {inCount} income transaction{inCount === 1 ? '' : 's'}
+        {t('dashboard.widgets.cashflowPlanning.incomeTxns', { count: inCount })}
       </div>
       <div className="ov-cf-row ov-responsive-metric-row">
-        <span className="ov-cf-lbl">Out</span>
+        <span className="ov-cf-lbl">{t('dashboard.widgets.cashflowPlanning.out')}</span>
         <span className="ov-cf-bar ov-responsive-metric-bar">
           <span
             className="ov-cf-fill"
@@ -275,7 +295,7 @@ const Cashflow: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         </span>
       </div>
       <div className="ov-cf-sub ov-responsive-metric-detail">
-        {outCount} expense transaction{outCount === 1 ? '' : 's'}
+        {t('dashboard.widgets.cashflowPlanning.expenseTxns', { count: outCount })}
       </div>
     </WidgetShell>
   )
@@ -303,8 +323,6 @@ interface CalendarModel {
   totalIn: number
   totalOut: number
 }
-
-const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 function ymOffset(offset: number): string {
   const first = new Date()
@@ -368,6 +386,7 @@ function CalendarPopover({
   onPointerStay?: () => void
   onPointerLeave?: () => void
 }) {
+  const t = useT()
   const net = hover.d.net
   const hasActivity = hover.d.inAmt > 0 || hover.d.outAmt > 0
   // A body portal at fixed viewport coordinates: the widget body clips to its own scroll box
@@ -387,7 +406,7 @@ function CalendarPopover({
       {hover.d.inAmt > 0 && (
         <div className="ov-cal-pop-row">
           <span className="ov-cal-pop-dot ov-cal-pop-dot--in" />
-          Money in
+          {t('dashboard.widgets.cashflowPlanning.moneyIn')}
           <b>
             +<Money as="span">{fBase(hover.d.inAmt)}</Money>
           </b>
@@ -396,7 +415,7 @@ function CalendarPopover({
       {hover.d.outAmt > 0 && (
         <div className="ov-cal-pop-row">
           <span className="ov-cal-pop-dot ov-cal-pop-dot--out" />
-          Money out
+          {t('dashboard.widgets.cashflowPlanning.moneyOut')}
           <b>
             −<Money as="span">{fBase(hover.d.outAmt)}</Money>
           </b>
@@ -404,7 +423,7 @@ function CalendarPopover({
       )}
       {hasActivity ? (
         <div className="ov-cal-pop-net">
-          Net
+          {t('dashboard.widgets.cashflowPlanning.netLabel')}
           <b>
             {net >= 0 ? '+' : '−'}
             <Money as="span">{fBase(Math.abs(net))}</Money>
@@ -413,13 +432,13 @@ function CalendarPopover({
       ) : (
         pinned && (
           <Text as="p" size="sm" tone="faint">
-            No transactions.
+            {t('dashboard.widgets.cashflowPlanning.noTransactions')}
           </Text>
         )
       )}
       {onOpenRegister && (
         <button type="button" className="ov-panel-link" onClick={onOpenRegister}>
-          Open in register
+          {t('dashboard.widgets.cashflowPlanning.openInRegister')}
         </button>
       )}
     </div>,
@@ -428,6 +447,7 @@ function CalendarPopover({
 }
 
 const Calendar: ComponentType<WidgetContentProps> = ({ instance, def, onOpenRegister }) => {
+  const t = useT()
   const [offset, setOffset] = useState(0)
   const [hover, setHover] = useState<CalendarHover | null>(null)
   // Tap/click-pinned popover — separate from `hover` so a tap survives the day button losing
@@ -521,7 +541,7 @@ const Calendar: ComponentType<WidgetContentProps> = ({ instance, def, onOpenRegi
       <button
         type="button"
         className="ov-cal-nav"
-        aria-label="Previous month"
+        aria-label={t('dashboard.widgets.cashflowPlanning.prevMonth')}
         onClick={() => {
           setHover(null)
           setPinned(null)
@@ -533,7 +553,7 @@ const Calendar: ComponentType<WidgetContentProps> = ({ instance, def, onOpenRegi
       <button
         type="button"
         className="ov-cal-month"
-        title="Back to this month"
+        title={t('dashboard.widgets.cashflowPlanning.backToThisMonth')}
         onClick={() => {
           setHover(null)
           setPinned(null)
@@ -546,7 +566,7 @@ const Calendar: ComponentType<WidgetContentProps> = ({ instance, def, onOpenRegi
       <button
         type="button"
         className="ov-cal-nav"
-        aria-label="Next month"
+        aria-label={t('dashboard.widgets.cashflowPlanning.nextMonth')}
         onClick={() => {
           setHover(null)
           setPinned(null)
@@ -575,15 +595,17 @@ const Calendar: ComponentType<WidgetContentProps> = ({ instance, def, onOpenRegi
       {loading ? (
         <Skeleton height={180} />
       ) : error ? (
-        <WidgetPlaceholder detail="Couldn't load this month's transactions." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.transactionsError')} />
       ) : (
         <div className="ov-cal-wrap" ref={wrapRef} onMouseLeave={scheduleLeave}>
           <div className="ov-cal">
-            {DOW.map((d, i) => (
-              <span key={`h${i}`} className="ov-cal-dow">
-                {d}
-              </span>
-            ))}
+            {t('dashboard.widgets.cashflowPlanning.weekdays')
+              .split(' ')
+              .map((d, i) => (
+                <span key={`h${i}`} className="ov-cal-dow">
+                  {d}
+                </span>
+              ))}
             {Array.from({ length: model.startDow }).map((_, i) => (
               <span key={`b${i}`} className="ov-cal-pad" />
             ))}
@@ -659,7 +681,14 @@ const Goals: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate })
   const data = budget.data ?? null
   const loading = budget.initialLoading
   const error = !!budget.error && data == null
-  const footer = <FooterLink label="All goals" tab={def.source?.tab} onNavigate={onNavigate} />
+  const t = useT()
+  const footer = (
+    <FooterLink
+      label={t('dashboard.widgets.cashflowPlanning.allGoals')}
+      tab={def.source?.tab}
+      onNavigate={onNavigate}
+    />
+  )
 
   if (loading) {
     return (
@@ -671,7 +700,7 @@ const Goals: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate })
   if (error || !data) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Couldn't load your Plan goals — try reloading." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.goalsError')} />
       </WidgetShell>
     )
   }
@@ -693,7 +722,11 @@ const Goals: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate })
                   <span className="ov-goal-nm">
                     {g.label}{' '}
                     {g.risk && (
-                      <Badge tone="warn">{g.status === 'past_due' ? 'past due' : 'behind'}</Badge>
+                      <Badge tone="warn">
+                        {g.status === 'past_due'
+                          ? t('dashboard.widgets.cashflowPlanning.pastDue')
+                          : t('dashboard.widgets.cashflowPlanning.behind')}
+                      </Badge>
                     )}
                   </span>
                   <span className="ov-goal-pct money">{pct}%</span>
@@ -705,21 +738,30 @@ const Goals: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate })
                   />
                 </div>
                 <div className="ov-goal-sub">
-                  <Money as="span">{fBase(g.have)}</Money> of{' '}
-                  <Money as="span">{fBase(g.target)}</Money>
-                  {g.by ? ` • by ${fMonth(g.by, 'short', 'always')}` : ''}
+                  <Trans
+                    k="dashboard.widgets.cashflowPlanning.haveOfTarget"
+                    values={{
+                      have: <Money as="span">{fBase(g.have)}</Money>,
+                      target: <Money as="span">{fBase(g.target)}</Money>,
+                    }}
+                  />
+                  {g.by
+                    ? t('dashboard.widgets.cashflowPlanning.byMonth', {
+                        month: fMonth(g.by, 'short', 'always'),
+                      })
+                    : ''}
                 </div>
               </div>
             )
           })}
           {extra > 0 && (
             <div className="ov-more">
-              +{extra} more goal{extra === 1 ? '' : 's'}
+              {t('dashboard.widgets.cashflowPlanning.moreGoals', { count: extra })}
             </div>
           )}
         </>
       ) : (
-        <WidgetPlaceholder detail={<>No savings goals yet — add one in Plan.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.cashflowPlanning.noGoals')}</>} />
       )}
     </WidgetShell>
   )
@@ -742,7 +784,14 @@ const Crossover: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
   const fire = useFire(netWorth ?? 0)
   const projections = useCashflowProjections()
   const crossover = projections.data?.crossover
-  const footer = <FooterLink label="Open Plan" tab={def.source?.tab} onNavigate={onNavigate} />
+  const t = useT()
+  const footer = (
+    <FooterLink
+      label={t('dashboard.widgets.cashflowPlanning.openPlan')}
+      tab={def.source?.tab}
+      onNavigate={onNavigate}
+    />
+  )
 
   if ((portfolioLoading && netWorth == null) || fire.loading || projections.initialLoading) {
     return (
@@ -754,7 +803,7 @@ const Crossover: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
   if (projections.error || !crossover?.known) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Needs at least one month of spending history to project a crossover." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.crossoverNeedsHistory')} />
       </WidgetShell>
     )
   }
@@ -769,12 +818,12 @@ const Crossover: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
   let yearLabel: string
   let projected = true
   if (crossover.coverage_pct >= 100) {
-    yearLabel = 'Now'
+    yearLabel = t('dashboard.widgets.cashflowPlanning.now')
     projected = false
   } else if (fire.data && fire.data.progress_pct < 100 && fire.data.years_to_fire) {
     yearLabel = String(new Date().getFullYear() + Math.round(fire.data.years_to_fire))
   } else {
-    yearLabel = 'Not yet'
+    yearLabel = t('dashboard.widgets.cashflowPlanning.notYet')
     projected = false
   }
 
@@ -783,32 +832,49 @@ const Crossover: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
       <div className="ov-cross">
         <div className="ov-cross-hd">
           <span className="ov-cross-yr">{yearLabel}</span>
-          {projected && <span className="ov-cross-note">projected</span>}
+          {projected && (
+            <span className="ov-cross-note">
+              {t('dashboard.widgets.cashflowPlanning.projected')}
+            </span>
+          )}
         </div>
         <div className="ov-env-bar ov-goal-bar">
           <span className="ov-env-fill" style={{ width: `${pct}%`, background: 'var(--good)' }} />
         </div>
         <div className="ov-cross-stats">
           <div className="ov-cross-stat">
-            <span className="ov-cross-lbl">Passive income now</span>
+            <span className="ov-cross-lbl">
+              {t('dashboard.widgets.cashflowPlanning.passiveNow')}
+            </span>
             <b className="ov-cross-val">
-              <Money as="span">{fBaseCompact(passiveMonthly)}</Money>/mo
+              <Trans
+                k="dashboard.widgets.cashflowPlanning.perMonth"
+                values={{ amount: <Money as="span">{fBaseCompact(passiveMonthly)}</Money> }}
+              />
             </b>
           </div>
           <div className="ov-cross-stat">
-            <span className="ov-cross-lbl">Baseline spending</span>
+            <span className="ov-cross-lbl">
+              {t('dashboard.widgets.cashflowPlanning.baselineSpending')}
+            </span>
             <b className="ov-cross-val">
-              <Money as="span">{fBaseCompact(expensesMonthly)}</Money>/mo
+              <Trans
+                k="dashboard.widgets.cashflowPlanning.perMonth"
+                values={{ amount: <Money as="span">{fBaseCompact(expensesMonthly)}</Money> }}
+              />
             </b>
           </div>
           <div className="ov-cross-stat">
-            <span className="ov-cross-lbl">Covered</span>
+            <span className="ov-cross-lbl">{t('dashboard.widgets.cashflowPlanning.covered')}</span>
             <b className="ov-cross-val">{pct}%</b>
           </div>
         </div>
         {toGo > 0 && (
           <div className="ov-cross-cap">
-            <Money as="span">{fBaseCompact(toGo)}</Money>/mo to go
+            <Trans
+              k="dashboard.widgets.cashflowPlanning.perMonthToGo"
+              values={{ amount: <Money as="span">{fBaseCompact(toGo)}</Money> }}
+            />
           </div>
         )}
       </div>
@@ -846,6 +912,7 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   const { netWorth, loading: portfolioLoading } = useAnalytics()
   const total = netWorth ?? 0
   const { data, loading, error } = useFire(total)
+  const t = useT()
 
   if ((portfolioLoading && netWorth == null) || loading) {
     return (
@@ -860,8 +927,8 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         <WidgetPlaceholder
           detail={
             total <= 0
-              ? 'Net worth is still loading.'
-              : 'Set your monthly retirement spending in Plan to see a projection.'
+              ? t('dashboard.widgets.cashflowPlanning.netWorthLoading')
+              : t('dashboard.widgets.cashflowPlanning.setRetirementSpending')
           }
         />
       </WidgetShell>
@@ -869,7 +936,9 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   }
 
   const fiLabel =
-    data.projected_fire_age != null ? `FI ~${Math.round(data.projected_fire_age)}` : 'FI —'
+    data.projected_fire_age != null
+      ? t('dashboard.widgets.cashflowPlanning.fiAge', { age: Math.round(data.projected_fire_age) })
+      : t('dashboard.widgets.cashflowPlanning.fiUnknown')
   // MATH-28: current_age (and every trajectory point's age) is null without a date of
   // birth on file — the chart plots against age, so swap it for a one-line hint instead
   // of an axis of "null" labels; the years-based header stats above are unaffected.
@@ -882,7 +951,7 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
       labels: data.trajectory.map((p) => String(p.age ?? p.year)),
       datasets: [
         {
-          label: 'Net worth',
+          label: t('dashboard.widgets.cashflowPlanning.netWorth'),
           data: data.trajectory.map((p) => p.nw),
           borderColor: ACC,
           backgroundColor: areaFill(ACC),
@@ -892,7 +961,7 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
           fill: true,
         },
         {
-          label: 'FIRE number',
+          label: t('dashboard.widgets.cashflowPlanning.fireNumber'),
           data: data.trajectory.map((p) => p.target),
           borderColor: WARN,
           borderWidth: 1.2,
@@ -912,7 +981,7 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
           callbacks: {
             title: (items: Array<{ dataIndex: number }>) => {
               const age = data.trajectory[items[0]?.dataIndex ?? 0]?.age
-              return age != null ? `Age ${age}` : ''
+              return age != null ? t('dashboard.widgets.cashflowPlanning.age', { age }) : ''
             },
             label: (ctx: { dataset: { label?: string }; raw: unknown }) =>
               `${ctx.dataset.label}: ${amountsHidden() ? '***' : fBaseCompact(Number(ctx.raw))}`,
@@ -937,17 +1006,19 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
       <div className="ov-ins-headrow">
         <InsHeadStat
           value={<Money as="span">{fBaseCompact(data.fire_number)}</Money>}
-          label="FIRE number"
+          label={t('dashboard.widgets.cashflowPlanning.fireNumber')}
         />
         <InsHeadStat
           value={
             data.years_to_fire === 0
-              ? '0 yrs'
+              ? t('dashboard.widgets.cashflowPlanning.zeroYears')
               : data.years_to_fire != null
-                ? `${data.years_to_fire.toFixed(1)} yrs`
-                : '50+ yrs'
+                ? t('dashboard.widgets.cashflowPlanning.years', {
+                    n: data.years_to_fire.toFixed(1),
+                  })
+                : t('dashboard.widgets.cashflowPlanning.fiftyPlusYears')
           }
-          label="to independence"
+          label={t('dashboard.widgets.cashflowPlanning.toIndependence')}
           color="var(--good)"
         />
       </div>
@@ -959,7 +1030,7 @@ const PlanFire: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         />
       ) : (
         <Text as="p" size="sm" tone="faint">
-          Add your date of birth in Profile to see ages
+          {t('dashboard.widgets.cashflowPlanning.addDob')}
         </Text>
       )}
     </WidgetShell>
@@ -971,6 +1042,7 @@ const PlanRunway: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   // `cash - burn * i` itself, which is money math on a chart's worth of points.
   const projections = useCashflowProjections()
   const data = projections.data?.runway
+  const t = useT()
 
   if (projections.initialLoading) {
     return (
@@ -982,7 +1054,7 @@ const PlanRunway: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   if (projections.error || !data?.known) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Needs at least one recorded expense to estimate a burn rate." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.cashflowPlanning.runwayNeedsExpense')} />
       </WidgetShell>
     )
   }
@@ -995,10 +1067,12 @@ const PlanRunway: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   const cfg = {
     type: 'line' as const,
     data: {
-      labels: points.map((_, i) => `+${i}mo`),
+      labels: points.map((_, i) =>
+        t('dashboard.widgets.cashflowPlanning.plusMonthsTick', { n: i }),
+      ),
       datasets: [
         {
-          label: 'Cash',
+          label: t('dashboard.widgets.cashflowPlanning.cash'),
           data: points,
           borderColor: ACC,
           backgroundColor: areaFill(ACC),
@@ -1016,9 +1090,12 @@ const PlanRunway: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            title: (items: Array<{ dataIndex: number }>) => `+${items[0]?.dataIndex ?? 0} mo`,
+            title: (items: Array<{ dataIndex: number }>) =>
+              t('dashboard.widgets.cashflowPlanning.plusMonths', { n: items[0]?.dataIndex ?? 0 }),
             label: (ctx: { raw: unknown }) =>
-              `Cash: ${amountsHidden() ? '***' : fBaseCompact(Number(ctx.raw))}`,
+              t('dashboard.widgets.cashflowPlanning.cashTooltip', {
+                value: amountsHidden() ? '***' : fBaseCompact(Number(ctx.raw)),
+              }),
           },
         },
       },
@@ -1035,16 +1112,28 @@ const PlanRunway: ComponentType<WidgetContentProps> = ({ instance, def }) => {
       base={def.title}
       fill
       bodyClass="ov-ins-body"
-      meta={runway != null ? `${runway.toFixed(1)} mo` : '∞'}
+      meta={
+        runway != null
+          ? t('dashboard.widgets.cashflowPlanning.months', { n: runway.toFixed(1) })
+          : '∞'
+      }
     >
       <div className="ov-ins-headrow">
-        <InsHeadStat value={<Money as="span">{fBaseCompact(cash)}</Money>} label="cash on hand" />
         <InsHeadStat
-          value={runway != null ? `${runway.toFixed(1)} mo` : 'No burn'}
+          value={<Money as="span">{fBaseCompact(cash)}</Money>}
+          label={t('dashboard.widgets.cashflowPlanning.cashOnHand')}
+        />
+        <InsHeadStat
+          value={
+            runway != null
+              ? t('dashboard.widgets.cashflowPlanning.months', { n: runway.toFixed(1) })
+              : t('dashboard.widgets.cashflowPlanning.noBurn')
+          }
           label={
-            <>
-              runway at <Money as="span">{fBaseCompact(burn)}</Money>/mo burn
-            </>
+            <Trans
+              k="dashboard.widgets.cashflowPlanning.runwayAt"
+              values={{ amount: <Money as="span">{fBaseCompact(burn)}</Money> }}
+            />
           }
           color="var(--good)"
         />

@@ -93,7 +93,7 @@ export function getLocale(): Locale {
   return current
 }
 
-export type MessageVars = Record<string, string | number>
+export type MessageVars = Record<string, string | number | null | undefined>
 
 const PLURAL_OPEN = /\{(\w+),\s*plural,/g
 
@@ -148,7 +148,7 @@ export function formatMessage(locale: Locale, msg: string, vars?: MessageVars): 
   }
   out += msg.slice(last)
   return out.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole,
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name] ?? '') : whole,
   )
 }
 

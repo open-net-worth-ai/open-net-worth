@@ -23,8 +23,7 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useTransactionSurfaces } from '../tabs/accounts/transactionSurfacesContext'
-import { labelFor } from '../../lucius/entityRegistry'
-import { pluralize } from '../../utils/pluralize'
+import { entityNoun, labelFor } from '../../lucius/entityRegistry'
 import { Chip } from './lucius/Chip'
 import type { MentionRef, MentionType } from '../../types/mentions'
 import type {
@@ -34,6 +33,7 @@ import type {
   WriteReceiptItem,
 } from '../../types/chat'
 import { Check, ChevronDown, ChevronRight } from '../../ui/icons'
+import { useT, type TFunction } from '../../i18n'
 
 // Where a row of each type opens: the screen plus the search key that addresses the entity.
 //
@@ -53,10 +53,10 @@ const RECEIPT_ROUTES: Record<string, { to: string; key: string }> = {
 // chip byte-identically the search-path chip rather than a receipt-only fork.
 const OP_GLYPH: Record<string, string> = { create: '+', update: '~', delete: '−' }
 
-const OP_VERB: Record<string, string> = {
-  create: 'added',
-  update: 'edited',
-  delete: 'deleted',
+const OP_KEY: Record<string, string> = {
+  create: 'chat.receipt.groupAdded',
+  update: 'chat.receipt.groupEdited',
+  delete: 'chat.receipt.groupDeleted',
 }
 
 // A purchase batch is a "lot" to the ledger and a "holding" to the person who bought it: the
@@ -67,23 +67,25 @@ const RECEIPT_NOUN: Record<string, string> = { lot: 'holding' }
 // has) rather than a second table shipped down the wire — so a type this frontend has never
 // heard of renders with its raw type name instead of vanishing, the same discipline as the
 // unknown-flag fallback above.
-function typeNoun(type: string, count: number): string {
-  const base = (RECEIPT_NOUN[type] ?? labelFor(type) ?? type).replace(/_/g, ' ').toLowerCase()
-  return pluralize(base, count)
+function typeNoun(type: string, count: number, tr: TFunction): string {
+  return entityNoun(RECEIPT_NOUN[type] ?? type, count, tr)
 }
 
 // "3 transactions added · 1 envelope edited". The head used to read "1 edited", which never
 // named WHAT was edited — harmless while every row was a transaction, actively ambiguous the
 // moment they are not. A group with several different ops reads "changed", because naming
 // one of them would be wrong.
-function headLabel(r: WriteReceipt): string {
+function headLabel(r: WriteReceipt, tr: TFunction): string {
   const groups: WriteReceiptGroup[] = r.groups ?? []
-  if (groups.length === 0) return `${r.total} change${r.total === 1 ? '' : 's'} recorded`
+  if (groups.length === 0) return tr('chat.receipt.changesRecorded', { count: r.total })
   const shown = groups.slice(0, 2).map((g) => {
-    const verb = g.ops.length === 1 ? (OP_VERB[g.ops[0] ?? ''] ?? 'changed') : 'changed'
-    return `${g.count} ${typeNoun(g.type, g.count)} ${verb}`
+    const key =
+      g.ops.length === 1
+        ? (OP_KEY[g.ops[0] ?? ''] ?? 'chat.receipt.groupChanged')
+        : 'chat.receipt.groupChanged'
+    return tr(key, { count: g.count, noun: typeNoun(g.type, g.count, tr) })
   })
-  if (groups.length > 2) shown.push(`+${groups.length - 2} more`)
+  if (groups.length > 2) shown.push(tr('chat.receipt.more', { n: groups.length - 2 }))
   return shown.join(' • ')
 }
 
@@ -103,7 +105,7 @@ interface LegacyReceiptFields {
 // reconstructed as the transaction it always was; the ledger fields it inlined become the
 // chip's sublabel + amount. This is TOTAL — it never returns an item without a mention, so
 // no downstream `.type` read can throw regardless of how old the stored payload is.
-function normalizeItem(raw: WriteReceiptItem): WriteReceiptItem {
+function normalizeItem(raw: WriteReceiptItem, tr: TFunction): WriteReceiptItem {
   if (raw.mention) return raw
   const l = raw as unknown as LegacyReceiptFields
   return {
@@ -112,7 +114,7 @@ function normalizeItem(raw: WriteReceiptItem): WriteReceiptItem {
       type: 'transaction',
       id: l.txn_id ?? '',
       value: l.txn_id ?? '',
-      label: l.description || l.category_label || '(transaction)',
+      label: l.description || l.category_label || tr('chat.receipt.legacyTransaction'),
       sublabel: '',
       icon: '',
       surface: 'receipt',
@@ -164,6 +166,7 @@ function ReceiptRow({ item, onOpen }: { item: WriteReceiptItem; onOpen: () => vo
 }
 
 export function WriteReceiptChip({ receipt }: { receipt: WriteReceipt }) {
+  const t = useT()
   const navigate = useNavigate()
   const { openTransactionById } = useTransactionSurfaces()
   const [open, setOpen] = useState(false)
@@ -198,7 +201,7 @@ export function WriteReceiptChip({ receipt }: { receipt: WriteReceipt }) {
           <span className="wr-chip__glyph" aria-hidden="true">
             <Check size={12} />
           </span>
-          <span className="wr-chip__counts">{headLabel(receipt)}</span>
+          <span className="wr-chip__counts">{headLabel(receipt, t)}</span>
           <span className="wr-chip__caret" aria-hidden="true">
             {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           </span>
@@ -212,23 +215,24 @@ export function WriteReceiptChip({ receipt }: { receipt: WriteReceipt }) {
             // the turn's end. Say so rather than rendering an empty box that reads as
             // "nothing happened" when something did.
             <div className="wr-chip__empty">
-              {receipt.total} change{receipt.total === 1 ? '' : 's'} recorded — details are no
-              longer available for these rows.
+              {t('chat.receipt.noDetails', { count: receipt.total })}
             </div>
           ) : (
             <>
-              {receipt.items.map(normalizeItem).map((item, i) => (
-                <ReceiptRow
-                  key={`${item.mention.type}:${item.mention.id}:${item.op}:${i}`}
-                  item={item}
-                  onOpen={() => openRow(item.mention)}
-                />
-              ))}
+              {receipt.items
+                .map((raw) => normalizeItem(raw, t))
+                .map((item, i) => (
+                  <ReceiptRow
+                    key={`${item.mention.type}:${item.mention.id}:${item.op}:${i}`}
+                    item={item}
+                    onOpen={() => openRow(item.mention)}
+                  />
+                ))}
               {/* An exact total beside a sampled list — a partial view must never be
                   mistaken for the whole write. */}
               {receipt.total > receipt.showing && (
                 <div className="wr-chip__more">
-                  Showing {receipt.showing} of {receipt.total}
+                  {t('chat.receipt.showing', { showing: receipt.showing, total: receipt.total })}
                 </div>
               )}
             </>

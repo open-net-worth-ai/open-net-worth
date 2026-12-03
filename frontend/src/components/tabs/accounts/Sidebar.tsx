@@ -21,6 +21,7 @@ import {
   type SyncMark,
   type SyncTone,
 } from '../automations/datasync/bankSyncMarks'
+import { useT } from '../../../i18n'
 
 // ── Local icon helpers (SVG, pixel-centered) ─────────────────────────────────
 
@@ -111,6 +112,7 @@ const MARK_CLASS: Record<SyncTone, string> = {
 }
 
 function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
+  const t = useT()
   const isSec = a.role === 'securities'
   const neg = a.balance < 0
   const base = getBaseCurrency()
@@ -162,14 +164,21 @@ function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
               linked && (
                 <span
                   className={linkLive ? 'acct-row-linked' : 'acct-row-linked acct-row-linked--off'}
-                  title={linkLive ? `Linked to ${linked}` : `Linked to ${linked} — not syncing`}
+                  title={
+                    linkLive
+                      ? t('accounts.sidebar.linkedTo', { provider: linked })
+                      : t('accounts.sidebar.linkedNotSyncing', { provider: linked })
+                  }
                 >
-                  <Link2 size={11} aria-label={`Linked to ${linked}`} />
+                  <Link2
+                    size={11}
+                    aria-label={t('accounts.sidebar.linkedTo', { provider: linked })}
+                  />
                 </span>
               )
             )}
             {a.lastFour && due && ' · '}
-            {due && <span className="acct-due">Needs reconciling</span>}
+            {due && <span className="acct-due">{t('accounts.sidebar.needsReconciling')}</span>}
             {valueLine && (
               <span className={'acct-row-src' + (valueLine.warn ? ' acct-row-src--warn' : '')}>
                 {a.lastFour ? ' · ' : ''}
@@ -214,6 +223,7 @@ export function Sidebar({
   onAdd,
   onManagePayees,
 }: SidebarProps) {
+  const tr = useT()
   const marks = useBankSyncMarks()
   const [openVenues, setOpenVenues] = useState<Record<string, boolean>>({})
 
@@ -256,14 +266,14 @@ export function Sidebar({
             <div
               className="acct-side-resize"
               onPointerDown={onPointerDown}
-              title="Drag to resize"
+              title={tr('accounts.sidebar.dragToResize')}
             />
           )}
           <button
             className="acct-side-collapse"
             onClick={onToggleCollapse}
-            title={peek ? 'Keep accounts open' : 'Collapse panel'}
-            aria-label={peek ? 'Keep accounts open' : 'Collapse panel'}
+            title={peek ? tr('accounts.sidebar.keepOpen') : tr('accounts.sidebar.collapse')}
+            aria-label={peek ? tr('accounts.sidebar.keepOpen') : tr('accounts.sidebar.collapse')}
           >
             <IconChevrons dir={peek ? 'right' : 'left'} />
           </button>
@@ -275,7 +285,7 @@ export function Sidebar({
         as="div"
         type="net_worth"
         id=""
-        label="Net worth"
+        label={tr('accounts.sidebar.netWorth')}
         search="net worth assets liabilities"
         item={{ netWorth, assets, liab }}
         toFields={(it) => ({
@@ -285,7 +295,7 @@ export function Sidebar({
         })}
         className="acct-side-nw"
       >
-        <div className="acct-side-nw-k">Net worth</div>
+        <div className="acct-side-nw-k">{tr('accounts.sidebar.netWorth')}</div>
         <div className={'acct-side-nw-v mask l' + (netWorth < 0 ? ' neg' : '')}>
           {fBase(netWorth, { cents: true })}
         </div>
@@ -296,11 +306,11 @@ export function Sidebar({
         <div className="acct-side-nw-legend">
           <span>
             <i style={{ background: 'var(--good)' }} />
-            Assets <b className="mask">{fBaseCompact(assets)}</b>
+            {tr('accounts.sidebar.assets')} <b className="mask">{fBaseCompact(assets)}</b>
           </span>
           <span>
             <i style={{ background: 'var(--bad)' }} />
-            Debts <b className="mask">{fBaseCompact(liab)}</b>
+            {tr('accounts.sidebar.debts')} <b className="mask">{fBaseCompact(liab)}</b>
           </span>
         </div>
       </EntityRow>
@@ -311,13 +321,13 @@ export function Sidebar({
         <div
           className={'acct-all' + (selectedId === null ? ' sel' : '')}
           onClick={() => onSelect(null)}
-          title="The accounts below added together, debts included. Net worth also counts what you own on the Assets page, so the two differ."
+          title={tr('accounts.sidebar.allAccountsHint')}
         >
           <span className="acct-all-name">
             <span className="acct-all-id">
-              All accounts
+              {tr('accounts.sidebar.allAccounts')}
               <span className="acct-all-sub">
-                {accountsCount} {accountsCount === 1 ? 'account' : 'accounts'}
+                {tr('accounts.sidebar.accountCount', { count: accountsCount })}
               </span>
               {/* Its own line: beside the count it ellipsized in a default-width sidebar. */}
               {dueCount > 0 && (
@@ -358,6 +368,7 @@ export function Sidebar({
             <div className="acct-grp" key={g}>
               <div className="acct-grp-h">
                 <span>{group?.label ?? g}</span>
+                {/* i18n-ignore */}
                 <span className={'t mask' + (total < 0 ? ' neg' : '')}>{fBaseCompact(total)}</span>
               </div>
 
@@ -423,13 +434,15 @@ export function Sidebar({
           )
         })}
 
-        {accounts.length === 0 && <div className="acct-side-empty">No accounts yet</div>}
+        {accounts.length === 0 && (
+          <div className="acct-side-empty">{tr('accounts.sidebar.noAccounts')}</div>
+        )}
 
         <button className="acct-add" onClick={onAdd}>
-          <IconPlus /> Add account
+          <IconPlus /> {tr('accounts.sidebar.addAccount')}
         </button>
         <button className="acct-managepayees" onClick={onManagePayees}>
-          Manage payees
+          {tr('accounts.sidebar.managePayees')}
         </button>
       </div>
     </aside>

@@ -3,6 +3,7 @@
 // show one each.
 
 import type { JSX } from 'react'
+import { useT } from '../../../i18n'
 import { Btn } from './primitives'
 import { Icons } from './icons'
 import { Link2, Share2 } from '../../../ui/icons'
@@ -18,20 +19,21 @@ interface AddYourOwnRowProps {
  *  MCP server and a REST API, as a row of its own at the top of the list. Each button names
  *  what it adds: "Add custom server" alone read as the only way, and never said MCP. */
 export function AddYourOwnRow({ onMcp, onRest }: AddYourOwnRowProps): JSX.Element {
+  const t = useT()
   const copy =
     onMcp && onRest
       ? {
-          title: 'Don’t see yours? Connect it yourself',
-          sub: 'Add any MCP server by its URL or a command, or any REST API by its address and key.',
+          title: t('connectors.addYourOwnRow.bothTitle'),
+          sub: t('connectors.addYourOwnRow.bothSub'),
         }
       : onMcp
         ? {
-            title: 'Don’t see yours? Add a custom MCP server',
-            sub: 'Connect any MCP server by its URL or a command run on this machine.',
+            title: t('connectors.addYourOwnRow.mcpTitle'),
+            sub: t('connectors.addYourOwnRow.mcpSub'),
           }
         : {
-            title: 'Connect any REST API',
-            sub: 'Give its address, a key, and its endpoints or an OpenAPI document. Each endpoint becomes a tool Lucius can call.',
+            title: t('connectors.addYourOwnRow.restTitle'),
+            sub: t('connectors.addYourOwnRow.restSub'),
           }
   return (
     <div className="cn-customrow">
@@ -46,12 +48,12 @@ export function AddYourOwnRow({ onMcp, onRest }: AddYourOwnRowProps): JSX.Elemen
       <div className="cn-customrow-actions">
         {onMcp ? (
           <Btn variant="primary" onClick={onMcp}>
-            <Icons.plus /> Add MCP server
+            <Icons.plus /> {t('connectors.addYourOwnRow.addMcp')}
           </Btn>
         ) : null}
         {onRest ? (
           <Btn variant="primary" onClick={onRest}>
-            <Icons.plus /> Add REST API
+            <Icons.plus /> {t('connectors.addYourOwnRow.addRest')}
           </Btn>
         ) : null}
       </div>

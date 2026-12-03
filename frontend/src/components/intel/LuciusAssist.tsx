@@ -11,6 +11,7 @@ import type {
   LuciusFinding,
   LuciusReviewItem,
 } from '../../utils/luciusEngine'
+import { useT } from '../../i18n'
 
 // Lucius PROPOSES; the user disposes. None of these surfaces mutate watchlist
 // state on their own — every suggestion is a card the user adds, edits, or skips.
@@ -21,13 +22,8 @@ function opSym(op: 'above' | 'below'): string {
 
 // ── Draft / Rewrite link (instruction fields) ─────────────────────────────────
 
-export function LuciusDraftLink({
-  label = 'Draft with Lucius',
-  onDraft,
-}: {
-  label?: string
-  onDraft: () => void
-}) {
+export function LuciusDraftLink({ label, onDraft }: { label?: string; onDraft: () => void }) {
+  const t = useT()
   const [thinking, setThinking] = useState(false)
   function run() {
     setThinking(true)
@@ -41,7 +37,7 @@ export function LuciusDraftLink({
       <span className={thinking ? 'lx-pulse' : ''}>
         <LuciusMark size={11} />
       </span>
-      {thinking ? 'Drafting…' : label}
+      {thinking ? t('intel.assist.drafting') : (label ?? t('intel.assist.draftWithLucius'))}
     </button>
   )
 }
@@ -60,6 +56,7 @@ export function LuciusAlertSuggest({
   const [phase, setPhase] = useState<'idle' | 'thinking' | 'shown'>('idle')
   const [items, setItems] = useState<AlertSuggestion[]>([])
   const sym = getCurrencySymbol(asset.ccy)
+  const t = useT()
 
   function generate() {
     setPhase('thinking')
@@ -83,9 +80,9 @@ export function LuciusAlertSuggest({
           <LuciusMark size={13} />
         </span>
         <div className="intel-lx-idle-body">
-          <div className="intel-lx-idle-title">Not sure what to set?</div>
+          <div className="intel-lx-idle-title">{t('intel.assist.notSure')}</div>
           <div className="intel-lx-idle-sub">
-            Lucius can suggest alert levels for {asset.symbol} from your position and target mix.
+            {t('intel.assist.canSuggest', { symbol: asset.symbol })}
           </div>
         </div>
         <Button
@@ -95,7 +92,7 @@ export function LuciusAlertSuggest({
           iconLeft={<Spark size={15} ariaHidden />}
           onClick={generate}
         >
-          Suggest alerts
+          {t('intel.assist.suggestAlerts')}
         </Button>
       </div>
     )
@@ -107,7 +104,7 @@ export function LuciusAlertSuggest({
           <span className="lx-pulse">
             <LuciusMark size={13} />
           </span>
-          Reading {asset.symbol}'s price, your position, and target mix…
+          {t('intel.assist.reading', { symbol: asset.symbol })}
         </div>
       </div>
     )
@@ -120,8 +117,8 @@ export function LuciusAlertSuggest({
         </span>
         <span className="intel-lx-shown-title">
           {items.length
-            ? `Lucius suggests ${items.length} alert${items.length === 1 ? '' : 's'}`
-            : 'All suggestions handled'}
+            ? t('intel.assist.suggests', { count: items.length })
+            : t('intel.assist.allHandled')}
         </span>
         <div className="intel-lx-shown-actions">
           {items.length > 1 && (
@@ -133,14 +130,14 @@ export function LuciusAlertSuggest({
                 setItems([])
               }}
             >
-              Add all
+              {t('intel.assist.addAll')}
             </button>
           )}
           <button
             type="button"
             className="intel-lx-regen"
-            title="Regenerate"
-            aria-label="Regenerate"
+            title={t('intel.assist.regenerate')}
+            aria-label={t('intel.assist.regenerate')}
             onClick={generate}
           >
             <RefreshCw size={14} aria-hidden="true" />
@@ -149,9 +146,9 @@ export function LuciusAlertSuggest({
       </div>
       {items.length === 0 ? (
         <div className="intel-lx-empty">
-          Added what you need.{' '}
+          {t('intel.assist.addedWhatYouNeed')}{' '}
           <button type="button" className="intel-lx-more" onClick={generate}>
-            Suggest more <ArrowRight size={13} aria-hidden="true" />
+            {t('intel.assist.suggestMore')} <ArrowRight size={13} aria-hidden="true" />
           </button>
         </div>
       ) : (
@@ -165,16 +162,18 @@ export function LuciusAlertSuggest({
               <div className="intel-lx-sug-body">
                 <div className="intel-lx-sug-why">{s.why}</div>
                 <div className="intel-lx-sug-note">
-                  <span className="intel-lx-sug-note-label">Instruction • </span>
+                  <span className="intel-lx-sug-note-label">
+                    {t('intel.assist.instructionLabel')}
+                  </span>
                   {s.note}
                 </div>
               </div>
               <div className="intel-lx-sug-actions">
                 <button type="button" className="intel-lx-sug-add" onClick={() => take(s, i)}>
-                  Add
+                  {t('intel.assist.add')}
                 </button>
                 <button type="button" className="intel-lx-sug-skip" onClick={() => dismiss(i)}>
-                  Skip
+                  {t('intel.assist.skip')}
                 </button>
               </div>
             </div>
@@ -188,6 +187,7 @@ export function LuciusAlertSuggest({
 // ── Whole-list review (inside the workspace list view) ─────────────────────────
 
 export function LuciusReviewButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const t = useT()
   return (
     <Button
       size="sm"
@@ -197,7 +197,7 @@ export function LuciusReviewButton({ active, onClick }: { active: boolean; onCli
       aria-pressed={active}
       onClick={onClick}
     >
-      Review with Lucius
+      {t('intel.assist.reviewWithLucius')}
     </Button>
   )
 }
@@ -223,6 +223,7 @@ export function LuciusReviewPanel({
   onFix: (finding: LuciusFinding) => void
   onClose: () => void
 }) {
+  const tr = useT()
   const [thinking, setThinking] = useState(true)
   const [result, setResult] = useState<ReturnType<typeof luciusReviewList> | null>(null)
 
@@ -243,7 +244,7 @@ export function LuciusReviewPanel({
           <span className="lx-pulse">
             <LuciusMark size={13} />
           </span>
-          Reviewing {listName} — coverage, concentration, and instructions…
+          {tr('intel.assist.reviewing', { name: listName })}
         </div>
       ) : (
         <>
@@ -252,14 +253,14 @@ export function LuciusReviewPanel({
               <LuciusMark size={13} />
             </span>
             <div className="intel-lx-review-headbody">
-              <div className="intel-lx-review-eyebrow">Lucius review</div>
+              <div className="intel-lx-review-eyebrow">{tr('intel.assist.reviewEyebrow')}</div>
               <div className="intel-lx-review-headline">{result.headline}</div>
             </div>
             <button
               type="button"
               className="intel-lx-review-close"
               onClick={onClose}
-              aria-label="Close review"
+              aria-label={tr('intel.assist.closeReview')}
             >
               <X size={11} />
             </button>

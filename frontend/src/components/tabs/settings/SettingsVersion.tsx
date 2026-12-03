@@ -3,6 +3,7 @@
 // running a different build from it, and the server's version is the one that matters.
 import { authFetch } from '../../../api/client'
 import { useQueryCache } from '../../../state/queryCache'
+import { useT } from '../../../i18n'
 
 const fetchServerVersion = async (): Promise<string | null> => {
   const response = await authFetch('/api/health')
@@ -12,11 +13,12 @@ const fetchServerVersion = async (): Promise<string | null> => {
 }
 
 export function SettingsVersion() {
+  const t = useT()
   const { data: version } = useQueryCache('settings:server-version', fetchServerVersion)
   if (!version) return null
   return (
     <p className="rd-set-version">
-      <span className="rd-set-versionlabel">Version </span>
+      <span className="rd-set-versionlabel">{t('settings.version.label')} </span>
       {version}
     </p>
   )

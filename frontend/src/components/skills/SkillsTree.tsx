@@ -3,6 +3,7 @@ import type { SelectedFile, Skill, SkillBundle } from '../../types/skills'
 import { FileTree } from './FileTree'
 import { EntityRow } from '../../lucius/EntityRow'
 import { ChevronRight } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 interface SkillsTreeProps {
   skills: Skill[]
@@ -40,6 +41,7 @@ export function SkillsTree({
   onExpandSkill,
   expandedSkills,
 }: SkillsTreeProps) {
+  const t = useT()
   const query = searchQuery.trim().toLowerCase()
   const filtered = query
     ? skills.filter(
@@ -57,13 +59,13 @@ export function SkillsTree({
   })
 
   return (
-    <nav className="skills-tree" aria-label="Skills tree">
+    <nav className="skills-tree" aria-label={t('skills.tree.aria')}>
       <div className="tree-search-bar">
         <TextField
           value={searchQuery}
-          placeholder="Search skills…"
+          placeholder={t('skills.tree.searchPlaceholder')}
           onChange={(e) => onSearchChange(e.target.value)}
-          aria-label="Search skills"
+          aria-label={t('skills.tree.searchAria')}
         />
       </div>
 
@@ -71,16 +73,16 @@ export function SkillsTree({
         {skills.length === 0 ? (
           <div style={{ padding: 'var(--space-4)' }}>
             <Text tone="faint" size="xs">
-              No skills yet. Create your first skill to start a reusable Lucius routine.
+              {t('skills.tree.empty')}
             </Text>
             <Button variant="secondary" size="sm" onClick={onCreateFirstSkill}>
-              Create your first skill
+              {t('skills.tree.createFirst')}
             </Button>
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ padding: 'var(--space-4)' }}>
             <Text tone="faint" size="xs">
-              No skills match "{searchQuery}".
+              {t('skills.tree.noMatch', { query: searchQuery })}
             </Text>
           </div>
         ) : (
@@ -127,6 +129,7 @@ function SkillTreeRow({
   onToggleExpand: () => void
   onSelectFile: (f: SelectedFile) => void
 }) {
+  const t = useT()
   // EVERY skill shows a file tree — consistency over the old single-file vs bundled split.
   // The minimum tree is just SKILL.md; script skills add scripts/ (manifest is derived server-side).
   // Optional agents/openai.yaml metadata is shown when the portable bundle contains it.
@@ -180,7 +183,7 @@ function SkillTreeRow({
           enabled: it.enabled ? 'on' : 'off',
         })}
         search={`${skill.name} ${skill.description ?? ''}`}
-        sublabel={skill.enabled ? 'Skill • on' : 'Skill • off'}
+        sublabel={skill.enabled ? t('skills.tree.sublabelOn') : t('skills.tree.sublabelOff')}
       >
         {/* Chevron — only for script skills */}
         {hasTree ? (
@@ -189,7 +192,7 @@ function SkillTreeRow({
             onClick={handleChevronClick}
             role="button"
             tabIndex={-1}
-            aria-label={isExpanded ? 'Collapse' : 'Expand'}
+            aria-label={isExpanded ? t('skills.tree.collapse') : t('skills.tree.expand')}
           >
             <ChevronRight size="1em" />
           </span>
@@ -202,11 +205,11 @@ function SkillTreeRow({
           </span>
         )}
 
-        <span className="skill-tree-row__name">{skill.name || '(unnamed)'}</span>
+        <span className="skill-tree-row__name">{skill.name || t('skills.tree.unnamed')}</span>
 
         {/* Status badges */}
         <span className="skill-tree-row__badge">
-          {!skill.enabled && <Badge tone="muted">Off</Badge>}
+          {!skill.enabled && <Badge tone="muted">{t('skills.tree.off')}</Badge>}
         </span>
       </EntityRow>
 
@@ -215,7 +218,7 @@ function SkillTreeRow({
         <div role="group">
           {bundleLoading ? (
             <div style={{ paddingLeft: 'var(--space-8)', paddingTop: 'var(--space-2)' }}>
-              <Loading label="Loading bundle…" />
+              <Loading label={t('skills.tree.loadingBundle')} />
             </div>
           ) : bundle ? (
             <FileTree
@@ -229,7 +232,7 @@ function SkillTreeRow({
               style={{ paddingLeft: 'var(--space-8)', padding: 'var(--space-2) var(--space-8)' }}
             >
               <Text tone="faint" size="xs">
-                Could not load bundle.
+                {t('skills.tree.bundleFailed')}
               </Text>
             </div>
           )}

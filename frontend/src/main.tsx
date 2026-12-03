@@ -77,19 +77,19 @@ createRoot(document.getElementById('root')!).render(
       )
     ) : showOAuthConsent ? (
       <ThemeProvider>
-        <ErrorBoundary label="connect an app">
+        <ErrorBoundary labelKey="shell.errorBoundary.connectApp">
           <LazyConsentPage />
         </ErrorBoundary>
       </ThemeProvider>
     ) : showPhoneSetup ? (
       <ThemeProvider>
-        <ErrorBoundary label="phone setup">
+        <ErrorBoundary labelKey="shell.errorBoundary.phoneSetup">
           <LazyPhoneSetupPage />
         </ErrorBoundary>
       </ThemeProvider>
     ) : (
       <ThemeProvider>
-        <ErrorBoundary label="the app">
+        <ErrorBoundary labelKey="shell.errorBoundary.theApp">
           <App />
         </ErrorBoundary>
         <ReportProblemHost />

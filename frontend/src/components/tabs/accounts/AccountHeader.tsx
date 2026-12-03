@@ -40,6 +40,8 @@ import { isWaiting } from './valuation'
 import { typeLabel } from './categories'
 import { fDate } from '../../../utils/format'
 import { daysSinceReconcile, isReconcileOverdue } from './reconcileCadence'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 type MenuIconName =
   | 'payees'
@@ -106,17 +108,18 @@ function AccountMenuItem({
 }
 
 function ImportStatementButton({ title, onClick }: { title: string; onClick: () => void }) {
+  const t = useT()
   return (
     <Button
       size="sm"
       variant="primary"
       className="acct-import-btn"
-      aria-label="Import statement"
+      aria-label={t('accounts.accountHeader.importStatement')}
       title={title}
       iconLeft={<Upload size={16} strokeWidth={1.75} aria-hidden="true" />}
       onClick={onClick}
     >
-      <span className="acct-import-label">Import statement</span>
+      <span className="acct-import-label">{t('accounts.accountHeader.importStatement')}</span>
     </Button>
   )
 }
@@ -185,6 +188,7 @@ function ReconcilePopover({
   askNote,
   inputNote,
 }: ReconcilePopoverProps) {
+  const t = useT()
   const asked = figure ?? account.clearedBalance
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'ask' | 'input'>('ask')
@@ -227,7 +231,7 @@ function ReconcilePopover({
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        Reconcile
+        {t('accounts.accountHeader.reconcile')}
       </button>
 
       {open && (
@@ -235,16 +239,26 @@ function ReconcilePopover({
           {mode === 'ask' ? (
             <>
               <div className="acct-pop-q">
-                {figure != null ? 'Is the account’s real total' : 'Is the real balance'}{' '}
-                <b className={'mask l' + (asked < 0 ? ' neg' : '')}>
-                  {fCur(asked, account.currency, { cents: true })} {account.currency}
-                </b>
-                ?
+                <Trans
+                  k={
+                    figure != null
+                      ? 'accounts.accountHeader.askTotal'
+                      : 'accounts.accountHeader.askBalance'
+                  }
+                  values={{
+                    amount: (
+                      // i18n-ignore (CSS classes)
+                      <b className={'mask l' + (asked < 0 ? ' neg' : '')}>
+                        {fCur(asked, account.currency, { cents: true })} {account.currency}
+                      </b>
+                    ),
+                  }}
+                />
               </div>
               {askNote && <div className="acct-pop-note">{askNote}</div>}
               <div className="acct-pop-actions">
                 <Button size="sm" variant="ghost" onClick={() => setMode('input')}>
-                  No
+                  {t('accounts.accountHeader.no')}
                 </Button>
                 <Button
                   size="sm"
@@ -254,7 +268,7 @@ function ReconcilePopover({
                     close()
                   }}
                 >
-                  Yes, it matches
+                  {t('accounts.accountHeader.yesMatches')}
                 </Button>
               </div>
             </>
@@ -262,28 +276,38 @@ function ReconcilePopover({
             <>
               {inputNote && <div className="acct-pop-note acct-pop-note--lead">{inputNote}</div>}
               <FormField
-                label={`${figure != null ? 'Real total' : 'Real balance'} (${account.currency})`}
+                label={t(
+                  figure != null
+                    ? 'accounts.accountHeader.realTotal'
+                    : 'accounts.accountHeader.realBalance',
+                  { currency: account.currency },
+                )}
               >
                 <TextField
                   autoFocus
                   value={val}
-                  placeholder={figure != null ? String(Math.round(figure * 100) / 100) : 'actual'}
+                  placeholder={
+                    figure != null
+                      ? String(Math.round(figure * 100) / 100)
+                      : t('accounts.accountHeader.actualPlaceholder')
+                  }
                   onChange={(e) => setVal(e.target.value)}
                 />
               </FormField>
               {has && (
                 <div className="acct-pop-diff">
-                  <span>Adjustment</span>
+                  <span>{t('accounts.accountHeader.adjustment')}</span>
+                  {/* i18n-ignore (CSS classes) */}
                   <b className={diff < 0 ? 'neg mask' : diff > 0 ? 'pos mask' : ''}>
                     {diff === 0
-                      ? 'In sync'
+                      ? t('accounts.accountHeader.inSync')
                       : (diff > 0 ? '+' : '') + fCur(diff, account.currency, { cents: true })}
                   </b>
                 </div>
               )}
               <div className="acct-pop-actions">
                 <Button size="sm" variant="ghost" onClick={() => setMode('ask')}>
-                  Back
+                  {t('accounts.accountHeader.back')}
                 </Button>
                 <Button
                   size="sm"
@@ -294,7 +318,9 @@ function ReconcilePopover({
                     close()
                   }}
                 >
-                  {diff === 0 ? 'Confirm' : 'Add adjustment'}
+                  {diff === 0
+                    ? t('accounts.accountHeader.confirm')
+                    : t('accounts.accountHeader.addAdjustment')}
                 </Button>
               </div>
             </>
@@ -345,11 +371,16 @@ export interface AccountHeaderProps {
 
 // ── AccountHeader ─────────────────────────────────────────────────────────────
 
-const LINK_TITLE: Record<LinkStatus, (label: string) => string> = {
-  connected: (label) => `Linked to ${label} — open its connector`,
-  paused: (label) => `${label} is paused — nothing syncs into this account until you resume it`,
-  disconnected: (label) =>
-    `${label} was removed — nothing syncs into this account. Tap to set it up again.`,
+const LINK_TITLE_KEY: Record<LinkStatus, string> = {
+  connected: 'accounts.accountHeader.linkConnected',
+  paused: 'accounts.accountHeader.linkPaused',
+  disconnected: 'accounts.accountHeader.linkDisconnected',
+}
+
+const LINK_STATUS_KEY: Record<LinkStatus, string> = {
+  connected: 'accounts.accountHeader.statusConnected',
+  paused: 'accounts.accountHeader.statusPaused',
+  disconnected: 'accounts.accountHeader.statusDisconnected',
 }
 
 export function AccountHeader({
@@ -378,6 +409,7 @@ export function AccountHeader({
   onReview,
   onStartReview,
 }: AccountHeaderProps) {
+  const t = useT()
   const chatComposer = useChatComposerOptional()
   // The connectors this account is linked to (server-derived label + state), one per connector.
   const linkedProviders = [
@@ -404,9 +436,12 @@ export function AccountHeader({
   // it: the request is pre-filled and the dock opens, but nothing is sent until the user does.
   const askAddHolding = () => {
     chatComposer?.setPendingText(
-      `Help me add the holdings in my ${account.name} account${
-        account.institution ? ` at ${account.institution}` : ''
-      }.`,
+      account.institution
+        ? t('accounts.accountHeader.askAddHoldingAt', {
+            name: account.name,
+            institution: account.institution,
+          })
+        : t('accounts.accountHeader.askAddHolding', { name: account.name }),
     )
     window.dispatchEvent(new Event('lx-dock-open'))
   }
@@ -446,7 +481,7 @@ export function AccountHeader({
               onClick={onReopen}
               onMouseEnter={onReopenHover}
               onMouseLeave={onReopenLeave}
-              title="Show accounts"
+              title={t('accounts.accountHeader.showAccounts')}
             >
               <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -460,8 +495,8 @@ export function AccountHeader({
                 type="button"
                 className="acct-head-edit"
                 onClick={onEdit}
-                aria-label={`Edit ${account.name}`}
-                title="Edit account"
+                aria-label={t('accounts.accountHeader.editNamed', { name: account.name })}
+                title={t('accounts.accountHeader.editAccount')}
               >
                 <SquarePen size={15} strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -492,12 +527,12 @@ export function AccountHeader({
                         ? 'acct-head-linked'
                         : 'acct-head-linked acct-head-linked--off'
                     }
-                    title={LINK_TITLE[status](label)}
+                    title={t(LINK_TITLE_KEY[status], { label })}
                     onClick={() => openConnector(source)}
                   >
                     <Link2 size={12} aria-hidden="true" />
                     {label}
-                    {status !== 'connected' && ` · ${status}`}
+                    {status !== 'connected' && ` · ${t(LINK_STATUS_KEY[status])}`}
                   </button>
                 </Fragment>
               ))}
@@ -512,7 +547,7 @@ export function AccountHeader({
             variant="ghost"
             onClick={onManagePayees}
           >
-            Manage payees
+            {t('accounts.accountHeader.managePayees')}
           </Button>
           <Button
             className="acct-head-collapsible"
@@ -520,16 +555,16 @@ export function AccountHeader({
             variant="ghost"
             onClick={onManageCategories}
           >
-            Manage categories
+            {t('accounts.accountHeader.manageCategories')}
           </Button>
           <Button className="acct-head-collapsible" size="sm" variant="ghost" onClick={onImport}>
-            Import
+            {t('accounts.accountHeader.import')}
           </Button>
           <div className="acct-menu-wrap" ref={menuRef}>
             <button
               className="btn-ghost-icon"
               onClick={() => setMenuOpen((o) => !o)}
-              aria-label="More actions"
+              aria-label={t('accounts.accountHeader.moreActions')}
             >
               <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -544,7 +579,7 @@ export function AccountHeader({
                     onManagePayees()
                   }}
                 >
-                  Manage payees
+                  {t('accounts.accountHeader.managePayees')}
                 </AccountMenuItem>
                 <AccountMenuItem
                   icon="categories"
@@ -554,7 +589,7 @@ export function AccountHeader({
                     onManageCategories()
                   }}
                 >
-                  Manage categories
+                  {t('accounts.accountHeader.manageCategories')}
                 </AccountMenuItem>
                 <AccountMenuItem
                   icon="import"
@@ -564,13 +599,13 @@ export function AccountHeader({
                     onImport()
                   }}
                 >
-                  Import
+                  {t('accounts.accountHeader.import')}
                 </AccountMenuItem>
                 {/* App-wide admin, like the two above — always in the menu, split from this
                     account's own actions below. */}
                 {onManageInstitutions && (
                   <AccountMenuItem icon="institutions" onClick={onManageInstitutions}>
-                    Manage institutions
+                    {t('accounts.accountHeader.manageInstitutions')}
                   </AccountMenuItem>
                 )}
                 <div className={onManageInstitutions ? 'sep' : 'acct-menu-collapsible sep'} />
@@ -581,13 +616,13 @@ export function AccountHeader({
                     setShowStatements(true)
                   }}
                 >
-                  Statements
+                  {t('accounts.accountHeader.statements')}
                 </AccountMenuItem>
                 <AccountMenuItem icon="export" onClick={onExport}>
-                  Export transactions
+                  {t('accounts.accountHeader.exportTransactions')}
                 </AccountMenuItem>
                 <AccountMenuItem icon="edit" onClick={onEdit}>
-                  Edit account
+                  {t('accounts.accountHeader.editAccount')}
                 </AccountMenuItem>
                 <AccountMenuItem
                   icon="link"
@@ -596,14 +631,14 @@ export function AccountHeader({
                     setLinkingBank(true)
                   }}
                 >
-                  Link to a bank account…
+                  {t('accounts.accountHeader.linkBank')}
                 </AccountMenuItem>
                 <div className="sep" />
                 <AccountMenuItem icon="archive" danger onClick={onArchive}>
-                  Archive account
+                  {t('accounts.accountHeader.archiveAccount')}
                 </AccountMenuItem>
                 <AccountMenuItem icon="delete" danger onClick={onDelete}>
-                  Delete account
+                  {t('accounts.accountHeader.deleteAccount')}
                 </AccountMenuItem>
               </div>
             )}
@@ -621,24 +656,32 @@ export function AccountHeader({
           <span className="grow">
             {dueInfo.source === 'statement' ? (
               <>
-                Congrats — this statement is <b>paid in full</b>
-                {dueInfo.totalDue != null && (
-                  <>
-                    {' '}
-                    (<span className="mask l">{fCur(dueInfo.totalDue, dueInfo.currency)}</span>)
-                  </>
+                {dueInfo.totalDue != null ? (
+                  <Trans
+                    k="accounts.accountHeader.paidInFullTotal"
+                    values={{
+                      b: (c) => <b>{c}</b>,
+                      total: (
+                        <span className="mask l">{fCur(dueInfo.totalDue, dueInfo.currency)}</span>
+                      ),
+                    }}
+                  />
+                ) : (
+                  <Trans k="accounts.accountHeader.paidInFull" values={{ b: (c) => <b>{c}</b> }} />
                 )}
-                .
                 {dueInfo.statementId && (
                   <button
                     type="button"
                     className="acct-alert-src"
-                    title="View the statement"
+                    title={t('accounts.accountHeader.viewTheStatement')}
                     onClick={() => setViewStatement(true)}
                   >
                     {dueInfo.periodStart
-                      ? `Statement: ${fDate(dueInfo.periodStart, 'numeric')} → ${dueInfo.periodEnd ? fDate(dueInfo.periodEnd, 'numeric') : '…'}`
-                      : 'View statement'}
+                      ? t('accounts.accountHeader.statementPeriod', {
+                          start: fDate(dueInfo.periodStart, 'numeric'),
+                          end: dueInfo.periodEnd ? fDate(dueInfo.periodEnd, 'numeric') : '…',
+                        })
+                      : t('accounts.accountHeader.viewStatement')}
                   </button>
                 )}
               </>
@@ -646,24 +689,28 @@ export function AccountHeader({
               // Estimate tier: lead with the REAL fact (the payment received); the folded
               // total is only what it covers — never claim an estimated figure was "paid
               // in full" (the actual payment usually differs).
-              <>
-                Congrats —{' '}
-                <b className="mask l">{fCur(dueInfo.paidAmount ?? 0, dueInfo.currency)}</b> paid
-                this cycle, covering your estimated balance
-                {dueInfo.totalDue != null && (
-                  <>
-                    {' '}
-                    of <span className="mask l">~{fCur(dueInfo.totalDue, dueInfo.currency)}</span>
-                  </>
-                )}
-                .
-              </>
+              <Trans
+                k={
+                  dueInfo.totalDue != null
+                    ? 'accounts.accountHeader.paidCycleOf'
+                    : 'accounts.accountHeader.paidCycle'
+                }
+                values={{
+                  paid: <b className="mask l">{fCur(dueInfo.paidAmount ?? 0, dueInfo.currency)}</b>,
+                  total:
+                    dueInfo.totalDue != null ? (
+                      <span className="mask l">~{fCur(dueInfo.totalDue, dueInfo.currency)}</span>
+                    ) : (
+                      ''
+                    ),
+                }}
+              />
             )}
           </span>
           {dueInfo.source !== 'statement' && (
             <span className="acct-alert-actions">
               <ImportStatementButton
-                title="Import the statement to confirm the exact figures"
+                title={t('accounts.accountHeader.importToConfirmTitle')}
                 onClick={onImport}
               />
             </span>
@@ -678,52 +725,75 @@ export function AccountHeader({
               // A newer cycle closed without its statement and the ledger estimate folds
               // to zero — never celebrate an unconfirmed estimate, just ask for the file.
               <>
-                Your
                 {dueInfo.missingCloseDate ? (
-                  <>
-                    {' '}
-                    <b>{fDate(dueInfo.missingCloseDate, 'numeric')}</b>
-                  </>
+                  <Trans
+                    k="accounts.accountHeader.missingDated"
+                    values={{ date: <b>{fDate(dueInfo.missingCloseDate, 'numeric')}</b> }}
+                  />
                 ) : (
-                  ' latest'
-                )}{' '}
-                statement isn't imported yet — import it to confirm the exact figures.
+                  t('accounts.accountHeader.missingLatest')
+                )}
               </>
             ) : (
               <>
-                {dueInfo.source !== 'statement' && <b className="acct-alert-est">Estimated</b>}
+                {dueInfo.source !== 'statement' && (
+                  <b className="acct-alert-est">{t('accounts.accountHeader.estimated')}</b>
+                )}
                 {dueInfo.partial ? (
                   <>
                     {' '}
-                    Paid <b className="mask l">{fCur(dueInfo.paidAmount ?? 0, dueInfo.currency)}</b>
-                    {dueInfo.totalDue != null && (
-                      <>
-                        {' '}
-                        of{' '}
-                        <span className="mask l">{fCur(dueInfo.totalDue, dueInfo.currency)}</span>
-                      </>
-                    )}{' '}
-                    — <b className="mask l">{fCur(dueInfo.amountDue, dueInfo.currency)}</b>{' '}
-                    still{' '}
+                    <Trans
+                      k={
+                        dueInfo.totalDue != null
+                          ? 'accounts.accountHeader.partialOf'
+                          : 'accounts.accountHeader.partial'
+                      }
+                      values={{
+                        paid: (
+                          <b className="mask l">
+                            {fCur(dueInfo.paidAmount ?? 0, dueInfo.currency)}
+                          </b>
+                        ),
+                        total:
+                          dueInfo.totalDue != null ? (
+                            <span className="mask l">
+                              {fCur(dueInfo.totalDue, dueInfo.currency)}
+                            </span>
+                          ) : (
+                            ''
+                          ),
+                        remaining: (
+                          <b className="mask l">{fCur(dueInfo.amountDue, dueInfo.currency)}</b>
+                        ),
+                      }}
+                    />{' '}
                   </>
                 ) : (
                   <>
                     {' '}
-                    Payment of{' '}
-                    <b className="mask l">
-                      {dueInfo.source !== 'statement' ? '~' : ''}
-                      {fCur(dueInfo.amountDue, dueInfo.currency)}
-                    </b>{' '}
+                    <Trans
+                      k="accounts.accountHeader.paymentOf"
+                      values={{
+                        amount: (
+                          <b className="mask l">
+                            {dueInfo.source !== 'statement' ? '~' : ''}
+                            {fCur(dueInfo.amountDue, dueInfo.currency)}
+                          </b>
+                        ),
+                      }}
+                    />{' '}
                   </>
                 )}
                 {dueInfo.days < 0 ? (
-                  <>
-                    overdue by <b>{Math.abs(dueInfo.days)} days</b>
-                  </>
+                  <Trans
+                    k="accounts.accountHeader.overdueBy"
+                    values={{ b: (c) => <b>{c}</b>, count: Math.abs(dueInfo.days) }}
+                  />
                 ) : (
-                  <>
-                    due in <b>{dueInfo.days} days</b>
-                  </>
+                  <Trans
+                    k="accounts.accountHeader.dueIn"
+                    values={{ b: (c) => <b>{c}</b>, count: dueInfo.days }}
+                  />
                 )}
                 {/* the next cycle's close is noise when THIS banner is about a closed-but-unimported cycle */}
                 {dueInfo.closeDays != null &&
@@ -731,7 +801,10 @@ export function AccountHeader({
                   !dueInfo.missingForCycle && (
                     <>
                       {' '}
-                      • statement closes in <b>{dueInfo.closeDays} days</b>
+                      <Trans
+                        k="accounts.accountHeader.closesIn"
+                        values={{ b: (c) => <b>{c}</b>, count: dueInfo.closeDays }}
+                      />
                     </>
                   )}
                 {dueInfo.minPayment != null &&
@@ -739,39 +812,49 @@ export function AccountHeader({
                   ((dueInfo.paidAmount ?? 0) < dueInfo.minPayment ? (
                     <>
                       {' '}
-                      • minimum{' '}
-                      <b className="mask l">{fCur(dueInfo.minPayment, dueInfo.currency)}</b>
-                      {(dueInfo.paidAmount ?? 0) > 0 && ' not yet met'}
+                      <Trans
+                        k={
+                          (dueInfo.paidAmount ?? 0) > 0
+                            ? 'accounts.accountHeader.minimumNotMet'
+                            : 'accounts.accountHeader.minimum'
+                        }
+                        values={{
+                          amount: (
+                            <b className="mask l">{fCur(dueInfo.minPayment, dueInfo.currency)}</b>
+                          ),
+                        }}
+                      />
                     </>
                   ) : (
-                    <> • minimum met</>
+                    <> {t('accounts.accountHeader.minimumMet')}</>
                   ))}
                 .
                 {dueInfo.missingForCycle && (
                   <>
                     {' '}
-                    Your
                     {dueInfo.missingCloseDate ? (
-                      <>
-                        {' '}
-                        <b>{fDate(dueInfo.missingCloseDate, 'numeric')}</b>
-                      </>
+                      <Trans
+                        k="accounts.accountHeader.missingShortDated"
+                        values={{ date: <b>{fDate(dueInfo.missingCloseDate, 'numeric')}</b> }}
+                      />
                     ) : (
-                      ' latest'
-                    )}{' '}
-                    statement isn't imported yet — import it to confirm.
+                      t('accounts.accountHeader.missingShortLatest')
+                    )}
                   </>
                 )}
                 {dueInfo.source === 'statement' && dueInfo.statementId && (
                   <button
                     type="button"
                     className="acct-alert-src"
-                    title="Printed on your imported statement — view it"
+                    title={t('accounts.accountHeader.printedTitle')}
                     onClick={() => setViewStatement(true)}
                   >
                     {dueInfo.periodStart
-                      ? `Statement: ${fDate(dueInfo.periodStart, 'numeric')} → ${dueInfo.periodEnd ? fDate(dueInfo.periodEnd, 'numeric') : '…'}`
-                      : 'View statement'}
+                      ? t('accounts.accountHeader.statementPeriod', {
+                          start: fDate(dueInfo.periodStart, 'numeric'),
+                          end: dueInfo.periodEnd ? fDate(dueInfo.periodEnd, 'numeric') : '…',
+                        })
+                      : t('accounts.accountHeader.viewStatement')}
                   </button>
                 )}
               </>
@@ -780,7 +863,7 @@ export function AccountHeader({
           <span className="acct-alert-actions">
             {dueInfo.source !== 'statement' && (
               <ImportStatementButton
-                title="These figures are estimated from your ledger and cycle settings — the statement carries the exact due date, amount and minimum"
+                title={t('accounts.accountHeader.estimatedTitle')}
                 onClick={onImport}
               />
             )}
@@ -790,28 +873,36 @@ export function AccountHeader({
                 variant="primary"
                 className="fi-lucius"
                 iconLeft={<Spark size={15} ariaHidden />}
-                title="Ask Lucius to set a payment reminder"
+                title={t('accounts.accountHeader.remindTitle')}
                 onClick={() => {
                   const due = dueInfo.dueDate
-                    ? ` by ${dueInfo.dueDate}`
+                    ? t('accounts.accountHeader.remindDueBy', { date: dueInfo.dueDate })
                     : dueInfo.days >= 0
-                      ? ` in ${dueInfo.days} days`
-                      : ' (overdue)'
+                      ? t('accounts.accountHeader.remindDueIn', { count: dueInfo.days })
+                      : t('accounts.accountHeader.remindOverdue')
                   const min =
                     dueInfo.minPayment && (dueInfo.paidAmount ?? 0) < dueInfo.minPayment
-                      ? `, minimum ${fCur(dueInfo.minPayment, dueInfo.currency)}`
+                      ? t('accounts.accountHeader.remindMinimum', {
+                          amount: fCur(dueInfo.minPayment, dueInfo.currency),
+                        })
                       : ''
                   const estimate =
                     dueInfo.source !== 'statement'
-                      ? ' (estimated — exact figures are on the statement)'
+                      ? t('accounts.accountHeader.remindEstimated')
                       : ''
                   chatComposer?.setPendingText(
-                    `Create a reminder to pay my ${account.name} bill — ${fCur(dueInfo.amountDue, dueInfo.currency)} due${due}${min}${estimate}. Remind me a few days before it's due.`,
+                    t('accounts.accountHeader.remindPrompt', {
+                      name: account.name,
+                      amount: fCur(dueInfo.amountDue, dueInfo.currency),
+                      due,
+                      min,
+                      estimate,
+                    }),
                   )
                   window.dispatchEvent(new Event('lx-dock-open'))
                 }}
               >
-                Remind me
+                {t('accounts.accountHeader.remindMe')}
               </Button>
             )}
           </span>
@@ -879,15 +970,20 @@ export function AccountHeader({
           ) : (
             <>
               <div className="acct-bal-k">
-                {account.kind === 'liability' ? 'Balance owed' : 'Balance'}
-                <BalanceTermsInfo total="Working balance" meaning="the two together." />
+                {account.kind === 'liability'
+                  ? t('accounts.accountHeader.balanceOwed')
+                  : t('accounts.accountHeader.balance')}
+                <BalanceTermsInfo
+                  total={t('accounts.accountHeader.workingBalance')}
+                  meaning={t('accounts.accountHeader.workingMeaning')}
+                />
               </div>
               <div className="acct-bal-breakdown">
                 <div className="acct-bal-part">
                   <div className={'acct-bal-fig mask' + (account.clearedBalance > 0 ? ' pos' : '')}>
                     {fCur(account.clearedBalance, account.currency, { cents: true })}
                   </div>
-                  <div className="acct-bal-lbl">Cleared</div>
+                  <div className="acct-bal-lbl">{t('accounts.accountHeader.cleared')}</div>
                 </div>
                 <div className="acct-bal-grp">
                   <span className="acct-bal-op">+</span>
@@ -895,7 +991,7 @@ export function AccountHeader({
                     <div className={'acct-bal-fig mask' + (pending > 0 ? ' pos' : '')}>
                       {fCur(pending, account.currency, { cents: true })}
                     </div>
-                    <div className="acct-bal-lbl">Uncleared</div>
+                    <div className="acct-bal-lbl">{t('accounts.accountHeader.uncleared')}</div>
                   </div>
                 </div>
                 <div className="acct-bal-grp">
@@ -904,7 +1000,7 @@ export function AccountHeader({
                     <div className={'acct-bal-fig work mask' + (account.balance > 0 ? ' pos' : '')}>
                       {fCur(account.balance, account.currency, { cents: true })}
                     </div>
-                    <div className="acct-bal-lbl">Working balance</div>
+                    <div className="acct-bal-lbl">{t('accounts.accountHeader.workingBalance')}</div>
                   </div>
                 </div>
               </div>
@@ -922,12 +1018,17 @@ export function AccountHeader({
                     figure={valuation.totalNative}
                     askNote={
                       valuation.sync && valuation.linkStatus === 'connected'
-                        ? `${account.institution || 'Your brokerage'}’s latest total.`
+                        ? t('accounts.accountHeader.latestTotal', {
+                            name: account.institution || t('accounts.accountHeader.yourBrokerage'),
+                          })
                         : undefined
                     }
                     inputNote={
                       valuation.sync && valuation.linkStatus === 'connected'
-                        ? `Replaced at ${account.institution || 'your brokerage'}’s next update.`
+                        ? t('accounts.accountHeader.replacedAt', {
+                            name:
+                              account.institution || t('accounts.accountHeader.yourBrokerageLower'),
+                          })
                         : undefined
                     }
                     onReconcile={(a, total) => onReconcileTotal?.(a, total)}
@@ -941,23 +1042,29 @@ export function AccountHeader({
                   {account.lastReconciled && isReconcileOverdue(account.lastReconciled) ? (
                     <span
                       className="acct-recon-stat"
-                      title="Reconcile at least once a month, so a gap is still easy to trace."
+                      title={t('accounts.accountHeader.overdueTitle')}
                     >
                       <ClockAlert size={14} className="warn" aria-hidden="true" />
-                      Reconciled {fDate(account.lastReconciled, 'numeric', 'auto')}{' '}
+                      {t('accounts.accountHeader.reconciledOn', {
+                        date: fDate(account.lastReconciled, 'numeric', 'auto'),
+                      })}{' '}
                       <span className="warn">
-                        ({daysSinceReconcile(account.lastReconciled)} days ago)
+                        {t('accounts.accountHeader.daysAgo', {
+                          count: daysSinceReconcile(account.lastReconciled),
+                        })}
                       </span>
                     </span>
                   ) : account.lastReconciled ? (
                     <>
                       <CircleCheck size={14} className="ok" aria-hidden="true" />
-                      Reconciled {fDate(account.lastReconciled, 'numeric', 'auto')}
+                      {t('accounts.accountHeader.reconciledOn', {
+                        date: fDate(account.lastReconciled, 'numeric', 'auto'),
+                      })}
                     </>
                   ) : (
                     <>
                       <ClockAlert size={14} className="warn" aria-hidden="true" />
-                      Never reconciled
+                      {t('accounts.accountHeader.neverReconciled')}
                     </>
                   )}
                 </span>

@@ -1,5 +1,6 @@
 import { fBareAmount } from '../../../../utils/format'
 import { Stack, Text } from '../../../ui'
+import { useT } from '../../../../i18n'
 import type { BudgetAppInfo } from './budgetApps'
 
 // Ready to Assign here beside the app's own To Budget for this month, worked out the way the app
@@ -21,31 +22,49 @@ export function ToBudgetCompare({
   app: BudgetAppInfo
   figures?: ToBudgetFigures | null
 }) {
+  const t = useT()
   if (!figures) return null
   const { here, theirs, difference, card_payment_envelopes: cards } = figures
   const rest = Math.round((difference + cards) * 100) / 100
   return (
-    <section className="a3-block" aria-label={`Ready to Assign and ${app.name}'s To Budget`}>
-      <div className="a3-block-h">{`Ready to Assign and ${app.name}'s To Budget`}</div>
+    <section
+      className="a3-block"
+      aria-label={t('automations.datasync.toBudget.title', { app: app.name })}
+    >
+      <div className="a3-block-h">
+        {t('automations.datasync.toBudget.title', { app: app.name })}
+      </div>
       <Stack gap="--space-1">
-        <Text size="sm">{`Here: ${fBareAmount(here)} · ${app.name}: ${fBareAmount(theirs)}`}</Text>
+        <Text size="sm">
+          {t('automations.datasync.toBudget.figures', {
+            here: fBareAmount(here),
+            app: app.name,
+            theirs: fBareAmount(theirs),
+          })}
+        </Text>
         {Math.abs(difference) < 0.005 ? (
           <Text size="xs" tone="faint">
-            They agree.
+            {t('automations.datasync.toBudget.agree')}
           </Text>
         ) : (
           <>
             <Text size="xs" tone="faint">
-              {`They differ by ${fBareAmount(Math.abs(difference))}. ${app.name} has no card payment envelopes: here, money for card payments sits in them (${fBareAmount(cards)}) instead of in Ready to Assign.`}
+              {t('automations.datasync.toBudget.differ', {
+                difference: fBareAmount(Math.abs(difference)),
+                app: app.name,
+                cards: fBareAmount(cards),
+              })}
             </Text>
             {Math.abs(rest) >= 0.005 && (
               <Text size="xs" tone="faint">
-                {`The other ${fBareAmount(Math.abs(rest))} is how the two treat overspending and held money: here an overspent envelope holds its hole until the month ends, and spending with no category holds the same way.`}
+                {t('automations.datasync.toBudget.rest', { rest: fBareAmount(Math.abs(rest)) })}
               </Text>
             )}
           </>
         )}
-        <Text size="xs" tone="faint">{`As of the last sync's read of ${app.name}.`}</Text>
+        <Text size="xs" tone="faint">
+          {t('automations.datasync.toBudget.asOf', { app: app.name })}
+        </Text>
       </Stack>
     </section>
   )

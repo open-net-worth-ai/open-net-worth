@@ -10,7 +10,7 @@ import { authFetch } from '../../../api/client'
 import { useCommitments } from '../../../hooks/useCommitments'
 import { useCommitmentsSummary } from '../../../hooks/serverState'
 import {
-  KIND_LABELS,
+  KIND_LABELS_EN,
   daysUntil,
   fDual,
   fmtDate,
@@ -41,6 +41,7 @@ import { CommitmentRows } from './rows'
 import type { CommitmentFilter, CommitmentSort } from './rows'
 import { CommitmentDetail } from './detail'
 import { CarIcon, CoinsIcon, DocIcon, PlusIcon, Spark, TargetIcon } from './icons'
+import { useT } from '../../../i18n'
 import './commitments.css'
 
 interface Props {
@@ -50,7 +51,7 @@ interface Props {
   onSelect?: (id: string | null) => void
 }
 
-const COMMITMENTS_SUBTITLE = "Big payments you've committed to — and how you'll fund them"
+const COMMITMENTS_SUBTITLE = 'commitments.page.subtitle'
 const NEEDS_CAP = 3
 
 /** Every write below goes through this — a non-ok response (404/422) throws instead of the
@@ -69,32 +70,32 @@ async function writeJson(url: string, method: 'PATCH' | 'PUT', body: unknown): P
 const KIND_OPTS: Array<{
   kind: Commitment['kind']
   Icon: () => ReactElement
-  title: string
-  desc: string
+  titleKey: string
+  descKey: string
 }> = [
   {
     kind: 'purchase',
     Icon: CoinsIcon,
-    title: 'Purchase',
-    desc: 'Property, a car, a big-ticket buy in installments',
+    titleKey: 'commitments.add.purchaseTitle',
+    descKey: 'commitments.add.purchaseDesc',
   },
   {
     kind: 'loan_repayment',
     Icon: CarIcon,
-    title: 'Loan repayment',
-    desc: 'Pay down financing on a fixed schedule',
+    titleKey: 'commitments.add.loanTitle',
+    descKey: 'commitments.add.loanDesc',
   },
   {
     kind: 'auto_pay',
     Icon: DocIcon,
-    title: 'Scheduled payments',
-    desc: 'A fixed series of dated payments — school year fees, insurance installments',
+    titleKey: 'commitments.add.autoPayTitle',
+    descKey: 'commitments.add.autoPayDesc',
   },
   {
     kind: 'goal',
     Icon: TargetIcon,
-    title: 'Savings & investing goal',
-    desc: 'Build toward a target — a savings fund or a monthly DCA plan',
+    titleKey: 'commitments.add.goalTitle',
+    descKey: 'commitments.add.goalDesc',
   },
 ]
 
@@ -115,53 +116,52 @@ function AddSheet({
   onClose: () => void
   onAdd: (kind: Commitment['kind']) => void
 }) {
+  const t = useT()
   return (
     <Modal
       open
       onClose={onClose}
-      title="New commitment"
-      subtitle="What are you planning to fund? Pick a type and Lucius will draft the schedule and funding plan with you."
+      title={t('commitments.add.title')}
+      subtitle={t('commitments.add.subtitle')}
       size="lg"
       className="c2-sheet"
       footer={
         <div className="c2-sheet-foot">
           <span className="c2-sheet-lucius">
-            <Spark size={13} /> Lucius drafts it — you confirm every number.
+            <Spark size={13} /> {t('commitments.add.luciusDrafts')}
           </span>
           <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
+            {t('commitments.common.cancel')}
           </Button>
         </div>
       }
     >
       <div className="c2-sheet-body">
         <div className="c2-kindpick">
-          {KIND_OPTS.map(({ kind, Icon, title, desc }) => (
+          {KIND_OPTS.map(({ kind, Icon, titleKey, descKey }) => (
             <button key={kind} className="c2-kindopt" onClick={() => onAdd(kind)}>
               <Icon />
               <div>
-                <div className="c2-kindopt-t">{title}</div>
-                <div className="c2-kindopt-d">{desc}</div>
+                <div className="c2-kindopt-t">{t(titleKey)}</div>
+                <div className="c2-kindopt-d">{t(descKey)}</div>
               </div>
             </button>
           ))}
         </div>
-        <div className="c2-sheet-note">
-          Ongoing bills with no end date — rent, memberships, utilities — belong in Budget →
-          recurring targets.
-        </div>
+        <div className="c2-sheet-note">{t('commitments.add.ongoingNote')}</div>
       </div>
     </Modal>
   )
 }
 
 function EmptyStateHero({ onAdd }: { onAdd: () => void }) {
+  const t = useT()
   return (
     <EmptyState
       fill
       icon={<CalendarClock size={28} strokeWidth={1.5} aria-hidden="true" />}
-      title="Plan the big payments ahead"
-      body="Property installments, a car, school fees, a loan — or a monthly investing plan. See whether every payment is funded."
+      title={t('commitments.empty.title')}
+      body={t('commitments.empty.body')}
       action={
         <Cluster gap="--space-3" justify="center">
           <Button
@@ -171,7 +171,7 @@ function EmptyStateHero({ onAdd }: { onAdd: () => void }) {
             iconLeft={<Spark size={15} />}
             onClick={onAdd}
           >
-            Draft a commitment with Lucius
+            {t('commitments.empty.draft')}
           </Button>
         </Cluster>
       }
@@ -180,8 +180,12 @@ function EmptyStateHero({ onAdd }: { onAdd: () => void }) {
 }
 
 function FundingOutlookSkeleton() {
+  const t = useT()
   return (
-    <section className="c2-sum c2-sum-loading c2-sum-skeleton" aria-label="Loading funding outlook">
+    <section
+      className="c2-sum c2-sum-loading c2-sum-skeleton"
+      aria-label={t('commitments.page.loadingOutlook')}
+    >
       <div className="c2-sum-skeleton__hero">
         <Skeleton width="42%" height={13} />
         <Skeleton width="52%" height={34} />
@@ -200,6 +204,7 @@ function FundingOutlookSkeleton() {
 }
 
 export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
+  const t = useT()
   const { commitments, loading, refresh } = useCommitments()
   // What is overdue and what is due in the next 30 days are the server's figures — the same
   // object the Dashboard's Next-30-days card and the daily briefing read — never a filter of
@@ -306,12 +311,12 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     return Math.max(6, mo)
   }, [commitments])
   const hzOptions: HorizonOption[] = useMemo(() => {
-    const opts = [6, 12, 24, 36]
+    const opts: HorizonOption[] = [6, 12, 24, 36]
       .filter((n) => n < maxHorizon)
-      .map((n) => ({ label: `${n}m`, value: n }))
-    opts.push({ label: 'All', value: maxHorizon })
+      .map((n) => ({ label: t('commitments.masthead.monthsShort', { months: n }), value: n }))
+    opts.push({ label: t('commitments.masthead.all'), value: maxHorizon, all: true })
     return opts
-  }, [maxHorizon])
+  }, [maxHorizon, t])
 
   const onChanged = () => {
     refresh()
@@ -336,6 +341,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
   const proposals = useMemo(() => {
     if (!derived || !coverage) return []
     return buildProposals({
+      t,
       list: commitments,
       cov: derived,
       fx,
@@ -367,7 +373,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     // onChanged/refresh/refreshCoverage are stable across renders; only re-derive proposals
     // when the underlying data actually changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [derived, coverage, commitments, fx])
+  }, [derived, coverage, commitments, fx, t])
 
   // ONE registration for both the list and the detail screen. `setScreenFacts` is a single
   // global slot (useScreenContract.ts) — a second useRegisterScreenFacts inside the detail
@@ -379,7 +385,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     if (open) {
       const facts: [string, string][] = [
         ['Viewing commitment', open.name || '(unnamed)'],
-        ['Kind', KIND_LABELS[open.kind] ?? open.kind],
+        ['Kind', KIND_LABELS_EN[open.kind] ?? open.kind],
         ['Status', open.status],
         ['Remaining', fBase(remainingBase(open, fx))],
       ]
@@ -402,7 +408,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     return (
       <Container size="wide">
         <div className="c2-page">
-          <TabSkeleton variant="commitments" label="Loading commitments…" />
+          <TabSkeleton variant="commitments" label={t('commitments.page.loading')} />
         </div>
       </Container>
     )
@@ -426,7 +432,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     return (
       <Container size="wide">
         <div className="c2-page" data-screen-label="Commitments">
-          <PageHeader title="Commitments" subtitle={COMMITMENTS_SUBTITLE} />
+          <PageHeader title={t('commitments.page.title')} subtitle={t(COMMITMENTS_SUBTITLE)} />
           <EmptyStateHero onAdd={() => setAddOpen(true)} />
         </div>
         {addOpen && (
@@ -458,13 +464,17 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
       cid: c.id,
       iid: i.id,
       amt: i.amount,
-      payLabel: isTracker(c) ? 'Mark done' : 'Mark paid',
+      payLabel: isTracker(c) ? t('commitments.common.markDone') : t('commitments.common.markPaid'),
       title: (
         <>
           <b>{c.name}</b> — {i.label}
         </>
       ),
-      desc: `Overdue ${-d} day${d === -1 ? '' : 's'} • ${fDual(i.amount, c.currency, fx)} was due ${fmtDate(i.due_date)}`,
+      desc: t('commitments.needs.overdueInstallment', {
+        days: -d,
+        amount: fDual(i.amount, c.currency, fx),
+        date: fmtDate(i.due_date),
+      }),
     })
   }
   for (const s of unmarked) {
@@ -483,7 +493,10 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
           <b>{s.commitment_name}</b> — {s.installment_label}
         </>
       ),
-      desc: `Looks paid • a ${fDual(s.amount_base, '', fx)} payment on ${fmtDate(s.txn_date)} matches this installment`,
+      desc: t('commitments.needs.looksPaid', {
+        amount: fDual(s.amount_base, '', fx),
+        date: fmtDate(s.txn_date),
+      }),
     })
   }
   for (const c of commitments) {
@@ -506,7 +519,7 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
             <b>{c.name}</b> — {a.label}
           </>
         ),
-        desc: `${d < 0 ? `Overdue ${-d} day${d === -1 ? '' : 's'}` : d === 0 ? 'Due today' : `Due in ${d} day${d === 1 ? '' : 's'}`} • ${a.counterparty || a.category}${a.funding_id ? ' • unlocks funding' : ''}`,
+        desc: `${d < 0 ? t('commitments.needs.overdueDays', { days: -d }) : d === 0 ? t('commitments.needs.dueToday') : t('commitments.needs.dueInDays', { days: d })} • ${a.counterparty || a.category}${a.funding_id ? ` • ${t('commitments.needs.unlocksFunding')}` : ''}`,
       })
     }
   }
@@ -521,9 +534,9 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
           changes: { status: 'paid', paid_txn_id: it.sug.txn_id },
         },
       )
-      showToast('Linked and marked paid')
+      showToast(t('commitments.toast.linkedPaid'))
     } catch {
-      showToast('Could not link the payment — try again')
+      showToast(t('commitments.toast.linkFailed'))
     }
     onChanged()
   }
@@ -537,9 +550,9 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
       await writeJson(`/api/commitments/${it.cid}/installments/${it.iid}`, 'PATCH', {
         changes: { status: 'paid' },
       })
-      showToast('Installment marked paid')
+      showToast(t('commitments.toast.installmentPaid'))
     } catch {
-      showToast('Could not mark it paid — try again')
+      showToast(t('commitments.toast.markPaidFailed'))
     }
     onChanged()
   }
@@ -550,9 +563,9 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
         changes: { status: 'done' },
       })
       setDoneActionKeys((d) => [...d, it.key])
-      showToast('Action marked done')
+      showToast(t('commitments.toast.actionDone'))
     } catch {
-      showToast('Could not mark it done — try again')
+      showToast(t('commitments.toast.markDoneFailed'))
     }
     onChanged()
   }
@@ -568,15 +581,13 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
         })
       }
       showToast(
-        it.fundingId
-          ? 'Marked not happening — funding pulled, planning a fix'
-          : 'Marked not happening',
+        it.fundingId ? t('commitments.toast.missedFundingPulled') : t('commitments.toast.missed'),
       )
       onAskLucius(
         `I just marked "${typeof it.title === 'string' ? it.title : 'an action'}" as not happening on one of my commitments${it.fundingId ? ' — it was funding an installment' : ''}. Help me look at the impact and suggest a recovery plan.`,
       )
     } catch {
-      showToast('Could not mark it not happening — try again')
+      showToast(t('commitments.toast.missFailed'))
     }
     onChanged()
   }
@@ -585,8 +596,8 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
     <Container size="wide">
       <div className="c2-page" data-screen-label="Commitments">
         <PageHeader
-          title="Commitments"
-          subtitle={COMMITMENTS_SUBTITLE}
+          title={t('commitments.page.title')}
+          subtitle={t(COMMITMENTS_SUBTITLE)}
           actions={
             <Button
               variant="primary"
@@ -599,7 +610,11 @@ export function Commitments({ fx, onAskLucius, selectedId, onSelect }: Props) {
                   action fits on the title's own row instead of claiming a third one. The full
                   label stays in the DOM, so the accessible name is unchanged at every width. */}
               <span>
-                New<span className="c2-new-rest">&nbsp;commitment</span>
+                {t('commitments.page.new')}
+                <span className="c2-new-rest">
+                  {'\u00a0'}
+                  {t('commitments.page.newRest')}
+                </span>
               </span>
             </Button>
           }

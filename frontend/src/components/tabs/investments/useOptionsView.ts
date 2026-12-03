@@ -3,6 +3,7 @@ import { authFetch } from '../../../api/client'
 import { useDataVersion } from '../../../hooks/useDataVersion'
 import { fDate } from '../../../utils/format'
 import { ViewCache } from './viewCache'
+import { useT, type TFunction } from '../../../i18n'
 
 // Module-level cache — single entry, keyed 'options'.
 const _cache = new ViewCache<OptionsResponse>('options')
@@ -76,22 +77,36 @@ function formatAmount(n: number, currency: string): string {
   )
 }
 
-function buildSummaryCards(data: OptionsResponse): OptionsSummaryCard[] {
+function buildSummaryCards(data: OptionsResponse, t: TFunction): OptionsSummaryCard[] {
   const { summary, base_currency: ccy } = data
   const nearestValue = summary.nearest_expiry_date ? fDate(summary.nearest_expiry_date) : '—'
   const nearestCaption =
     summary.nearest_expiry_dte != null && summary.nearest_expiry_underlying
-      ? `${summary.nearest_expiry_dte}d • ${summary.nearest_expiry_underlying}`
+      ? t('investments.useOptionsView.nearestCaption', {
+          days: summary.nearest_expiry_dte,
+          symbol: summary.nearest_expiry_underlying,
+        })
       : undefined
   return [
-    { label: 'Open positions', value: String(summary.open_positions) },
-    { label: 'Premium collected', value: formatAmount(summary.premium_collected, ccy) },
-    { label: 'Capital committed', value: formatAmount(summary.capital_committed, ccy) },
-    { label: 'Nearest expiry', value: nearestValue, caption: nearestCaption },
+    { label: t('investments.useOptionsView.openPositions'), value: String(summary.open_positions) },
+    {
+      label: t('investments.useOptionsView.premiumCollected'),
+      value: formatAmount(summary.premium_collected, ccy),
+    },
+    {
+      label: t('investments.useOptionsView.capitalCommitted'),
+      value: formatAmount(summary.capital_committed, ccy),
+    },
+    {
+      label: t('investments.useOptionsView.nearestExpiry'),
+      value: nearestValue,
+      caption: nearestCaption,
+    },
   ]
 }
 
 export function useOptionsView(): OptionsViewModel {
+  const t = useT()
   const [data, setData] = useState<OptionsResponse | null>(() => _cache.get(CACHE_KEY) ?? null)
   const [loading, setLoading] = useState(() => _cache.get(CACHE_KEY) == null)
   const [error, setError] = useState(false)
@@ -153,7 +168,7 @@ export function useOptionsView(): OptionsViewModel {
   const positions = data.positions
   return {
     baseCurrency: data.base_currency,
-    summaryCards: buildSummaryCards(data),
+    summaryCards: buildSummaryCards(data, t),
     incomePositions: positions
       .filter((p) => p.strategy_group === 'income')
       .sort((a, b) => a.dte - b.dte),

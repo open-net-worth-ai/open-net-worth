@@ -17,6 +17,7 @@ import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { useAnalytics } from '../useWidgetData'
 import { usePlanningSummary } from '../../../../hooks/serverState'
 import { ArrowRight } from '../../../../ui/icons'
+import { useT } from '../../../../i18n'
 
 // ── debt / liabilities — real balances, no payoff curve ──────────────────
 //
@@ -28,6 +29,7 @@ const DebtPayoff: ComponentType<WidgetContentProps> = ({ instance, def, onNaviga
   // Liability rows and their total come from the server aggregate — the same `debts` figure
   // the "Liabilities" KPI reads, so the two can't disagree.
   const { analytics: portfolio, loading } = useAnalytics()
+  const t = useT()
   const debts = portfolio?.debts.rows ?? []
   const total = portfolio?.debts.total ?? 0
   const cap = rowCap(instance, def) ?? undefined
@@ -43,7 +45,7 @@ const DebtPayoff: ComponentType<WidgetContentProps> = ({ instance, def, onNaviga
   if (!debts.length) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail={<>No liabilities on the books — nothing to pay down.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.trackingBudgeting.noLiabilities')}</>} />
       </WidgetShell>
     )
   }
@@ -60,14 +62,16 @@ const DebtPayoff: ComponentType<WidgetContentProps> = ({ instance, def, onNaviga
             variant="ghost"
             onClick={() => onNavigate(def.source?.tab || 'accounts')}
           >
-            {def.source?.label ? `View in ${def.source.label}` : 'View accounts'}
+            {def.source?.label
+              ? t('dashboard.widgets.trackingBudgeting.viewIn', { tab: def.source.label })
+              : t('dashboard.widgets.trackingBudgeting.viewAccounts')}
             <ArrowRight size={14} aria-hidden="true" />
           </Button>
         )
       }
     >
       <Text as="p" size="xs" tone="faint" className="ov-ins-gapnote">
-        What you owe on each account today.
+        {t('dashboard.widgets.trackingBudgeting.owedNote')}
       </Text>
       <div className="ov-ins-rows">
         {visible.map((d) => (
@@ -85,7 +89,9 @@ const DebtPayoff: ComponentType<WidgetContentProps> = ({ instance, def, onNaviga
           </div>
         ))}
         {debts.length > visible.length && (
-          <div className="ov-more">+{debts.length - visible.length} more</div>
+          <div className="ov-more">
+            {t('dashboard.widgets.investing.more', { count: debts.length - visible.length })}
+          </div>
         )}
       </div>
     </WidgetShell>
@@ -100,6 +106,7 @@ const DebtPayoff: ComponentType<WidgetContentProps> = ({ instance, def, onNaviga
 
 const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate }) => {
   const { data, initialLoading: loading, error } = usePlanningSummary()
+  const t = useT()
   const rows = data?.envelopes.budgeted_rows ?? []
   const cap = rowCap(instance, def) ?? undefined
   const visible = rows.slice(0, cap)
@@ -117,14 +124,14 @@ const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNa
   if (error) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Couldn't load your budget — try again shortly." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.trackingBudgeting.budgetError')} />
       </WidgetShell>
     )
   }
   if (!rows.length) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail={<>Assign money to envelopes in Plan to see progress here.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.trackingBudgeting.assignHint')}</>} />
       </WidgetShell>
     )
   }
@@ -133,7 +140,7 @@ const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNa
     <WidgetShell
       title={instance.title}
       base={def.title}
-      subtitle={`${daysLeft} day${daysLeft === 1 ? '' : 's'} left this month`}
+      subtitle={t('dashboard.widgets.trackingBudgeting.daysLeft', { count: daysLeft })}
       meta={
         <>
           <Money as="span">{fBaseCompact(totalSpent)}</Money> <span className="ov-t-meta">/</span>{' '}
@@ -143,7 +150,7 @@ const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNa
       footer={
         onNavigate && (
           <Button size="sm" variant="ghost" onClick={() => onNavigate(def.source?.tab || 'plan')}>
-            Edit budgets
+            {t('dashboard.widgets.trackingBudgeting.editBudgets')}
             <ArrowRight size={14} aria-hidden="true" />
           </Button>
         )
@@ -154,7 +161,7 @@ const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNa
           <div
             key={c.key}
             className="ov-bva-row"
-            data-tip={`${c.label}\n${fBase(c.spent)} of ${fBase(c.assigned)}`}
+            data-tip={`${c.label}\n${t('dashboard.widgets.trackingBudgeting.spentOf', { spent: fBase(c.spent), total: fBase(c.assigned) })}`}
             data-tip-color={c.over ? 'var(--bad)' : c.color || 'var(--accent)'}
           >
             <div className="ov-bva-top">
@@ -168,8 +175,15 @@ const BudgetVsActual: ComponentType<WidgetContentProps> = ({ instance, def, onNa
               size="sm"
               value={c.fill_pct}
               color={c.over ? 'var(--bad)' : c.color || 'var(--accent)'}
-              ariaLabel={`${c.label}: ${fBase(c.spent)} of ${fBase(c.assigned)} spent`}
-              valueText={`${fBase(c.spent)} of ${fBase(c.assigned)}`}
+              ariaLabel={t('dashboard.widgets.trackingBudgeting.meterLabel', {
+                label: c.label,
+                spent: fBase(c.spent),
+                total: fBase(c.assigned),
+              })}
+              valueText={t('dashboard.widgets.trackingBudgeting.spentOf', {
+                spent: fBase(c.spent),
+                total: fBase(c.assigned),
+              })}
             />
           </div>
         ))}

@@ -5,11 +5,22 @@
 // so neither component file exports anything but its own component — mixing
 // component + non-component exports from one file breaks React Fast Refresh.
 
+import { t } from '../../../i18n'
+
+// `label` reads in the interface language each time it is read (never frozen at module load).
+const accent = (key: string, labelKey: string, cssVar: string) => ({
+  key,
+  get label() {
+    return t(labelKey)
+  },
+  cssVar,
+})
+
 export const CURATED_ACCENTS: Array<{ key: string; label: string; cssVar: string }> = [
-  { key: 'blue', label: 'Blue', cssVar: 'var(--accent)' },
-  { key: 'green', label: 'Green', cssVar: 'var(--good)' },
-  { key: 'amber', label: 'Amber', cssVar: 'var(--warn)' },
-  { key: 'violet', label: 'Violet', cssVar: 'var(--violet)' },
+  accent('blue', 'dashboard.accent.blue', 'var(--accent)'),
+  accent('green', 'dashboard.accent.green', 'var(--good)'),
+  accent('amber', 'dashboard.accent.amber', 'var(--warn)'),
+  accent('violet', 'dashboard.accent.violet', 'var(--violet)'),
 ]
 
 export const DEFAULT_CUSTOM_HEX = '#7c6cf5'

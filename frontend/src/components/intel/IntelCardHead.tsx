@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Spark } from '../../lucius/identity'
 import { fTime } from '../../utils/format'
+import { useT } from '../../i18n'
 
 // The one header row every Intel tab card shares: icon · title · (info) (badge) … Ask Lucius ·
 // time. The Holdings brief, the Watchlist pulse and Topics you follow use it in every state, so
@@ -24,6 +25,7 @@ export function IntelCardHead({
   ask?: { label: string; onAsk: () => void } | null
   updatedAt?: string | null
 }) {
+  const t = useT()
   const time = updatedAt ? fTime(new Date(updatedAt)) : ''
   return (
     <div className="intel-brief-head">
@@ -39,7 +41,7 @@ export function IntelCardHead({
           aria-label={ask.label}
           onClick={ask.onAsk}
         >
-          <span className="intel-brief-ask-label">Ask Lucius</span>
+          <span className="intel-brief-ask-label">{t('intel.story.askLucius')}</span>
           <Spark className="intel-brief-ask-spark" size={13} filled ariaHidden="true" />
         </button>
       )}

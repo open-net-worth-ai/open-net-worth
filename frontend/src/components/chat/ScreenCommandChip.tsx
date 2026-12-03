@@ -10,14 +10,19 @@ import { dispatchScreenCommand } from '../../lucius/bus'
 import type { ScreenCommandInvocation } from '../../lucius/bus'
 import { ArrowRight } from '../../ui/icons'
 import { ConnectorSetupCard } from './ConnectorSetupCard'
+import { useT } from '../../i18n'
 
 // `to` must be the URL slug (router.tsx), NOT the tab id — the legacy alias routes
 // (e.g. /transactions) redirect WITHOUT forwarding search params, which would drop
 // the ?sub= deep-link and strand the parked command (review finding, 2026-07-11).
-const ROUTES: Record<string, { label: string; to: string; search?: Record<string, string> }> = {
-  'plan-outlook': { label: 'View on Outlook', to: '/plan', search: { sub: 'outlook' } },
-  automations: { label: 'Review automation', to: '/automations' },
-  connectors: { label: 'Set up connector', to: '/connectors' },
+const ROUTES: Record<string, { labelKey: string; to: string; search?: Record<string, string> }> = {
+  'plan-outlook': {
+    labelKey: 'chat.screenCmd.viewOutlook',
+    to: '/plan',
+    search: { sub: 'outlook' },
+  },
+  automations: { labelKey: 'chat.screenCmd.reviewAutomation', to: '/automations' },
+  connectors: { labelKey: 'chat.screenCmd.setUpConnector', to: '/connectors' },
 }
 
 export function ScreenCommandChip({
@@ -27,6 +32,7 @@ export function ScreenCommandChip({
   command: ScreenCommandInvocation
   route?: string
 }) {
+  const t = useT()
   const navigate = useNavigate()
   const target = ROUTES[route ?? '']
   if (!target) return null
@@ -46,7 +52,7 @@ export function ScreenCommandChip({
       <span className="screen-cmd-chip-glyph" aria-hidden="true">
         <LuciusMark size="1em" aria-hidden="true" />
       </span>
-      {target.label}
+      {t(target.labelKey)}
       <span className="screen-cmd-chip-arrow" aria-hidden="true">
         <ArrowRight size={12} />
       </span>

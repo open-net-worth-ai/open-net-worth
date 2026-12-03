@@ -10,6 +10,7 @@ import { SwipeActions } from '../../ui/SwipeActions'
 import { useSwipeRows } from '../../ui/useSwipeRows'
 import { Btn } from './ds'
 import type { MemoryFact } from '../../../hooks/useMemoryFacts'
+import { useT, type TFunction } from '../../../i18n'
 
 /** A fact being edited: a box that grows to show the whole fact (facts run to several lines),
  *  Save and Cancel under it. Enter saves, Shift+Enter breaks a line; Esc is the dialog's. */
@@ -22,6 +23,7 @@ function MemoryFactEditor({
   onCancel: () => void
   onSave: (content: string) => Promise<boolean>
 }) {
+  const t = useT()
   const [draft, setDraft] = useState(fact.content)
   const [saving, setSaving] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -64,7 +66,7 @@ function MemoryFactEditor({
         value={draft}
         maxLength={1000}
         disabled={saving}
-        aria-label={'Edit: ' + fact.content}
+        aria-label={t('settings.memory.editFact', { text: fact.content })}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -75,10 +77,10 @@ function MemoryFactEditor({
       />
       <div className="rd-fact-edit-acts">
         <Btn size="xs" variant="ghost" onClick={onCancel} disabled={saving}>
-          Cancel
+          {t('settings.memory.cancel')}
         </Btn>
         <Btn size="xs" type="submit" variant="primary" disabled={saving || !draft.trim()}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('settings.memory.saving') : t('settings.memory.save')}
         </Btn>
       </div>
     </form>
@@ -94,19 +96,25 @@ export type RowActs = {
   onForget: () => void
 }
 
+/** `word` says which action it is; this is what it is called on screen. */
+function wordLabel(word: RowActs['word'], t: TFunction): string {
+  return word === 'Delete' ? t('settings.memory.delete') : t('settings.memory.forget')
+}
+
 /** A row that, where rows swipe, slides left onto Edit and Delete/Forget. */
 export function MemorySwipeRow({ acts, children }: { acts: RowActs; children: ReactNode }) {
+  const t = useT()
   return (
     <SwipeActions
       actions={[
         {
-          label: 'Edit',
+          label: t('settings.memory.edit'),
           ariaLabel: acts.editLabel,
           onClick: acts.onEdit,
           icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
         },
         {
-          label: acts.word,
+          label: wordLabel(acts.word, t),
           ariaLabel: acts.forgetLabel,
           onClick: acts.onForget,
           tone: 'danger',
@@ -130,13 +138,14 @@ export function MemoryHoverActs({
   className: string
   size: number
 }) {
+  const t = useT()
   if (useSwipeRows()) return null
   return (
     <span className={className}>
       <button
         type="button"
         className="rd-fact-ibtn"
-        title="Edit"
+        title={t('settings.memory.edit')}
         aria-label={acts.editLabel}
         onClick={acts.onEdit}
       >
@@ -145,7 +154,7 @@ export function MemoryHoverActs({
       <button
         type="button"
         className="rd-fact-ibtn rd-fact-ibtn--forget"
-        title={acts.word}
+        title={wordLabel(acts.word, t)}
         aria-label={acts.forgetLabel}
         onClick={acts.onForget}
       >
@@ -168,10 +177,11 @@ function factActs(
   f: MemoryFact,
   onEdit: (id: string) => void,
   onForget: (f: MemoryFact) => void,
+  t: TFunction,
 ): RowActs {
   return {
-    editLabel: 'Edit: ' + f.content,
-    forgetLabel: 'Forget: ' + f.content,
+    editLabel: t('settings.memory.editFact', { text: f.content }),
+    forgetLabel: t('settings.memory.forgetFact', { text: f.content }),
     word: 'Forget',
     onEdit: () => onEdit(f.id),
     onForget: () => onForget(f),
@@ -188,6 +198,7 @@ export function MemoryBullets({
   onSave,
   onForget,
 }: FactListProps) {
+  const t = useT()
   const swipe = useSwipeRows()
   return (
     <List>
@@ -202,14 +213,17 @@ export function MemoryBullets({
               />
             </li>
           )
-        const acts = factActs(f, onEdit, onForget)
+        const acts = factActs(f, onEdit, onForget, t)
         return (
           <li key={f.id} className={swipe ? 'rd-mem-bullet rd-mem-bullet--swipe' : 'rd-mem-bullet'}>
             <MemorySwipeRow acts={acts}>
               <span className="rd-mem-bullet-t">
                 {f.content}
                 {f.section === 'open_items' && f.expires_at && (
-                  <span className="rd-mem-bullet-until"> · until {fDate(f.expires_at)}</span>
+                  <span className="rd-mem-bullet-until">
+                    {' '}
+                    {t('settings.memory.untilInline', { date: fDate(f.expires_at) })}
+                  </span>
                 )}
               </span>
               <MemoryHoverActs acts={acts} className="rd-mem-bullet-acts" size={14} />
@@ -232,6 +246,7 @@ export function MemoryFactRows({
   onSave,
   onForget,
 }: FactListProps) {
+  const t = useT()
   return facts.map((f) => {
     if (editingId === f.id)
       return (
@@ -242,13 +257,17 @@ export function MemoryFactRows({
           onSave={(content) => onSave(f.id, content)}
         />
       )
-    const acts = factActs(f, onEdit, onForget)
+    const acts = factActs(f, onEdit, onForget, t)
     return (
       <MemorySwipeRow key={f.id} acts={acts}>
         <div className="rd-mem-topic">
           <div className="rd-mem-topic-open rd-mem-fact-body">
             <span className="rd-mem-fact-t">{f.content}</span>
-            {f.expires_at && <span className="rd-mem-topic-date">Until {fDate(f.expires_at)}</span>}
+            {f.expires_at && (
+              <span className="rd-mem-topic-date">
+                {t('settings.memory.until', { date: fDate(f.expires_at) })}
+              </span>
+            )}
           </div>
           <MemoryHoverActs acts={acts} className="rd-mem-topic-acts" size={16} />
         </div>
@@ -274,18 +293,19 @@ export function ForgetConfirm({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   const title =
     pending.kind === 'one'
-      ? 'Forget this memory?'
+      ? t('settings.memory.forget.oneTitle')
       : pending.kind === 'topic'
-        ? `Forget ${pending.name}?`
-        : `Forget all ${pending.count} memories?`
+        ? t('settings.memory.forget.topicTitle', { name: pending.name })
+        : t('settings.memory.forget.allTitle', { count: pending.count })
   const body =
     pending.kind === 'one'
-      ? 'Lucius will no longer remember this. This can’t be undone.'
+      ? t('settings.memory.forget.oneBody')
       : pending.kind === 'topic'
-        ? `Lucius will forget its ${pending.ids.length} ${pending.ids.length === 1 ? 'fact' : 'facts'}. This can’t be undone.`
-        : 'Lucius will start again with an empty memory. This can’t be undone.'
+        ? t('settings.memory.forget.topicBody', { count: pending.ids.length })
+        : t('settings.memory.forget.allBody')
   return (
     <div
       className="rd-confirm-scrim"
@@ -308,10 +328,10 @@ export function ForgetConfirm({
         </p>
         <div className="rd-confirm-acts">
           <Btn autoFocus onClick={onCancel}>
-            Cancel
+            {t('settings.memory.cancel')}
           </Btn>
           <Btn variant="danger" onClick={onConfirm}>
-            {pending.kind === 'all' ? 'Forget all' : 'Forget'}
+            {pending.kind === 'all' ? t('settings.memory.forget.all') : t('settings.memory.forget')}
           </Btn>
         </div>
       </div>

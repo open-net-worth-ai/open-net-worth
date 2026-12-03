@@ -33,6 +33,7 @@ import {
 } from './assetPriceChartLwc'
 import { fPrice, fNum, timeAgo, getDateLocale, priceDigits } from '../../utils/format'
 import { useTheme } from '../../theme'
+import { t, useT, type TFunction } from '../../i18n'
 
 // Session cache of fetched series, keyed by `${instrumentId}:${timeframe}:${currency}`. Lets a
 // reopen (or a revisited timeframe) render instantly and revalidate in the background,
@@ -69,9 +70,9 @@ function isOlderSeries(next: AssetPriceSeries, current: AssetPriceSeries | null)
   return Number.isFinite(nextAt) && Number.isFinite(currentAt) && nextAt < currentAt
 }
 
-function relativeUpdatedAt(asOf: string): string {
+function relativeUpdatedAt(asOf: string, tr: TFunction): string {
   const at = new Date(asOf).getTime()
-  return Number.isFinite(at) && at > Date.now() ? 'just now' : timeAgo(asOf)
+  return Number.isFinite(at) && at > Date.now() ? tr('intel.chart.justNow') : timeAgo(asOf)
 }
 
 function isPreviousSessionSeries(series: AssetPriceSeries | null): boolean {
@@ -195,6 +196,7 @@ export function AssetPriceChart({
   timezone = null,
   onLatestPoint,
 }: Props) {
+  const tr = useT()
   // A callback ref (state, not a plain ref object) so the chart-lifecycle effect below
   // can depend on container PRESENCE directly — it re-runs exactly when the box mounts
   // (loading/empty-state -> chart) or unmounts (chart -> loading/empty-state), which a
@@ -484,7 +486,13 @@ export function AssetPriceChart({
       setPrevCloseTag(
         y == null
           ? null
-          : { y, label: `Prev close: ${ccy} ${formatAxisPrice(prevClose, maxFrac)}` },
+          : {
+              y,
+              label: t('intel.chart.prevCloseTag', {
+                ccy,
+                price: formatAxisPrice(prevClose, maxFrac),
+              }),
+            },
       )
     }
   }
@@ -698,7 +706,7 @@ export function AssetPriceChart({
           // No gutter to draw an axis tag into (rightPriceScale.visible: false) — the custom
           // "Prev close" pill below (updateChartOverlays' prevCloseTag) replaces it.
           axisLabelVisible: false,
-          title: 'Prev close',
+          title: t('intel.chart.prevClose'),
         })
       }
       // A createPriceLine() annotation is NOT counted in the price axis's own auto-scale by
@@ -824,25 +832,36 @@ export function AssetPriceChart({
   // 2026-09-21 removal of the "Previous session" one) — the chart just draws what it has;
   // the aria-live announcement below still discloses a stale series to screen readers.
   const announcement = loading
-    ? 'Price history is loading.'
+    ? tr('intel.chart.srLoading')
     : explicitUnavailable
-      ? 'No live or recent saved price history is available for this timeframe.'
+      ? tr('intel.chart.srUnavailable')
       : loadError
-        ? 'The price history request failed.'
+        ? tr('intel.chart.srFailed')
         : // The "previous session" fallback is fully silent now (owner ask 2026-09-21) — no
           // visual banner and no aria-live disclosure either; the chart just draws.
           previousSession
           ? ''
           : marketState === 'stale' && series
-            ? `The chart now shows saved ${series.provider === 'yahoo' ? 'Yahoo' : 'fallback'} price history${series.as_of ? ` from ${relativeUpdatedAt(series.as_of)}` : ''} because live providers are unavailable.`
+            ? tr(series.as_of ? 'intel.chart.srStaleFrom' : 'intel.chart.srStale', {
+                provider: series.provider === 'yahoo' ? 'Yahoo' : tr('intel.chart.fallback'),
+                ago: series.as_of ? relativeUpdatedAt(series.as_of, tr) : '',
+              })
             : marketState === 'live' && series
-              ? `The chart now shows fresh ${series.provider === 'coingecko' ? 'fallback' : series.provider === 'yahoo' ? 'Yahoo' : ''} market data${series.as_of ? ` from ${relativeUpdatedAt(series.as_of)}` : ''}.`
+              ? tr(series.as_of ? 'intel.chart.srFreshFrom' : 'intel.chart.srFresh', {
+                  provider:
+                    series.provider === 'coingecko'
+                      ? tr('intel.chart.fallback')
+                      : series.provider === 'yahoo'
+                        ? 'Yahoo'
+                        : '',
+                  ago: series.as_of ? relativeUpdatedAt(series.as_of, tr) : '',
+                })
               : emptyReason === 'delayed'
-                ? 'The chart is waiting for delayed intraday prices.'
+                ? tr('intel.chart.srDelayed')
                 : emptyReason === 'intraday-unavailable'
-                  ? 'Choose a longer timeframe because intraday prices are not stored.'
+                  ? tr('intel.chart.srIntradayUnavailable')
                   : emptyReason === 'not-enough'
-                    ? 'The chart needs more price history before it can draw.'
+                    ? tr('intel.chart.srNotEnough')
                     : ''
 
   const card = (
@@ -881,7 +900,7 @@ export function AssetPriceChart({
               pane, a compact select where it would wrap onto a second line. */}
           <div className="asd-tf-tabs">
             <SegmentedControl
-              ariaLabel="Price history timeframe"
+              ariaLabel={tr('intel.chart.timeframeAria')}
               options={TIMEFRAMES}
               value={timeframe}
               onChange={setTimeframe}
@@ -889,7 +908,7 @@ export function AssetPriceChart({
           </div>
           <ToolbarMenu
             className="asd-tf-menu"
-            ariaLabel="Price history timeframe"
+            ariaLabel={tr('intel.chart.timeframeAria')}
             value={timeframe}
             items={TIMEFRAMES}
             onPick={setTimeframe}
@@ -907,8 +926,8 @@ export function AssetPriceChart({
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Expand chart"
-              title="Expand chart — drag to pan, scroll to zoom"
+              aria-label={tr('intel.chart.expand')}
+              title={tr('intel.chart.expandHint')}
               onClick={() => setFullscreen(true)}
             >
               <Maximize2 size={14} />
@@ -920,22 +939,23 @@ export function AssetPriceChart({
               not a link; .asd-chart-brand hides it under the same 640px breakpoint the
               timeframe controls swap at, so it never crowds the compact dropdown. */}
           <span className="asd-chart-brand" aria-hidden="true">
+            {/* i18n-ignore */}
             Open Net Worth
           </span>
         </div>
       </div>
       {loading ? (
         <div className="asd-chart-box" aria-hidden="true">
-          <Loading label="Loading price history…" />
+          <Loading label={tr('intel.chart.loading')} />
         </div>
       ) : explicitUnavailable ? (
         <div className="asd-chart-box">
           <EmptyState
-            title="Price history unavailable"
-            body="Live market data is unavailable and there is no recent saved history for this timeframe."
+            title={tr('intel.chart.unavailableTitle')}
+            body={tr('intel.chart.unavailableBody')}
             action={
               <Button variant="secondary" size="sm" onClick={() => setRetryVersion((v) => v + 1)}>
-                Try again
+                {tr('intel.chart.tryAgain')}
               </Button>
             }
           />
@@ -943,34 +963,31 @@ export function AssetPriceChart({
       ) : loadError ? (
         <div className="asd-chart-box">
           <EmptyState
-            title={<span className="ui-state__error-title">Something went wrong</span>}
-            body="Could not load price history."
+            title={<span className="ui-state__error-title">{tr('intel.chart.errorTitle')}</span>}
+            body={tr('intel.chart.errorBody')}
             action={
               <Button variant="secondary" size="sm" onClick={() => setRetryVersion((v) => v + 1)}>
-                Retry
+                {tr('intel.chart.retry')}
               </Button>
             }
           />
         </div>
       ) : emptyReason === 'delayed' ? (
         <div className="asd-chart-box">
-          <EmptyState
-            title="Live data delayed"
-            body="Intraday prices from the exchange are delayed — the chart will fill in shortly."
-          />
+          <EmptyState title={tr('intel.chart.delayedTitle')} body={tr('intel.chart.delayedBody')} />
         </div>
       ) : emptyReason === 'intraday-unavailable' ? (
         <div className="asd-chart-box">
           <EmptyState
-            title="Intraday data not available"
-            body="1D intraday prices are not stored. Select a longer timeframe to view historical prices."
+            title={tr('intel.chart.intradayTitle')}
+            body={tr('intel.chart.intradayBody')}
           />
         </div>
       ) : emptyReason === 'not-enough' ? (
         <div className="asd-chart-box">
           <EmptyState
-            title="Not enough price history"
-            body="Price history will appear once data is available for this timeframe."
+            title={tr('intel.chart.notEnoughTitle')}
+            body={tr('intel.chart.notEnoughBody')}
           />
         </div>
       ) : (
@@ -983,32 +1000,32 @@ export function AssetPriceChart({
             >
               <div className="asd-chart-tip-date">{hover.dateLabel}</div>
               <div className="asd-chart-tip-row">
-                <span className="asd-chart-tip-k">Open</span>
+                <span className="asd-chart-tip-k">{tr('intel.chart.open')}</span>
                 <span>
                   {seriesCcy} {fPrice(hover.open, priceDigits(assetClass))}
                 </span>
               </div>
               <div className="asd-chart-tip-row">
-                <span className="asd-chart-tip-k">High</span>
+                <span className="asd-chart-tip-k">{tr('intel.chart.high')}</span>
                 <span>
                   {seriesCcy} {fPrice(hover.high, priceDigits(assetClass))}
                 </span>
               </div>
               <div className="asd-chart-tip-row">
-                <span className="asd-chart-tip-k">Low</span>
+                <span className="asd-chart-tip-k">{tr('intel.chart.low')}</span>
                 <span>
                   {seriesCcy} {fPrice(hover.low, priceDigits(assetClass))}
                 </span>
               </div>
               <div className="asd-chart-tip-row">
-                <span className="asd-chart-tip-k">Close</span>
+                <span className="asd-chart-tip-k">{tr('intel.chart.close')}</span>
                 <span>
                   {seriesCcy} {fPrice(hover.close, priceDigits(assetClass))}
                 </span>
               </div>
               {hover.volume != null && (
                 <div className="asd-chart-tip-row">
-                  <span className="asd-chart-tip-k">Volume</span>
+                  <span className="asd-chart-tip-k">{tr('intel.chart.volume')}</span>
                   <span>{fNum(hover.volume)}</span>
                 </div>
               )}
@@ -1050,8 +1067,8 @@ export function AssetPriceChart({
       <Modal
         open
         onClose={() => setFullscreen(false)}
-        title="Price chart"
-        subtitle="Drag to pan • scroll or pinch to zoom"
+        title={tr('intel.chart.modalTitle')}
+        subtitle={tr('intel.chart.modalSubtitle')}
         size="workspace"
         className="asd-chart-fs-modal"
         overlayClassName="asd-chart-fs-overlay"

@@ -1,4 +1,5 @@
 import { fAmountNative, toBase } from '../../utils/format'
+import { t } from '../../i18n'
 
 /** A record's linked cash row, as `GET /api/transactions/:id` returns it. */
 export interface LotCashRow {
@@ -53,14 +54,17 @@ export function amountInAccount(p: {
   }
   if (p.fx[ccy] && p.fx[acctCcy]) {
     const converted = toBase(p.amount, ccy, p.fx, acctCcy)
-    return `About ${money(converted, acctCcy)} (${money(p.amount, ccy)} at today's rate)`
+    return t('shared.cash.about', {
+      converted: money(converted, acctCcy),
+      original: money(p.amount, ccy),
+    })
   }
-  return `${money(p.amount, ccy)}, converted to ${acctCcy} at today's rate,`
+  return t('shared.cash.convertedAtToday', { original: money(p.amount, ccy), currency: acctCcy })
 }
 
 /** What the Remove-lot confirmation adds about the lot's cash (UAT DS-LOT-REMOVE). */
 export function removeLotCashNote(txnId: string | null | undefined, cashRow: LotCashRow | null) {
   if (!txnId) return ''
-  if (cashRow?.kind === 'transfer') return ' Its cash is a transfer in your ledger, which stays.'
-  return ' Its purchase transaction is removed too, and anything it paid, such as an installment, goes back to unpaid.'
+  if (cashRow?.kind === 'transfer') return t('shared.cash.removeTransferStays')
+  return t('shared.cash.removePurchaseToo')
 }

@@ -9,6 +9,8 @@ import { fCur } from './data'
 import type { Category } from './types'
 import { AddCategoryField } from './pickers'
 import { X, Plus } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 /** One editable split line. Amount is a STRING while typing (allows "12." mid-entry); the
  *  parent parses to a number on save. */
@@ -41,6 +43,7 @@ export function SplitEditor({
   onCreateCategory,
   onUnsplit,
 }: SplitEditorProps) {
+  const t = useT()
   const assigned = lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0)
   const remaining = round2(total - assigned)
   const balanced = Math.abs(remaining) <= 0.005
@@ -59,10 +62,10 @@ export function SplitEditor({
     <div className="acct-edit-field acct-edit-splitwrap" data-ctx-ignore>
       <div className="acct-edit-splithead">
         <span className="acct-edit-label">
-          Split • {lines.length} {lines.length === 1 ? 'category' : 'categories'}
+          {t('accounts.splitEditor.heading', { count: lines.length })}
         </span>
         <button type="button" className="acct-edit-unsplit" onClick={onUnsplit}>
-          Unsplit
+          {t('accounts.splitEditor.unsplit')}
         </button>
       </div>
       <div className="acct-edit-splitrows">
@@ -90,15 +93,15 @@ export function SplitEditor({
                   value={line.amount}
                   onChange={(e) => patchLine(i, { amount: e.target.value })}
                   placeholder="0.00"
-                  aria-label="Split amount"
+                  aria-label={t('accounts.splitEditor.amountLabel')}
                 />
               </div>
               <button
                 type="button"
                 className="acct-edit-splitrm"
                 onClick={() => removeLine(i)}
-                title="Remove this line"
-                aria-label="Remove split line"
+                title={t('accounts.splitEditor.removeLineTitle')}
+                aria-label={t('accounts.splitEditor.removeLineLabel')}
               >
                 <X size={12} aria-hidden="true" />
               </button>
@@ -107,23 +110,26 @@ export function SplitEditor({
               className="acct-edit-splitnote"
               value={line.note}
               onChange={(e) => patchLine(i, { note: e.target.value })}
-              placeholder="Memo (optional)"
-              aria-label="Split memo"
+              placeholder={t('accounts.splitEditor.memoPlaceholder')}
+              aria-label={t('accounts.splitEditor.memoLabel')}
             />
           </div>
         ))}
       </div>
       <div className="acct-edit-splitfoot">
         <button type="button" className="acct-edit-splitadd" onClick={addLine}>
-          <Plus size={12} aria-hidden="true" /> Add line
+          <Plus size={12} aria-hidden="true" /> {t('accounts.splitEditor.addLine')}
         </button>
         <span className={`acct-edit-splitremain${balanced ? ' ok' : ''}`}>
           {balanced ? (
-            'Balanced'
+            t('accounts.splitEditor.balanced')
           ) : (
-            <>
-              Remaining <span className="money">{fCur(remaining, currency, { cents: true })}</span>
-            </>
+            <Trans
+              k="accounts.splitEditor.remaining"
+              values={{
+                amount: <span className="money">{fCur(remaining, currency, { cents: true })}</span>,
+              }}
+            />
           )}
         </span>
       </div>

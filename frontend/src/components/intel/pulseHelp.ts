@@ -3,54 +3,46 @@
 
 import { fDate, fPrice, parseDate } from '../../utils/format'
 import type { NextEvent, TrendPeriod, WatchPulseRow } from '../../types/watchPulse'
+import { t, type MessageKey } from '../../i18n'
 
-export const FINDING_HELP: Record<string, string> = {
-  big_move:
-    'A day move measured against this stock’s own usual daily swing over the last 60 trading days — 2× usual is worth a look, 3× is unusual. A calm stock can be flagged at 2%; a volatile one isn’t flagged at 6%. Without enough history: 5% for a stock, 6% commodity, 10% crypto.',
-  company_move:
-    'The market (your benchmark, scaled by how much this stock usually moves with it) doesn’t explain today’s move — something about the company does.',
-  market_move:
-    'Mostly the market: the stock moved about as much as it usually does when your benchmark moves like this.',
-  sector_move: 'Moving with its sector — its sector fund moved about as much today.',
-  drawdown:
-    'Down this far from its highest close of the last 20 trading days — deeper than this stock’s usual swings would explain.',
-  streak: 'Several days in a row in the same direction, with the total change over the run.',
-  momentum:
-    'This month’s change compared with your benchmark’s — a gap bigger than this stock’s usual monthly swing.',
-  crossed_200d:
-    'Crossed its 200-day average in the last few sessions — still news for a few days, not just the day it happened.',
-  possible_split:
-    'Today’s change matches a stock split (for example 4-for-1 → −75%) on ordinary volume, so price-based flags are paused — the price feed has adjusted, not crashed.',
-  entered_buy_zone: 'The price just moved into the buy zone you set for this ticker.',
-  in_buy_zone: 'The price is inside the buy zone you set.',
-  crossed_below_fair_value: 'The price just fell 10% or more below the fair value you set.',
-  below_fair_value: 'The price is 10% or more below the fair value you set.',
-  above_fair_value: 'The price is 10% or more above the fair value you set.',
-  breakout: 'Trading at its highest price of the past 52 weeks.',
-  near_high: 'Within 2% of its 52-week high.',
-  breakdown: 'Trading at its lowest price of the past 52 weeks.',
-  near_low: 'Within 3% of its 52-week low.',
-  discount: '25% or more below its 52-week high — a pullback worth knowing about, not a verdict.',
-  reclaim_200d:
-    'Closed above its 200-day average after being below it — often read as a longer-term trend turning up.',
-  lost_200d:
-    'Fell below its 200-day average after being above it — often read as a longer-term trend turning down.',
-  reclaim_50d: 'Moved back above its 50-day average — a shorter-term trend turning up.',
-  lost_50d: 'Dropped below its 50-day average — a shorter-term trend turning down.',
-  volume:
-    'Trading volume on pace for 2.5× or more a normal day — measured against how much normally trades by this time of the session, so a busy morning isn’t missed.',
-  earnings_soon: 'Reports earnings within a week. Prices often move sharply around the report.',
-  alert_near: 'Within 2% of one of your own price alerts.',
+/** Each flag's plain-words help — catalog KEYS, translated where they render. */
+export const FINDING_HELP: Record<string, MessageKey> = {
+  big_move: 'intel.pulse.finding.big_move',
+  company_move: 'intel.pulse.finding.company_move',
+  market_move: 'intel.pulse.finding.market_move',
+  sector_move: 'intel.pulse.finding.sector_move',
+  drawdown: 'intel.pulse.finding.drawdown',
+  streak: 'intel.pulse.finding.streak',
+  momentum: 'intel.pulse.finding.momentum',
+  crossed_200d: 'intel.pulse.finding.crossed_200d',
+  possible_split: 'intel.pulse.finding.possible_split',
+  entered_buy_zone: 'intel.pulse.finding.entered_buy_zone',
+  in_buy_zone: 'intel.pulse.finding.in_buy_zone',
+  crossed_below_fair_value: 'intel.pulse.finding.crossed_below_fair_value',
+  below_fair_value: 'intel.pulse.finding.below_fair_value',
+  above_fair_value: 'intel.pulse.finding.above_fair_value',
+  breakout: 'intel.pulse.finding.breakout',
+  near_high: 'intel.pulse.finding.near_high',
+  breakdown: 'intel.pulse.finding.breakdown',
+  near_low: 'intel.pulse.finding.near_low',
+  discount: 'intel.pulse.finding.discount',
+  reclaim_200d: 'intel.pulse.finding.reclaim_200d',
+  lost_200d: 'intel.pulse.finding.lost_200d',
+  reclaim_50d: 'intel.pulse.finding.reclaim_50d',
+  lost_50d: 'intel.pulse.finding.lost_50d',
+  volume: 'intel.pulse.finding.volume',
+  earnings_soon: 'intel.pulse.finding.earnings_soon',
+  alert_near: 'intel.pulse.finding.alert_near',
 }
 
 export type PulseSort = 'attention' | 'today' | 'trend' | 'high' | 'earnings'
 
-export const PULSE_SORTS: { value: PulseSort; label: string }[] = [
-  { value: 'attention', label: 'Most urgent' },
-  { value: 'today', label: 'Biggest move today' },
-  { value: 'trend', label: 'Most ahead or behind' },
-  { value: 'high', label: 'Closest to 52-week high' },
-  { value: 'earnings', label: 'Next event soonest' },
+export const PULSE_SORTS: { value: PulseSort; labelKey: MessageKey }[] = [
+  { value: 'attention', labelKey: 'intel.pulse.sort.attention' },
+  { value: 'today', labelKey: 'intel.pulse.sort.today' },
+  { value: 'trend', labelKey: 'intel.pulse.sort.trend' },
+  { value: 'high', labelKey: 'intel.pulse.sort.high' },
+  { value: 'earnings', labelKey: 'intel.pulse.sort.earnings' },
 ]
 
 export function isPulseSort(v: unknown): v is PulseSort {
@@ -115,24 +107,32 @@ export function nextEventText(e: NextEvent): {
   soon: boolean
   title: string
 } {
-  const word = e.kind === 'earnings' ? 'Earnings' : 'Ex-div'
-  const when = e.in_days === 0 ? 'today' : e.in_days === 1 ? 'tomorrow' : `${e.in_days}d`
+  const earnings = e.kind === 'earnings'
+  const key =
+    e.in_days === 0
+      ? earnings
+        ? 'intel.pulse.next.earningsToday'
+        : 'intel.pulse.next.exDivToday'
+      : e.in_days === 1
+        ? earnings
+          ? 'intel.pulse.next.earningsTomorrow'
+          : 'intel.pulse.next.exDivTomorrow'
+        : earnings
+          ? 'intel.pulse.next.earningsInDays'
+          : 'intel.pulse.next.exDivInDays'
   const date = parseDate(e.at) ? fDate(e.at) : ''
   return {
-    main: `${word} ${when}`,
+    main: t(key, { days: e.in_days }),
     date,
     soon: e.in_days <= 7,
-    title:
-      e.kind === 'earnings'
-        ? 'Next earnings report — prices often move sharply around it'
-        : 'Ex-dividend date — you must own the shares before it to receive the next dividend',
+    title: earnings ? t('intel.pulse.next.earningsTitle') : t('intel.pulse.next.exDivTitle'),
   }
 }
 
-const KIND_WORDS: Record<string, string> = {
-  company: 'company',
-  market: 'with market',
-  sector: 'with sector',
+const KIND_WORDS: Record<string, MessageKey> = {
+  company: 'intel.pulse.move.company',
+  market: 'intel.pulse.move.market',
+  sector: 'intel.pulse.move.sector',
 }
 
 /** The line under today's move: how unusual it is for THIS stock, and what drove it. */
@@ -142,13 +142,20 @@ export function moveNote(
   if (!move || move.z == null) return null
   const a = Math.abs(move.z)
   const usual =
-    move.usual_pct != null ? ` (it usually moves about ${move.usual_pct.toFixed(1)}% a day)` : ''
+    move.usual_pct != null
+      ? ' ' + t('intel.pulse.move.usualPct', { pct: move.usual_pct.toFixed(1) })
+      : ''
   if (a < 1.5)
-    return { text: 'normal day', loud: false, title: `An ordinary day for this stock${usual}` }
-  const kind = a >= 2 && move.kind ? ` · ${KIND_WORDS[move.kind] ?? move.kind}` : ''
+    return {
+      text: t('intel.pulse.move.normal'),
+      loud: false,
+      title: t('intel.pulse.move.normalTitle') + usual,
+    }
+  const kindKey = move.kind ? KIND_WORDS[move.kind] : undefined
+  const kind = a >= 2 && move.kind ? ` · ${kindKey ? t(kindKey) : move.kind}` : ''
   return {
-    text: `${compact1(a)}× usual${kind}`,
+    text: t('intel.pulse.move.timesUsual', { x: compact1(a) }) + kind,
     loud: a >= 2,
-    title: `About ${a.toFixed(1)}× this stock’s usual daily move${usual}`,
+    title: t('intel.pulse.move.timesUsualTitle', { x: a.toFixed(1) }) + usual,
   }
 }

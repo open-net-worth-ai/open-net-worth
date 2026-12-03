@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { authFetch } from '../../api/client'
 import { InfoPopover, Panel, Skeleton, Text } from '../ui'
 import type { FundamentalsResponse, FundamentalsRow } from '../../types/assetDetail'
+import { useT } from '../../i18n'
 
 interface Props {
   instrumentId: string
@@ -29,21 +30,23 @@ function peerCountHint(rows: FundamentalsRow[]): number | null {
 }
 
 function ScaleColsHead() {
+  const tr = useT()
   return (
     <div className="asd-scale-cols-head" aria-hidden="true">
       <span className="asd-scale-cols-spacer" />
       <span className="asd-scale-cols-track-spacer" />
       <div className="asd-scale-nums asd-scale-nums--head">
-        <span>Low</span>
-        <span>Mean</span>
-        <span>High</span>
-        <span>Ticker</span>
+        <span>{tr('intel.fundamentals.low')}</span>
+        <span>{tr('intel.fundamentals.mean')}</span>
+        <span>{tr('intel.fundamentals.high')}</span>
+        <span>{tr('intel.fundamentals.ticker')}</span>
       </div>
     </div>
   )
 }
 
 function FundRow({ row }: { row: FundamentalsRow }) {
+  const tr = useT()
   const scaled = hasSectorScale(row)
   return (
     <div className="asd-scale-row">
@@ -56,7 +59,7 @@ function FundRow({ row }: { row: FundamentalsRow }) {
         role="img"
         aria-label={
           scaled
-            ? `${row.label} at ${row.position_pct}% of sector range`
+            ? tr('intel.fundamentals.scaleAria', { label: row.label, pct: row.position_pct ?? '' })
             : `${row.label} ${row.ticker_display}`
         }
       >
@@ -77,19 +80,19 @@ function FundRow({ row }: { row: FundamentalsRow }) {
       </div>
       <div className="asd-scale-nums">
         <span className="asd-scale-num">
-          <span className="asd-scale-num-label">Low</span>
+          <span className="asd-scale-num-label">{tr('intel.fundamentals.low')}</span>
           {scaled ? row.sector_low_display || DASH : DASH}
         </span>
         <span className="asd-scale-num">
-          <span className="asd-scale-num-label">Mean</span>
+          <span className="asd-scale-num-label">{tr('intel.fundamentals.mean')}</span>
           {scaled ? row.sector_mean_display || DASH : DASH}
         </span>
         <span className="asd-scale-num">
-          <span className="asd-scale-num-label">High</span>
+          <span className="asd-scale-num-label">{tr('intel.fundamentals.high')}</span>
           {scaled ? row.sector_high_display || DASH : DASH}
         </span>
         <span className="asd-scale-num asd-scale-num--ticker">
-          <span className="asd-scale-num-label">Ticker</span>
+          <span className="asd-scale-num-label">{tr('intel.fundamentals.ticker')}</span>
           {row.ticker_display || DASH}
         </span>
       </div>
@@ -108,13 +111,14 @@ function FundSection({
   sector: string | null
   spacer?: boolean
 }) {
+  const tr = useT()
   if (!rows.length) return null
   const peers = peerCountHint(rows)
   const subtitle =
     sector && peers != null
-      ? `${sector} sector · ${peers} peers`
+      ? tr('intel.fundamentals.sectorPeers', { sector, count: peers })
       : sector
-        ? `${sector} sector`
+        ? tr('intel.fundamentals.sector', { sector })
         : null
 
   return (
@@ -125,11 +129,11 @@ function FundSection({
       </div>
       <div className="asd-scale-block">
         <div className="asd-scale-axis" aria-hidden="true">
-          <span>Sector low</span>
-          <span>Below mean</span>
-          <span>Mean</span>
-          <span>Above mean</span>
-          <span>Sector high</span>
+          <span>{tr('intel.fundamentals.sectorLow')}</span>
+          <span>{tr('intel.fundamentals.belowMean')}</span>
+          <span>{tr('intel.fundamentals.mean')}</span>
+          <span>{tr('intel.fundamentals.aboveMean')}</span>
+          <span>{tr('intel.fundamentals.sectorHigh')}</span>
         </div>
         <ScaleColsHead />
         {rows.map((row) => (
@@ -142,6 +146,7 @@ function FundSection({
 
 /** Analysis-tab FA snapshot — valuation + growth/health with sector scales + AI blurb. */
 export function FundamentalsSnapshot({ instrumentId }: Props) {
+  const tr = useT()
   const [data, setData] = useState<FundamentalsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [narrating, setNarrating] = useState(false)
@@ -187,7 +192,7 @@ export function FundamentalsSnapshot({ instrumentId }: Props) {
     return (
       <Panel>
         <div className="asd-section-head">
-          <span className="asd-section-title">Fundamental Analysis</span>
+          <span className="asd-section-title">{tr('intel.fundamentals.title')}</span>
         </div>
         <div className="asd-scale-block">
           {Array.from({ length: 4 }, (_, i) => (
@@ -206,9 +211,9 @@ export function FundamentalsSnapshot({ instrumentId }: Props) {
 
   return (
     <Panel>
-      <FundSection title="Fundamental Analysis" rows={valuation} sector={sector} />
+      <FundSection title={tr('intel.fundamentals.title')} rows={valuation} sector={sector} />
       <FundSection
-        title="Growth & Health"
+        title={tr('intel.fundamentals.growthHealth')}
         rows={growth}
         sector={sector}
         spacer={valuation.length > 0}
@@ -219,23 +224,27 @@ export function FundamentalsSnapshot({ instrumentId }: Props) {
           <div className="asd-pi-wrap">
             <div className="asd-pi-head">
               <p className="asd-pi-label">
-                Fundamental Analysis <LuciusMark size="1em" aria-hidden="true" />
+                {tr('intel.fundamentals.title')} <LuciusMark size="1em" aria-hidden="true" />
               </p>
               {narrating && (
                 <span
                   className="asd-pi-updating"
                   role="status"
-                  aria-label="Fundamental Analysis narrative is generating"
+                  aria-label={tr('intel.fundamentals.narrativeGeneratingAria')}
                 >
                   <span className="ui-btn__spinner" aria-hidden="true" />
-                  Generating
+                  {tr('intel.fundamentals.generating')}
                 </span>
               )}
             </div>
             {data?.narrative ? (
               <p className="asd-pi-body">{data.narrative}</p>
             ) : (
-              <div className="asd-pi-body-skeleton" role="status" aria-label="Generating">
+              <div
+                className="asd-pi-body-skeleton"
+                role="status"
+                aria-label={tr('intel.fundamentals.generating')}
+              >
                 <Skeleton height={13} width="92%" />
                 <Skeleton height={13} width="78%" />
               </div>
@@ -243,7 +252,7 @@ export function FundamentalsSnapshot({ instrumentId }: Props) {
           </div>
         )}
         <Text size="xs" tone="faint" className="asd-fund-caption">
-          Lean from multiples vs sector peers · via Yahoo · not personal advice.
+          {tr('intel.fundamentals.caption')}
         </Text>
       </div>
     </Panel>

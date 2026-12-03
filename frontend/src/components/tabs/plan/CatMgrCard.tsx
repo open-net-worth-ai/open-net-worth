@@ -13,7 +13,8 @@
 import { ColorDot, ColorIcon, InlineEdit, Kebab } from './budgetParts'
 import { STRUCTURAL_CATEGORY_KEYS } from '../../../hooks/useCategories'
 import { EntityRow } from '../../../lucius/EntityRow'
-import { EnvelopeCell, KIND_LABEL, kindPillClass, type CatMgrRowProps } from './CatMgrRow'
+import { EnvelopeCell, KIND_LABEL_KEY, kindPillClass, type CatMgrRowProps } from './CatMgrRow'
+import { useT } from '../../../i18n'
 
 export function CatMgrCard({
   c,
@@ -28,6 +29,7 @@ export function CatMgrCard({
   onDelete,
   onAddToEnvelope,
 }: CatMgrRowProps) {
+  const t = useT()
   const locked = STRUCTURAL_CATEGORY_KEYS.has(c.id)
   return (
     <EntityRow
@@ -55,7 +57,12 @@ export function CatMgrCard({
             </span>
           </span>
         ) : (
-          <ColorDot color={c.color} onPick={onRecolor} label={'Color for ' + c.label} icon="tag" />
+          <ColorDot
+            color={c.color}
+            onPick={onRecolor}
+            label={t('plan.catMgrRow.colorFor', { label: c.label })}
+            icon="tag"
+          />
         )}
         <span className="pl-cmain">
           {renaming ? (
@@ -63,7 +70,7 @@ export function CatMgrCard({
           ) : (
             <span
               className="pl-clabel"
-              title={locked ? undefined : 'Double-tap to rename'}
+              title={locked ? undefined : t('plan.catMgrCard.doubleTapRename')}
               onDoubleClick={() => {
                 if (!locked) onStartRename()
               }}
@@ -82,13 +89,18 @@ export function CatMgrCard({
           </span>
         ) : (
           <Kebab
-            label={c.label + ' options'}
+            label={t('plan.catMgrRow.options', { label: c.label })}
             items={[
-              { label: 'Rename', onClick: onStartRename },
-              ...(onAddToEnvelope ? [{ label: 'Add to envelope…', onClick: onAddToEnvelope }] : []),
-              { label: c.hidden ? 'Unhide' : 'Hide', onClick: onToggleHide },
+              { label: t('plan.catMgrRow.rename'), onClick: onStartRename },
+              ...(onAddToEnvelope
+                ? [{ label: t('plan.catMgrRow.addToEnvelope'), onClick: onAddToEnvelope }]
+                : []),
+              {
+                label: c.hidden ? t('plan.catMgrRow.unhide') : t('plan.catMgrRow.hide'),
+                onClick: onToggleHide,
+              },
               { divider: true },
-              { label: 'Delete…', danger: true, onClick: onDelete },
+              { label: t('plan.catMgrRow.delete'), danger: true, onClick: onDelete },
             ]}
           />
         )}
@@ -99,7 +111,7 @@ export function CatMgrCard({
           item above, so a second control for the same action was redundant. */}
       <span className="pl-catmgr-card-row">
         <span className={'pl-kindpill ' + kindPillClass(c.kind)}>
-          {KIND_LABEL[c.kind] ?? c.kind}
+          {KIND_LABEL_KEY[c.kind] ? t(KIND_LABEL_KEY[c.kind]!) : c.kind}
         </span>
         <EnvelopeCell envelope={envelope} labelOf={labelOf} />
       </span>

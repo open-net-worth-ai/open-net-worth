@@ -6,6 +6,7 @@ import { fPrice, getCurrencySymbol } from '../../utils/format'
 import { ThesisEditor } from './ThesisEditor'
 import { ThesisRoleBadge, ThesisStart, ThesisView } from './ThesisView'
 import { thesisHasContent, thesisRole } from './thesisFields'
+import { useT } from '../../i18n'
 
 // "Your Thesis" — why you own (or would buy) this instrument and the prices that matter to you.
 // One thesis per instrument (services/investment_theses); held vs watched only changes what is shown:
@@ -42,6 +43,7 @@ export function YourThesisCard({
   } | null>(null)
   const current = justSaved && justSaved.over === thesis ? justSaved.thesis : thesis
   const [editing, setEditing] = useState(false)
+  const t = useT()
 
   const sym = currency ? getCurrencySymbol(currency) : ''
   const fmt = (v: number) => `${sym}${fPrice(v, priceMaxFrac)}`
@@ -52,13 +54,13 @@ export function YourThesisCard({
     editing || !hasContent ? undefined : (
       <button type="button" className="asd-rail-manage" onClick={() => setEditing(true)}>
         <Pencil size={12} aria-hidden="true" />
-        Edit
+        {t('intel.thesis.edit')}
       </button>
     )
 
   return (
     <Panel
-      title="Your Thesis"
+      title={t('intel.thesis.cardTitle')}
       badge={role && !editing ? <ThesisRoleBadge role={role} /> : undefined}
       actions={actions}
       className="asd-rail-panel asd-thesis-card"

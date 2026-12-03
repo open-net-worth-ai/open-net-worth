@@ -5,6 +5,7 @@ import { FormField, MoneyField, Stack, Text, TextField } from '../../ui'
 import { TEXT_CAPS } from './api'
 import { namePlaceholder, valueHelp, valueLabel } from './assetCategoryRules'
 import type { NameValueErrors } from './assetForms'
+import { useT } from '../../../i18n'
 
 export interface NameValueStepProps {
   category: string
@@ -32,6 +33,7 @@ export function NameValueStep({
   onValue,
   onUnreadable,
 }: NameValueStepProps) {
+  const t = useT()
   const id = useId()
   return (
     <Stack gap="--space-6">
@@ -41,7 +43,12 @@ export function NameValueStep({
           {hint}
         </Text>
       )}
-      <FormField label="Name" htmlFor={`${id}-name`} required error={errors.name}>
+      <FormField
+        label={t('assets.common.name')}
+        htmlFor={`${id}-name`}
+        required
+        error={errors.name}
+      >
         <TextField
           id={`${id}-name`}
           autoFocus

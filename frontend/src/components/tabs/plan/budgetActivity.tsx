@@ -9,6 +9,8 @@ import { monthLabel } from '../../../hooks/useBudget'
 import { fDate, getCurrencySymbol } from '../../../utils/format'
 import { Button, Skeleton } from '../../ui'
 import { X } from './icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const { fFig, fBaseCents, grp } = PD
 
@@ -124,6 +126,7 @@ function BdRow({ label, value, total }: { label: string; value: number; total?: 
   return (
     <div className={'pl-actpop-bd-row' + (total ? ' pl-actpop-bd-row--total' : '')}>
       <span className="k">{label}</span>
+      {/* i18n-ignore — class names */}
       <span className={'v mask' + (value > 0 ? ' pos' : value < 0 ? ' neg' : '')}>
         {fSignedCents(value)}
       </span>
@@ -131,17 +134,18 @@ function BdRow({ label, value, total }: { label: string; value: number; total?: 
   )
 }
 export function PaymentBreakdownBox({ b }: { b: PaymentBreakdown }) {
+  const t = useT()
   return (
     <div className="pl-actpop-bd">
       <div className="pl-actpop-bd-col">
-        <BdRow label="Spending" value={b.spending} />
-        <BdRow label="Returns" value={b.returns} />
-        <BdRow label="Total Spending" value={b.total_spending} total />
+        <BdRow label={t('plan.budgetActivity.spending')} value={b.spending} />
+        <BdRow label={t('plan.budgetActivity.returns')} value={b.returns} />
+        <BdRow label={t('plan.budgetActivity.totalSpending')} value={b.total_spending} total />
       </div>
       <div className="pl-actpop-bd-col">
-        <BdRow label="Funded Spending" value={b.funded_spending} />
-        <BdRow label="Payments & Returns" value={b.payments_returns} />
-        <BdRow label="Total Activity" value={b.total_activity} total />
+        <BdRow label={t('plan.budgetActivity.fundedSpending')} value={b.funded_spending} />
+        <BdRow label={t('plan.budgetActivity.paymentsReturns')} value={b.payments_returns} />
+        <BdRow label={t('plan.budgetActivity.totalActivity')} value={b.total_activity} total />
       </div>
     </div>
   )
@@ -160,6 +164,8 @@ export function ActivityCell({
    *  category(-ies)+month, reusing the SAME callback Outside-envelopes' own row buttons use. */
   onOpenRegister?: (filter: ActivityRegisterFilter) => void
 }) {
+  // `tr`, not `t`: `t` names a transaction throughout this component.
+  const tr = useT()
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<TxnRow[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -243,7 +249,7 @@ export function ActivityCell({
             date: (t.date as string) || '',
             payee:
               t.kind === 'transfer'
-                ? `Transfer : ${otherName || '—'}`
+                ? tr('plan.budgetActivity.transferPayee', { name: otherName || '—' })
                 : (t.payee_name as string) || '—',
             memo: (t.activity_memo as string) || '',
             // A payment-envelope row shows the CARD ACCOUNT'S OWN leg (YNAB sign: payment/return +,
@@ -264,7 +270,7 @@ export function ActivityCell({
     return () => {
       cancelled = true
     }
-  }, [open, activityQuery, c.isPaymentEnvelope])
+  }, [open, activityQuery, c.isPaymentEnvelope, tr])
 
   useEffect(() => {
     if (!open) return
@@ -302,7 +308,7 @@ export function ActivityCell({
       <button
         ref={btnRef}
         className="pl-alink mask"
-        title="View transactions"
+        title={tr('plan.budgetActivity.viewTransactions')}
         onClick={(e) => {
           e.stopPropagation()
           // Every open starts in the loading state — a reopened row used to show its previous
@@ -349,12 +355,16 @@ export function ActivityCell({
             />
             <div className="pl-actpop-head">
               <div>
-                <div className="pl-actpop-title">Activity</div>
+                <div className="pl-actpop-title">{tr('plan.budgetActivity.activity')}</div>
                 <div className="pl-actpop-sub">
                   <i style={{ background: c.color }} /> {c.label} • {monthLabel(month)}
                 </div>
               </div>
-              <button className="pl-actpop-x" onClick={() => setOpen(false)} aria-label="Close">
+              <button
+                className="pl-actpop-x"
+                onClick={() => setOpen(false)}
+                aria-label={tr('plan.budgetActivity.close')}
+              >
                 <X />
               </button>
             </div>
@@ -369,15 +379,15 @@ export function ActivityCell({
                 }
               >
                 <div className="pl-actpop-thead">
-                  {!c.isPaymentEnvelope && <span>Account</span>}
-                  <span>Date</span>
-                  <span>Payee</span>
-                  <span>Memo</span>
-                  <span className="r">Amount</span>
+                  {!c.isPaymentEnvelope && <span>{tr('plan.budgetActivity.account')}</span>}
+                  <span>{tr('plan.budgetActivity.date')}</span>
+                  <span>{tr('plan.budgetActivity.payee')}</span>
+                  <span>{tr('plan.budgetActivity.memo')}</span>
+                  <span className="r">{tr('plan.budgetActivity.amount')}</span>
                 </div>
                 <div className="pl-actpop-rows">
                   {rows == null ? (
-                    <div role="status" aria-label="Loading transactions">
+                    <div role="status" aria-label={tr('plan.budgetActivity.loadingTransactions')}>
                       {[0, 1, 2].map((i) => (
                         <div
                           key={i}
@@ -395,9 +405,9 @@ export function ActivityCell({
                       ))}
                     </div>
                   ) : failed ? (
-                    <div className="pl-actpop-loading">Couldn't load these transactions.</div>
+                    <div className="pl-actpop-loading">{tr('plan.budgetActivity.loadFailed')}</div>
                   ) : rows.length === 0 ? (
-                    <div className="pl-actpop-loading">No transactions this month.</div>
+                    <div className="pl-actpop-loading">{tr('plan.budgetActivity.none')}</div>
                   ) : (
                     rows.map((t, i) => (
                       <div
@@ -423,7 +433,7 @@ export function ActivityCell({
                               }
                             : undefined
                         }
-                        title={onOpenTxn ? 'Open transaction' : undefined}
+                        title={onOpenTxn ? tr('plan.budgetActivity.openTransaction') : undefined}
                       >
                         {!c.isPaymentEnvelope && <span title={t.account}>{t.account}</span>}
                         <span>{fDate(t.date, 'numeric')}</span>
@@ -431,6 +441,7 @@ export function ActivityCell({
                         <span className="memo" title={t.memo}>
                           {t.memo}
                         </span>
+                        {/* i18n-ignore — class names */}
                         <span className={'r mask' + (t.amount >= 0 ? ' pos' : ' neg')}>
                           {t.amount >= 0 ? '+' : '−'}
                           {fBaseCents(Math.abs(t.amount))}
@@ -444,16 +455,19 @@ export function ActivityCell({
             <div className="pl-actpop-foot">
               <span className="pl-actpop-total">
                 {rows == null
-                  ? 'Loading transactions…'
-                  : `${rows.length} transaction${rows.length === 1 ? '' : 's'}`}{' '}
-                • net <b className="mask">{fFig(c.activity).text}</b>
+                  ? tr('plan.budgetActivity.loadingEllipsis')
+                  : tr('plan.budgetActivity.count', { count: rows.length })}{' '}
+                <Trans
+                  k="plan.budgetActivity.net"
+                  values={{ amount: <b className="mask">{fFig(c.activity).text}</b> }}
+                />
                 {excludedCount > 0 && (
                   <span
                     className="pl-actpop-excluded"
-                    title="Dated before that account's tracked-balance start, or otherwise not on-budget — not counted toward Activity."
+                    title={tr('plan.budgetActivity.excludedTitle')}
                   >
                     {' '}
-                    • {excludedCount} more this month didn't count
+                    {tr('plan.budgetActivity.excluded', { count: excludedCount })}
                   </span>
                 )}
               </span>
@@ -467,11 +481,11 @@ export function ActivityCell({
                       onOpenRegister(buildRegisterFilter(c, month))
                     }}
                   >
-                    Open in Accounts
+                    {tr('plan.budgetActivity.openInAccounts')}
                   </Button>
                 )}
                 <Button variant="primary" size="dense" onClick={() => setOpen(false)}>
-                  Close
+                  {tr('plan.budgetActivity.close')}
                 </Button>
               </span>
             </div>

@@ -14,6 +14,7 @@ import {
 import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { EMAIL_PRESETS, emailPreset, type EmailPreset } from './presets'
 import { revealConnectorSecret } from './secrets'
+import { useT } from '../../../i18n'
 
 // Email is ONE connector: one screen, one row, one on/off, ONE save. The same account —
 // provider, address, app password, TLS mode — serves IMAP (receive), SMTP (send) and the
@@ -110,6 +111,7 @@ function formFrom(cfg: EmailConfig): FormState {
 }
 
 export function EmailUnifiedSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<EmailConfig | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [loadErr, setLoadErr] = useState(false)
@@ -182,14 +184,14 @@ export function EmailUnifiedSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the email settings.')
+        setSaveErr(d.detail || t('connectors.emailUnifiedSection.saveFailed'))
         return false
       }
       setForm((f) => f && { ...f, password: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.emailUnifiedSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -208,14 +210,14 @@ export function EmailUnifiedSection() {
   if (loadErr) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the email settings.
+        {t('connectors.emailUnifiedSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -249,7 +251,7 @@ export function EmailUnifiedSection() {
       <Stack gap="--space-3">
         <Cluster gap="--space-2" align="center" className="conn-preset-row">
           <Text size="xs" tone="faint">
-            Provider:
+            {t('connectors.emailUnifiedSection.provider')}
           </Text>
           {EMAIL_PRESETS.map((pr) => (
             <button
@@ -283,21 +285,21 @@ export function EmailUnifiedSection() {
               )
             }
           >
-            Custom
+            {t('connectors.emailUnifiedSection.custom')}
           </button>
         </Cluster>
         {preset && (
           <div className="conn-preset-steps" role="note">
             <Text size="sm" weight={600}>
-              You need an app password — your normal password won't sign in
+              {t('connectors.emailUnifiedSection.needAppPassword')}
             </Text>
             <ol>
               {preset.steps.map((step) => (
-                <li key={step.text}>
-                  {step.text}{' '}
+                <li key={step.textKey}>
+                  {t(step.textKey)}{' '}
                   {step.link && (
                     <a href={step.link.href} target="_blank" rel="noreferrer">
-                      {step.link.label} ↗
+                      {t(step.link.labelKey)} ↗
                     </a>
                   )}
                 </li>
@@ -308,22 +310,26 @@ export function EmailUnifiedSection() {
         {!preset && (
           <Stack gap="--space-4">
             <Grid min={140} gap="--space-4">
-              <FormField label="IMAP host" htmlFor="email-imap-host" required>
+              <FormField
+                label={t('connectors.emailUnifiedSection.imapHost')}
+                htmlFor="email-imap-host"
+                required
+              >
                 <TextField
                   id="email-imap-host"
                   value={form.imap_host}
-                  placeholder="imap.example.com"
+                  placeholder="imap.example.com" // i18n-ignore — a host name
                   onChange={(e) => set('imap_host', e.target.value)}
                 />
               </FormField>
               <FormField
-                label="IMAP port"
+                label={t('connectors.emailUnifiedSection.imapPort')}
                 htmlFor="email-imap-port"
                 required
-                info="993 is the standard IMAPS port — right for almost every server."
+                info={t('connectors.emailUnifiedSection.imapPortInfo')}
                 error={
                   imapPortTouched.touched && !imapPortValid
-                    ? 'Enter a port between 1 and 65535.'
+                    ? t('connectors.emailUnifiedSection.portRange')
                     : undefined
                 }
               >
@@ -336,22 +342,26 @@ export function EmailUnifiedSection() {
               </FormField>
             </Grid>
             <Grid min={140} gap="--space-4">
-              <FormField label="SMTP host" htmlFor="email-smtp-host" required>
+              <FormField
+                label={t('connectors.emailUnifiedSection.smtpHost')}
+                htmlFor="email-smtp-host"
+                required
+              >
                 <TextField
                   id="email-smtp-host"
                   value={form.smtp_host}
-                  placeholder="smtp.example.com"
+                  placeholder="smtp.example.com" // i18n-ignore — a host name
                   onChange={(e) => set('smtp_host', e.target.value)}
                 />
               </FormField>
               <FormField
-                label="SMTP port"
+                label={t('connectors.emailUnifiedSection.smtpPort')}
                 htmlFor="email-smtp-port"
                 required
-                info="587 is the standard SMTP submission port — right for almost every server."
+                info={t('connectors.emailUnifiedSection.smtpPortInfo')}
                 error={
                   smtpPortTouched.touched && !smtpPortValid
-                    ? 'Enter a port between 1 and 65535.'
+                    ? t('connectors.emailUnifiedSection.portRange')
                     : undefined
                 }
               >
@@ -366,24 +376,28 @@ export function EmailUnifiedSection() {
           </Stack>
         )}
         <Grid min={200} gap="--space-4">
-          <FormField label="Email / username" htmlFor="email-user" required>
+          <FormField
+            label={t('connectors.emailUnifiedSection.emailUser')}
+            htmlFor="email-user"
+            required
+          >
             <TextField
               id="email-user"
               value={form.email}
-              placeholder="you@example.com"
+              placeholder={t('connectors.emailUnifiedSection.emailPlaceholder')}
               onChange={(e) => set('email', e.target.value)}
             />
           </FormField>
           <FormField
-            label="App password"
+            label={t('connectors.emailUnifiedSection.appPassword')}
             htmlFor="email-pwd"
             required
-            info="Use an app-specific password, not your regular account password — most providers block plain-password sign-in once 2FA is on."
+            info={t('connectors.emailUnifiedSection.appPasswordInfo')}
             help={password.caption || undefined}
             error={
               password.error ||
               (passwordTouched.touched && !passwordValid
-                ? 'An app-specific password is required.'
+                ? t('connectors.emailUnifiedSection.appPasswordRequired')
                 : undefined)
             }
           >
@@ -391,7 +405,11 @@ export function EmailUnifiedSection() {
               id="email-pwd"
               autoComplete="off"
               value={form.password}
-              placeholder={cfg.has_password ? '••••••••' : 'app-specific password'}
+              placeholder={
+                cfg.has_password
+                  ? '••••••••'
+                  : t('connectors.emailUnifiedSection.appPasswordPlaceholder')
+              }
               onChange={(e) => set('password', e.target.value)}
               onBlur={passwordTouched.onBlur}
               {...password.fieldProps}
@@ -406,24 +424,24 @@ export function EmailUnifiedSection() {
           (cfg.last_status === 'auth_error' ? (
             <div className="conn-email-auth-error" role="alert">
               <Text size="sm" weight={600}>
-                Sign-in failed — check you used an app password
+                {t('connectors.emailUnifiedSection.signInFailed')}
               </Text>
               <Text size="sm">{cfg.last_error}</Text>
             </div>
           ) : (
             <Text size="xs" tone="bad">
-              Last error: {cfg.last_error}
+              {t('connectors.common.lastError')} {cfg.last_error}
             </Text>
           ))}
         <FormField
-          label="Mail folder"
+          label={t('connectors.emailUnifiedSection.mailFolder')}
           htmlFor="email-imap-folder"
-          info="INBOX works for almost every provider and reads all your email. Want to limit what Lucius sees? Point this at a specific folder instead — for example, one you filter relevant emails into."
+          info={t('connectors.emailUnifiedSection.mailFolderInfo')}
         >
           <TextField
             id="email-imap-folder"
             value={form.imap_folder}
-            placeholder="INBOX"
+            placeholder="INBOX" // i18n-ignore — the IMAP folder name
             onChange={(e) => set('imap_folder', e.target.value)}
           />
         </FormField>

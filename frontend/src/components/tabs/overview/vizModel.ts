@@ -5,29 +5,35 @@
 // that shape — the reason a Lucius-built widget just declares a shape and
 // inherits the same control, with no per-widget wiring.
 
+import { t } from '../../../i18n'
 import type { VizOption, WidgetDefinition, WidgetInstance, WidgetShape } from './types'
+
+// `label` reads in the interface language each time it is read (never frozen at module load).
+const viz = (id: string, labelKey: string): VizOption => ({
+  id,
+  get label() {
+    return t(labelKey)
+  },
+})
 
 export const VIZ_BY_SHAPE: Record<WidgetShape, VizOption[]> = {
   breakdown: [
-    { id: 'list', label: 'List' },
-    { id: 'bar', label: 'Bar' },
-    { id: 'pie', label: 'Pie' },
+    viz('list', 'dashboard.viz.list'),
+    viz('bar', 'dashboard.viz.bar'),
+    viz('pie', 'dashboard.viz.pie'),
   ],
   'nw-headline': [
-    { id: 'full', label: 'Chart + numbers' },
-    { id: 'chart', label: 'Chart' },
-    { id: 'numbers', label: 'Numbers' },
+    viz('full', 'dashboard.viz.chartNumbers'),
+    viz('chart', 'dashboard.viz.chart'),
+    viz('numbers', 'dashboard.viz.numbers'),
   ],
-  'nw-chart': [
-    { id: 'trend', label: 'Trend' },
-    { id: 'comp', label: 'Composition' },
-  ],
+  'nw-chart': [viz('trend', 'dashboard.viz.trend'), viz('comp', 'dashboard.viz.composition')],
   lux: [
-    { id: 'bar', label: 'Bar' },
-    { id: 'pie', label: 'Pie' },
-    { id: 'line', label: 'Line' },
-    { id: 'treemap', label: 'Treemap' },
-    { id: 'list', label: 'List' },
+    viz('bar', 'dashboard.viz.bar'),
+    viz('pie', 'dashboard.viz.pie'),
+    viz('line', 'dashboard.viz.line'),
+    viz('treemap', 'dashboard.viz.treemap'),
+    viz('list', 'dashboard.viz.list'),
   ],
 }
 

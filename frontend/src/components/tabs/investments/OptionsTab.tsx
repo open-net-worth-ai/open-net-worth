@@ -21,6 +21,8 @@ import { RecordOptionModal } from './RecordOptionModal'
 import { CloseOptionModal } from './CloseOptionModal'
 import { LuciusCta } from '../../intro/LuciusCta'
 import { deleteOption } from '../../../api/options'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 interface Props {
   onAskLucius?: (text: string) => void
@@ -53,6 +55,7 @@ function OptionsSection({
   onCloseRow,
   onDeleteRow,
 }: SectionProps) {
+  const t = useT()
   if (!positions.length) return null
   return (
     <div className="mk-panel">
@@ -65,13 +68,13 @@ function OptionsSection({
         <table className="opt-tbl">
           <thead>
             <tr>
-              <th>Position</th>
-              <th>Contract</th>
-              <th>Expiry</th>
-              <th className="num">Premium</th>
-              <th className="num">Open P&amp;L</th>
-              <th>Status</th>
-              <th aria-label="Actions" />
+              <th>{t('investments.optionsTab.col.position')}</th>
+              <th>{t('investments.optionsTab.col.contract')}</th>
+              <th>{t('investments.optionsTab.col.expiry')}</th>
+              <th className="num">{t('investments.optionsTab.col.premium')}</th>
+              <th className="num">{t('investments.optionsTab.col.openPl')}</th>
+              <th>{t('investments.optionsTab.col.status')}</th>
+              <th aria-label={t('investments.optionsTab.col.actions')} />
             </tr>
           </thead>
           <tbody>
@@ -107,7 +110,9 @@ function OptionsSection({
                 </td>
                 <td className="not-money">
                   <span className="opt-contract">{fDate(p.expiry, 'short', 'always')}</span>
-                  <span className={'opt-dte' + (p.dte <= 14 ? ' soon' : '')}>{p.dte}d</span>
+                  <span className={'opt-dte' + (p.dte <= 14 ? ' soon' : '')}>
+                    {t('investments.optionsTab.dte', { days: p.dte })}
+                  </span>
                 </td>
                 <td className={`num money ${plClass(p.premium)}`}>
                   {fSigned(p.premium, baseCurrency)}
@@ -118,10 +123,10 @@ function OptionsSection({
                 </td>
                 <td className="opt-row-actions not-money">
                   <Button variant="ghost" size="dense" onClick={() => onCloseRow(p)}>
-                    Close
+                    {t('investments.optionsTab.close')}
                   </Button>
                   <Button variant="ghost" size="dense" onClick={() => onDeleteRow(p)}>
-                    Delete
+                    {t('investments.optionsTab.delete')}
                   </Button>
                 </td>
               </EntityRow>
@@ -139,6 +144,7 @@ const OPTIONS_MESSAGE =
   'thing at a time.'
 
 export function OptionsTab({ onAskLucius }: Props) {
+  const t = useT()
   const {
     baseCurrency,
     summaryCards,
@@ -156,11 +162,13 @@ export function OptionsTab({ onAskLucius }: Props) {
   const [deleteBusy, setDeleteBusy] = useState(false)
 
   if (loading) {
-    return <TabSkeleton variant="options" label="Loading options…" header={false} />
+    return (
+      <TabSkeleton variant="options" label={t('investments.optionsTab.loading')} header={false} />
+    )
   }
 
   if (error) {
-    return <ErrorState message="Could not load options positions." onRetry={refetch} />
+    return <ErrorState message={t('investments.optionsTab.loadFailed')} onRetry={refetch} />
   }
 
   const hasPositions = incomePositions.length > 0 || hedgePositions.length > 0
@@ -184,12 +192,12 @@ export function OptionsTab({ onAskLucius }: Props) {
         <Modal
           open
           onClose={() => openDelete(null)}
-          title="Delete option entry"
+          title={t('investments.optionsTab.deleteTitle')}
           size="sm"
           footer={
             <Cluster gap="--space-3" justify="between">
               <Button variant="ghost" onClick={() => openDelete(null)} disabled={deleteBusy}>
-                Cancel
+                {t('investments.optionsTab.cancel')}
               </Button>
               <Button
                 variant="danger"
@@ -204,20 +212,24 @@ export function OptionsTab({ onAskLucius }: Props) {
                       refetch()
                     })
                     .catch((e) => {
-                      setDeleteError(e instanceof Error ? e.message : 'Delete failed.')
+                      setDeleteError(
+                        e instanceof Error ? e.message : t('investments.optionsTab.deleteFailed'),
+                      )
                       setDeleteBusy(false)
                     })
                 }}
               >
-                Delete
+                {t('investments.optionsTab.delete')}
               </Button>
             </Cluster>
           }
         >
           <p className="opt-close-line">
-            Removes the mistaken entry {deleting.underlying_symbol} {deleting.option_type} @{' '}
-            {deleting.strike.toLocaleString()} — it does NOT book any cash leg. A genuine exit
-            should use Close instead.
+            {t('investments.optionsTab.deleteBody', {
+              symbol: deleting.underlying_symbol,
+              type: deleting.option_type,
+              strike: deleting.strike.toLocaleString(),
+            })}
           </p>
           {deleteError && <ErrorState message={deleteError} />}
         </Modal>
@@ -231,15 +243,15 @@ export function OptionsTab({ onAskLucius }: Props) {
         <EmptyState
           fill
           icon={<ChartCandlestick size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title="No options positions"
-          body="Covered calls, cash-secured puts and hedges will appear here — with expiry countdowns, strikes and open P&L."
+          title={t('investments.optionsTab.emptyTitle')}
+          body={t('investments.optionsTab.emptyBody')}
           action={
             <Cluster gap="--space-3" justify="center">
               <Button variant="primary" size="sm" onClick={() => setRecording(true)}>
-                Record option
+                {t('investments.optionsTab.recordOption')}
               </Button>
               <LuciusCta
-                label="Add with Lucius"
+                label={t('investments.optionsTab.addWithLucius')}
                 message={OPTIONS_MESSAGE}
                 onAskLucius={onAskLucius}
               />
@@ -261,14 +273,14 @@ export function OptionsTab({ onAskLucius }: Props) {
     <div className="mk-subt">
       <div className="opt-toolbar">
         <Button variant="primary" size="sm" onClick={() => setRecording(true)}>
-          Record option
+          {t('investments.optionsTab.recordOption')}
         </Button>
       </div>
       <SummaryBar cards={cards} />
 
       <OptionsSection
-        title="Income overlays"
-        sub="covered calls • cash-secured puts — premium you collect against holdings"
+        title={t('investments.optionsTab.incomeTitle')}
+        sub={t('investments.optionsTab.incomeSub')}
         positions={incomePositions}
         baseCurrency={baseCurrency}
         onCloseRow={setClosing}
@@ -276,8 +288,8 @@ export function OptionsTab({ onAskLucius }: Props) {
       />
 
       <OptionsSection
-        title="Directional &amp; hedges"
-        sub="long puts protect, long calls add upside — risk is capped at premium paid"
+        title={t('investments.optionsTab.hedgeTitle')}
+        sub={t('investments.optionsTab.hedgeSub')}
         positions={hedgePositions}
         baseCurrency={baseCurrency}
         onCloseRow={setClosing}
@@ -290,9 +302,14 @@ export function OptionsTab({ onAskLucius }: Props) {
           style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
         >
           <span className="mk-field-help" style={{ flex: 1, minWidth: 220 }}>
-            Net open P&amp;L across all option positions is{' '}
-            <b className={`money ${plClass(netMark)}`}>{fSigned(netMark, baseCurrency)}</b>. Premium
-            decays in your favour on the short overlays as expiry nears.
+            <Trans
+              k="investments.optionsTab.netOpenPl"
+              values={{
+                amount: (
+                  <b className={`money ${plClass(netMark)}`}>{fSigned(netMark, baseCurrency)}</b>
+                ),
+              }}
+            />
           </span>
           <Button
             size="sm"
@@ -301,7 +318,7 @@ export function OptionsTab({ onAskLucius }: Props) {
             iconLeft={<Spark size={15} ariaHidden />}
             onClick={() => onAskLucius?.('Tell me about my options positions and assignment risk.')}
           >
-            Ask Lucius about options
+            {t('investments.optionsTab.askLucius')}
           </Button>
         </div>
       </div>

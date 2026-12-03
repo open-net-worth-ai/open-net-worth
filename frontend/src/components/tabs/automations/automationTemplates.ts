@@ -14,8 +14,30 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { AutomationDraft, AutomationPermission } from '../../../api/automations'
+import type { TFunction } from '../../../i18n'
 
+/** A template is the DRAFT an Automation starts from: its name, description and instructions
+ *  are saved as the user's own Automation (and mirrored by the server's default automations), so
+ *  they stay English here. The gallery shows the name and description in the interface language
+ *  through `templateText`; the instructions are Lucius's prompt and are never translated. */
 export type AutomationTemplate = AutomationDraft & { key: string }
+
+/** The template's name and description in the interface language (its own words when the
+ *  catalog has none for it). */
+export function templateText(
+  template: AutomationTemplate,
+  t: TFunction,
+): { name: string; description: string } {
+  const own = (field: 'name' | 'description', fallback: string) => {
+    const key = `automations.templates.${template.key}.${field}`
+    const text = t(key)
+    return text === key ? fallback : text
+  }
+  return {
+    name: own('name', template.name),
+    description: own('description', template.description ?? ''),
+  }
+}
 
 /** What a template is FOR runs on its first run, with nobody there: these tools skip the Auto
  *  judge for this Automation only (`automation_gate_verdict` checks the list first). A judge that
@@ -61,7 +83,7 @@ export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'daily-briefing',
     name: 'Daily briefing',
-    description: "A short, friendly update on yesterday's money and investments.",
+    description: "A short, friendly update on yesterday's money and investments.", // i18n-ignore
     instructions:
       'Send me my daily briefing on yesterday, using the Daily briefing skill. ' +
       "Send it on Telegram, or by webhook if that's what I use; if I have neither, show it " +
@@ -74,7 +96,7 @@ export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'weekly-report',
     name: 'Weekly report',
-    description: 'How last week went: spending, bills, investments and anything unusual.',
+    description: 'How last week went: spending, bills, investments and anything unusual.', // i18n-ignore
     instructions:
       'Send me my weekly report for last week, using the Weekly report ' +
       'skill. Add a short note of a few lines to go with it. Send it on Telegram, or by ' +
@@ -87,7 +109,7 @@ export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'monthly-report',
     name: 'Monthly report',
-    description: 'How last month went: what you earned and kept, spending and investments.',
+    description: 'How last month went: what you earned and kept, spending and investments.', // i18n-ignore
     instructions:
       'Send me my monthly report for last month, using the Monthly ' +
       'report skill. Add a short note of a few lines to go with it. Send it on Telegram, or ' +
@@ -100,6 +122,7 @@ export const RECOMMENDED_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'statements-reminder',
     name: 'Monthly statements and reconciliation reminder',
+    // i18n-ignore
     description:
       "Reminds you to upload last month's statements and reconcile every account by the 5th.",
     instructions:
@@ -132,7 +155,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'subscriptions',
     name: 'Subscription creep',
-    description: 'Flags renewals that came in higher than the time before.',
+    description: 'Flags renewals that came in higher than the time before.', // i18n-ignore
     instructions:
       'List every subscription that renewed at a higher price than the time before, with the old and new amount, plus anything I have not used in 60 days.',
     trigger: { kind: 'schedule', type: 'monthly', day: 1, time: '09:00' },
@@ -141,7 +164,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'pacing',
     name: 'Budget pacing',
-    description: 'Which envelopes are running hot.',
+    description: 'Which envelopes are running hot.', // i18n-ignore
     instructions:
       'Compare each envelope to where it should be this far into the month. Name the two most at risk and the daily amount they need to slow to.',
     trigger: { kind: 'schedule', type: 'weekly', day: 'fri', time: '17:00' },
@@ -150,7 +173,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'floor',
     name: 'Cash floor guard',
-    description: 'Warns when the buffer looks thin for the fortnight ahead.',
+    description: 'Warns when the buffer looks thin for the fortnight ahead.', // i18n-ignore
     instructions:
       'Project checking forward two weeks using known commitments and typical spending. If the projected low point falls under my floor, warn me with the date and the shortfall.',
     trigger: { kind: 'schedule', type: 'daily', time: '07:00' },
@@ -159,7 +182,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'large-charge',
     name: 'Large charge alert',
-    description: 'Fires the moment a charge over your threshold lands.',
+    description: 'Fires the moment a charge over your threshold lands.', // i18n-ignore
     instructions:
       'Tell me the payee, the account, whether I have used them before, and whether the charge looks like a duplicate. Two lines unless something is wrong.',
     trigger: {
@@ -178,7 +201,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'new-payee',
     name: 'New payee check',
-    description: 'Every first-time payee gets a second look.',
+    description: 'Every first-time payee gets a second look.', // i18n-ignore
     instructions:
       'If this transaction is from a payee I have never used before, tell me who they are, what the charge was for if you can tell, and whether the amount is typical for that kind of merchant. Otherwise do nothing.',
     trigger: { kind: 'event', event: 'txn', when: {}, limit: 'each' },
@@ -187,7 +210,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'drift',
     name: 'Portfolio drift',
-    description: 'Checks allocation against target.',
+    description: 'Checks allocation against target.', // i18n-ignore
     instructions:
       'Compare my actual allocation to the target mix. Show the drift per sleeve in percentage points and the trade sizes that would bring it back, but do not place anything.',
     trigger: { kind: 'schedule', type: 'weekly', day: 'mon', time: '09:00' },
@@ -235,7 +258,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_simplefin',
     name: 'Sync SimpleFIN',
-    description: 'Fetch new SimpleFIN transactions and book them.',
+    description: 'Fetch new SimpleFIN transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new SimpleFIN transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -247,7 +270,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_plaid',
     name: 'Sync Plaid',
-    description: 'Fetch new Plaid transactions and book them.',
+    description: 'Fetch new Plaid transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new Plaid transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -259,7 +282,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_lunch_money',
     name: 'Sync Lunch Money',
-    description: 'Fetch new Lunch Money transactions and book them.',
+    description: 'Fetch new Lunch Money transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new Lunch Money transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -271,7 +294,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_lunch_flow',
     name: 'Sync Lunch Flow',
-    description: 'Fetch new Lunch Flow transactions and book them.',
+    description: 'Fetch new Lunch Flow transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new Lunch Flow transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -283,7 +306,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_ynab',
     name: 'Sync YNAB',
-    description: 'One way: Lucius fetches new YNAB transactions and books them here.',
+    description: 'One way: Lucius fetches new YNAB transactions and books them here.', // i18n-ignore
     instructions:
       'Fetch new YNAB transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -295,7 +318,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_enable_banking',
     name: 'Sync Enable Banking',
-    description: 'Fetch new Enable Banking transactions and book them.',
+    description: 'Fetch new Enable Banking transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new Enable Banking transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -308,7 +331,7 @@ export const CONNECTOR_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_gocardless',
     name: 'Sync GoCardless',
-    description: 'Fetch new GoCardless transactions and book them.',
+    description: 'Fetch new GoCardless transactions and book them.', // i18n-ignore
     instructions:
       'Fetch new GoCardless transactions and book them using the book-transactions ' +
       'skill. Message me only when something was booked or something went wrong.',
@@ -358,7 +381,7 @@ export const RETIRED_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_alpaca',
     name: 'Sync Alpaca',
-    description: 'Fetch Alpaca positions and keep the portfolio current.',
+    description: 'Fetch Alpaca positions and keep the portfolio current.', // i18n-ignore
     instructions:
       'Fetch my Alpaca positions and cash. Add or update positions from the ' +
       'snapshot. Never remove a position; tell me about any that are missing. Message me ' +
@@ -370,7 +393,7 @@ export const RETIRED_SYNC_TEMPLATES: AutomationTemplate[] = [
   {
     key: 'sync_ibkr',
     name: 'Sync Interactive Brokers',
-    description: 'Fetch IBKR activity and book trades and cash events.',
+    description: 'Fetch IBKR activity and book trades and cash events.', // i18n-ignore
     instructions:
       'Fetch new IBKR activity and book it. Add or update positions from the ' +
       'snapshot. Never remove a position; tell me about any that are missing. Use the linked ' +

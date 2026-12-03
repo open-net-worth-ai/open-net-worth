@@ -24,6 +24,7 @@ import {
 import { fmt, loanOptionState } from './assetsData'
 import { Icons } from './icons'
 import { InlineAddLoan, type LoanFormGate } from './InlineAddLoan'
+import { useT, type TFunction } from '../../../i18n'
 
 export type { OwnershipErrors, OwnershipValue } from './assetForms'
 
@@ -49,8 +50,13 @@ export interface OwnershipStepProps {
 
 type Owner = 'mine' | 'shared'
 
-function loanOptions(loans: AssetLoan[], assetId: string | null, value: OwnershipValue) {
-  const options: SelectOption[] = [{ value: '', label: 'No loan' }]
+function loanOptions(
+  loans: AssetLoan[],
+  assetId: string | null,
+  value: OwnershipValue,
+  t: TFunction,
+) {
+  const options: SelectOption[] = [{ value: '', label: t('assets.ownership.noLoan') }]
   for (const loan of loans) {
     const state = loanOptionState(loan, assetId)
     const label = `${loan.name} · ${fmt(loan.balance)}`
@@ -58,21 +64,27 @@ function loanOptions(loans: AssetLoan[], assetId: string | null, value: Ownershi
     // A legacy double link (RFC Q7): the loan this asset already has stays its own, even when
     // an older asset holds it too — only a loan held by ANOTHER asset is refused.
     else if (loan.id === value.loanId)
-      options.push({ value: loan.id, label: `${label} (also secures ${state.heldBy.name})` })
+      options.push({
+        value: loan.id,
+        label: t('assets.ownership.alsoSecures', { label, name: state.heldBy.name }),
+      })
     else
       options.push({
         value: loan.id,
-        label: `${label} (secures ${state.heldBy.name})`,
+        label: t('assets.ownership.secures', { label, name: state.heldBy.name }),
         disabled: true,
       })
   }
   // The linked loan is no longer an active account (archived) — show it, never "No loan".
   const current = value.loanId
   if (current && current !== NEW_LOAN && !loans.some((l) => l.id === current))
-    options.push({ value: current, label: 'Linked loan (no longer active)' })
+    options.push({ value: current, label: t('assets.ownership.inactiveLoan') })
   if (value.newLoan) {
     const { name, owed } = value.newLoan
-    options.push({ value: NEW_LOAN, label: `${name} · ${fmt(owed)} (new)` })
+    options.push({
+      value: NEW_LOAN,
+      label: t('assets.ownership.newLoanOption', { name, owed: fmt(owed) }),
+    })
   }
   return options
 }
@@ -87,12 +99,13 @@ interface SharePanelProps {
 }
 
 function SharePanel({ id, value, onChange, error, onUnreadable }: SharePanelProps) {
+  const t = useT()
   return (
     <div className="as-form">
       <FormField
-        label="Your share"
+        label={t('assets.sections.yourShare')}
         htmlFor={`${id}-share`}
-        help="Net worth counts only your share."
+        help={t('assets.ownership.shareHelp')}
         error={error}
       >
         <MoneyField
@@ -105,12 +118,12 @@ function SharePanel({ id, value, onChange, error, onUnreadable }: SharePanelProp
           onInvalidChange={(bad) => onUnreadable?.('share_pct', bad)}
         />
       </FormField>
-      <FormField label="Shared with (optional)" htmlFor={`${id}-with`}>
+      <FormField label={t('assets.ownership.sharedWith')} htmlFor={`${id}-with`}>
         <TextField
           id={`${id}-with`}
           value={value.shareNote}
           maxLength={TEXT_CAPS.shareNote}
-          placeholder="e.g. joint with Alex"
+          placeholder={t('assets.ownership.sharedWithPlaceholder')}
           onChange={(e) => onChange({ shareNote: e.target.value })}
         />
       </FormField>
@@ -123,6 +136,7 @@ type LoanPickerProps = Omit<OwnershipStepProps, 'category'> & { id: string }
 /** "Any loan against it?" — the loan select (or the no-loans note) and "+ Add a loan". */
 function LoanPicker(props: LoanPickerProps) {
   const { id, value, onChange, loans, assetId, currency, errors, onUnreadable } = props
+  const t = useT()
   const loanRefusal = errors.loan_name ?? errors.loan_owed ?? null
   const [adding, setAdding] = useState(loanRefusal != null)
   // A refused staged loan reopens its form, so the reason shows beside the field it names.
@@ -131,17 +145,17 @@ function LoanPicker(props: LoanPickerProps) {
     setSeenRefusal(loanRefusal)
     if (loanRefusal != null) setAdding(true)
   }
-  const options = loanOptions(loans, assetId, value)
+  const options = loanOptions(loans, assetId, value, t)
 
   return (
     <Stack gap="--space-3">
       {options.length > 1 ? (
         <FormField
-          label="Any loan against it?"
+          label={t('assets.ownership.anyLoan')}
           htmlFor={`${id}-loan`}
           span="full"
           error={errors.loan_account_id}
-          help={value.loanId === NEW_LOAN ? 'Added to Accounts when you save.' : undefined}
+          help={value.loanId === NEW_LOAN ? t('assets.ownership.addedOnSave') : undefined}
         >
           <Select
             id={`${id}-loan`}
@@ -152,9 +166,9 @@ function LoanPicker(props: LoanPickerProps) {
           />
         </FormField>
       ) : (
-        <FormField label="Any loan against it?" span="full" error={errors.loan_account_id}>
+        <FormField label={t('assets.ownership.anyLoan')} span="full" error={errors.loan_account_id}>
           <Text size="sm" tone="muted">
-            No loan accounts yet.
+            {t('assets.ownership.noLoans')}
           </Text>
         </FormField>
       )}
@@ -180,7 +194,7 @@ function LoanPicker(props: LoanPickerProps) {
             iconLeft={Icons.plus!({ width: 13, height: 13 })}
             onClick={() => setAdding(true)}
           >
-            {value.newLoan ? 'Edit new loan' : 'Add a loan'}
+            {value.newLoan ? t('assets.ownership.editNewLoan') : t('assets.ownership.addLoan')}
           </Button>
         </div>
       )}
@@ -190,6 +204,7 @@ function LoanPicker(props: LoanPickerProps) {
 
 export function OwnershipStep(props: OwnershipStepProps) {
   const { category, value, onChange, errors } = props
+  const t = useT()
   const id = useId()
   // Only the choice itself — the owner's `withOwnership` starts a new share at 50.
   const pickOwner = (owner: Owner) => onChange({ shared: owner === 'shared' })
@@ -199,11 +214,11 @@ export function OwnershipStep(props: OwnershipStepProps) {
   return (
     <Stack gap="--space-6">
       <SegmentedControl<Owner>
-        ariaLabel="Is it all yours?"
+        ariaLabel={t('assets.ownership.question')}
         autoFocus
         options={[
-          { value: 'mine', label: 'All mine' },
-          { value: 'shared', label: 'Shared' },
+          { value: 'mine', label: t('assets.ownership.allMine') },
+          { value: 'shared', label: t('assets.ownership.shared') },
         ]}
         value={value.shared ? 'shared' : 'mine'}
         onChange={pickOwner}

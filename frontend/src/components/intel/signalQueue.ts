@@ -26,13 +26,26 @@ export function classifySignal(
   return isFreshSignal(signal, now) ? 'action_needed' : 'needs_recheck'
 }
 
-/** The queue's order and labels: a stale or no-decision "action needed" signal reads as
- *  "Needs recheck" or "Monitoring" everywhere a status is shown or counted. */
+/** The queue's order and labels (i18n keys): a stale or no-decision "action needed" signal reads
+ *  as "Needs recheck" or "Monitoring" everywhere a status is shown or counted. `countKey` is the
+ *  "N needs attention" phrase the desk's status bar shows. */
 export const QUEUE_ORDER: QueueStatus[] = ['action_needed', 'needs_recheck', 'active', 'monitoring']
 
-export const QUEUE_META: Record<QueueStatus, { label: string; color: string; rank: number }> = {
-  action_needed: { ...STATUS_META.action_needed, rank: 0 },
-  needs_recheck: { label: 'Needs recheck', color: 'var(--warn)', rank: 1 },
-  active: { ...STATUS_META.active, rank: 2 },
-  monitoring: { ...STATUS_META.monitoring, rank: 3 },
+export const QUEUE_META: Record<
+  QueueStatus,
+  { labelKey: string; countKey: string; color: string; rank: number }
+> = {
+  action_needed: {
+    ...STATUS_META.action_needed,
+    countKey: 'intel.desk.count.actionNeeded',
+    rank: 0,
+  },
+  needs_recheck: {
+    labelKey: 'intel.story.status.needsRecheck',
+    countKey: 'intel.desk.count.needsRecheck',
+    color: 'var(--warn)',
+    rank: 1,
+  },
+  active: { ...STATUS_META.active, countKey: 'intel.desk.count.active', rank: 2 },
+  monitoring: { ...STATUS_META.monitoring, countKey: 'intel.desk.count.monitoring', rank: 3 },
 }

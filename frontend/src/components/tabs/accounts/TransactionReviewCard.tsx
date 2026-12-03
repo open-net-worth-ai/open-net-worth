@@ -8,6 +8,7 @@ import { TransactionReviewPeek } from './TransactionReviewPeek'
 import { SourceIcon } from './pickers'
 import { ReviewTags } from './ReviewTags'
 import { useListFitsStage, useSmoothCardHeight } from './reviewCardHeight'
+import { useT } from '../../../i18n'
 
 interface Props {
   txn: Txn
@@ -81,6 +82,7 @@ function swipeThreshold(card: HTMLDivElement | null): number {
 }
 
 export function TransactionReviewCard(props: Props) {
+  const t = useT()
   const { txn, account, draft, busy } = props
   const [createError, setCreateError] = useState<string | null>(null)
   // The tag cloud, open. Per card — the card is keyed by row, so the next one arrives closed.
@@ -98,7 +100,7 @@ export function TransactionReviewCard(props: Props) {
           .then((category) => props.onDraftChange({ ...draftRef.current, category: category.id }))
           .catch((e: unknown) =>
             setCreateError(
-              e instanceof Error && e.message ? e.message : 'Could not create the category.',
+              e instanceof Error && e.message ? e.message : t('accounts.reviewCard.createFailed'),
             ),
           )
       }
@@ -290,7 +292,11 @@ export function TransactionReviewCard(props: Props) {
                   <X size={26} strokeWidth={2.5} />
                 )}
               </span>
-              <b>{swipeIntent === 'right' ? 'Approve' : 'Skip for now'}</b>
+              <b>
+                {swipeIntent === 'right'
+                  ? t('accounts.reviewCard.approve')
+                  : t('accounts.reviewCard.skipForNow')}
+              </b>
             </div>
           )}
           {/* Two grounds, no rule between them: the facts on a panel tinted by kind, the one
@@ -310,14 +316,14 @@ export function TransactionReviewCard(props: Props) {
             <div className="acct-review-card-head">
               <b>
                 <Wallet size={16} aria-hidden="true" />
-                {selectedAccount?.name ?? 'Unknown account'}
+                {selectedAccount?.name ?? t('accounts.reviewCard.unknownAccount')}
               </b>
               <span
                 className="acct-review-source"
                 title={
                   txn.via
-                    ? `Added by the automation "${txn.via}". This does not mean it has been reviewed or cleared at your bank.`
-                    : 'How this transaction was added. This does not mean it has been reviewed or cleared at your bank.'
+                    ? t('accounts.reviewCard.sourceTitleVia', { via: txn.via })
+                    : t('accounts.reviewCard.sourceTitle')
                 }
               >
                 <SourceIcon source={txn.source} variant="mono" />
@@ -351,11 +357,11 @@ export function TransactionReviewCard(props: Props) {
           <div className="acct-review-expand-row">
             <button type="button" className="acct-review-expand" onClick={props.onAllDetails}>
               <Info size={14} aria-hidden="true" />
-              Details
+              {t('accounts.reviewCard.details')}
             </button>
             <button type="button" className="acct-review-expand" onClick={props.onEditAll}>
               <Pencil size={14} aria-hidden="true" />
-              Edit
+              {t('accounts.reviewCard.edit')}
             </button>
             {!showTags && (
               <button
@@ -365,7 +371,7 @@ export function TransactionReviewCard(props: Props) {
                 onClick={() => setTagsOpen(true)}
               >
                 <Plus size={14} aria-hidden="true" />
-                Tag
+                {t('accounts.reviewCard.tag')}
               </button>
             )}
           </div>
@@ -375,7 +381,7 @@ export function TransactionReviewCard(props: Props) {
       </div>
       <p className="acct-review-swipe-hint" aria-hidden="true">
         <ArrowLeftRight size={14} />
-        Left to skip · Right to approve
+        {t('accounts.reviewCard.swipeHint')}
       </p>
       {props.actionError && (
         <div className="acct-review-action-error" role="alert">
@@ -387,13 +393,11 @@ export function TransactionReviewCard(props: Props) {
               if (!validationError) void props.onApprove()
             }}
           >
-            Retry approval
+            {t('accounts.reviewCard.retryApproval')}
           </button>
         </div>
       )}
-      {props.hasMore && (
-        <p className="acct-review-bound">Showing the newest 500. More still need review.</p>
-      )}
+      {props.hasMore && <p className="acct-review-bound">{t('accounts.reviewCard.bound')}</p>}
     </>
   )
 }

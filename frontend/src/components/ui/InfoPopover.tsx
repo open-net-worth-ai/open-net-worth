@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../../i18n'
 
 const GAP = 4
 const EDGE = 8
@@ -51,6 +52,7 @@ export function InfoPopover({
   triggerClassName = '',
   label,
 }: InfoPopoverProps) {
+  const t = useT()
   const [revealed, setRevealed] = useState(false)
   const [pinned, setPinned] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -133,7 +135,7 @@ export function InfoPopover({
             e.currentTarget.blur()
           }
         }}
-        aria-label={label ?? (children != null ? undefined : 'More information')}
+        aria-label={label ?? (children != null ? undefined : t('ui.moreInformation'))}
         aria-expanded={open}
         aria-controls={bubbleId}
       >

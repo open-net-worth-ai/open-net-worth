@@ -1,8 +1,9 @@
+import { useT } from '../../../i18n'
 import { fAmountNative, fDate } from '../../../utils/format'
 import { Checkbox, Stack } from '../../ui'
 import { PMSelect } from '../accounts/ds'
 import type { BudgetAppInfo } from '../automations/datasync/budgetApps'
-import { plural, type LinkMatch, type PreviewAccount } from './runs'
+import type { LinkMatch, PreviewAccount } from './runs'
 
 // Where an account of the budget goes in this book, in a review: a new account or one already
 // here, and what that link matches and adds. The server answers each choice with a re-check.
@@ -23,17 +24,23 @@ export function Destination({
   checking,
   onLink,
 }: { account: PreviewAccount } & LinkProps) {
-  if (a.link && !a.chosen) return <span className="ynr-dim">{a.link.name} (linked)</span>
-  if (!a.id || !a.candidates?.length) return <span className="ynr-dim">New account</span>
+  const t = useT()
+  if (a.link && !a.chosen)
+    return <span className="ynr-dim">{t('imports.link.linked', { name: a.link.name })}</span>
+  if (!a.id || !a.candidates?.length)
+    return <span className="ynr-dim">{t('imports.link.newAccount')}</span>
   return (
     <PMSelect
       className="ynr-dest"
-      ariaLabel={`Where ${a.name} goes`}
+      ariaLabel={t('imports.link.whereGoes', { name: a.name })}
       value={links[a.id] ?? ''}
       disabled={checking}
       options={[
-        { value: '', label: 'New account' },
-        ...a.candidates.map((c) => ({ value: c.id, label: `Use ${c.name}` })),
+        { value: '', label: t('imports.link.newAccount') },
+        ...a.candidates.map((c) => ({
+          value: c.id,
+          label: t('imports.review.use', { name: c.name }),
+        })),
       ]}
       onChange={(v) => onLink(a.id!, v)}
     />
@@ -49,30 +56,35 @@ export function LinkSummary({
   sameAs,
   onSameAs,
 }: { account: PreviewAccount; match: LinkMatch; currency: string } & LinkProps) {
-  if (checking)
-    return <span className="ynr-dim">Checking which transactions are already there…</span>
-  const here = a.link?.name ?? 'the account'
+  const t = useT()
+  if (checking) return <span className="ynr-dim">{t('imports.link.checking')}</span>
+  const here = a.link?.name ?? t('imports.link.theAccount')
   const parts = [
-    `${plural(m.matched, 'transaction')} already in ${here}`,
-    `${m.added.toLocaleString()} added`,
+    t('imports.link.alreadyIn', {
+      count: m.matched,
+      n: m.matched.toLocaleString(),
+      here,
+    }),
+    t('imports.link.added', { n: m.added.toLocaleString() }),
   ]
-  if (m.to_check > 0) parts.push(`${m.to_check.toLocaleString()} to check`)
+  if (m.to_check > 0) parts.push(t('imports.link.toCheck', { n: m.to_check.toLocaleString() }))
   const money = (n: number) => fAmountNative(n, currency)
   return (
     <Stack gap="--space-2">
       <span>{parts.join('. ')}.</span>
       {m.own_only > 0 && (
         <span className="ynr-dim">
-          {plural(m.own_only, 'transaction')} of {here}’s own{' '}
-          {m.own_only === 1 ? 'isn’t' : 'aren’t'}
-          {` in ${app.name}; a sync to ${app.name} sends`} {m.own_only === 1 ? 'it' : 'them'} there.
+          {t('imports.link.ownOnly', {
+            count: m.own_only,
+            n: m.own_only.toLocaleString(),
+            here,
+            app: app.name,
+          })}
         </span>
       )}
       {m.pairs.length > 0 && (
         <>
-          <span className="ynr-dim">
-            These may be the same transaction. Each is added as a new one unless you tick it.
-          </span>
+          <span className="ynr-dim">{t('imports.link.pairsNote')}</span>
           <ul className="ynr-pairs">
             {m.pairs.map((x) => (
               <li key={x.ref}>
@@ -84,8 +96,17 @@ export function LinkSummary({
                     else delete next[x.ref]
                     onSameAs(next)
                   }}
-                  label={`Same as ${x.existing.payee ?? '(no payee)'}, ${fDate(x.existing.date)}, ${money(x.existing.amount)}`}
-                  description={`${app.name}: ${x.payee ?? '(no payee)'}, ${fDate(x.date)}, ${money(x.amount)}`}
+                  label={t('imports.link.sameAs', {
+                    payee: x.existing.payee ?? t('imports.common.noPayee'),
+                    date: fDate(x.existing.date),
+                    amount: money(x.existing.amount),
+                  })}
+                  description={t('imports.link.theirs', {
+                    app: app.name,
+                    payee: x.payee ?? t('imports.common.noPayee'),
+                    date: fDate(x.date),
+                    amount: money(x.amount),
+                  })}
                 />
               </li>
             ))}

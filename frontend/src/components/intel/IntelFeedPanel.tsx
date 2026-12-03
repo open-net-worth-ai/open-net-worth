@@ -3,19 +3,20 @@ import { FeedTools } from './DeskStatusBar'
 import { StoryCards, type StoryHandlers } from './StoryCards'
 import { QUEUE_META, QUEUE_ORDER, classifySignal } from './signalQueue'
 import type { StoryArc } from './storyMeta'
+import { useT } from '../../i18n'
 
 // One Intel tab's feed: the type filter bar, "Mark all read" / Archive for THIS tab's stories,
 // and the status-grouped story cards. The parent (Intel.tsx) decides which stories belong here.
 
 export type FilterId = 'all' | 'risk' | 'price_alert' | 'opportunity' | 'macro' | 'topic' | 'asset'
-const FILTERS: { id: FilterId; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'risk', label: 'Risk' },
-  { id: 'price_alert', label: 'Alerts' },
-  { id: 'opportunity', label: 'Opportunities' },
-  { id: 'macro', label: 'Macro' },
-  { id: 'topic', label: 'Topics' },
-  { id: 'asset', label: 'Updates' },
+const FILTERS: { id: FilterId; labelKey: string }[] = [
+  { id: 'all', labelKey: 'intel.feed.filter.all' },
+  { id: 'risk', labelKey: 'intel.feed.filter.risk' },
+  { id: 'price_alert', labelKey: 'intel.feed.filter.alerts' },
+  { id: 'opportunity', labelKey: 'intel.feed.filter.opportunities' },
+  { id: 'macro', labelKey: 'intel.feed.filter.macro' },
+  { id: 'topic', labelKey: 'intel.feed.filter.topics' },
+  { id: 'asset', labelKey: 'intel.feed.filter.updates' },
 ]
 
 interface Props extends StoryHandlers {
@@ -31,6 +32,7 @@ interface Props extends StoryHandlers {
 }
 
 export function IntelFeedPanel(props: Props) {
+  const t = useT()
   const { feed, archive, filter, onFilter, showArchive, onToggleArchive, emptyText } = props
   const visible = showArchive ? archive : feed
   const filtered = filter === 'all' ? visible : visible.filter((s) => s.type === filter)
@@ -48,7 +50,7 @@ export function IntelFeedPanel(props: Props) {
   return (
     <>
       <div className="intel-feed-bar">
-        <div className="intel-feed-filter" role="group" aria-label="Filter stories by type">
+        <div className="intel-feed-filter" role="group" aria-label={t('intel.feed.filterByType')}>
           {shownFilters.map((f) => (
             <button
               key={f.id}
@@ -57,7 +59,7 @@ export function IntelFeedPanel(props: Props) {
               className={`intel-feed-filter-btn${filter === f.id ? ' intel-feed-filter-btn--active' : ''}`}
               onClick={() => onFilter(f.id)}
             >
-              {f.label}
+              {t(f.labelKey)}
               <span className="intel-feed-filter-count">{counts[f.id]}</span>
             </button>
           ))}
@@ -68,7 +70,7 @@ export function IntelFeedPanel(props: Props) {
           showArchive={showArchive}
           onToggleArchive={onToggleArchive}
           onMarkAllRead={props.onMarkAllRead}
-          backLabel="Back to feed"
+          backLabel={t('intel.feed.backToFeed')}
         />
       </div>
 
@@ -83,7 +85,7 @@ export function IntelFeedPanel(props: Props) {
                 style={{ background: QUEUE_META[status].color }}
                 aria-hidden
               />
-              <span className="intel-sec-title">{QUEUE_META[status].label}</span>
+              <span className="intel-sec-title">{t(QUEUE_META[status].labelKey)}</span>
               <span className="intel-sec-count">{group.length}</span>
             </div>
             <StoryCards stories={group} h={props} />
@@ -94,10 +96,10 @@ export function IntelFeedPanel(props: Props) {
       {filtered.length === 0 && (
         <div className="intel-feed-empty">
           {showArchive
-            ? 'No archived stories on this tab.'
+            ? t('intel.feed.emptyArchive')
             : filter === 'all'
               ? emptyText
-              : 'No stories of this type here yet.'}
+              : t('intel.feed.emptyType')}
         </div>
       )}
     </>

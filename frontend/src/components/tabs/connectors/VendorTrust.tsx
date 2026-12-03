@@ -17,6 +17,8 @@
 // three different objects (a catalog row, a probe result, a live connector view).
 
 import type { JSX, ReactNode } from 'react'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Badge, type BadgeProps } from './primitives'
 import type { VerificationState } from './model'
 
@@ -81,13 +83,10 @@ export function ExternalLink({
  * integrations (Plaid, IBKR) `unverified` too, and calling those community projects would be
  * false. What is true of every `unverified` entry is that we have not verified the publisher.
  */
-const TRUST_SENTENCE: Record<VerificationState, string> = {
-  verified:
-    'We’ve verified this publisher. Open Net Worth still doesn’t control which tools a developer makes available, and can’t verify that they will work as intended or that they won’t change.',
-  unverified:
-    'Only use connectors from developers you trust. We haven’t verified this publisher, and Open Net Worth doesn’t control which tools a developer makes available or verify that they won’t change.',
-  unknown:
-    'Only use connectors from developers you trust. We don’t know who published this one — Open Net Worth can’t vouch for its code, the tools it makes available, or that they won’t change.',
+const TRUST_SENTENCE_KEY: Record<VerificationState, string> = {
+  verified: 'connectors.vendorTrust.trust.verified',
+  unverified: 'connectors.vendorTrust.trust.unverified',
+  unknown: 'connectors.vendorTrust.trust.unknown',
 }
 
 export interface PublisherLineProps {
@@ -129,6 +128,7 @@ export function PublisherLine({
   verification,
   mcp = false,
 }: PublisherLineProps): JSX.Element | null {
+  const t = useT()
   const name = publisher?.trim() ?? ''
   if (!name && verification !== 'unknown') return null
   // Kept beside the `mcp` gate rather than folded into it: they are two different reasons.
@@ -141,16 +141,20 @@ export function PublisherLine({
     <div>
       {name ? (
         <div style={{ fontSize: 'var(--text-base)', fontWeight: 400, color: 'var(--ink)' }}>
-          Developed by{' '}
-          {mcp ? (
-            href ? (
-              <ExternalLink href={href}>{name}</ExternalLink>
-            ) : (
-              <span>{name}</span>
-            )
-          ) : (
-            <ExternalLink href={FIRST_PARTY_URL}>{FIRST_PARTY_PUBLISHER}</ExternalLink>
-          )}
+          <Trans
+            k="connectors.vendorTrust.developedBy"
+            values={{
+              name: mcp ? (
+                href ? (
+                  <ExternalLink href={href}>{name}</ExternalLink>
+                ) : (
+                  <span>{name}</span>
+                )
+              ) : (
+                <ExternalLink href={FIRST_PARTY_URL}>{FIRST_PARTY_PUBLISHER}</ExternalLink>
+              ),
+            }}
+          />
         </div>
       ) : null}
       {sentence ? (
@@ -158,7 +162,7 @@ export function PublisherLine({
           className="rd-help"
           style={{ marginTop: 4, fontSize: 'var(--text-sm)', lineHeight: 1.55 }}
         >
-          {TRUST_SENTENCE[verification]}
+          {t(TRUST_SENTENCE_KEY[verification])}
         </div>
       ) : null}
     </div>
@@ -184,30 +188,22 @@ export interface VendorTrustProps {
 // Spec §5 gives the note two shapes — one for a known publisher, one for a server the user
 // specified. `unverified` takes the known-publisher note plus the one sentence that is the
 // whole reason the state exists: we found a maintainer, and it is NOT the vendor.
-const THIRD_PARTY_NOTE =
-  'This is a third-party MCP server — its code runs outside Open Net Worth and isn’t audited by us. It can only reach the tools listed below; nothing else on this device.'
-
-const NOT_VENDOR_OFFICIAL_NOTE =
-  ' We haven’t confirmed it’s published by the vendor it integrates with — treat it as a community project.'
-
-const UNKNOWN_NOTE =
-  'You’re pointing Lucius at a server you specify. Open Net Worth can’t vouch for its code or the tools it exposes — review the URL and only add servers you trust.'
-
-const BADGE: Record<VerificationState, { label: string; tone: BadgeProps['tone'] }> = {
-  verified: { label: 'Verified publisher', tone: 'good' },
-  unverified: { label: 'Unverified publisher', tone: 'warn' },
+const BADGE: Record<VerificationState, { labelKey: string; tone: BadgeProps['tone'] }> = {
+  verified: { labelKey: 'connectors.vendorTrust.badge.verified', tone: 'good' },
+  unverified: { labelKey: 'connectors.vendorTrust.badge.unverified', tone: 'warn' },
   // Same words as `unverified` (owner, 2026-10-31: "Unknown publisher" read oddly). The
   // sentence under the badge still tells the two apart; only the label is shared.
-  unknown: { label: 'Unverified publisher', tone: 'warn' },
+  unknown: { labelKey: 'connectors.vendorTrust.badge.unverified', tone: 'warn' },
 }
 
-const NOTE: Record<VerificationState, string> = {
-  verified: THIRD_PARTY_NOTE,
-  unverified: THIRD_PARTY_NOTE + NOT_VENDOR_OFFICIAL_NOTE,
-  unknown: UNKNOWN_NOTE,
+const NOTE_KEY: Record<VerificationState, string> = {
+  verified: 'connectors.vendorTrust.note.verified',
+  unverified: 'connectors.vendorTrust.note.unverified',
+  unknown: 'connectors.vendorTrust.note.unknown',
 }
 
 export function VendorTrust({ developer, verification, url }: VendorTrustProps): JSX.Element {
+  const t = useT()
   const publisher = developer?.trim() ?? ''
   const badge = BADGE[verification]
   return (
@@ -220,7 +216,7 @@ export function VendorTrust({ developer, verification, url }: VendorTrustProps):
           (owner review, 2026-08-18: "why do we have to nest it"). */}
       {publisher ? (
         <>
-          <div className="cn-sublabel">Publisher</div>
+          <div className="cn-sublabel">{t('connectors.vendorTrust.publisher')}</div>
           {/* `space-between` puts the name left and the badge right. */}
           <div
             style={{
@@ -232,7 +228,7 @@ export function VendorTrust({ developer, verification, url }: VendorTrustProps):
             }}
           >
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink)' }}>{publisher}</div>
-            <Badge tone={badge.tone}>{badge.label}</Badge>
+            <Badge tone={badge.tone}>{t(badge.labelKey)}</Badge>
           </div>
         </>
       ) : (
@@ -242,13 +238,13 @@ export function VendorTrust({ developer, verification, url }: VendorTrustProps):
         // otherwise-empty line read as floating/unstyled rather than deliberate (owner review,
         // 2026-08-18, on the live app — "tis is ugly").
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div className="cn-sublabel">Publisher</div>
-          <Badge tone={badge.tone}>{badge.label}</Badge>
+          <div className="cn-sublabel">{t('connectors.vendorTrust.publisher')}</div>
+          <Badge tone={badge.tone}>{t(badge.labelKey)}</Badge>
         </div>
       )}
       {url ? <code className="rd-code">{url}</code> : null}
       <div className="rd-help" style={{ fontSize: 'var(--text-sm)' }}>
-        {NOTE[verification]}
+        {t(NOTE_KEY[verification])}
       </div>
     </div>
   )

@@ -24,6 +24,7 @@ import {
 import type { AccountGroup } from './types'
 import { fCur } from './data'
 import { ReviewStrip, TxnCount } from './ReviewStrip'
+import { useT } from '../../../i18n'
 
 type OverviewMenuIcon =
   | 'payees'
@@ -145,6 +146,7 @@ export function Overview({
   archivedCount = 0,
   onPhoneShortcuts,
 }: OverviewProps) {
+  const t = useT()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -177,14 +179,14 @@ export function Overview({
               onClick={onReopen}
               onMouseEnter={onReopenHover}
               onMouseLeave={onReopenLeave}
-              title="Show accounts"
+              title={t('accounts.overview.showAccounts')}
             >
               <ChevronsRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
           <div>
             <div className="acct-head-title" data-ctx-title="Accounts">
-              Accounts
+              {t('accounts.overview.title')}
             </div>
           </div>
         </div>
@@ -195,7 +197,7 @@ export function Overview({
             variant="ghost"
             onClick={onManagePayees}
           >
-            Manage payees
+            {t('accounts.overview.managePayees')}
           </Button>
           {/* Beside Manage payees, its natural sibling — both are ledger-entity admin, and both
               are used well outside the screen that happens to host them. */}
@@ -205,21 +207,22 @@ export function Overview({
             variant="ghost"
             onClick={onManageCategories}
           >
-            Manage categories
+            {t('accounts.overview.manageCategories')}
           </Button>
           <Button className="acct-head-collapsible" size="sm" variant="ghost" onClick={onImport}>
-            Import
+            {t('accounts.overview.import')}
           </Button>
           <Button size="sm" variant="secondary" onClick={onAdd} data-tour="setup-accounts">
             <span className="acct-btn-ico">
-              <Plus size={14} strokeWidth={2} aria-hidden="true" /> Add account
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />{' '}
+              {t('accounts.overview.addAccount')}
             </span>
           </Button>
           <div className="acct-menu-wrap" ref={menuRef}>
             <button
               className="btn-ghost-icon"
               onClick={() => setMenuOpen((o) => !o)}
-              aria-label="More actions"
+              aria-label={t('accounts.overview.moreActions')}
             >
               <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -234,7 +237,7 @@ export function Overview({
                     onManagePayees()
                   }}
                 >
-                  Manage payees
+                  {t('accounts.overview.managePayees')}
                 </OverviewMenuItem>
                 <OverviewMenuItem
                   icon="categories"
@@ -244,7 +247,7 @@ export function Overview({
                     onManageCategories()
                   }}
                 >
-                  Manage categories
+                  {t('accounts.overview.manageCategories')}
                 </OverviewMenuItem>
                 {onManageInstitutions && (
                   <OverviewMenuItem
@@ -254,7 +257,7 @@ export function Overview({
                       onManageInstitutions()
                     }}
                   >
-                    Manage institutions
+                    {t('accounts.overview.manageInstitutions')}
                   </OverviewMenuItem>
                 )}
                 <OverviewMenuItem
@@ -265,7 +268,7 @@ export function Overview({
                     onImport()
                   }}
                 >
-                  Import
+                  {t('accounts.overview.import')}
                 </OverviewMenuItem>
                 <OverviewMenuItem
                   icon="export"
@@ -274,7 +277,7 @@ export function Overview({
                     onExport()
                   }}
                 >
-                  Export transactions
+                  {t('accounts.overview.exportTransactions')}
                 </OverviewMenuItem>
                 <OverviewMenuItem
                   icon="archive"
@@ -283,7 +286,9 @@ export function Overview({
                     onArchivedAccounts?.()
                   }}
                 >
-                  Archived accounts{archivedCount ? ` (${archivedCount})` : ''}
+                  {archivedCount
+                    ? t('accounts.overview.archivedAccountsCount', { count: archivedCount })
+                    : t('accounts.overview.archivedAccounts')}
                 </OverviewMenuItem>
                 {onPhoneShortcuts ? (
                   <OverviewMenuItem
@@ -293,7 +298,7 @@ export function Overview({
                       onPhoneShortcuts()
                     }}
                   >
-                    Phone shortcuts
+                    {t('accounts.overview.phoneShortcuts')}
                   </OverviewMenuItem>
                 ) : null}
               </div>
@@ -307,10 +312,10 @@ export function Overview({
       <div className="acct-bal">
         <div className="acct-bal-card">
           <div className="acct-bal-k">
-            Cash
+            {t('accounts.overview.cash')}
             <BalanceTermsInfo
-              total="Cash on hand"
-              meaning="the two together, across your bank and e-wallet accounts."
+              total={t('accounts.overview.cashOnHand')}
+              meaning={t('accounts.overview.cashOnHandMeaning')}
             />
           </div>
           <div className="acct-bal-breakdown">
@@ -318,7 +323,7 @@ export function Overview({
               <div className={'acct-bal-fig mask' + (cashBalance.cleared > 0 ? ' pos' : '')}>
                 {fCur(cashBalance.cleared, baseCurrency, { cents: true })}
               </div>
-              <div className="acct-bal-lbl">Cleared</div>
+              <div className="acct-bal-lbl">{t('accounts.overview.cleared')}</div>
             </div>
             <div className="acct-bal-grp">
               <span className="acct-bal-op">+</span>
@@ -331,9 +336,9 @@ export function Overview({
                     type="button"
                     className="acct-bal-lbl-btn"
                     onClick={onShowUncleared}
-                    title="Show uncleared transactions"
+                    title={t('accounts.overview.showUncleared')}
                   >
-                    Uncleared
+                    {t('accounts.overview.uncleared')}
                   </button>
                 </div>
               </div>
@@ -344,7 +349,7 @@ export function Overview({
                 <div className={'acct-bal-fig work mask' + (cashOnHand > 0 ? ' pos' : '')}>
                   {fCur(cashOnHand, baseCurrency, { cents: true })}
                 </div>
-                <div className="acct-bal-lbl">Cash on hand</div>
+                <div className="acct-bal-lbl">{t('accounts.overview.cashOnHand')}</div>
               </div>
             </div>
           </div>

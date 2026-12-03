@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react'
 import { Button, Loading } from '../../../../ui'
 import { Spark } from '../../../../../lucius/identity'
+import { useT } from '../../../../../i18n'
 
 export function SetupChooser({
   name,
@@ -30,7 +31,8 @@ export function SetupChooser({
   /** Absent in contexts with no chat dock. */
   onAskLucius?: () => void
 }) {
-  if (busy) return <Loading label={`Reading your spending to size ${name}…`} />
+  const t = useT()
+  if (busy) return <Loading label={t('plan.lens.setup.reading', { name })} />
   return (
     <div className="bgl-chooser">
       {explainer}
@@ -43,15 +45,15 @@ export function SetupChooser({
             iconLeft={<Spark size={15} ariaHidden />}
             onClick={onAskLucius}
           >
-            Set up with Lucius
+            {t('plan.lens.setup.withLucius')}
           </Button>
         )}
         <div className="bgl-setup__actions">
           <Button variant="secondary" size="dense" onClick={onDraft}>
-            Suggest from my spending
+            {t('plan.lens.setup.suggest')}
           </Button>
           <Button variant="secondary" size="dense" onClick={onStartBlank}>
-            Set up manually
+            {t('plan.lens.setup.manually')}
           </Button>
         </div>
       </div>

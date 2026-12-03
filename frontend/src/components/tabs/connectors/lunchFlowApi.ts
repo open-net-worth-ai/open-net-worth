@@ -5,6 +5,7 @@
 // connector's single config instead of a per-server registry.
 
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 
 export interface LunchFlowConnectionAccount {
   lunch_flow_account_id: string
@@ -56,7 +57,7 @@ export async function updateLunchFlowConfig(
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}) as { detail?: string })
-    return { ok: false, error: d.detail || 'Could not save the credentials.' }
+    return { ok: false, error: d.detail || t('connectors.lunchFlowApi.saveCredentialsError') }
   }
   return { ok: true, status: (await res.json()) as LunchFlowStatus }
 }
@@ -69,7 +70,7 @@ export async function disconnectLunchFlowConnection(
   })
   if (!res.ok) {
     const d = await res.json().catch(() => ({}) as { detail?: string })
-    return { ok: false, error: d.detail || 'Could not disconnect.' }
+    return { ok: false, error: d.detail || t('connectors.lunchFlowApi.disconnectError') }
   }
   return { ok: true }
 }
@@ -99,11 +100,11 @@ export async function beginLunchFlowOAuth(): Promise<LunchFlowOAuthBeginResult> 
   try {
     const res = await authFetch('/api/lunch-flow/oauth/begin', { method: 'POST' })
     if (!res.ok) {
-      return { ok: false, error: await errorDetail(res, 'Could not start the sign-in') }
+      return { ok: false, error: await errorDetail(res, t('connectors.lunchFlowApi.beginError')) }
     }
     return (await res.json()) as LunchFlowOAuthBeginResult
   } catch {
-    return { ok: false, error: 'Could not start the sign-in — the request failed.' }
+    return { ok: false, error: t('connectors.lunchFlowApi.beginFailed') }
   }
 }
 
@@ -117,9 +118,9 @@ export async function pollLunchFlowOAuth(flowId: string): Promise<LunchFlowOAuth
     const res = await authFetch(`/api/lunch-flow/oauth/${encodeURIComponent(flowId)}`, {
       cache: 'no-store',
     })
-    if (!res.ok) return { status: 'error', error: 'Could not check the sign-in status.' }
+    if (!res.ok) return { status: 'error', error: t('connectors.lunchFlowApi.pollError') }
     return (await res.json()) as LunchFlowOAuthPollResult
   } catch {
-    return { status: 'error', error: 'Could not check the sign-in status — the request failed.' }
+    return { status: 'error', error: t('connectors.lunchFlowApi.pollFailed') }
   }
 }

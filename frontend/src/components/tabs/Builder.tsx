@@ -30,27 +30,23 @@ import {
   TabSkeleton,
   TextArea,
 } from '../ui'
+import { useT, type MessageKey } from '../../i18n'
 import './builder.css'
 
-const STARTERS = [
-  {
-    label: 'Add something new',
-    prompt: 'Add a new dashboard card that helps me understand my monthly cash flow at a glance.',
-  },
-  {
-    label: 'Change how it looks',
-    prompt:
-      'Refresh the visual style of this screen while keeping it consistent with the rest of Open Net Worth.',
-  },
-  {
-    label: 'Improve a workflow',
-    prompt: 'Make the transaction review flow faster and easier for someone who is not technical.',
-  },
-] as const
+type Translate = ReturnType<typeof useT>
 
-const MODE_OPTIONS: { value: BuilderMode; label: string }[] = [
-  { value: 'plan', label: 'Plan' },
-  { value: 'build', label: 'Build' },
+const STARTERS: { labelKey: MessageKey; promptKey: MessageKey }[] = [
+  { labelKey: 'misc.builder.starter.newLabel', promptKey: 'misc.builder.starter.newPrompt' },
+  { labelKey: 'misc.builder.starter.lookLabel', promptKey: 'misc.builder.starter.lookPrompt' },
+  {
+    labelKey: 'misc.builder.starter.workflowLabel',
+    promptKey: 'misc.builder.starter.workflowPrompt',
+  },
+]
+
+const MODE_OPTIONS: { value: BuilderMode; labelKey: MessageKey }[] = [
+  { value: 'plan', labelKey: 'misc.builder.mode.plan' },
+  { value: 'build', labelKey: 'misc.builder.mode.build' },
 ]
 
 const ACTIVE = new Set(['queued', 'running'])
@@ -68,12 +64,12 @@ function mergeRun(current: BuilderRun | null, incoming: BuilderRun): BuilderRun 
   }
 }
 
-function runLabel(status: BuilderRun['status']): string {
-  if (status === 'succeeded') return 'Finished'
-  if (status === 'failed') return 'Needs attention'
-  if (status === 'cancelled') return 'Stopped'
-  if (status === 'queued') return 'Queued'
-  return 'Working'
+function runLabel(t: Translate, status: BuilderRun['status']): string {
+  if (status === 'succeeded') return t('misc.builder.run.finished')
+  if (status === 'failed') return t('misc.builder.run.needsAttention')
+  if (status === 'cancelled') return t('misc.builder.run.stopped')
+  if (status === 'queued') return t('misc.builder.run.queued')
+  return t('misc.builder.run.working')
 }
 
 function runTone(status: BuilderRun['status']): 'pos' | 'neg' | 'warn' | 'neutral' {
@@ -91,26 +87,29 @@ function eventGlyph(kind: BuilderEvent['kind']): ReactNode {
   return '○'
 }
 
-function reviewTitle(run: BuilderRun): string {
+function reviewTitle(t: Translate, run: BuilderRun): string {
   if (run.status === 'succeeded') {
-    return run.mode === 'plan' ? 'Plan ready to review' : 'Change ready to review'
+    return run.mode === 'plan'
+      ? t('misc.builder.review.planReady')
+      : t('misc.builder.review.changeReady')
   }
-  if (run.status === 'failed') return 'Run needs attention'
-  if (run.status === 'cancelled') return 'Run stopped'
-  return 'Work in progress'
+  if (run.status === 'failed') return t('misc.builder.review.failed')
+  if (run.status === 'cancelled') return t('misc.builder.review.stopped')
+  return t('misc.builder.review.inProgress')
 }
 
-function reviewSummary(run: BuilderRun): string {
+function reviewSummary(t: Translate, run: BuilderRun): string {
   if (run.error) return run.error
   const assistantResult = [...run.events].reverse().find((event) => event.kind === 'assistant')
   if (assistantResult) return assistantResult.text
-  if (run.status === 'cancelled') return 'The coding engine stopped before finishing.'
+  if (run.status === 'cancelled') return t('misc.builder.review.stoppedEarly')
   return run.mode === 'plan'
-    ? 'Review the plan and technical activity below.'
-    : 'Review the outcome and current workspace changes below.'
+    ? t('misc.builder.review.planSummary')
+    : t('misc.builder.review.buildSummary')
 }
 
 export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) {
+  const t = useT()
   const brand = useBrand()
   const [status, setStatus] = useState<BuilderStatus | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -159,7 +158,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
         if (!disposed) setRun((current) => mergeRun(current, next))
       } catch (error) {
         if (!disposed && !controller.signal.aborted) {
-          setActionError(error instanceof Error ? error.message : 'Could not refresh this run.')
+          setActionError(error instanceof Error ? error.message : t('misc.builder.error.refresh'))
         }
       }
     }, pollIntervalMs)
@@ -169,7 +168,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
       controller.abort()
       if (pollAbort.current === controller) pollAbort.current = null
     }
-  }, [lastSequence, pollIntervalMs, run])
+  }, [lastSequence, pollIntervalMs, run, t])
 
   const selectedEngine = useMemo(
     () => status?.engines.find((item) => item.id === engine) ?? null,
@@ -189,7 +188,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
       const created = await startBuilderRun({ engine, mode, prompt: prompt.trim() })
       setRun(created)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Could not start the coding engine.')
+      setActionError(error instanceof Error ? error.message : t('misc.builder.error.start'))
     } finally {
       setStarting(false)
     }
@@ -212,7 +211,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
       const stopped = await stopBuilderRun(run.id)
       setRun((current) => mergeRun(current, stopped))
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Could not stop this run.')
+      setActionError(error instanceof Error ? error.message : t('misc.builder.error.stop'))
     } finally {
       setStopping(false)
     }
@@ -221,7 +220,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
   if (loadError) {
     return (
       <Container size="default" className="builder-page">
-        <ErrorState message="Could not check coding engines." onRetry={() => void load()} />
+        <ErrorState message={t('misc.builder.loadError')} onRetry={() => void load()} />
       </Container>
     )
   }
@@ -229,7 +228,7 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
     return (
       <Container size="wide" className="builder-page">
         <Stack gap="--space-6">
-          <TabSkeleton variant="builder" label="Checking local coding engines…" />
+          <TabSkeleton variant="builder" label={t('misc.builder.checking')} />
         </Stack>
       </Container>
     )
@@ -244,11 +243,13 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
     <Container size="wide" className="builder-page">
       <Stack gap="--space-6">
         <PageHeader
-          title={`Build ${appName}`}
-          subtitle="Describe the outcome. Your local coding engine can plan it—or make it real in this checkout."
+          title={t('misc.builder.title', { appName })}
+          subtitle={t('misc.builder.subtitle')}
           actions={
             <Badge tone={status.workspace_valid ? 'pos' : 'neg'}>
-              {status.workspace_valid ? 'Workspace ready' : 'Workspace unavailable'}
+              {status.workspace_valid
+                ? t('misc.builder.workspaceReady')
+                : t('misc.builder.workspaceUnavailable')}
             </Badge>
           }
         />
@@ -259,26 +260,26 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
           </div>
           <div className="builder-thesis__copy">
             <Text as="h2" size="2xl" weight={600}>
-              Make it yours.
+              {t('misc.builder.thesisTitle')}
             </Text>
             <Text as="p" size="sm" tone="muted">
-              Start in plain language. Open the activity trail when you want the technical detail.
+              {t('misc.builder.thesisBody')}
             </Text>
           </div>
           <div
             className={`builder-rail${active ? ' builder-rail--live' : ''}`}
-            aria-label="Build sequence"
+            aria-label={t('misc.builder.sequence')}
           >
             <span>
-              <b>1</b> Engine
+              <b>1</b> {t('misc.builder.step.engine')}
             </span>
             <i aria-hidden="true" />
             <span>
-              <b>2</b> Authority
+              <b>2</b> {t('misc.builder.step.authority')}
             </span>
             <i aria-hidden="true" />
             <span>
-              <b>3</b> Run
+              <b>3</b> {t('misc.builder.step.run')}
             </span>
           </div>
         </div>
@@ -290,11 +291,10 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                 <Stack gap="--space-5">
                   <div>
                     <Text as="h2" size="lg" weight={600}>
-                      Set up a coding engine
+                      {t('misc.builder.setup.title')}
                     </Text>
                     <Text as="p" size="sm" tone="muted">
-                      Install one engine, sign in locally, then come back here. Open Net Worth uses
-                      that engine&apos;s existing login.
+                      {t('misc.builder.setup.body')}
                     </Text>
                   </div>
                   <div className="builder-setup__engines">
@@ -304,7 +304,9 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                           <FileCode size={18} strokeWidth={1.5} />
                         </div>
                         <div className="builder-engine__body">
-                          <Text weight={600}>Install {item.label}</Text>
+                          <Text weight={600}>
+                            {t('misc.builder.setup.install', { engine: item.label })}
+                          </Text>
                           <Text as="p" size="sm" tone="muted">
                             {item.guidance}
                           </Text>
@@ -314,10 +316,10 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                   </div>
                   <Cluster justify="between" align="center" className="builder-submit">
                     <Text size="xs" tone="faint">
-                      Open Net Worth never receives your engine credentials.
+                      {t('misc.builder.setup.credentials')}
                     </Text>
                     <Button variant="primary" onClick={() => void load()}>
-                      Check again
+                      {t('misc.builder.setup.checkAgain')}
                     </Button>
                   </Cluster>
                 </Stack>
@@ -327,32 +329,35 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                 <Stack gap="--space-5">
                   <div>
                     <Text as="h2" size="lg" weight={600}>
-                      What should change?
+                      {t('misc.builder.compose.title')}
                     </Text>
                     <Text as="p" size="sm" tone="muted">
-                      Pick a starting point, or describe your own outcome.
+                      {t('misc.builder.compose.hint')}
                     </Text>
                   </div>
                   <Cluster gap="--space-2" className="builder-starters">
                     {STARTERS.map((starter) => (
                       <Button
-                        key={starter.label}
+                        key={starter.labelKey}
                         size="sm"
                         variant="ghost"
-                        onClick={() => setPrompt(starter.prompt)}
+                        onClick={() => setPrompt(t(starter.promptKey))}
                         disabled={active}
                       >
-                        {starter.label}
+                        {t(starter.labelKey)}
                       </Button>
                     ))}
                   </Cluster>
-                  <FormField label={`What should ${appName} change?`} htmlFor="builder-prompt">
+                  <FormField
+                    label={t('misc.builder.compose.label', { appName })}
+                    htmlFor="builder-prompt"
+                  >
                     <TextArea
                       id="builder-prompt"
                       rows={7}
                       value={prompt}
                       onChange={(event) => setPrompt(event.target.value)}
-                      placeholder="For example: Add a simple way to compare this month with last month…"
+                      placeholder={t('misc.builder.compose.placeholder')}
                       disabled={active}
                     />
                   </FormField>
@@ -360,13 +365,16 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                   <div className="builder-authority">
                     <div className="builder-authority__control">
                       <Text as="div" size="xs" tone="faint" weight={600}>
-                        How far should it go?
+                        {t('misc.builder.authority.title')}
                       </Text>
                       <SegmentedControl
-                        options={MODE_OPTIONS}
+                        options={MODE_OPTIONS.map((o) => ({
+                          value: o.value,
+                          label: t(o.labelKey),
+                        }))}
                         value={mode}
                         onChange={setMode}
-                        ariaLabel="Builder authority"
+                        ariaLabel={t('misc.builder.authority.aria')}
                       />
                     </div>
                     <div
@@ -379,8 +387,8 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                       )}
                       <Text size="sm">
                         {mode === 'plan'
-                          ? 'Plan reads the app and recommends an approach. It cannot change files.'
-                          : `Build can edit files and run local commands in this app's fixed workspace.`}
+                          ? t('misc.builder.authority.plan')
+                          : t('misc.builder.authority.build')}
                       </Text>
                     </div>
                   </div>
@@ -392,11 +400,11 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                   )}
                   <Cluster justify="between" align="center" className="builder-submit">
                     <Text size="xs" tone="faint">
-                      No release actions are provided in Builder.
+                      {t('misc.builder.noRelease')}
                     </Text>
                     {active ? (
                       <Button variant="danger" onClick={() => void stop()} loading={stopping}>
-                        Stop run
+                        {t('misc.builder.stopRun')}
                       </Button>
                     ) : (
                       <Button
@@ -405,7 +413,9 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                         loading={starting}
                         disabled={!canStart}
                       >
-                        {mode === 'plan' ? 'Plan this change' : 'Build this change'}
+                        {mode === 'plan'
+                          ? t('misc.builder.planChange')
+                          : t('misc.builder.buildChange')}
                       </Button>
                     )}
                   </Cluster>
@@ -415,8 +425,8 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
 
             {run && (
               <Panel
-                title="Activity"
-                badge={<Badge tone={runTone(run.status)}>{runLabel(run.status)}</Badge>}
+                title={t('misc.builder.activity')}
+                badge={<Badge tone={runTone(run.status)}>{runLabel(t, run.status)}</Badge>}
               >
                 {!active && (
                   <div
@@ -424,16 +434,16 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                     role="status"
                   >
                     <Text as="h2" size="lg" weight={600}>
-                      {reviewTitle(run)}
+                      {reviewTitle(t, run)}
                     </Text>
                     <Text as="p" size="sm" tone="muted">
-                      {reviewSummary(run)}
+                      {reviewSummary(t, run)}
                     </Text>
                   </div>
                 )}
                 {run.events.length === 0 ? (
                   <Text size="sm" tone="muted">
-                    Waiting for the coding engine…
+                    {t('misc.builder.waiting')}
                   </Text>
                 ) : (
                   <>
@@ -456,7 +466,9 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                     )}
                     {technicalEvents.length > 0 && (
                       <details className="builder-technical">
-                        <summary>Show technical activity ({technicalEvents.length})</summary>
+                        <summary>
+                          {t('misc.builder.technical', { count: technicalEvents.length })}
+                        </summary>
                         <ol className="builder-events">
                           {technicalEvents.map((event) => (
                             <li
@@ -482,9 +494,12 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
 
           <Stack gap="--space-5" className="builder-side">
             {hasInstalledEngine && (
-              <Panel title="Coding engine" subtitle="Uses your local subscription login.">
+              <Panel
+                title={t('misc.builder.engine.title')}
+                subtitle={t('misc.builder.engine.subtitle')}
+              >
                 <Stack gap="--space-4">
-                  <FormField label="Engine" htmlFor="builder-engine">
+                  <FormField label={t('misc.builder.engine.label')} htmlFor="builder-engine">
                     <Select
                       id="builder-engine"
                       value={engine}
@@ -492,7 +507,9 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                       disabled={active}
                       options={status.engines.map((item) => ({
                         value: item.id,
-                        label: item.installed ? item.label : `${item.label} — not installed`,
+                        label: item.installed
+                          ? item.label
+                          : t('misc.builder.engine.optionNotInstalled', { engine: item.label }),
                         disabled: !item.installed,
                       }))}
                     />
@@ -510,7 +527,9 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                           <Cluster justify="between" align="center">
                             <Text weight={600}>{item.label}</Text>
                             <Badge tone={item.installed ? 'pos' : 'muted'}>
-                              {item.installed ? 'Ready' : 'Not installed'}
+                              {item.installed
+                                ? t('misc.builder.engine.ready')
+                                : t('misc.builder.engine.notInstalled')}
                             </Badge>
                           </Cluster>
                           {item.installed ? (
@@ -525,8 +544,8 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
                           {item.installed && (
                             <Text as="div" size="xs" tone="faint">
                               {item.build_is_sandboxed
-                                ? 'Workspace sandbox available'
-                                : 'Uses Claude Code edit permissions'}
+                                ? t('misc.builder.engine.sandboxed')
+                                : t('misc.builder.engine.claudePermissions')}
                             </Text>
                           )}
                         </div>
@@ -537,7 +556,10 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
               </Panel>
             )}
 
-            <Panel title="Workspace" subtitle="Fixed by the server; the browser cannot change it.">
+            <Panel
+              title={t('misc.builder.workspace.title')}
+              subtitle={t('misc.builder.workspace.subtitle')}
+            >
               <div className="builder-workspace">
                 <span className="builder-workspace__dot" aria-hidden="true" />
                 <Text size="sm" className="builder-mono">
@@ -553,8 +575,8 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
 
             {run && run.workspace_changes.length > 0 && (
               <Panel
-                title="Workspace changes"
-                subtitle="Current Git status; it may include work from before this run."
+                title={t('misc.builder.changes.title')}
+                subtitle={t('misc.builder.changes.subtitle')}
               >
                 <ul className="builder-changes">
                   {run.workspace_changes.map((change) => (
@@ -574,32 +596,34 @@ export function Builder({ pollIntervalMs = 1000 }: { pollIntervalMs?: number }) 
           open={confirmingBuild}
           onClose={() => setConfirmingBuild(false)}
           size="sm"
-          title={`Let ${selectedEngine?.label ?? 'this engine'} edit ${appName}?`}
+          title={t('misc.builder.confirm.title', {
+            engine: selectedEngine?.label ?? t('misc.builder.confirm.thisEngine'),
+            appName,
+          })}
           footer={
             <Cluster justify="end" gap="--space-2">
               <Button variant="ghost" onClick={() => setConfirmingBuild(false)}>
-                Go back
+                {t('misc.builder.confirm.back')}
               </Button>
               <Button variant="primary" onClick={() => void start()} loading={starting}>
-                Start building
+                {t('misc.builder.confirm.start')}
               </Button>
             </Cluster>
           }
         >
           <Stack gap="--space-4">
             <Text as="p" size="sm" tone="muted">
-              Build can edit files and run local commands inside the fixed Open Net Worth workspace.
+              {t('misc.builder.confirm.body')}
             </Text>
             <div className="builder-confirm-boundary">
               <Text as="div" size="xs" tone="faint" weight={600}>
-                FIXED WORKSPACE
+                {t('misc.builder.confirm.fixedWorkspace')}
               </Text>
               <Text as="div" size="sm" className="builder-mono">
                 {status.workspace}
               </Text>
               <Text as="p" size="sm">
-                The engine is instructed not to commit, push, open a pull request, or deploy.
-                Builder does not provide those release actions.
+                {t('misc.builder.confirm.noRelease')}
               </Text>
             </div>
           </Stack>

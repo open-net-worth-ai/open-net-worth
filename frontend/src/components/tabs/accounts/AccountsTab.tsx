@@ -84,6 +84,7 @@ import { DataInHero } from '../../dataIn/DataInHero'
 import { ReviewConfetti } from './ReviewConfetti'
 import { useChatComposerOptional } from '../../../state/chatComposer'
 import { SCREEN_INTROS } from '../../intro/screenIntros'
+import { useT } from '../../../i18n'
 
 const PALETTE = [
   '#e2554f',
@@ -163,6 +164,9 @@ interface StatementSummary {
    *  are that cycle's ledger ESTIMATE and the banner nudges for the upload. */
   statement_missing_for_cycle?: boolean
 }
+
+/** Kinds with a translated name under `accounts.search.type.*`. */
+const KNOWN_KINDS = new Set(['expense', 'income', 'transfer', 'adjustment', 'investment'])
 
 const statementKey = (accountId: string) => `/api/accounts/${accountId}/statement`
 /** Stands in for a non-credit selection, whose banner never fetches. */
@@ -253,6 +257,7 @@ export function AccountsTab({
   /** Hands a message to Lucius in a fresh conversation (the shell's one path for it). */
   onAskLucius?: (text: string) => void
 }) {
+  const tr = useT()
   // Pass the outbound refresh so every write also refreshes app-wide net worth / other tabs / Lucius.
   const L = useAccountsLedger(refresh)
   const { accounts, transactions, categories, payees, fx, baseCurrency } = L
@@ -375,15 +380,17 @@ export function AccountsTab({
     setArchivedError(null)
     try {
       const response = await authFetch('/api/accounts?include_archived=true')
-      if (!response.ok) throw new Error('Could not load archived accounts')
+      if (!response.ok) throw new Error(tr('accounts.tab.loadArchivedFailed'))
       const rows = (await response.json()) as ApiAccount[]
       setArchivedAccounts(rows.filter((row) => row.archived).map((row) => fromApiAccount(row, 0)))
     } catch (error) {
-      setArchivedError(error instanceof Error ? error.message : 'Could not load archived accounts')
+      setArchivedError(
+        error instanceof Error ? error.message : tr('accounts.tab.loadArchivedFailed'),
+      )
     } finally {
       setArchivedLoading(false)
     }
-  }, [])
+  }, [tr])
 
   const openArchivedAccounts = useCallback(() => {
     setArchivedSelected(null)
@@ -450,7 +457,7 @@ export function AccountsTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       })
-      if (!response?.ok) throw new Error('Could not rename institution')
+      if (!response?.ok) throw new Error(tr('accounts.tab.renameInstitutionFailed'))
       const body = (await response.json()) as {
         id: string
         name: string
@@ -467,20 +474,20 @@ export function AccountsTab({
       await refreshAccounts()
       return renamed
     },
-    [refreshAccounts],
+    [refreshAccounts, tr],
   )
   const deleteInstitution = useCallback(
     async (id: string): Promise<InstitutionDeleteResult> => {
       const response = await authFetch(`/api/institutions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       })
-      if (!response?.ok) throw new Error('Could not delete institution')
+      if (!response?.ok) throw new Error(tr('accounts.tab.deleteInstitutionFailed'))
       const body = (await response.json()) as InstitutionDeleteResult
       setInstitutions((current) => current.filter((item) => item.id !== id))
       await refreshAccounts()
       return body
     },
-    [refreshAccounts],
+    [refreshAccounts, tr],
   )
   const [confirm, setConfirm] = useState<{
     title: string
@@ -974,20 +981,30 @@ export function AccountsTab({
         const catTokens = keys.map((k) => ({
           field: 'category' as const,
           value: k,
-          label: 'Category: ' + (catMap[k]?.label || 'Uncategorized'),
+          label: tr('accounts.search.label.category', {
+            name: catMap[k]?.label || tr('accounts.search.status.uncategorized'),
+          }),
         }))
         next.tokens = [...f.tokens.filter((t) => t.field !== 'category'), ...catTokens]
       }
       if (uncategorized) {
         next.tokens = [
           ...next.tokens.filter((t) => t.field !== 'uncategorized' && t.field !== 'type'),
-          { field: 'uncategorized', value: true, label: 'Uncategorized' },
+          {
+            field: 'uncategorized',
+            value: true,
+            label: tr('accounts.search.status.uncategorized'),
+          },
           ...(kind
             ? [
                 {
                   field: 'type',
                   value: kind,
-                  label: 'Type: ' + kind[0]!.toUpperCase() + kind.slice(1),
+                  label: tr('accounts.search.label.type', {
+                    name: KNOWN_KINDS.has(kind)
+                      ? tr(`accounts.search.type.${kind}`)
+                      : kind[0]!.toUpperCase() + kind.slice(1),
+                  }),
                 },
               ]
             : []),
@@ -1013,16 +1030,22 @@ export function AccountsTab({
       if (payee) {
         next.tokens = [
           ...next.tokens.filter((t) => t.field !== 'payee'),
-          { field: 'payee', value: payee, label: 'Payee: ' + payee },
+          {
+            field: 'payee',
+            value: payee,
+            label: tr('accounts.search.label.payee', { name: payee }),
+          },
         ]
       }
       if (batch) {
         // Exactly that batch, whenever it was dated: no other token, no date range.
         next.preset = 'all'
-        next.tokens = [{ field: 'importBatch', value: batch, label: batchLabel || 'One import' }]
+        next.tokens = [
+          { field: 'importBatch', value: batch, label: batchLabel || tr('accounts.tab.oneImport') },
+        ]
       }
       if (dateOn) {
-        const label = 'On ' + fDate(dateOn, 'short', 'always')
+        const label = tr('accounts.search.date.on', { date: fDate(dateOn, 'short', 'always') })
         next.tokens = [
           ...next.tokens.filter(
             (t) => t.field !== 'date_on' && t.field !== 'date_after' && t.field !== 'date_before',
@@ -1047,14 +1070,16 @@ export function AccountsTab({
       let changed = false
       const tokens = f.tokens.map((t) => {
         if (t.field !== 'category') return t
-        const label = 'Category: ' + (catMap[String(t.value)]?.label || 'Uncategorized')
+        const label = tr('accounts.search.label.category', {
+          name: catMap[String(t.value)]?.label || tr('accounts.search.status.uncategorized'),
+        })
         if (label === t.label) return t
         changed = true
         return { ...t, label }
       })
       return changed ? { ...f, tokens } : f
     })
-  }, [catMap, categories.length])
+  }, [catMap, categories.length, tr])
 
   // Every filter (account/date/tokens) is now applied server-side (query_txns defaults
   // include_deleted=False, and the mutation callbacks below remove a deleted row from
@@ -1145,8 +1170,10 @@ export function AccountsTab({
   // runs while the preset is 'all', where the custom fields are descriptive, not in effect.
   const setCustom = (k: 'cfM' | 'cfY' | 'ctM' | 'ctY', v: number) =>
     setFilter((f) => ({ ...f, [k]: v, preset: 'custom' }))
-  const addReviewToken = () => addToken({ field: 'review', value: true, label: 'Needs review' })
-  const addUnclearedToken = () => addToken({ field: 'cleared', value: false, label: 'Uncleared' })
+  const addReviewToken = () =>
+    addToken({ field: 'review', value: true, label: tr('accounts.search.status.needsReview') })
+  const addUnclearedToken = () =>
+    addToken({ field: 'cleared', value: false, label: tr('accounts.search.status.uncleared') })
 
   // ── mutations ──────────────────────────────────────────────────────────────────
   const inlineAdd = (data: AddData): boolean | void => {
@@ -1239,9 +1266,19 @@ export function AccountsTab({
         const warn =
           created?.warnings?.find((w) => w.type === 'before_tracking_start') ??
           created?.warnings?.[0]
-        showToast(warn ? warn.message : data.transferTo ? 'Transfer added' : 'Transaction added')
+        showToast(
+          warn
+            ? warn.message
+            : data.transferTo
+              ? tr('accounts.tab.transferAdded')
+              : tr('accounts.tab.transactionAdded'),
+        )
       } catch (e) {
-        showToast('Could not add: ' + (e instanceof Error ? e.message : 'error'))
+        showToast(
+          tr('accounts.tab.couldNotAdd', {
+            error: e instanceof Error ? e.message : tr('accounts.tab.error'),
+          }),
+        )
       }
     })()
     return true
@@ -1274,7 +1311,7 @@ export function AccountsTab({
         if (patch.payee !== undefined) u.payee_id = await resolveOrCreatePayeeId(patch.payee)
         await L.updateTxn(id, u)
       } catch (e) {
-        showToast(e instanceof Error ? e.message : 'Update failed')
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.updateFailed'))
       }
     })()
   }
@@ -1295,9 +1332,9 @@ export function AccountsTab({
         else u.payee_id = await resolveOrCreatePayeeId(payeeVal as string)
       }
       await L.updateTxn(id, u)
-      showToast('Transaction updated')
+      showToast(tr('accounts.tab.transactionUpdated'))
     })().catch((e) => {
-      showToast(e instanceof Error ? e.message : 'Update failed')
+      showToast(e instanceof Error ? e.message : tr('accounts.tab.updateFailed'))
       throw e
     })
   }
@@ -1314,7 +1351,7 @@ export function AccountsTab({
         showToast(reconcileToastMessage(r.adjustment, r.cleared_balance, account.currency))
         setReconcileBurst((n) => n + 1)
       })
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Reconcile failed'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.reconcileFailed')))
   }
 
   // A Brokerage total account reconciles its TOTAL; the server sets the untracked part to the
@@ -1325,29 +1362,33 @@ export function AccountsTab({
         showToast(
           r.adjustment
             ? reconcileToastMessage(r.adjustment, r.balance, account.currency)
-            : `Total confirmed at ${fCur(total, account.currency, { cents: true })}`,
+            : tr('accounts.tab.totalConfirmed', {
+                amount: fCur(total, account.currency, { cents: true }),
+              }),
         )
         setReconcileBurst((n) => n + 1)
       })
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Reconcile failed'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.reconcileFailed')))
   }
 
   const onConfirmHeldTotal = (account: Account, accept: boolean) => {
     void L.confirmHeldTotal(account.id, accept)
-      .then(() => showToast(accept ? 'Total updated' : 'Kept the current value'))
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not save that'))
+      .then(() =>
+        showToast(accept ? tr('accounts.tab.totalUpdated') : tr('accounts.tab.keptValue')),
+      )
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.couldNotSave')))
   }
 
   const archive = (a: Account) =>
     setConfirm({
-      title: 'Archive account',
-      body: `"${a.name}" will be hidden from your accounts. Its transactions are kept.`,
-      confirmLabel: 'Archive',
+      title: tr('accounts.tab.archiveTitle'),
+      body: tr('accounts.tab.archiveBody', { name: a.name }),
+      confirmLabel: tr('accounts.tab.archiveConfirm'),
       danger: true,
       onConfirm: () => {
         void L.archiveAccount(a.id).then(() => {
           if (selectedId === a.id) selectAccount(null)
-          showToast('Archived ' + a.name)
+          showToast(tr('accounts.tab.archived', { name: a.name }))
         })
         setConfirm(null)
       },
@@ -1364,7 +1405,12 @@ export function AccountsTab({
     }
     const runDelete = (force: boolean) =>
       L.deleteAccount(a.id, { force }).then(
-        () => afterDelete(force ? `Deleted ${a.name} and its transactions` : `Deleted ${a.name}`),
+        () =>
+          afterDelete(
+            force
+              ? tr('accounts.tab.deletedWithTxns', { name: a.name })
+              : tr('accounts.tab.deleted', { name: a.name }),
+          ),
         (err: unknown) => {
           // ONLY AccountDeleteConflictError (a genuine transaction_count) ever offers the
           // force-delete escalation — AccountDeleteBlockedError (a linked loan/position/lot/
@@ -1380,17 +1426,13 @@ export function AccountsTab({
             const otherNames = err.otherAccounts.map((o) => o.name)
             const otherNote =
               otherNames.length > 0
-                ? ` This includes transfers also affecting ${otherNames.join(', ')}.`
+                ? ' ' + tr('accounts.tab.forceDeleteOthers', { names: otherNames.join(', ') })
                 : ''
             setDeleteConfirm({
               data: {
-                title: 'Delete account and its transactions?',
-                body:
-                  `"${a.name}" still has ${n} transaction(s). ` +
-                  'Force deleting removes the account AND all of its transactions — this ' +
-                  "can't be undone." +
-                  otherNote,
-                confirmLabel: `Force delete and remove ${n} transaction(s)`,
+                title: tr('accounts.tab.forceDeleteTitle'),
+                body: tr('accounts.tab.forceDeleteBody', { name: a.name, n }) + otherNote,
+                confirmLabel: tr('accounts.tab.forceDeleteConfirm', { n }),
                 danger: true,
               },
               onConfirm: () => {
@@ -1400,15 +1442,15 @@ export function AccountsTab({
             })
             return
           }
-          showToast(err instanceof Error ? err.message : 'Delete failed')
+          showToast(err instanceof Error ? err.message : tr('accounts.tab.deleteFailed'))
         },
       )
 
     setDeleteConfirm({
       data: {
-        title: 'Delete account',
-        body: `"${a.name}" will be permanently deleted. This can't be undone.`,
-        confirmLabel: 'Delete account',
+        title: tr('accounts.tab.deleteTitle'),
+        body: tr('accounts.tab.deleteBody', { name: a.name }),
+        confirmLabel: tr('accounts.tab.deleteConfirm'),
         danger: true,
       },
       onConfirm: () => {
@@ -1440,7 +1482,7 @@ export function AccountsTab({
     if (!keepSelection) clearSelection()
     void L.bulkUpdate(targetIds, data)
       .then((r) => showToast(done(r.count)))
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Bulk update failed'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.bulkUpdateFailed')))
   }
   // Rows a given action would ACTUALLY change. Re-applying a flag a row already carries is a
   // redundant write through the per-txn choke point (an audit entry + a checkpoint capture
@@ -1460,13 +1502,15 @@ export function AccountsTab({
     if (!('pay' in pair)) return
     void mergeTransactions(pair.pay.id, pair.receive.id, true, 'Make transfer')
       .then(() => {
-        afterBulk('Made one transfer')
+        afterBulk(tr('accounts.tab.madeTransfer'))
         void L.refresh()
       })
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not make a transfer'))
+      .catch((e) =>
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.makeTransferFailed')),
+      )
   }
   const bulkCategory = (cat: string) =>
-    runBulk(ids(), { category: cat }, (n) => 'Re-categorised ' + n)
+    runBulk(ids(), { category: cat }, (n) => tr('accounts.tab.recategorised', { n }))
   // Mobile's bulk bar hands categorization to Lucius instead of a flyout (see BulkBar) — one
   // mention chip per selected row, exactly like dragging a multi-selection onto the dock
   // (dragRightClick.tsx's `drop`): chips carry the txn id as `ref`, so Lucius knows precisely
@@ -1498,25 +1542,27 @@ export function AccountsTab({
   const bulkSetCleared = (v: boolean) => {
     const targetIds = selList.filter((t) => t.cleared !== v).map((t) => t.id)
     if (targetIds.length === 0) {
-      showToast(v ? 'All selected are already cleared' : 'All selected are already uncleared')
+      showToast(v ? tr('accounts.tab.alreadyCleared') : tr('accounts.tab.alreadyUncleared'))
       return
     }
-    runBulk(targetIds, { cleared: v }, (n) => n + (v ? ' marked cleared' : ' marked uncleared'))
+    runBulk(targetIds, { cleared: v }, (n) =>
+      v ? tr('accounts.tab.markedCleared', { n }) : tr('accounts.tab.markedUncleared', { n }),
+    )
   }
   const bulkMarkReviewed = () => {
     const reviewIds = selList.filter((t) => t.needsReview).map((t) => t.id)
     if (reviewIds.length === 0) {
-      showToast('All selected transactions were already reviewed')
+      showToast(tr('accounts.tab.alreadyReviewed'))
       return
     }
-    runBulk(reviewIds, { needs_review: false }, (n) => `${n} marked as reviewed`)
+    runBulk(reviewIds, { needs_review: false }, (n) => tr('accounts.tab.markedReviewed', { n }))
   }
   // Hiding drops the rows out of view unless "Show hidden" is on — then, like a move, the
   // selection clears rather than counting rows that are no longer on screen.
   const bulkSetHidden = (v: boolean) => {
     const targetIds = selList.filter((t) => !!t.hidden !== v).map((t) => t.id)
     if (targetIds.length === 0) {
-      showToast(v ? 'All selected are already hidden' : 'None of the selected are hidden')
+      showToast(v ? tr('accounts.tab.alreadyHidden') : tr('accounts.tab.noneHidden'))
       return
     }
     runBulk(
@@ -1524,18 +1570,22 @@ export function AccountsTab({
       { hidden: v },
       (n) =>
         v
-          ? `${n} hidden${showHidden ? '' : isMobile ? ' · search Status: Hidden to find them' : ' · Display › Show hidden brings them back'}`
-          : `${n} unhidden`,
+          ? showHidden
+            ? tr('accounts.tab.hidden', { n })
+            : isMobile
+              ? tr('accounts.tab.hiddenMobile', { n })
+              : tr('accounts.tab.hiddenDesktop', { n })
+          : tr('accounts.tab.unhidden', { n }),
       !v || showHidden,
     )
   }
   const bulkMemo = (text: string) =>
-    runBulk(ids(), { description: text }, (n) => 'Description set on ' + n)
+    runBulk(ids(), { description: text }, (n) => tr('accounts.tab.descriptionSet', { n }))
   // A move re-points the rows at another account, so they drop out of an account-scoped
   // register — keeping them "selected" would leave the bar counting rows that are no longer in
   // view. This is the one label change that clears.
   const bulkMove = (accountId: string) =>
-    runBulk(ids(), { to_account_id: accountId }, (n) => 'Moved ' + n, false)
+    runBulk(ids(), { to_account_id: accountId }, (n) => tr('accounts.tab.moved', { n }), false)
   // Duplicate creates one row per selection (no bulk-create choke for arbitrary rows), so it
   // reports how far it got — a mid-loop failure has already written the earlier copies.
   const bulkDuplicate = async () => {
@@ -1548,12 +1598,16 @@ export function AccountsTab({
       }
     } catch (e) {
       showToast(
-        `Duplicated ${n} of ${list.length} — ` + (e instanceof Error ? e.message : 'failed'),
+        tr('accounts.tab.duplicatedPartial', {
+          n,
+          total: list.length,
+          error: e instanceof Error ? e.message : tr('accounts.tab.failed'),
+        }),
       )
       return
     }
     // The originals are untouched and still on screen, so they stay selected.
-    showToast('Duplicated ' + n)
+    showToast(tr('accounts.tab.duplicated', { n }))
   }
   // Re-runs every active Rule on the selection, 500 rows a call (the route's cap).
   const bulkRunRules = async () => {
@@ -1565,33 +1619,34 @@ export function AccountsTab({
         total.unchanged += r.unchanged
         total.skipped += r.skipped.length
       }
-      const txns = (n: number) => `${n} ${n === 1 ? 'transaction' : 'transactions'}`
       showToast(
-        `Rules updated ${txns(total.applied)}` +
-          (total.unchanged ? ` · ${total.unchanged} already matched` : '') +
-          (total.skipped ? ` · ${total.skipped} skipped` : ''),
+        tr('accounts.tab.rulesUpdated', { count: total.applied }) +
+          (total.unchanged
+            ? ' · ' + tr('accounts.tab.rulesAlreadyMatched', { n: total.unchanged })
+            : '') +
+          (total.skipped ? ' · ' + tr('accounts.tab.rulesSkipped', { n: total.skipped }) : ''),
       )
       void L.refresh()
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not run rules')
+      showToast(e instanceof Error ? e.message : tr('accounts.tab.runRulesFailed'))
     }
   }
   const bulkExport = () => {
     exportCsv(selList)
   }
   const bulkDelete = () => {
-    const title = 'Delete transactions'
-    const body = `${selectedIds.size} transaction(s) will be deleted from the register.`
+    const title = tr('accounts.tab.bulkDeleteTitle')
+    const body = tr('accounts.tab.bulkDeleteBody', { n: selectedIds.size })
     setConfirm({
       title,
       body,
-      confirmLabel: 'Delete ' + selectedIds.size,
+      confirmLabel: tr('accounts.tab.bulkDeleteConfirm', { n: selectedIds.size }),
       danger: true,
       onConfirm: () => {
         const n = selectedIds.size
         void L.bulkDelete(ids())
-          .then(() => afterBulk(n + ' deleted'))
-          .catch((e) => showToast(e instanceof Error ? e.message : 'Delete failed'))
+          .then(() => afterBulk(tr('accounts.tab.bulkDeleted', { n })))
+          .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.deleteFailed')))
         setConfirm(null)
       },
     })
@@ -1675,7 +1730,7 @@ export function AccountsTab({
     a.click()
     document.body.removeChild(a)
     setTimeout(() => URL.revokeObjectURL(url), 1500)
-    showToast('Exported ' + list.length + ' transaction' + (list.length === 1 ? '' : 's'))
+    showToast(tr('accounts.tab.exported', { count: list.length }))
   }
 
   // accounts
@@ -1685,7 +1740,12 @@ export function AccountsTab({
     // worth reading on this save.
     const notices: string[] = []
     const acct = await L.saveAccount(form, id, (m) => notices.push(m))
-    showToast(notices[0] ?? (id ? 'Saved ' + acct.name : 'Created ' + acct.name))
+    showToast(
+      notices[0] ??
+        (id
+          ? tr('accounts.tab.saved', { name: acct.name })
+          : tr('accounts.tab.created', { name: acct.name })),
+    )
     if (!id) {
       selectAccount(acct.id)
       setAcctModal({ open: true, mode: 'edit', account: acct })
@@ -1705,13 +1765,13 @@ export function AccountsTab({
       )
       const row = (await res.json())?.transactions?.[0]
       if (!row) {
-        showToast('This account has no starting balance transaction')
+        showToast(tr('accounts.tab.noStartingBalance'))
         return
       }
       setAcctModal({ open: false, mode: 'add', account: null })
       surfaces.openTransaction(fromApiTxn(row))
     } catch {
-      showToast("Couldn't open the starting balance transaction")
+      showToast(tr('accounts.tab.openStartingBalanceFailed'))
     }
   }
 
@@ -1729,14 +1789,15 @@ export function AccountsTab({
       color,
     }
     const res = await authFetch('/api/categories', { method: 'POST', body: JSON.stringify(body) })
-    if (!res.ok) throw new Error((await res.text().catch(() => '')) || 'Failed to add category')
+    if (!res.ok)
+      throw new Error((await res.text().catch(() => '')) || tr('accounts.tab.addCategoryFailed'))
     const cat: Category = await res.json()
     // Await the reload so `categories` (and every picker deriving its options from it) already
     // contains the new category by the time the caller's onDone/cb fires — a fire-and-forget
     // refresh raced the picker's re-render, so the just-created category could be selected before
     // it existed in the options list (and stayed missing until an unrelated later refresh).
     await L.refresh()
-    showToast('Category “' + cat.label + '” added')
+    showToast(tr('accounts.tab.categoryAdded', { name: cat.label }))
     return cat
   }
 
@@ -1854,7 +1915,7 @@ export function AccountsTab({
       })
       return
     }
-    showToast("We'll keep reading — we'll tell you when it's ready to review.")
+    showToast(tr('accounts.tab.keepReading'))
   }
   // Decision-based commit (RFC D7): one atomic server batch against the cached preview parse
   // — the ONLY commit path out of the import modal, every format (the old client-built
@@ -1938,7 +1999,7 @@ export function AccountsTab({
     })
     if (!res.ok) {
       const body = await res.json().catch(() => null)
-      throw new Error(body?.detail || 'Could not undo this import — try again.')
+      throw new Error(body?.detail || tr('accounts.tab.undoImportFailed'))
     }
     const out = await res.json()
     await L.refresh()
@@ -1957,12 +2018,15 @@ export function AccountsTab({
     // otherwise the row silently reverts on the next refresh with no explanation.
     void authFetch(`/api/payees/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
       .then(async (res) => {
-        if (!res.ok) throw new Error((await res.text().catch(() => '')) || 'Could not update payee')
+        if (!res.ok)
+          throw new Error(
+            (await res.text().catch(() => '')) || tr('accounts.tab.updatePayeeFailed'),
+          )
         L.refresh()
       })
       .catch((e) => {
         L.refresh()
-        showToast(e instanceof Error ? e.message : 'Could not update payee')
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.updatePayeeFailed'))
       })
   }
   const mergePayee = (from: string, to: string) =>
@@ -1971,20 +2035,23 @@ export function AccountsTab({
       body: JSON.stringify({ target_id: to }),
     }).then(() => {
       L.refresh()
-      showToast('Payees merged')
+      showToast(tr('accounts.tab.payeesMerged'))
     })
   const addPayee = (name: string): string => {
     const tmp = 'pending-' + Math.abs(hashStr(name)).toString(36)
     // Same uniqueness guard as rename: a duplicate name is a 409, not a created payee.
     void authFetch('/api/payees', { method: 'POST', body: JSON.stringify({ name }) })
       .then(async (res) => {
-        if (!res.ok) throw new Error((await res.text().catch(() => '')) || 'Could not create payee')
+        if (!res.ok)
+          throw new Error(
+            (await res.text().catch(() => '')) || tr('accounts.tab.createPayeeFailed'),
+          )
         L.refresh()
-        showToast('Payee created')
+        showToast(tr('accounts.tab.payeeCreated'))
       })
       .catch((e) => {
         L.refresh()
-        showToast(e instanceof Error ? e.message : 'Could not create payee')
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.createPayeeFailed'))
       })
     return tmp
   }
@@ -1994,7 +2061,9 @@ export function AccountsTab({
       { method: 'DELETE' },
     ).then(() => {
       L.refresh()
-      showToast(reassignTo ? 'Payee deleted — transactions reassigned' : 'Payee deleted')
+      showToast(
+        reassignTo ? tr('accounts.tab.payeeDeletedReassigned') : tr('accounts.tab.payeeDeleted'),
+      )
     })
   const addPayeeRule = (payeeId: string, matchType: string, value: string) =>
     void authFetch(`/api/payees/${payeeId}/rules`, {
@@ -2002,31 +2071,37 @@ export function AccountsTab({
       body: JSON.stringify({ match_type: matchType, value }),
     })
       .then(() => L.refresh())
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not add rule'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.addRuleFailed')))
   const removePayeeRule = (payeeId: string, index: number) =>
     void authFetch(`/api/payees/${payeeId}/rules/${index}`, { method: 'DELETE' })
       .then(() => L.refresh())
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not remove rule'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.removeRuleFailed')))
   const removePayeeAlias = (payeeId: string, alias: string) =>
     void authFetch(`/api/payees/${payeeId}/aliases/${encodeURIComponent(alias)}`, {
       method: 'DELETE',
     })
       .then(() => {
         L.refresh()
-        showToast('Auto-match removed')
+        showToast(tr('accounts.tab.autoMatchRemoved'))
       })
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not remove auto-match'))
+      .catch((e) =>
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.removeAutoMatchFailed')),
+      )
   const viewPayee = (name: string) => {
     setShowPayees(false)
     selectAccount(null)
-    addToken({ field: 'payee', value: name, label: 'Payee: ' + name })
+    addToken({ field: 'payee', value: name, label: tr('accounts.search.label.payee', { name }) })
   }
   // Statement Import's "View imported" deep-link. A multi-account statement routes rows
   // across several accounts, so this is an all-accounts view — same reasoning as viewPayee
   // above — filtered to exactly this one batch.
   const viewImportBatch = (batchId: string, label?: string) => {
     selectAccount(null)
-    addToken({ field: 'importBatch', value: batchId, label: label || 'This import' })
+    addToken({
+      field: 'importBatch',
+      value: batchId,
+      label: label || tr('accounts.tab.thisImport'),
+    })
   }
   const applyRulesHistory = () =>
     void authFetch('/api/payees/apply-rules', {
@@ -2034,16 +2109,18 @@ export function AccountsTab({
       body: JSON.stringify({ confirm: true }),
     }).then(() => {
       L.refreshTxns()
-      showToast('Applied rules to history')
+      showToast(tr('accounts.tab.appliedRules'))
     })
   const applyPayeeCategory = (payeeId: string) =>
     void authFetch(`/api/payees/${payeeId}/apply-category`, { method: 'POST' })
       .then(() => L.refreshTxns())
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not apply category'))
+      .catch((e) =>
+        showToast(e instanceof Error ? e.message : tr('accounts.tab.applyCategoryFailed')),
+      )
   const applyPayeeRulesExisting = (payeeId: string) =>
     void authFetch(`/api/payees/${payeeId}/apply-rules`, { method: 'POST' })
       .then(() => L.refreshTxns())
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Could not apply rules'))
+      .catch((e) => showToast(e instanceof Error ? e.message : tr('accounts.tab.applyRulesFailed')))
 
   const loadActivity = async (id: string) => {
     const res = await authFetch(`/api/transactions/${id}/activity`)
@@ -2088,7 +2165,7 @@ export function AccountsTab({
     return (
       <>
         <div className="acct-shell acct-shell-state">
-          <TabSkeleton variant="accounts" label="Loading accounts…" />
+          <TabSkeleton variant="accounts" label={tr('accounts.tab.loading')} />
         </div>
       </>
     )
@@ -2098,7 +2175,7 @@ export function AccountsTab({
       <>
         <div className="acct-shell acct-shell-state">
           <ErrorState
-            title="Couldn’t load accounts"
+            title={tr('accounts.tab.loadFailed')}
             message={L.error}
             onRetry={() => L.refresh()}
           />
@@ -2183,8 +2260,8 @@ export function AccountsTab({
         >
           {accounts.length === 0 ? (
             <DataInHero
-              title="Start with the account you use most"
-              body="Add it here or with Lucius. An automation can then keep its transactions up to date and categorized for you."
+              title={tr('accounts.tab.emptyTitle')}
+              body={tr('accounts.tab.emptyBody')}
               onAddAccount={() => setAcctModal({ open: true, mode: 'add', account: null })}
               luciusMessage={SCREEN_INTROS.accounts.lucius}
               onAskLucius={onAskLucius}
@@ -2383,7 +2460,7 @@ export function AccountsTab({
           <Modal
             open={accountSheetOpen}
             onClose={() => setAccountSheetOpen(false)}
-            title="Accounts"
+            title={tr('accounts.tab.sheetTitle')}
             className="acct-side-sheet"
           >
             <Sidebar
@@ -2426,10 +2503,10 @@ export function AccountsTab({
               .then(() => {
                 setArchivedAccounts((rows) => rows.filter((row) => row.id !== account.id))
                 setArchivedSelected(null)
-                showToast(`Restored ${account.name}`)
+                showToast(tr('accounts.tab.restored', { name: account.name }))
               })
               .catch((error: unknown) => {
-                showToast(error instanceof Error ? error.message : 'Could not restore account')
+                showToast(error instanceof Error ? error.message : tr('accounts.tab.restoreFailed'))
               })
           }}
           onDelete={(account) =>
@@ -2498,7 +2575,7 @@ export function AccountsTab({
                 deleteIds,
               )
               if (sourceFile && !(await markNativeImportReviewed(sourceFile))) {
-                showToast('Import saved. The folder review status could not be updated.')
+                showToast(tr('accounts.tab.importSavedReviewFailed'))
               }
               return result
             }}
@@ -2511,12 +2588,12 @@ export function AccountsTab({
             rates={fx}
             onSaveTxn={saveDetailEdit}
             onDeleteTxn={(id) => {
-              showToast('Transaction deleted')
+              showToast(tr('accounts.tab.transactionDeleted'))
               return L.deleteTxn(id)
             }}
             onMarkTxnReviewed={(id) =>
               L.updateTxn(id, { needs_review: false }).then(() => {
-                showToast('Marked as reviewed')
+                showToast(tr('accounts.tab.markedAsReviewed'))
               })
             }
             onManagePayees={() => setShowPayees(true)}
@@ -2574,7 +2651,9 @@ export function AccountsTab({
             onSave={(data) => {
               void createCategory(data)
                 .then((c) => catModal.onDone(c))
-                .catch((e) => showToast(e instanceof Error ? e.message : 'Failed to add category'))
+                .catch((e) =>
+                  showToast(e instanceof Error ? e.message : tr('accounts.tab.addCategoryFailed')),
+                )
               setCatModal(null)
             }}
           />

@@ -15,6 +15,7 @@ import { luciusDraftTopicInstruction } from '../../utils/luciusEngine'
 import { advancedSourcesBadge, CustomFeedsField } from './NewsSourcesFields'
 import { errorDetail, watchlistFieldError } from './WatchlistsSection'
 import type { WatchlistItem } from './WatchlistsSection'
+import { useT } from '../../i18n'
 
 interface Props {
   item: WatchlistItem
@@ -26,6 +27,7 @@ interface Props {
 const MAX_LINKED_TICKERS = 10
 
 export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
+  const t = useT()
   const [label, setLabel] = useState(item.label || item.value)
   const [note, setNote] = useState(item.note || '')
   const [muted, setMuted] = useState(item.monitor_news === false)
@@ -58,7 +60,7 @@ export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
       })
       if (!res.ok) {
         if (res.status === 422) {
-          const detail = await errorDetail(res, 'Could not save — please try again.')
+          const detail = await errorDetail(res, t('intel.topic.couldNotSave'))
           const { field, quoted } = watchlistFieldError(detail)
           if (field) {
             setAdvOpen(true)
@@ -70,13 +72,13 @@ export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
             return
           }
         }
-        setGenericError('Could not save — please try again.')
+        setGenericError(t('intel.topic.couldNotSave'))
         return
       }
       onSaved()
       onClose()
     } catch {
-      setGenericError('Could not save — please try again.')
+      setGenericError(t('intel.topic.couldNotSave'))
     } finally {
       setSaving(false)
     }
@@ -91,61 +93,63 @@ export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
       size="lg"
       title={
         <span className="intel-td-title">
-          <span className="intel-wlc-topic-tag">topic</span>
+          <span className="intel-wlc-topic-tag">{t('intel.monitors.topicTag')}</span>
           {item.added_by === 'ai' && (
-            <span className="intel-wlc-row-badge intel-wlc-row-badge--ai">AI</span>
+            <span className="intel-wlc-row-badge intel-wlc-row-badge--ai">
+              {t('intel.monitors.aiBadge')}
+            </span>
           )}
         </span>
       }
       footer={
         <div className="intel-pa-footer">
           <Button variant="ghost" className="intel-pa-remove" onClick={onDelete}>
-            Delete topic
+            {t('intel.topic.delete')}
           </Button>
           {genericError && <div className="intel-wlc-add-err">{genericError}</div>}
           <div className="intel-pa-footer-right">
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {t('intel.topic.cancel')}
             </Button>
             <Button variant="primary" onClick={() => void save()} loading={saving}>
-              Save
+              {t('intel.topic.save')}
             </Button>
           </div>
         </div>
       }
     >
-      <p className="intel-pa-intro">
-        Lucius scans news for this and flags matches in your brief &amp; notifications.
-      </p>
+      <p className="intel-pa-intro">{t('intel.topic.intro')}</p>
 
       <div className="intel-pa-mute">
         <div className="intel-pa-mute-body">
           <div className={`intel-pa-mute-title${muted ? ' intel-pa-mute-title--muted' : ''}`}>
-            {muted ? 'Muted' : 'Scanning on'}
+            {muted ? t('intel.topic.muted') : t('intel.topic.scanningOn')}
           </div>
           <div className="intel-pa-mute-sub">
-            {muted
-              ? "Paused — Lucius won't flag matches for this topic."
-              : 'Mute to stop flagging this topic without deleting it.'}
+            {muted ? t('intel.topic.pausedSub') : t('intel.topic.muteSub')}
           </div>
         </div>
-        <Switch checked={muted} onChange={(e) => setMuted(e.target.checked)} label="Mute topic" />
+        <Switch
+          checked={muted}
+          onChange={(e) => setMuted(e.target.checked)}
+          label={t('intel.topic.muteLabel')}
+        />
       </div>
 
       <div className="intel-td-field">
-        <div className="intel-pa-instr-label">Topic name</div>
+        <div className="intel-pa-instr-label">{t('intel.topic.name')}</div>
         <TextField
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="Topic name"
+          placeholder={t('intel.topic.name')}
         />
       </div>
 
       <div className="intel-td-field">
         <div className="intel-pa-instr-head">
-          <span className="intel-pa-instr-label">Instructions for Lucius</span>
+          <span className="intel-pa-instr-label">{t('intel.topic.instructions')}</span>
           <LuciusDraftLink
-            label={note.trim() ? 'Rewrite' : 'Draft from topic name'}
+            label={note.trim() ? t('intel.topic.rewrite') : t('intel.topic.draftFromName')}
             onDraft={() => setNote(luciusDraftTopicInstruction(label))}
           />
         </div>
@@ -153,28 +157,28 @@ export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
           rows={5}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="What should Lucius watch for and flag? e.g. escalation or ceasefire; gold safe-haven bid; oil spikes; risk-off equity moves — and what it means for my book."
+          placeholder={t('intel.topic.instructionsPlaceholder')}
         />
       </div>
 
       <div className="intel-td-field">
         <CollapsibleSection
-          title="Advanced: news sources"
+          title={t('intel.topic.advanced')}
           defaultOpen={false}
           open={advOpen}
           onOpenChange={setAdvOpen}
           actions={badge ? <span className="intel-td-adv-count">{badge}</span> : undefined}
         >
           <FormField
-            label="Linked tickers"
+            label={t('intel.topic.linkedTickers')}
             htmlFor="topic-linked-tickers"
             error={linkedTickersError}
             help={
               linkedTickersError
                 ? undefined
                 : linkedTickers.length >= MAX_LINKED_TICKERS
-                  ? 'Maximum 10 tickers.'
-                  : "Get this topic's news from these tickers' fast feeds — minutes instead of hours. Up to 10."
+                  ? t('intel.topic.maxTickers')
+                  : t('intel.topic.linkedHelp')
             }
           >
             <TagInput
@@ -182,7 +186,7 @@ export function TopicDetailModal({ item, onClose, onSaved, onDelete }: Props) {
               value={linkedTickers}
               onChange={setLinkedTickers}
               max={MAX_LINKED_TICKERS}
-              placeholder="e.g. AAPL"
+              placeholder={t('intel.topic.tickerPlaceholder')}
             />
           </FormField>
 

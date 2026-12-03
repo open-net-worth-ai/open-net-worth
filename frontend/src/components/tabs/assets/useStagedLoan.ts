@@ -5,6 +5,7 @@
 // the create wizard and the asset page's Ownership editor.
 import { useState } from 'react'
 import type { AssetLoan } from '../../../types/assets'
+import { t } from '../../../i18n'
 import * as api from './api'
 import { NEW_LOAN, type OwnershipValue } from './assetForms'
 
@@ -13,7 +14,7 @@ export class LoanRefused extends Error {
   readonly refusal: unknown
 
   constructor(refusal: unknown) {
-    super(refusal instanceof Error ? refusal.message : 'The loan was not added.')
+    super(refusal instanceof Error ? refusal.message : t('assets.forms.loanNotAdded'))
     this.name = 'LoanRefused'
     this.refusal = refusal
   }

@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { useCaretAtEnd } from '../../../hooks/useCaretAtEnd'
 import type { AssetDoc, OwnedAsset } from '../../../types/assets'
 import { Button, FormField, Modal, Stack, TextArea } from '../../ui'
+import { useT } from '../../../i18n'
 import * as api from './api'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 
@@ -16,6 +17,7 @@ interface AttachmentNoteDialogProps {
 }
 
 export function AttachmentNoteDialog({ a, doc, onClose, onSaved }: AttachmentNoteDialogProps) {
+  const t = useT()
   const id = useId()
   const [note, setNote] = useState(doc.note ?? '')
   const { saving, save, errorFor, edited, dialogError } = useEditorSave()
@@ -32,7 +34,7 @@ export function AttachmentNoteDialog({ a, doc, onClose, onSaved }: AttachmentNot
       className="as-modal"
       open
       onClose={onClose}
-      title={doc.note ? 'Edit note' : 'Add a note'}
+      title={doc.note ? t('assets.docs.editNote') : t('assets.docs.addNote')}
       subtitle={doc.name}
       size="sm"
       footer={
@@ -46,12 +48,12 @@ export function AttachmentNoteDialog({ a, doc, onClose, onSaved }: AttachmentNot
                 disabled={saving}
                 onClick={() => void write(null)}
               >
-                Remove note
+                {t('assets.docs.removeNote')}
               </Button>
             ) : null
           }
           saving={saving}
-          label="Save"
+          label={t('assets.common.save')}
           onCancel={onClose}
           onSave={onSave}
         />
@@ -59,13 +61,13 @@ export function AttachmentNoteDialog({ a, doc, onClose, onSaved }: AttachmentNot
     >
       <Stack gap="--space-6">
         <FormField
-          label="Note"
+          label={t('assets.common.note')}
           htmlFor={`${id}-note`}
           error={errorFor('doc_note')}
           help={
             doc.lucius_readable
-              ? 'Lucius reads your note when you ask about this file.'
-              : 'Lucius can still read this note. The switch keeps only the file itself from Lucius.'
+              ? t('assets.docs.noteHelpReadable')
+              : t('assets.docs.noteHelpPrivate')
           }
         >
           <TextArea
@@ -75,7 +77,7 @@ export function AttachmentNoteDialog({ a, doc, onClose, onSaved }: AttachmentNot
             rows={5}
             value={note}
             maxLength={api.TEXT_CAPS.docNote}
-            placeholder="e.g. Signed copy. The original is in the safe."
+            placeholder={t('assets.docs.notePlaceholder')}
             invalid={!!errorFor('doc_note')}
             onChange={(e) => {
               setNote(e.target.value)

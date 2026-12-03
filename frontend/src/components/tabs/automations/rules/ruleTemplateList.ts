@@ -6,8 +6,8 @@ import { blankRuleForm, blankSplit, type RuleForm } from './ruleModel'
 
 export interface RuleTemplate {
   key: string
-  title: string
-  blurb: string
+  titleKey: string
+  blurbKey: string
   seed: () => RuleForm
   /** Likely names for the category it sets, best first. */
   category?: string[]
@@ -25,8 +25,8 @@ function form(patch: Partial<RuleForm>): RuleForm {
 export const RULE_TEMPLATES: RuleTemplate[] = [
   {
     key: 'rename-payee',
-    title: 'Clean up a payee',
-    blurb: 'Bank text like “AMZN MKTP US*2K4” becomes one payee you recognise.',
+    titleKey: 'automations.rules.tpl.renamePayee.title',
+    blurbKey: 'automations.rules.tpl.renamePayee.blurb',
     seed: () =>
       form({
         when: when({ field: 'description', op: 'contains', value: '' }),
@@ -35,29 +35,29 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
   },
   {
     key: 'subscription',
-    title: 'A subscription',
-    blurb: 'A streaming or software payee always lands in the same category.',
+    titleKey: 'automations.rules.tpl.subscription.title',
+    blurbKey: 'automations.rules.tpl.subscription.blurb',
     seed: () => form({ when: when(payeeIs) }),
     category: ['Subscriptions', 'Subscription', 'Streaming'],
   },
   {
     key: 'salary',
-    title: 'Your salary',
-    blurb: 'Income from your employer is labelled as salary.',
+    titleKey: 'automations.rules.tpl.salary.title',
+    blurbKey: 'automations.rules.tpl.salary.blurb',
     seed: () => form({ when: when(payeeIs, { field: 'kind', op: 'is', value: 'income' }) }),
     category: ['Salary', 'Paycheck', 'Wages', 'Income'],
   },
   {
     key: 'fixed-bill',
-    title: 'Rent or a fixed bill',
-    blurb: 'The same payee at about the same amount every month.',
+    titleKey: 'automations.rules.tpl.fixedBill.title',
+    blurbKey: 'automations.rules.tpl.fixedBill.blurb',
     seed: () => form({ when: when(payeeIs, { field: 'amount', op: 'approx', value: '' }) }),
     category: ['Rent', 'Mortgage', 'Housing', 'Bills'],
   },
   {
     key: 'shared-purchase',
-    title: 'Split a shared purchase',
-    blurb: 'Half of a warehouse-store run to groceries, the rest to household.',
+    titleKey: 'automations.rules.tpl.sharedPurchase.title',
+    blurbKey: 'automations.rules.tpl.sharedPurchase.blurb',
     seed: () =>
       form({
         when: when(payeeIs),
@@ -70,8 +70,8 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
   },
   {
     key: 'coffee',
-    title: 'Coffee and snacks',
-    blurb: 'Small coffee-shop spends land in one category.',
+    titleKey: 'automations.rules.tpl.coffee.title',
+    blurbKey: 'automations.rules.tpl.coffee.blurb',
     seed: () =>
       form({
         when: when(
@@ -83,15 +83,15 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
   },
   {
     key: 'fees',
-    title: 'Bank and card fees',
-    blurb: 'Anything that mentions a fee is gathered in one place.',
+    titleKey: 'automations.rules.tpl.fees.title',
+    blurbKey: 'automations.rules.tpl.fees.blurb',
     seed: () => form({ when: when({ field: 'description', op: 'contains', value: 'fee' }) }),
     category: ['Bank fees', 'Fees', 'Bank charges'],
   },
   {
     key: 'work-card',
-    title: 'Tag work spending',
-    blurb: 'Everything on your work card is tagged so it is easy to claim back.',
+    titleKey: 'automations.rules.tpl.workCard.title',
+    blurbKey: 'automations.rules.tpl.workCard.blurb',
     seed: () =>
       form({
         when: when({ field: 'account', op: 'is', value: '' }),

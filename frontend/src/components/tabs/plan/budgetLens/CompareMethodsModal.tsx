@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Modal } from '../../../ui'
 import { MethodCard } from './MethodCard'
 import { METHODS } from './methodsData'
+import { useT } from '../../../../i18n'
 
 export function CompareMethodsModal({
   open,
@@ -15,9 +16,10 @@ export function CompareMethodsModal({
   onClose: () => void
   homeId: string
 }) {
+  const t = useT()
   const [more, setMore] = useState(false)
   return (
-    <Modal open={open} onClose={onClose} title="Compare budgeting methods" size="xl">
+    <Modal open={open} onClose={onClose} title={t('plan.lens.compare.title')} size="xl">
       <div className="bo-cards">
         {METHODS.map((m) => (
           <MethodCard

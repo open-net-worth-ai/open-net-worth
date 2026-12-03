@@ -8,6 +8,7 @@ import { Button } from '../../ui'
 import { MaskedText } from '../../ui/MaskedText'
 import type { UntrackedExcluded } from '../../../types/aggregates'
 import { UntrackedNote } from './UntrackedHoldings'
+import { useT, type TFunction } from '../../../i18n'
 
 interface AllocRow {
   cls: string
@@ -50,21 +51,28 @@ function Card({
 }
 
 /** The request a tap on "Place with Lucius" types into the composer — never sent on its own. */
-function rebalancePrompt(trades: { act: string; cls: string }[]): string {
-  const list = trades.map((t) => `${t.act} ${t.cls}`).join(', ')
-  return `Help me place my rebalancing trades (${list}).`
+function rebalancePrompt(t: TFunction, trades: { act: string; cls: string }[]): string {
+  const list = trades
+    .map((trade) =>
+      trade.act === 'trim'
+        ? t('investments.rebalance.promptTrim', { cls: trade.cls })
+        : t('investments.rebalance.promptBuy', { cls: trade.cls }),
+    )
+    .join(', ')
+  return t('investments.rebalance.prompt', { list })
 }
 
 export function Rebalance({ alloc, thresholdPp, untracked }: Props) {
+  const t = useT()
   const composer = useChatComposerOptional()
   const hasTargets = alloc.some((a) => a.tgt > 0)
   const untrackedNote = untracked ? <UntrackedNote u={untracked} action="rebalance" /> : null
 
   if (!hasTargets) {
     return (
-      <Card title="Rebalancing" meta="no targets set">
+      <Card title={t('investments.rebalance.title')} meta={t('investments.rebalance.noTargets')}>
         <div style={{ fontSize: 12.5, color: 'var(--faint)' }}>
-          Set allocation targets in the panel above to see rebalancing suggestions.
+          {t('investments.rebalance.setTargetsHint')}
         </div>
         {untrackedNote}
       </Card>
@@ -79,36 +87,47 @@ export function Rebalance({ alloc, thresholdPp, untracked }: Props) {
       act: a.driftPp > 0 ? 'trim' : 'buy',
       cls: a.cls,
       amt: a.tradeBase,
-      why: `${a.cls} ${a.cur}% → ${a.driftPp > 0 ? 'trim' : 'top up'} toward ${a.tgt}%`,
+      why:
+        a.driftPp > 0
+          ? t('investments.rebalance.whyTrim', { cls: a.cls, cur: a.cur, tgt: a.tgt })
+          : t('investments.rebalance.whyTopUp', { cls: a.cls, cur: a.cur, tgt: a.tgt }),
     }))
     .sort((a, b) => Math.abs(b.amt) - Math.abs(a.amt))
 
   return (
     <Card
-      title="Rebalancing"
-      meta={trades.length ? `${trades.length} trade${trades.length === 1 ? '' : 's'}` : 'on target'}
+      title={t('investments.rebalance.title')}
+      meta={
+        trades.length
+          ? t('investments.rebalance.trades', { count: trades.length })
+          : t('investments.rebalance.onTarget')
+      }
     >
       {trades.length ? (
         <div className="mk-rb">
-          {trades.map((t, i) => (
+          {trades.map((trade, i) => (
             <div className="mk-rb-row" key={i}>
-              <span className={`mk-rb-act ${t.act}`}>{t.act === 'trim' ? 'TRIM' : 'BUY'}</span>
-              <span className="mk-rb-cls">{t.cls}</span>
+              <span className={`mk-rb-act ${trade.act}`}>
+                {trade.act === 'trim'
+                  ? t('investments.rebalance.trim')
+                  : t('investments.rebalance.buy')}
+              </span>
+              <span className="mk-rb-cls">{trade.cls}</span>
               <span
                 className="mk-rb-amt mask"
-                style={{ color: t.amt < 0 ? 'var(--bad)' : 'var(--good)' }}
+                style={{ color: trade.amt < 0 ? 'var(--bad)' : 'var(--good)' }}
               >
-                {(t.amt < 0 ? '−' : '+') + fBase(Math.abs(t.amt))}
+                {(trade.amt < 0 ? '−' : '+') + fBase(Math.abs(trade.amt))}
               </span>
               <span className="mk-rb-why">
-                <MaskedText>{t.why}</MaskedText>
+                <MaskedText>{trade.why}</MaskedText>
               </span>
             </div>
           ))}
         </div>
       ) : (
         <div style={{ fontSize: 12.5, color: 'var(--faint)' }}>
-          Already on target — no trades needed.
+          {t('investments.rebalance.alreadyOnTarget')}
         </div>
       )}
       {trades.length > 0 && (
@@ -121,18 +140,15 @@ export function Rebalance({ alloc, thresholdPp, untracked }: Props) {
                 className="fi-lucius"
                 iconLeft={<LuciusMark size={14} aria-hidden="true" />}
                 onClick={() => {
-                  composer.setPendingText(rebalancePrompt(trades))
+                  composer.setPendingText(rebalancePrompt(t, trades))
                   composer.requestOpen()
                 }}
               >
-                Place with Lucius
+                {t('investments.rebalance.placeWithLucius')}
               </Button>
             </div>
           )}
-          <div className="mk-rb-note">
-            Lucius can place these through a connected brokerage, asking you to confirm each order —
-            or place them yourself.
-          </div>
+          <div className="mk-rb-note">{t('investments.rebalance.note')}</div>
         </div>
       )}
       {untrackedNote}

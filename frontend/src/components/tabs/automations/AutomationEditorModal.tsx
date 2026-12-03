@@ -9,6 +9,7 @@ import { useModels } from '../../../hooks/useModels'
 import { PermissionModeControl, type PermissionMode } from '../../ui'
 import { AutomationTriggerFields } from './AutomationTriggerFields'
 import { cadencePrompt } from './cadencePrompt'
+import { useT } from '../../../i18n'
 import {
   AutomationTriggerSummary,
   EMPTY_AUTOMATION_OPTIONS,
@@ -71,6 +72,7 @@ export function AutomationEditorModal({
   onRetryOptions,
   onAskLucius,
 }: AutomationEditorModalProps) {
+  const t = useT()
   const [form, setForm] = useState(() => initialState(automation, seed, initialTrigger))
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -116,7 +118,7 @@ export function AutomationEditorModal({
             : (automation?.status ?? seed?.status ?? 'active'),
       })
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Automation could not be saved.')
+      setSubmitError(error instanceof Error ? error.message : t('automations.editor.saveFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -128,13 +130,17 @@ export function AutomationEditorModal({
       size="lg"
       className="a3-editor-modal"
       title={
-        automation ? 'Edit automation' : fromLucius ? 'Confirm Lucius’s draft' : 'New automation'
+        automation
+          ? t('automations.editor.titleEdit')
+          : fromLucius
+            ? t('automations.editor.titleConfirm')
+            : t('automations.editor.titleNew')
       }
       onClose={onClose}
       footer={
         <>
           <Button size="sm" onClick={onClose}>
-            Cancel
+            {t('automations.editor.cancel')}
           </Button>
           <Button
             size="sm"
@@ -143,7 +149,7 @@ export function AutomationEditorModal({
             loading={submitting}
             onClick={submit}
           >
-            {automation ? 'Save changes' : 'Create automation'}
+            {automation ? t('automations.editor.saveChanges') : t('automations.editor.create')}
           </Button>
         </>
       }
@@ -154,47 +160,45 @@ export function AutomationEditorModal({
             <span aria-hidden="true">
               <LuciusMark size="1em" aria-hidden="true" />
             </span>
-            <span>
-              Drafted from what you typed. Nothing runs until you create it — change anything first.
-            </span>
+            <span>{t('automations.editor.draftNote')}</span>
           </div>
         )}
         <div>
           <label className="a3-field-label" htmlFor="automation-name">
-            Name <span className="req">*</span>
+            {t('automations.editor.name')} <span className="req">*</span>
           </label>
           <input
             id="automation-name"
             className="rd-input"
             data-autofocus
             value={form.name}
-            placeholder="Daily briefing"
+            placeholder={t('automations.editor.namePlaceholder')}
             onChange={(event) => update('name', event.target.value)}
           />
         </div>
         {automation && (
           <div>
             <label className="a3-field-label" htmlFor="automation-description">
-              Description
+              {t('automations.editor.description')}
             </label>
             <input
               id="automation-description"
               className="rd-input"
               value={form.description}
-              placeholder="Generated from the instructions when left blank."
+              placeholder={t('automations.editor.descriptionPlaceholder')}
               onChange={(event) => update('description', event.target.value)}
             />
           </div>
         )}
         <div>
           <label className="a3-field-label" htmlFor="automation-instructions">
-            Instructions <span className="req">*</span>
+            {t('automations.editor.instructions')} <span className="req">*</span>
           </label>
           <div className="a3-instr-box">
             <textarea
               id="automation-instructions"
               value={form.instructions}
-              placeholder="What Lucius should do each time it runs — “Summarize my spending since the last run and send it to me.” When it runs is set below."
+              placeholder={t('automations.editor.instructionsPlaceholder')}
               onChange={(event) => update('instructions', event.target.value)}
             />
             <div className="a3-instr-foot">
@@ -205,31 +209,31 @@ export function AutomationEditorModal({
               <span className="grow" />
               <ModelPicker
                 id="automation-model"
-                label="Model"
+                label={t('automations.editor.model')}
                 size="sm"
                 models={modelInfo.models}
                 value={form.model}
-                defaultLabel="Default"
+                defaultLabel={t('automations.editor.defaultModel')}
                 defaultModelId={modelInfo.defaultModel}
                 onChange={(next) => update('model', next)}
               />
               <select
                 id="automation-effort"
-                aria-label="Effort"
+                aria-label={t('automations.editor.effortAria')}
                 className="a3-mini-select"
                 value={form.effort}
                 onChange={(event) => update('effort', event.target.value)}
               >
-                <option value="low">Low effort</option>
-                <option value="medium">Medium effort</option>
-                <option value="high">High effort</option>
+                <option value="low">{t('automations.editor.effort.low')}</option>
+                <option value="medium">{t('automations.editor.effort.medium')}</option>
+                <option value="high">{t('automations.editor.effort.high')}</option>
               </select>
             </div>
           </div>
         </div>
         <div>
           <span className="a3-field-label">
-            When it runs <span className="req">*</span>
+            {t('automations.editor.whenItRuns')} <span className="req">*</span>
           </span>
           <AutomationTriggerSummary trigger={form.trigger} options={options} />
         </div>

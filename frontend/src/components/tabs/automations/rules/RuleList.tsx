@@ -5,14 +5,18 @@ import { GripVertical } from 'lucide-react'
 import type { Automation } from '../../../../api/automations'
 import { Badge, Switch } from '../../../ui'
 import { timeAgo } from '../../../../utils/format'
+import { useT, type TFunction } from '../../../../i18n'
 import { AutomationMenu } from '../AutomationMenu'
 
-function matchSummary(rule: Automation): string {
+function matchSummary(rule: Automation, t: TFunction): string {
   const count = Number(rule.stats.match_count ?? 0)
   const last = typeof rule.stats.last_matched_at === 'string' ? rule.stats.last_matched_at : null
-  if (count === 0) return 'Not matched yet'
+  if (count === 0) return t('automations.rules.list.notMatched')
   const when = last ? timeAgo(last) : ''
-  return `${count.toLocaleString()} ${count === 1 ? 'match' : 'matches'}${when ? ` · last ${when}` : ''}`
+  const n = count.toLocaleString()
+  return when
+    ? t('automations.rules.list.matchCountLast', { count, n, when })
+    : t('automations.rules.list.matchCount', { count, n })
 }
 
 export function RuleList({
@@ -34,6 +38,7 @@ export function RuleList({
   onEdit: (rule: Automation) => void
   onDelete: (rule: Automation) => void
 }) {
+  const t = useT()
   const [dragId, setDragId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const finishDrag = () => {
@@ -41,7 +46,7 @@ export function RuleList({
     setOverId(null)
   }
   return (
-    <ol className="rl-list" aria-label="Rules, in the order they run">
+    <ol className="rl-list" aria-label={t('automations.rules.list.aria')}>
       {rules.map((rule, index) => {
         const paused = rule.status === 'paused'
         const stop = rule.execution.stop === true
@@ -66,11 +71,11 @@ export function RuleList({
               className="rl-grip"
               draggable={reorderable}
               disabled={!reorderable}
-              aria-label={`Reorder ${rule.name}. Use the up and down arrow keys.`}
+              aria-label={t('automations.rules.list.reorder', { name: rule.name })}
               title={
                 reorderable
-                  ? 'Drag to change the order rules run in'
-                  : 'Clear the search to change the order'
+                  ? t('automations.rules.list.dragHint')
+                  : t('automations.rules.list.clearToReorder')
               }
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = 'move'
@@ -93,38 +98,42 @@ export function RuleList({
             <div className="rl-body">
               <div className="rl-name">
                 <span className="rl-name-t">{rule.name}</span>
-                {paused && <Badge tone="warn">Paused</Badge>}
-                {stop && <Badge>Stops here</Badge>}
+                {paused && <Badge tone="warn">{t('automations.rules.list.paused')}</Badge>}
+                {stop && <Badge>{t('automations.rules.list.stops')}</Badge>}
               </div>
               <p className="rl-sentence">{rule.instructions}</p>
-              <span className="a3-muted rl-stats">{matchSummary(rule)}</span>
+              <span className="a3-muted rl-stats">{matchSummary(rule, t)}</span>
             </div>
             <Switch
               dense
-              aria-label={`${rule.name} is on`}
+              aria-label={t('automations.rules.list.isOn', { name: rule.name })}
               checked={!paused}
               disabled={busyId === rule.id}
               onChange={() => onToggle(rule)}
             />
             <AutomationMenu
-              label={`More actions for ${rule.name}`}
+              label={t('automations.rules.list.moreActions', { name: rule.name })}
               items={[
-                { label: 'Edit', onSelect: () => onEdit(rule) },
+                { label: t('automations.rules.list.edit'), onSelect: () => onEdit(rule) },
                 ...(reorderable
                   ? [
                       {
-                        label: 'Move up',
+                        label: t('automations.rules.list.moveUp'),
                         disabled: index === 0,
                         onSelect: () => onMove(rule.id, index - 1),
                       },
                       {
-                        label: 'Move down',
+                        label: t('automations.rules.list.moveDown'),
                         disabled: index === rules.length - 1,
                         onSelect: () => onMove(rule.id, index + 1),
                       },
                     ]
                   : []),
-                { label: 'Delete', danger: true, onSelect: () => onDelete(rule) },
+                {
+                  label: t('automations.rules.list.delete'),
+                  danger: true,
+                  onSelect: () => onDelete(rule),
+                },
               ]}
             />
           </li>

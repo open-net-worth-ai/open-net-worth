@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { authFetch } from '../../../api/client'
 import { Stack, Cluster, Text, Button, FormField, Select } from '../../ui'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Shared chat-pairing UI: the access-policy <Select> (WHO may reach Lucius) + a Pending-approvals
 // list, used by every chat connector section (today: Telegram) so a future channel shares ONE
@@ -16,8 +18,8 @@ import { Stack, Cluster, Text, Button, FormField, Select } from '../../ui'
 export type AccessPolicy = 'pairing' | 'allowlist' | 'open' | 'disabled'
 
 const POLICY_OPTIONS = [
-  { value: 'pairing', label: 'Pairing — new senders ask for approval' },
-  { value: 'allowlist', label: 'Allowlist — only the IDs you list' },
+  { value: 'pairing', labelKey: 'connectors.chatAccessPolicy.pairing' },
+  { value: 'allowlist', labelKey: 'connectors.chatAccessPolicy.allowlist' },
 ]
 
 // No help line under the picker: each option's label already says what it does.
@@ -31,12 +33,13 @@ export function AccessPolicyField({
   value: AccessPolicy
   onChange: (v: AccessPolicy) => void
 }) {
+  const t = useT()
   return (
-    <FormField label="Who can chat" htmlFor={`${idPrefix}-policy`}>
+    <FormField label={t('connectors.chatAccessPolicy.whoCanChat')} htmlFor={`${idPrefix}-policy`}>
       <Select
         id={`${idPrefix}-policy`}
         value={value}
-        options={POLICY_OPTIONS}
+        options={POLICY_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         onChange={(e) => onChange(e.target.value as AccessPolicy)}
       />
     </FormField>
@@ -71,6 +74,7 @@ export function PendingApprovals({
   onApproved?: (row: PendingRow, welcomed: boolean) => void
   empty?: ReactNode
 }) {
+  const t = useT()
   const [rows, setRows] = useState<PendingRow[]>([])
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -125,16 +129,22 @@ export function PendingApprovals({
     >
       <Stack gap="--space-2">
         <Text size="sm" weight={600}>
-          Pending approvals ({rows.length})
+          {t('connectors.chatAccessPolicy.pendingTitle', { count: rows.length })}
         </Text>
         <Text size="xs" tone="faint">
-          Check the code matches the one the bot sent.
+          {t('connectors.chatAccessPolicy.checkCode')}
         </Text>
         <Stack gap="--space-2">
           {rows.map((row) => (
             <Cluster key={row.sender_id} gap="--space-3" align="center" justify="between">
               <Text size="sm">
-                {row.sender_label || <code>{row.sender_id}</code>} • code <code>{row.code}</code>
+                <Trans
+                  k="connectors.chatAccessPolicy.senderCode"
+                  values={{
+                    sender: row.sender_label || <code>{row.sender_id}</code>,
+                    code: <code>{row.code}</code>,
+                  }}
+                />
               </Text>
               <Cluster gap="--space-2" align="center">
                 <Button
@@ -144,7 +154,7 @@ export function PendingApprovals({
                   loading={busy === row.sender_id}
                   onClick={() => act(row, 'approve')}
                 >
-                  Approve
+                  {t('connectors.chatAccessPolicy.approve')}
                 </Button>
                 <Button
                   size="sm"
@@ -153,7 +163,7 @@ export function PendingApprovals({
                   disabled={busy === row.sender_id}
                   onClick={() => act(row, 'reject')}
                 >
-                  Reject
+                  {t('connectors.chatAccessPolicy.reject')}
                 </Button>
               </Cluster>
             </Cluster>

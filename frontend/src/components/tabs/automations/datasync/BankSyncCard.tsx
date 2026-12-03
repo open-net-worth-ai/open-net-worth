@@ -1,5 +1,6 @@
 import { Clock3 } from 'lucide-react'
 import { fScheduleWhen } from '../../../../utils/format'
+import { useT } from '../../../../i18n'
 import type { BankSyncStatus } from './bankSync'
 import { everyLabel } from './bankSyncHelpers'
 import { BankLogo } from './BankSyncParts'
@@ -8,18 +9,22 @@ import { BankLogo } from './BankSyncParts'
 // bank's own sync page.
 
 export function BankSyncCard({ status, onOpen }: { status: BankSyncStatus; onOpen: () => void }) {
+  const t = useT()
   const on = status.mode === 'data'
   const when = status.running
-    ? 'Syncing now…'
+    ? t('automations.datasync.syncingNow')
     : on
       ? status.next_run_at
-        ? `${everyLabel(status.interval_hours)} · next ${fScheduleWhen(status.next_run_at)}`
+        ? t('automations.datasync.everyNext', {
+            every: everyLabel(status.interval_hours),
+            when: fScheduleWhen(status.next_run_at),
+          })
         : everyLabel(status.interval_hours)
-      : 'Off'
+      : t('automations.datasync.off')
   return (
     <article
       className={`a3-row${on ? '' : ' off'}`}
-      aria-label={`${status.label} bank sync`}
+      aria-label={t('automations.datasync.card.bankAria', { label: status.label })}
       data-od-id={`automation-row-bank-${status.provider}`}
       tabIndex={0}
       onClick={onOpen}
@@ -32,11 +37,15 @@ export function BankSyncCard({ status, onOpen }: { status: BankSyncStatus; onOpe
           <BankLogo provider={status.provider} size="xs" />
           <span className="t">{status.label}</span>
           {status.to_review > 0 && (
-            <span className="a3-tag warn">{status.to_review} to review</span>
+            <span className="a3-tag warn">
+              {t('automations.datasync.toReview', { count: status.to_review })}
+            </span>
           )}
-          {on && !status.ready && <span className="a3-tag warn">Connection paused</span>}
+          {on && !status.ready && (
+            <span className="a3-tag warn">{t('automations.datasync.connectionPaused')}</span>
+          )}
         </span>
-        <span className="a3-row-blurb">Syncs your bank transactions automatically.</span>
+        <span className="a3-row-blurb">{t('automations.datasync.bankBlurb')}</span>
         <span className={`a3-when${on ? '' : ' off'}`}>
           <Clock3 size={13} strokeWidth={1.7} aria-hidden="true" />
           {when}

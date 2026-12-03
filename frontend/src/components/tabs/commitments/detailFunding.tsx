@@ -25,6 +25,9 @@ import type { PositionMeta } from './fundingValue'
 import type { EnvelopeAccrualState } from './fundingValue'
 import { useNarrow } from './useNarrow'
 import { ArrowRight } from '../../../ui/icons'
+import { t as translateNow, useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+import { fundingTypeLabel } from './labels'
 
 const TYPE_ORDER = ['income', 'cash', 'loan', 'asset_sale', 'windfall']
 
@@ -84,39 +87,53 @@ export function computeCoverage(
   return { remaining, gap, scaleMax, segs }
 }
 
-function TargetLink({ t, onOpen }: { t: EnvelopeAccrualState; onOpen: () => void }) {
-  const under = t.target_this_month > 0 && t.per_period < t.target_this_month
+function TargetLink({ t: acc, onOpen }: { t: EnvelopeAccrualState; onOpen: () => void }) {
+  const t = useT()
+  const under = acc.target_this_month > 0 && acc.per_period < acc.target_this_month
   const pct =
-    t.target_this_month > 0
-      ? Math.min(100, Math.round((t.per_period / t.target_this_month) * 100))
+    acc.target_this_month > 0
+      ? Math.min(100, Math.round((acc.per_period / acc.target_this_month) * 100))
       : 100
   return (
     <div className="c2-target">
       <div className="c2-target-top">
         <span className="c2-synced">
-          <SyncIcon /> Synced target
+          <SyncIcon /> {t('commitments.funding.syncedTarget')}
         </span>
         <span className="c2-target-lbl">
-          Funds <b>{t.envelope}</b> • <span className="money">{fBase(t.accumulated)}</span> saved so
-          far
+          <Trans
+            k="commitments.funding.fundsEnvelope"
+            values={{
+              envelope: acc.envelope,
+              saved: fBase(acc.accumulated),
+              b: (ch) => <b>{ch}</b>,
+              money: (ch) => <span className="money">{ch}</span>,
+            }}
+          />
         </span>
         <button className="c2-link" onClick={onOpen}>
-          Manage in Budget <ArrowRight size={13} aria-hidden="true" />
+          {t('commitments.funding.manageInBudget')} <ArrowRight size={13} aria-hidden="true" />
         </button>
       </div>
-      {t.target_this_month > 0 && (
+      {acc.target_this_month > 0 && (
         <div className="c2-target-prog">
           <span className="c2-target-meter">
             <i className={under ? 'partial' : ''} style={{ width: pct + '%' }} />
           </span>
           <span className="c2-target-figs">
             {under ? (
-              <span className="under money">{fBase(t.per_period)}</span>
+              <span className="under money">{fBase(acc.per_period)}</span>
             ) : (
-              <b className="money">{fBase(t.per_period)}</b>
+              <b className="money">{fBase(acc.per_period)}</b>
             )}
             {' / '}
-            <span className="money">{fBase(t.target_this_month)}</span> this month
+            <Trans
+              k="commitments.funding.thisMonth"
+              values={{
+                amount: fBase(acc.target_this_month),
+                money: (ch) => <span className="money">{ch}</span>,
+              }}
+            />
           </span>
         </div>
       )}
@@ -124,17 +141,30 @@ function TargetLink({ t, onOpen }: { t: EnvelopeAccrualState; onOpen: () => void
   )
 }
 
-export function fundingWhen(f: FundingSource, pos: PositionMeta | undefined): string {
-  if (f.type === 'income') return `${fBase(f.value_base ?? 0)} /mo`
-  if (f.type === 'asset_sale' && f.available_date) return `avail ${fmtDate(f.available_date)}`
+export function fundingWhen(
+  f: FundingSource,
+  pos: PositionMeta | undefined,
+  t: TFunction = translateNow,
+): string {
+  if (f.type === 'income')
+    return t('commitments.funding.perMonth', { amount: fBase(f.value_base ?? 0) })
+  if (f.type === 'asset_sale' && f.available_date)
+    return t('commitments.funding.avail', { date: fmtDate(f.available_date) })
   if (f.type === 'asset_sale' && f.ref_position_id) {
     return pos
-      ? `${f.sell_quantity ?? 0} × ${getCurrencySymbol(pos.priceCurrency)}${pos.price.toFixed(2)} live`
-      : 'asset sale'
+      ? t('commitments.funding.live', {
+          quantity: f.sell_quantity ?? 0,
+          price: `${getCurrencySymbol(pos.priceCurrency)}${pos.price.toFixed(2)}`,
+        })
+      : t('commitments.funding.assetSale')
   }
   if (f.type === 'asset_sale')
-    return f.sell_quantity != null ? `${f.sell_quantity} units` : 'asset sale'
-  return f.available_date ? `avail ${fmtDate(f.available_date)}` : 'available now'
+    return f.sell_quantity != null
+      ? t('commitments.funding.units', { quantity: f.sell_quantity })
+      : t('commitments.funding.assetSale')
+  return f.available_date
+    ? t('commitments.funding.avail', { date: fmtDate(f.available_date) })
+    : t('commitments.funding.availableNow')
 }
 
 interface FundRowProps {
@@ -145,6 +175,7 @@ interface FundRowProps {
 }
 
 function FundRow({ c, f, pos, m }: FundRowProps) {
+  const t = useT()
   const [draft, setDraft] = useState<EditDraft | null>(null)
   const isAssetSale = f.type === 'asset_sale'
 
@@ -157,7 +188,7 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
             draft={draft}
             setDraft={setDraft}
             descKey="note"
-            descPlaceholder="Note (optional)"
+            descPlaceholder={t('commitments.funding.notePlaceholder')}
             onSave={() => {
               const amountField = isAssetSale
                 ? { sell_quantity: Number(draft.amount) || 0 }
@@ -204,7 +235,7 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
           <span className="c2-fund-name-text">{f.label}</span>
           <button
             className="c2-iconbtn"
-            aria-label={'Edit ' + f.label}
+            aria-label={t('commitments.schedule.editLabel', { label: f.label })}
             onClick={() =>
               setDraft({
                 label: f.label,
@@ -222,14 +253,16 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
               className={'c3-fund-tag ' + (isEnvelopeSource(f) ? 'env' : f.type)}
               title={
                 isEnvelopeSource(f)
-                  ? 'A monthly set-aside that builds up in Budget — payments draw only what it has saved'
-                  : 'A specific, dated funding event you set up yourself — not auto-tracked by a synced Budget target'
+                  ? t('commitments.funding.envelopeTitle')
+                  : t('commitments.funding.manualTitle')
               }
             >
-              {isEnvelopeSource(f) ? 'Budget target' : FUNDING_LABELS[f.type] || f.type}
+              {isEnvelopeSource(f)
+                ? t('commitments.funding.budgetTarget')
+                : fundingTypeLabel(t, f.type)}
             </span>
             <span className="c2-fund-when c2-fund-when-inline">
-              <MaskedText>{fundingWhen(f, pos)}</MaskedText>
+              <MaskedText>{fundingWhen(f, pos, t)}</MaskedText>
             </span>
           </div>
           {(f.note ||
@@ -241,7 +274,7 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
               {f.disabled && (
                 <>
                   {f.note ? ' • ' : ''}
-                  <b className="c3-fund-lost">removed — not happening</b>
+                  <b className="c3-fund-lost">{t('commitments.funding.removed')}</b>
                 </>
               )}
               {isAssetSale && f.ref_position_id && pos?.instrumentId && (
@@ -253,7 +286,8 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
                     ticker={pos.symbol}
                     className="c2-link"
                   >
-                    {pos.symbol || 'position'} <ArrowRight size={13} aria-hidden="true" />
+                    {pos.symbol || t('commitments.funding.position')}{' '}
+                    <ArrowRight size={13} aria-hidden="true" />
                   </AssetLink>
                 </>
               )}
@@ -269,7 +303,8 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
                       )
                     }
                   >
-                    set up repayment plan <ArrowRight size={13} aria-hidden="true" />
+                    {t('commitments.funding.setUpRepayment')}{' '}
+                    <ArrowRight size={13} aria-hidden="true" />
                   </button>
                 </>
               )}
@@ -281,7 +316,8 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
                     className="c2-link"
                     onClick={() => m.onOpenCommitment(f.repayment_commitment_id as string)}
                   >
-                    repayment plan <ArrowRight size={13} aria-hidden="true" />
+                    {t('commitments.funding.repaymentPlan')}{' '}
+                    <ArrowRight size={13} aria-hidden="true" />
                   </button>
                 </>
               )}
@@ -290,7 +326,7 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
         </div>
       </div>
       <span className="c2-fund-when c2-fund-when-standalone">
-        <MaskedText>{fundingWhen(f, pos)}</MaskedText>
+        <MaskedText>{fundingWhen(f, pos, t)}</MaskedText>
       </span>
       <span className={'c2-fund-amt money' + (f.disabled ? ' c3-fund-lost-amt' : '')}>
         {/* Was `f.type === 'income'`, which is TRUE for both the one live-synced envelope
@@ -301,7 +337,11 @@ function FundRow({ c, f, pos, m }: FundRowProps) {
             loan repayment starts eating into free cash flow). The broad condition was hiding
             that real, varying number behind the same vague word for every income-type row,
             the one place on this row where the reader could otherwise tell two months apart. */}
-        {isEnvelopeSource(f) ? 'recurring' : f.value_base != null ? fBase(f.value_base) : '—'}
+        {isEnvelopeSource(f)
+          ? t('commitments.funding.recurring')
+          : f.value_base != null
+            ? fBase(f.value_base)
+            : '—'}
       </span>
     </EntityRow>
   )
@@ -316,6 +356,7 @@ interface FundingProps {
 }
 
 export function Funding({ commitment: c, fx, envelope, positions, m }: FundingProps) {
+  const tr = useT()
   const navigate = useNavigate()
   const narrow = useNarrow()
   const [typeFilter, setTypeFilter] = useState<FundingType | 'all'>('all')
@@ -334,21 +375,23 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
   return (
     <div className="c2-exp-sec">
       <div className="c2-exp-sec-h">
-        <span className="c2-exp-sec-t">How it's funded</span>
+        <span className="c2-exp-sec-t">{tr('commitments.funding.title')}</span>
         {narrow ? (
           presentTypes.length > 1 && (
             <span className={'c2-fund-typefilter-btn' + (typeFilter !== 'all' ? ' active' : '')}>
               <FilterIcon />
               <select
                 className="c2-fund-typefilter-select"
-                aria-label="Filter by funding type"
+                aria-label={tr('commitments.funding.filterType')}
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as FundingType | 'all')}
               >
-                <option value="all">All ({c.funding_plan.length})</option>
+                <option value="all">
+                  {tr('commitments.funding.allCount', { count: c.funding_plan.length })}
+                </option>
                 {presentTypes.map((t) => (
                   <option key={t} value={t}>
-                    {FUNDING_LABELS[t] || t} ({typeCounts[t]})
+                    {fundingTypeLabel(tr, t)} ({typeCounts[t]})
                   </option>
                 ))}
               </select>
@@ -359,10 +402,19 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
             {!tracker &&
               (gap > 0 ? (
                 <span className="c2-exp-sec-note bad">
-                  <span className="money">{fBase(gap)}</span> unfunded •{' '}
+                  <Trans
+                    k="commitments.funding.unfundedHead"
+                    values={{
+                      amount: fBase(gap),
+                      money: (ch) => <span className="money">{ch}</span>,
+                    }}
+                  />{' '}
+                  •{' '}
                 </span>
               ) : (
-                <span className="c2-exp-sec-note good">Fully funded • </span>
+                <span className="c2-exp-sec-note good">
+                  {tr('commitments.funding.fullyFunded')} •{' '}
+                </span>
               ))}
             <button
               className="c2-link lucius"
@@ -370,7 +422,8 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
                 m.onAskLucius(`Help me add a funding source to my "${c.name}" commitment's plan.`)
               }
             >
-              Manage with Lucius <ArrowRight size={13} aria-hidden="true" />
+              {tr('commitments.common.manageWithLucius')}{' '}
+              <ArrowRight size={13} aria-hidden="true" />
             </button>
           </span>
         )}
@@ -399,13 +452,14 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
             <div className="c2-target">
               <div className="c2-target-top">
                 <span className="c2-synced">
-                  <SyncIcon /> Synced target
+                  <SyncIcon /> {tr('commitments.funding.syncedTarget')}
                 </span>
                 <button
                   className="c2-link"
                   onClick={() => void navigate({ to: '/plan', search: { sub: 'budget' } } as never)}
                 >
-                  Manage in Budget <ArrowRight size={13} aria-hidden="true" />
+                  {tr('commitments.funding.manageInBudget')}{' '}
+                  <ArrowRight size={13} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -416,7 +470,7 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
                 className={'c2-mini-btn' + (typeFilter === 'all' ? ' pri' : '')}
                 onClick={() => setTypeFilter('all')}
               >
-                All ({c.funding_plan.length})
+                {tr('commitments.funding.allCount', { count: c.funding_plan.length })}
               </button>
               {presentTypes.map((t) => (
                 <button
@@ -424,7 +478,7 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
                   className={'c2-mini-btn' + (typeFilter === t ? ' pri' : '')}
                   onClick={() => setTypeFilter(t)}
                 >
-                  {FUNDING_LABELS[t] || t} ({typeCounts[t]})
+                  {fundingTypeLabel(tr, t)} ({typeCounts[t]})
                 </button>
               ))}
             </div>
@@ -442,10 +496,7 @@ export function Funding({ commitment: c, fx, envelope, positions, m }: FundingPr
           </div>
         </>
       ) : (
-        <div className="c2-fund-empty">
-          No funding sources yet — ask Lucius how you'll cover these installments (cash, an asset
-          sale, or a loan).
-        </div>
+        <div className="c2-fund-empty">{tr('commitments.funding.empty')}</div>
       )}
     </div>
   )

@@ -15,6 +15,7 @@ import {
   type LaidNode,
 } from '../../shared/moneyFlowLayout'
 import { fBase } from './planData'
+import { useT } from '../../../i18n'
 import { useElementSize } from '../../../hooks/useElementWidth'
 
 const MIN_WIDTH = 300
@@ -51,6 +52,14 @@ export function MoneyFlowChart({
    *  A Dashboard card is shorter than the modal; its rows still get their minimum either way. */
   minHeight?: number
 }) {
+  const t = useT()
+  // "income" / "spending" are the callers' two fixed totals; anything else is a group's name.
+  const shareLabel =
+    shareOf === 'income'
+      ? t('plan.moneyFlowChart.shareIncome')
+      : shareOf === 'spending'
+        ? t('plan.moneyFlowChart.shareSpending')
+        : shareOf
   const maskText = useMaskText()
   const [wrapRef, box] = useElementSize<HTMLDivElement>()
   const measured = box.w
@@ -122,11 +131,11 @@ export function MoneyFlowChart({
     body:
       n.column === 0 && graph.columns === 2
         ? fBase(n.amount)
-        : `${fBase(n.amount)} · ${n.pct}% of ${shareOf}`,
+        : t('plan.moneyFlowChart.shareOf', { amount: fBase(n.amount), pct: n.pct, of: shareLabel }),
     hint: clickable(n)
-      ? `${TOUCH ? 'Tap' : 'Click'} to see transactions`
+      ? t(TOUCH ? 'plan.moneyFlowChart.tapTransactions' : 'plan.moneyFlowChart.clickTransactions')
       : drillable(n)
-        ? 'Tap to see its categories'
+        ? t('plan.moneyFlowChart.tapCategories')
         : undefined,
   })
   const clear = () => {

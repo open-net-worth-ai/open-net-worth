@@ -7,6 +7,7 @@ import { fetchCachedQuery } from '../state/queryCache'
 import { ACCOUNTS_KEY, CATEGORIES_KEY, fetchJson } from '../hooks/serverState'
 import type { ComputedRow } from '../types/portfolio'
 import { gateAndRankLocalIds, orderGroups } from './cmdkAssemble'
+import { translate, useT, type MessageKey } from '../i18n'
 
 // Every sidebar destination the palette can jump to. Kept here (not imported from
 // App) so the palette stays a self-contained leaf — the labels mirror App.TAB_LABELS.
@@ -27,20 +28,72 @@ type PaletteTab =
   | 'connectors'
   | 'settings'
 
-const TAB_DESTINATIONS: { tab: PaletteTab; label: string; hint: string }[] = [
-  { tab: 'lucius', label: 'Lucius', hint: 'Chat, history, and everything Lucius can do' },
-  { tab: 'dashboard', label: 'Dashboard', hint: 'Net worth, allocation, briefing' },
-  { tab: 'investments', label: 'Investments', hint: 'Stocks, ETFs, crypto, commodities' },
-  { tab: 'accounts', label: 'Accounts', hint: 'Balances, liabilities, register' },
-  { tab: 'assets', label: 'Assets', hint: 'Property, vehicles, valuables' },
-  { tab: 'plan', label: 'Planning', hint: 'Budgets, goals, envelopes' },
-  { tab: 'commitments', label: 'Commitments', hint: 'Dated obligations and funding' },
-  { tab: 'intel', label: 'Intelligence', hint: 'Living signals and watchlist' },
-  { tab: 'skills', label: 'Skills', hint: 'Reusable Lucius playbooks' },
-  { tab: 'automations', label: 'Automations', hint: 'Scheduled and event-driven conversations' },
-  { tab: 'profile', label: 'Profile', hint: 'Personal, income, FIRE' },
-  { tab: 'connectors', label: 'Connectors', hint: 'Channels, data sources, tools' },
-  { tab: 'settings', label: 'Settings', hint: 'AI model, appearance, data' },
+const TAB_DESTINATIONS: { tab: PaletteTab; labelKey: MessageKey; hintKey: MessageKey }[] = [
+  {
+    tab: 'lucius',
+    labelKey: 'shell.palette.tab.lucius',
+    hintKey: 'shell.palette.tab.luciusHint',
+  },
+  {
+    tab: 'dashboard',
+    labelKey: 'shell.palette.tab.dashboard',
+    hintKey: 'shell.palette.tab.dashboardHint',
+  },
+  {
+    tab: 'investments',
+    labelKey: 'shell.palette.tab.investments',
+    hintKey: 'shell.palette.tab.investmentsHint',
+  },
+  {
+    tab: 'accounts',
+    labelKey: 'shell.palette.tab.accounts',
+    hintKey: 'shell.palette.tab.accountsHint',
+  },
+  {
+    tab: 'assets',
+    labelKey: 'shell.palette.tab.assets',
+    hintKey: 'shell.palette.tab.assetsHint',
+  },
+  {
+    tab: 'plan',
+    labelKey: 'shell.palette.tab.plan',
+    hintKey: 'shell.palette.tab.planHint',
+  },
+  {
+    tab: 'commitments',
+    labelKey: 'shell.palette.tab.commitments',
+    hintKey: 'shell.palette.tab.commitmentsHint',
+  },
+  {
+    tab: 'intel',
+    labelKey: 'shell.palette.tab.intel',
+    hintKey: 'shell.palette.tab.intelHint',
+  },
+  {
+    tab: 'skills',
+    labelKey: 'shell.palette.tab.skills',
+    hintKey: 'shell.palette.tab.skillsHint',
+  },
+  {
+    tab: 'automations',
+    labelKey: 'shell.palette.tab.automations',
+    hintKey: 'shell.palette.tab.automationsHint',
+  },
+  {
+    tab: 'profile',
+    labelKey: 'shell.palette.tab.profile',
+    hintKey: 'shell.palette.tab.profileHint',
+  },
+  {
+    tab: 'connectors',
+    labelKey: 'shell.palette.tab.connectors',
+    hintKey: 'shell.palette.tab.connectorsHint',
+  },
+  {
+    tab: 'settings',
+    labelKey: 'shell.palette.tab.settings',
+    hintKey: 'shell.palette.tab.settingsHint',
+  },
 ]
 
 interface AccountLite {
@@ -165,10 +218,21 @@ function assetClassGlyph(assetClass: string): string {
 }
 
 // Badge label for the Markets tier.
-function assetClassLabel(assetClass: string): string {
-  if (assetClass === 'crypto') return 'Crypto'
-  if (assetClass === 'commodity') return 'Commodity'
-  return 'Equity'
+function assetClassLabelKey(assetClass: string): MessageKey {
+  if (assetClass === 'crypto') return 'shell.palette.assetClass.crypto'
+  if (assetClass === 'commodity') return 'shell.palette.assetClass.commodity'
+  return 'shell.palette.assetClass.equity'
+}
+
+// The rendered group headings. `group` itself is a logic value (ordering, Markets branch).
+const GROUP_LABEL_KEYS: Record<Command['group'], MessageKey> = {
+  'Quick actions': 'shell.palette.group.quickActions',
+  Tabs: 'shell.palette.group.tabs',
+  Accounts: 'shell.palette.group.accounts',
+  Holdings: 'shell.palette.group.holdings',
+  Categories: 'shell.palette.group.categories',
+  Markets: 'shell.palette.group.markets',
+  'Ask Lucius': 'shell.palette.group.askLucius',
 }
 
 const currentMonth = (): string => new Date().toISOString().slice(0, 7)
@@ -182,6 +246,7 @@ export function CommandPalette({
   onCategoryFilter,
   onOpenAsset,
 }: CommandPaletteProps) {
+  const t = useT()
   const [query, setQuery] = useState('')
   // The active item's stable id (a Command.id, ASK_LUCIUS_ID, or null for "no explicit
   // selection yet" — resolved to a render index by the `activeIdx` memo below).
@@ -327,8 +392,8 @@ export function CommandPalette({
     out.push({
       id: 'qa-chat',
       group: 'Quick actions',
-      label: 'Open Lucius chat',
-      hint: 'Ask the assistant',
+      label: t('shell.palette.openChat'),
+      hint: t('shell.palette.openChatHint'),
       keywords: 'open lucius chat assistant ai ask',
       run: () => {
         onOpenChat()
@@ -338,28 +403,32 @@ export function CommandPalette({
     out.push({
       id: 'qa-add-txn',
       group: 'Quick actions',
-      label: 'Add transaction',
-      hint: 'Opens Accounts',
+      label: t('shell.palette.addTransaction'),
+      hint: t('shell.palette.addTransactionHint'),
       keywords: 'add transaction expense income spend log accounts',
       run: () => go('accounts'),
     })
     out.push({
       id: 'qa-new-goal',
       group: 'Quick actions',
-      label: 'New goal / target',
-      hint: 'Opens Planning',
+      label: t('shell.palette.newGoal'),
+      hint: t('shell.palette.newGoalHint'),
       keywords: 'new goal target savings plan',
       run: () => go('plan'),
     })
 
     // Tabs.
     for (const d of TAB_DESTINATIONS) {
+      const label = t(d.labelKey)
+      const hint = t(d.hintKey)
+      // The English words stay searchable in every language.
+      const en = `${translate('en', d.labelKey)} ${translate('en', d.hintKey)}`
       out.push({
         id: `tab-${d.tab}`,
         group: 'Tabs',
-        label: d.label,
-        hint: d.hint,
-        keywords: `${d.label} ${d.hint} tab go to`,
+        label,
+        hint,
+        keywords: `${label} ${hint} ${en} tab go to`,
         run: () => go(d.tab),
       })
     }
@@ -413,8 +482,8 @@ export function CommandPalette({
       out.push({
         id: `cat-${c.id}`,
         group: 'Categories',
-        label: c.label || 'Uncategorized',
-        hint: 'View transactions',
+        label: c.label || t('shell.palette.uncategorized'),
+        hint: t('shell.palette.viewTransactions'),
         keywords: `${c.label} category spending`,
         run: () => {
           onCategoryFilter(c.id, currentMonth())
@@ -424,7 +493,18 @@ export function CommandPalette({
     }
 
     return out
-  }, [accounts, categories, rows, onClose, onOpenChat, onNavigate, onCategoryFilter, onOpenAsset]) // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    accounts,
+    categories,
+    rows,
+    onClose,
+    onOpenChat,
+    onNavigate,
+    onCategoryFilter,
+    onOpenAsset,
+    t,
+  ])
 
   // Filter + rank against the query (flat, ranked). With no query, keep source order.
   // Scatter (Tier-2) matches are dropped whenever a Tier-1 contiguous hit exists anywhere —
@@ -644,31 +724,33 @@ export function CommandPalette({
             autoFocus
             data-autofocus
             className="cmdk-input"
-            placeholder="Search or ask Lucius…"
+            placeholder={t('shell.palette.placeholder')}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
             }}
-            aria-label="Search or ask Lucius"
+            aria-label={t('shell.palette.inputLabel')}
           />
           <button
             type="button"
             className="cmdk-cancel"
-            aria-label="Cancel search"
+            aria-label={t('shell.palette.cancelSearch')}
             onClick={onClose}
           >
-            Cancel
+            {t('shell.palette.cancel')}
           </button>
         </div>
         <div className="cmdk-results" ref={listRef} role="listbox">
           {totalLength === 0 && !showMarketLoading ? (
-            <div className="cmdk-empty">No matches for "{query}"</div>
+            <div className="cmdk-empty">{t('shell.palette.noMatches', { query })}</div>
           ) : (
             <>
               {groups.map(({ group, items }) => (
                 <div className="cmdk-group" key={group}>
-                  <div className="cmdk-group-label">{group}</div>
-                  {group === 'Markets'
+                  <div className="cmdk-group-label">
+                    {t(GROUP_LABEL_KEYS[group as Command['group']])}
+                  </div>
+                  {group === 'Markets' // i18n-ignore — a group id, not text
                     ? items.map((cmd) => {
                         const idx = flat.indexOf(cmd)
                         const mkt = cmd._market!
@@ -687,7 +769,7 @@ export function CommandPalette({
                             </span>
                             <span className="cmdk-item-label">{cmd.label}</span>
                             <span className="cmdk-item-meta">
-                              <Badge tone="muted">{assetClassLabel(mkt.asset_class)}</Badge>
+                              <Badge tone="muted">{t(assetClassLabelKey(mkt.asset_class))}</Badge>
                               <span className="cmdk-item-symbol">{mkt.symbol.toUpperCase()}</span>
                               {mkt.exchange && (
                                 <span className="cmdk-item-exchange">{mkt.exchange}</span>
@@ -719,9 +801,9 @@ export function CommandPalette({
               {/* Markets loading placeholder — not navigable */}
               {showMarketLoading && (
                 <div className="cmdk-group">
-                  <div className="cmdk-group-label">Markets</div>
+                  <div className="cmdk-group-label">{t('shell.palette.group.markets')}</div>
                   <div className="cmdk-item cmdk-item--loading" aria-disabled="true">
-                    <span className="cmdk-item-label">Searching the market…</span>
+                    <span className="cmdk-item-label">{t('shell.palette.searchingMarket')}</span>
                   </div>
                 </div>
               )}
@@ -743,11 +825,12 @@ export function CommandPalette({
                     <LuciusMark size="1em" aria-hidden="true" />
                   </span>
                   <span className="cmdk-item-label">
-                    <span className="cmdk-item-ask-prefix">Ask Lucius: </span>
+                    <span className="cmdk-item-ask-prefix">{t('shell.palette.askPrefix')} </span>
                     <span className="cmdk-item-ask-query">
-                      &ldquo;
-                      {trimmedQuery.length > 60 ? trimmedQuery.slice(0, 60) + '…' : trimmedQuery}
-                      &rdquo;
+                      {t('shell.palette.askQuery', {
+                        query:
+                          trimmedQuery.length > 60 ? trimmedQuery.slice(0, 60) + '…' : trimmedQuery,
+                      })}
                     </span>
                   </span>
                 </div>
@@ -758,18 +841,20 @@ export function CommandPalette({
         <div className="cmdk-footer">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> to navigate
+            <kbd>↓</kbd> {t('shell.palette.footer.navigate')}
           </span>
           <span>
-            <kbd>↵</kbd> {isAskLuciusActive ? 'Ask Lucius' : 'to open'}
+            <kbd>↵</kbd>{' '}
+            {isAskLuciusActive ? t('shell.palette.footer.ask') : t('shell.palette.footer.open')}
           </span>
           <span>
-            <kbd>esc</kbd> to close
+            {/* i18n-ignore */}
+            <kbd>esc</kbd> {t('shell.palette.footer.close')}
           </span>
           {/* Teach the shortcut. The palette is mostly reached by clicking Search, so this is
               the one moment a user is guaranteed to be looking at it. */}
           <span className="cmdk-footer-hint">
-            <kbd>⌘K</kbd> to open anytime
+            <kbd>⌘K</kbd> {t('shell.palette.footer.anytime')}
           </span>
         </div>
       </div>

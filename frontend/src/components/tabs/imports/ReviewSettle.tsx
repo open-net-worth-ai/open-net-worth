@@ -1,5 +1,6 @@
 import { Fragment, useEffect } from 'react'
 import { authFetch } from '../../../api/client'
+import { t as translate, useT } from '../../../i18n'
 import { useQueryCache } from '../../../state/queryCache'
 import { fAmountNative } from '../../../utils/format'
 import { CURRENCY_OPTIONS } from '../../firstrun/currencies'
@@ -8,6 +9,7 @@ import { TYPE_LABELS, type AccountType } from '../accounts/categories'
 import { PMSelect } from '../accounts/ds'
 import type { BudgetAppInfo } from '../automations/datasync/budgetApps'
 import { Destination, LinkSummary, type LinkProps } from './ReviewLinks'
+import { planNoun } from './planWord'
 import { importBlockKey, type AccountTypes } from './reviewTypes'
 import { detailOf, type Preview, type PreviewAccount } from './runs'
 
@@ -28,7 +30,7 @@ export function ImportBlockReader({
   const key = importBlockKey(app, planId)
   const live = useQueryCache<{ blocked_reason?: string | null }>(key, async () => {
     const r = await authFetch(key)
-    if (!r.ok) throw new Error(await detailOf(r, 'Could not read the import.'))
+    if (!r.ok) throw new Error(await detailOf(r, translate('imports.settle.readImportFailed')))
     return (await r.json()) as { blocked_reason?: string | null }
   })
   const blocked = live.data ? (live.data.blocked_reason ?? null) : undefined
@@ -49,23 +51,24 @@ export function CurrencyRow({
   disabled: boolean
   onChange: (code: string) => void
 }) {
+  const t = useT()
   return (
     <Cluster gap="--space-3" className="ynr-currency">
-      <span className="form-label">Budget currency</span>
+      <span className="form-label">{t('imports.settle.budgetCurrency')}</span>
       <PMSelect
         className="ynr-dest"
-        ariaLabel={`Budget currency: ${value}`}
+        ariaLabel={t('imports.settle.budgetCurrencyAria', { value })}
         value={value}
         options={CURRENCY_OPTIONS}
         disabled={disabled}
         searchable
-        searchPlaceholder="Search currencies…"
-        emptyText="No currency matches."
+        searchPlaceholder={t('imports.settle.searchCurrencies')}
+        emptyText={t('imports.settle.noCurrency')}
         menuWidth={280}
         onChange={onChange}
       />
       <Text size="sm" tone="muted">
-        {app.name} doesn’t say, so this starts from this book’s currency.
+        {t('imports.settle.currencyNote', { name: app.name })}
       </Text>
     </Cluster>
   )
@@ -74,26 +77,40 @@ export function CurrencyRow({
 const BANDS = [
   {
     on: true,
-    name: 'On budget',
-    note: 'Cash or credit. A card must be Credit, or its spending counts as cash.',
+    id: 'on',
+    nameKey: 'imports.settle.onBudget',
+    noteKey: 'imports.settle.onBudgetNote',
   },
-  { on: false, name: 'Off budget', note: 'Kept outside the budget. Pick what each one is.' },
+  {
+    on: false,
+    id: 'off',
+    nameKey: 'imports.settle.offBudget',
+    noteKey: 'imports.settle.offBudgetNote',
+  },
 ]
 
 function TypeSelect({ account: a, types }: { account: PreviewAccount; types: AccountTypes }) {
-  const label = (t: string) => TYPE_LABELS[t as AccountType] ?? t
+  const t = useT()
+  const label = (x: string) => TYPE_LABELS[x as AccountType] ?? x
   const value = types.valueOf(a)
   const suggesting = !types.isSettled(a) && value !== '' && value === types.suggestionOf(a)
+  const shownType = value ? label(value) : t('imports.settle.choose')
   return (
     <PMSelect
       className="ynr-dest"
-      ariaLabel={`Type for ${a.name}: ${value ? label(value) : 'Choose…'}${suggesting ? ', suggested' : ''}`}
+      ariaLabel={
+        suggesting
+          ? t('imports.settle.typeForSuggested', { name: a.name, type: shownType })
+          : t('imports.settle.typeFor', { name: a.name, type: shownType })
+      }
       value={value}
-      placeholder="Choose…"
-      options={(a.type_options ?? []).map((t) => ({
-        value: t,
+      placeholder={t('imports.settle.choose')}
+      options={(a.type_options ?? []).map((x) => ({
+        value: x,
         label:
-          !types.isSettled(a) && t === types.suggestionOf(a) ? `${label(t)} (suggested)` : label(t),
+          !types.isSettled(a) && x === types.suggestionOf(a)
+            ? t('imports.settle.suggested', { type: label(x) })
+            : label(x),
       }))}
       onChange={(type) => types.choose(a, type)}
     />
@@ -111,8 +128,9 @@ function AccountRow({
   currency: string
   link: LinkProps
 }) {
+  const t = useT()
   const opening = a.link ? (
-    <span className="ynr-dim">Its own</span>
+    <span className="ynr-dim">{t('imports.pane.itsOwn')}</span>
   ) : (
     fAmountNative(a.opening_balance, currency)
   )
@@ -123,24 +141,27 @@ function AccountRow({
         <td>
           <span>
             {a.name}
-            {a.closed && <span className="ynr-dim"> (closed)</span>}
+            {a.closed && <span className="ynr-dim"> {t('imports.pane.closed')}</span>}
           </span>
           <span className="ynr-phone-only">{opening}</span>
         </td>
-        <td data-label="Type">
+        <td data-label={t('imports.pane.type')}>
           {a.link ? (
-            <span className="ynr-dim">Keeps its own</span>
+            <span className="ynr-dim">{t('imports.settle.keepsOwn')}</span>
           ) : (
             <TypeSelect account={a} types={types} />
           )}
         </td>
-        <td data-label="In this book" className={staticNew ? 'ynr-wide-only' : undefined}>
+        <td
+          data-label={t('imports.pane.inThisBook')}
+          className={staticNew ? 'ynr-wide-only' : undefined}
+        >
           <Destination account={a} {...link} />
         </td>
-        <td data-label="Transactions" className="imp-table__num ynr-roomy">
+        <td data-label={t('imports.pane.transactions')} className="imp-table__num ynr-roomy">
           {a.transactions}
         </td>
-        <td data-label="Opening balance" className="imp-table__num ynr-wide-only">
+        <td data-label={t('imports.pane.openingBalance')} className="imp-table__num ynr-wide-only">
           {opening}
         </td>
       </tr>
@@ -160,29 +181,32 @@ export function SettleAccounts({
   types,
   ...link
 }: { preview: Preview; types: AccountTypes } & LinkProps) {
+  const t = useT()
   if (p.accounts.length === 0)
-    return <p className="ynr-empty">This {link.app.planWord} has no accounts.</p>
+    return (
+      <p className="ynr-empty">{t('imports.pane.noAccounts', { plan: planNoun(t, link.app) })}</p>
+    )
   return (
     <table className="imp-table ynr-table ynr-accts">
       <thead>
         <tr>
-          <th>Account</th>
-          <th>Type</th>
-          <th>In this book</th>
-          <th className="imp-table__num ynr-roomy">Transactions</th>
-          <th className="imp-table__num">Opening balance</th>
+          <th>{t('imports.pane.account')}</th>
+          <th>{t('imports.pane.type')}</th>
+          <th>{t('imports.pane.inThisBook')}</th>
+          <th className="imp-table__num ynr-roomy">{t('imports.pane.transactions')}</th>
+          <th className="imp-table__num">{t('imports.pane.openingBalance')}</th>
         </tr>
       </thead>
       {BANDS.map((band) => {
         const rows = p.accounts.filter((a) => (a.on_budget !== false) === band.on)
         if (rows.length === 0) return null
         return (
-          <tbody key={band.name}>
+          <tbody key={band.id}>
             <tr className="ynr-group">
               <th scope="rowgroup" colSpan={5}>
-                {band.name}
+                {t(band.nameKey)}
                 <span className="ynr-count">{rows.length}</span>
-                <span className="ynr-groupnote">{band.note}</span>
+                <span className="ynr-groupnote">{t(band.noteKey)}</span>
               </th>
             </tr>
             {rows.map((a) => (

@@ -57,6 +57,8 @@ import { BudgetSummaryPanel, BudgetAutoAssignPanel, BudgetFutureAssignedPanel } 
 import { useBudgetModel, stableColor } from './useBudgetModel'
 import type { LocalCat, LocalGroup, AutoPrevResult } from './useBudgetModel'
 import { TabSkeleton } from '../../ui'
+import { t, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const { fBase, fSmart } = PD
 
@@ -155,39 +157,31 @@ export function BudgetInsight({ rta, b }: { rta: number; b: SummaryBudget }) {
     ufN = b.underfundedCount
   if (rta < -0.005 && b.heldInEnvelopes > 0.005)
     return (
-      <>
-        Over-assigned by <b className="mask">{fSmart(-rta)}</b> — move money back or unassign to get
-        Ready to Assign to zero.
-      </>
+      <Trans
+        k="plan.budget.insight.overAssigned"
+        values={{ amount: <b className="mask">{fSmart(-rta)}</b> }}
+      />
     )
   if (rta < -0.005)
     return (
-      <>
-        Ready to Assign is short by <b className="mask">{fSmart(-rta)}</b> — nothing is held in your
-        envelopes to move back, so this is likely a rolled-over overspend charged this month. It
-        clears as income arrives, or you can leave it.
-      </>
+      <Trans
+        k="plan.budget.insight.short"
+        values={{ amount: <b className="mask">{fSmart(-rta)}</b> }}
+      />
     )
   if (ovN > 0)
-    return (
-      <>
-        <b>
-          {ovN} envelope{ovN > 1 ? 's are' : ' is'}
-        </b>{' '}
-        overspent — {ovN > 1 ? 'they hold' : 'it holds'} the shortfall until month-end. Cover{' '}
-        {ovN > 1 ? 'them' : 'it'} from Ready to Assign or another envelope, or leave{' '}
-        {ovN > 1 ? 'them' : 'it'} and the hole is charged to next month.
-      </>
-    )
+    return <Trans k="plan.budget.insight.overspent" values={{ count: ovN, b: (c) => <b>{c}</b> }} />
   if (ufN > 0)
     return (
-      <>
-        <b>
-          {ufN} target{ufN > 1 ? 's' : ''}
-        </b>{' '}
-        still need{ufN === 1 ? 's' : ''} <b className="mask">{fSmart(b.underfundedAmount)}</b> this
-        month — assign it from your <b className="mask">{fBase(rta)}</b> ready to assign.
-      </>
+      <Trans
+        k="plan.budget.insight.underfunded"
+        values={{
+          count: ufN,
+          b: (c) => <b>{c}</b>,
+          amount: <b className="mask">{fSmart(b.underfundedAmount)}</b>,
+          rta: <b className="mask">{fBase(rta)}</b>,
+        }}
+      />
     )
   // Owner ask, 2026-09-15: park the "every target's funded" verdict for now — revisit later.
   return null
@@ -216,6 +210,7 @@ function Summary({
    *  toolbar's "Underfunded". */
   onFundUnderfunded: () => void
 }) {
+  const t = useT()
   const rta = b.readyToAssign
   const ufN = b.underfundedCount
   const [briefOpen, setBriefOpen] = useState(false)
@@ -265,11 +260,15 @@ function Summary({
         // reads "Started fresh from <month>".
         const nav = (
           <span className="pl-mnav">
-            <button onClick={onPrev} disabled={!canPrev} aria-label="Previous month">
+            <button
+              onClick={onPrev}
+              disabled={!canPrev}
+              aria-label={t('plan.budget.summary.prevMonth')}
+            >
               <Arrow dir="left" />
             </button>
             <span className="lbl">{month.replace(/^(\w{3})\w*/, '$1')}</span>
-            <button onClick={onNext} aria-label="Next month">
+            <button onClick={onNext} aria-label={t('plan.budget.summary.nextMonth')}>
               <Arrow dir="right" />
             </button>
           </span>
@@ -277,7 +276,7 @@ function Summary({
         return isMobile ? (
           <div className="pl-sum-row">
             <div className="pl-sum-headrow">
-              <span className="pl-sum-eyebrow">Ready to Assign</span>
+              <span className="pl-sum-eyebrow">{t('plan.budget.summary.rta')}</span>
               {nav}
             </div>
             {heroFigure}
@@ -287,19 +286,19 @@ function Summary({
              the row, which put the page's most important number in the middle of it. */
           <div className="pl-sum-row">
             <div className="pl-sum-hero-block">
-              <span className="pl-sum-eyebrow">Ready to Assign</span>
+              <span className="pl-sum-eyebrow">{t('plan.budget.summary.rta')}</span>
               {heroFigure}
             </div>
             <div className="pl-sum-stat pl-sum-age">
-              <span className="k">Age of money</span>
+              <span className="k">{t('plan.budget.summary.ageOfMoney')}</span>
               <span className="v">
                 {b.ageForecastable && b.ageOfMoney != null ? (
                   <>
                     {b.ageOfMoney}
-                    <span className="u"> days</span>
+                    <span className="u"> {t('plan.budget.summary.days')}</span>
                   </>
                 ) : (
-                  <span className="u">not enough history</span>
+                  <span className="u">{t('plan.budget.summary.notEnoughHistory')}</span>
                 )}
               </span>
             </div>
@@ -314,7 +313,7 @@ function Summary({
             onClick={() => setFilter(filter === 'overspent' ? null : 'overspent')}
           >
             <i />
-            {b.overspentCount} overspent
+            {t('plan.budget.summary.overspentN', { count: b.overspentCount })}
           </button>
         )}
         {b.underfundedCount > 0 && (
@@ -323,17 +322,20 @@ function Summary({
             onClick={() => setFilter(filter === 'underfunded' ? null : 'underfunded')}
           >
             <i />
-            {b.underfundedCount} underfunded
+            {t('plan.budget.summary.underfundedN', { count: b.underfundedCount })}
           </button>
         )}
         {b.overspentCount === 0 && b.underfundedCount === 0 && (
           <span className="pl-sum-mini-stat ok">
             <i />
-            On track
+            {t('plan.budget.summary.onTrack')}
           </span>
         )}
         <span className="pl-sum-mini-stat">
-          <span className="mask">{fBase(b.totalAvailable)}</span> available
+          <Trans
+            k="plan.budget.summary.available"
+            values={{ amount: <span className="mask">{fBase(b.totalAvailable)}</span> }}
+          />
         </span>
       </div>
       {showBrief &&
@@ -350,7 +352,7 @@ function Summary({
                 className="pl-sum-brief-toggle"
                 onClick={() => setBriefOpen((o) => !o)}
                 aria-expanded={briefOpen}
-                aria-label="Toggle insight detail"
+                aria-label={t('plan.budget.summary.toggleInsight')}
               >
                 <Chevron dir={briefOpen ? 'up' : 'down'} size={13} />
               </button>
@@ -418,10 +420,10 @@ export function buildOutsideRows(
     rows.push({
       key: '__unsorted__',
       kindClass: 'unsorted',
-      label: 'Uncategorized',
+      label: t('plan.budget.outside.uncategorized'),
       color: 'var(--warn)',
-      status: 'transactions missing a category',
-      actionLabel: 'Review in Accounts',
+      status: t('plan.budget.outside.uncategorizedStatus'),
+      actionLabel: t('plan.budget.outside.reviewInAccounts'),
       onAction: onReviewInAccounts,
       activity: data.unsortedActivity,
       available: data.unsortedAvailable,
@@ -430,7 +432,7 @@ export function buildOutsideRows(
       // fetched BOTH kinds and its footer net silently contradicted the rows it just listed.
       cellTarget: {
         activity: data.unsortedActivity,
-        label: 'Uncategorized',
+        label: t('plan.budget.outside.uncategorized'),
         color: 'var(--warn)',
         uncategorized: true,
         kind: 'expense',
@@ -441,16 +443,16 @@ export function buildOutsideRows(
     rows.push({
       key: '__uncatincome__',
       kindClass: 'uncatincome',
-      label: 'Uncategorized income',
+      label: t('plan.budget.outside.uncatIncome'),
       color: 'var(--good)',
-      status: 'already in Ready to Assign',
-      actionLabel: 'Label it',
+      status: t('plan.budget.outside.uncatIncomeStatus'),
+      actionLabel: t('plan.budget.outside.labelIt'),
       onAction: onLabelIncome,
       activity: data.uncatIncome,
       available: null, // already inside Ready to Assign — there is nothing to hold
       cellTarget: {
         activity: data.uncatIncome,
-        label: 'Uncategorized income',
+        label: t('plan.budget.outside.uncatIncome'),
         color: 'var(--good)',
         uncategorized: true,
         kind: 'income',
@@ -471,8 +473,8 @@ export function buildOutsideRows(
       kindClass: 'unbudgeted',
       label: u.label,
       color: u.color,
-      status: 'category not in an envelope',
-      actionLabel: 'Add to envelope…',
+      status: t('plan.budget.outside.unbudgetedStatus'),
+      actionLabel: t('plan.budget.outside.addToEnvelope'),
       onAction: () => onAddToEnvelope(u.key, u.label),
       activity: u.activity,
       available: u.available,
@@ -594,6 +596,7 @@ export function OutsideEnvelopes({
   onLabelIncome: () => void
   onAddToEnvelope: (categoryId: string, categoryLabel: string) => void
 }) {
+  const t = useT()
   const isMobile = useIsMobile()
   const rows = buildOutsideRows(data, onReviewInAccounts, onLabelIncome, onAddToEnvelope)
   if (!rows.length) return null
@@ -609,7 +612,7 @@ export function OutsideEnvelopes({
           className="pl-grow--outside"
           name={
             <span className="pl-gname-btn pl-gname--outside" style={{ cursor: 'default' }}>
-              Outside envelopes
+              {t('plan.budget.outside.title')}
             </span>
           }
           count={<span className="pl-gcount">{rows.length}</span>}
@@ -679,15 +682,12 @@ export function OutsideEnvelopes({
   }
   return (
     <>
-      <div
-        className="pl-trow pl-grow pl-grow--outside"
-        title="Spending that isn't drawing from any envelope — give it a category, or link its category to an envelope"
-      >
+      <div className="pl-trow pl-grow pl-grow--outside" title={t('plan.budget.outside.tooltip')}>
         <span className="pl-gname">
           <span className="pl-grip pl-grip--group" aria-hidden="true" />
           <span className="pl-gtoggle">
             <span className="pl-gname-btn pl-gname--outside" style={{ cursor: 'default' }}>
-              Outside envelopes
+              {t('plan.budget.outside.title')}
             </span>
           </span>
           <span className="pl-gcount">{rows.length}</span>
@@ -765,19 +765,19 @@ export function OutsideEnvelopes({
 // that funds at least one (owner, 2026-09-25: the "+ {other}" / "+ N more" / sole-label forms
 // read badly; the names live one click away, in the chip's own menu). The chip SHOWS it as the
 // tag glyph + the number (owner, same day); the words stay for screen readers.
-const catCountNoun = (n: number) => (n === 1 ? 'category' : 'categories')
 export function envCatsChipText(memberCount: number): string | null {
   if (memberCount === 0) return null
-  return `${memberCount} ${catCountNoun(memberCount)}`
+  return t('plan.budget.envCats.count', { count: memberCount })
 }
 /** A category-count chip's face: the tag (the app's category glyph) + the count, with the noun
  *  for screen readers — so the chip's text still reads "2 categories". */
 function CatCount({ n }: { n: number }) {
+  const t = useT()
   return (
     <>
       <Tag size={11} strokeWidth={2.2} aria-hidden="true" />
       {n}
-      <span className="sr-only"> {catCountNoun(n)}</span>
+      <span className="sr-only">{t('plan.budget.envCats.noun', { count: n })}</span>
     </>
   )
 }
@@ -789,11 +789,9 @@ export function envCatsBadgeVisible(memberKeys: string[]): boolean {
 /** The "0 categories" hint a zero-category envelope wears in the chip's place. Exported for the
  *  50/30/20 table, whose rows are the same envelopes (propCells.tsx). */
 export function EnvCatsEmptyHint() {
+  const t = useT()
   return (
-    <span
-      className="pl-gcount pl-gcount--empty"
-      title="Link a category to this envelope to start budgeting for it"
-    >
+    <span className="pl-gcount pl-gcount--empty" title={t('plan.budget.envCats.emptyHint')}>
       <CatCount n={0} />
     </span>
   )
@@ -812,6 +810,7 @@ export function EnvCatsBadge({
   onRemove: (categoryId: string, categoryLabel: string) => void
   onAddCategories: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{
     left: number
@@ -880,7 +879,9 @@ export function EnvCatsBadge({
       <button
         ref={btnRef}
         className="pl-envcats pl-envcats--btn"
-        title={'Funds ' + names.map((n) => n.label).join(', ') + ' — click to manage'}
+        title={t('plan.budget.envCats.chipTitle', {
+          names: names.map((n) => n.label).join(', '),
+        })}
         onClick={(e) => {
           e.stopPropagation()
           setOpen((o) => !o)
@@ -910,7 +911,7 @@ export function EnvCatsBadge({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="pl-menu-lbl">
-              Funds {names.length} categor{names.length === 1 ? 'y' : 'ies'}
+              {t('plan.budget.envCats.funds', { count: names.length })}
             </div>
             {names.map((n) => (
               <div key={n.key} className="pl-envcat-item">
@@ -920,7 +921,7 @@ export function EnvCatsBadge({
                 </span>
                 <button
                   className="pl-envcat-x"
-                  title={'Remove ' + n.label + ' from this envelope'}
+                  title={t('plan.budget.envCats.remove', { name: n.label })}
                   onClick={() => {
                     setOpen(false)
                     onRemove(n.key, n.label)
@@ -938,7 +939,7 @@ export function EnvCatsBadge({
                 onAddCategories()
               }}
             >
-              Add categories…
+              {t('plan.budget.envCats.addCategories')}
             </button>
           </div>,
           pos.root,
@@ -1006,6 +1007,7 @@ export function CategoryRow({
   onOpenTxn,
   onOpenRegister,
 }: RowHandlers & { c: LocalCat; gid: string; otherGroups: LocalGroup[]; locked: boolean }) {
+  const t = useT()
   const maskText = useMaskText()
   const [renaming, setRenaming] = useState(false)
   const [assigning, setAssigning] = useState(false)
@@ -1078,10 +1080,14 @@ export function CategoryRow({
   const targetLocked = locked && !userOwned
   const barTitle =
     c.activity < -0.005 && eatenPool > 0.005
-      ? `Spent ${fSmart(-c.activity)} of ${fSmart(eatenPool)}` +
-        (c.target && !targetLocked ? ' — click to edit target' : '')
+      ? c.target && !targetLocked
+        ? t('plan.budget.row.barSpentEdit', {
+            spent: fSmart(-c.activity),
+            pool: fSmart(eatenPool),
+          })
+        : t('plan.budget.row.barSpent', { spent: fSmart(-c.activity), pool: fSmart(eatenPool) })
       : c.target && !targetLocked
-        ? 'Edit target'
+        ? t('plan.budget.row.editTarget')
         : undefined
   // Lucius @-mention harvest — the Plan row's identity IS the envelope (owner decision
   // 2026-07-11, ADR 2026-07-11-envelope-first-class-mention-type): EVERY row emits its own
@@ -1109,8 +1115,8 @@ export function CategoryRow({
       draggable
       onDragStart={dnd.catStart(gid, c.key)}
       onClick={(e) => e.stopPropagation()}
-      aria-label={'Drag ' + c.label}
-      title="Drag to reorder"
+      aria-label={t('plan.budget.row.drag', { name: c.label })}
+      title={t('plan.budget.row.dragTitle')}
     >
       <Grip />
     </button>
@@ -1128,27 +1134,31 @@ export function CategoryRow({
     <ColorDot
       color={c.color}
       onPick={(col) => onRecolor(c.envelopeId, col)}
-      label={'Color for ' + c.label}
+      label={t('plan.budget.row.colorFor', { name: c.label })}
       icon="envelope"
     />
   )
   const nameNode = renaming ? (
     <InlineEdit
       initial={c.label}
-      onSave={(t) => {
-        onRename(c, t)
+      onSave={(v) => {
+        onRename(c, v)
         setRenaming(false)
       }}
       onCancel={() => setRenaming(false)}
     />
   ) : targetLocked ? (
-    <span className="pl-clabel" style={{ cursor: 'pointer' }} title={'Open ' + c.label}>
+    <span
+      className="pl-clabel"
+      style={{ cursor: 'pointer' }}
+      title={t('plan.budget.row.open', { name: c.label })}
+    >
       {c.label}
     </span>
   ) : (
     <span
       className="pl-clabel"
-      title="Edit target — double-click to rename"
+      title={t('plan.budget.row.labelTitle')}
       onClick={(e) => {
         e.stopPropagation()
         if (clickTimer.current) return
@@ -1176,8 +1186,8 @@ export function CategoryRow({
     <button
       type="button"
       className="pl-crow-open"
-      title={'Open ' + c.label + ' commitment'}
-      aria-label={'Open ' + c.label + ' commitment'}
+      title={t('plan.budget.row.openCommitment', { name: c.label })}
+      aria-label={t('plan.budget.row.openCommitment', { name: c.label })}
       onClick={(e) => {
         e.stopPropagation()
         onOpenCommitment(c)
@@ -1226,35 +1236,49 @@ export function CategoryRow({
       // that's been overpaid is not simultaneously short.
       paymentOverpaid ? null : paymentUnderfundedNow ? (
         <span className="pl-cstatus under">
-          <span className="mask">{fSmart(payUnder)}</span> more needed for this bill
+          <Trans
+            k="plan.budget.row.moreNeededBill"
+            values={{ amount: <span className="mask">{fSmart(payUnder)}</span> }}
+          />
         </span>
       ) : payAvail > 0.005 ? (
-        <span className="pl-cstatus funded">Funded</span>
+        <span className="pl-cstatus funded">{t('plan.budget.row.funded')}</span>
       ) : null
     ) : isOver ? (
       // Just the word (owner ask, 2026-09-15, matching YNAB) — the overspent AMOUNT is already
       // the row's own Available cell, in red, two columns to the right. Repeating it here made
       // the longest, loudest string on the row a duplicate of a figure the reader can see.
-      <span className="pl-cstatus over">Overspent</span>
+      <span className="pl-cstatus over">{t('plan.budget.row.overspent')}</span>
     ) : under ? (
       <span className="pl-cstatus under">
-        <span className="mask">{fSmart(c.needed)}</span> more needed
+        <Trans
+          k="plan.budget.row.moreNeeded"
+          values={{ amount: <span className="mask">{fSmart(c.needed)}</span> }}
+        />
       </span>
     ) : overfunded ? (
       <span className="pl-cstatus overfunded">
-        <span className="mask">{fSmart(excess)}</span> over target
+        <Trans
+          k="plan.budget.row.overTarget"
+          values={{ amount: <span className="mask">{fSmart(excess)}</span> }}
+        />
       </span>
     ) : fullySpent ? (
-      <span className="pl-cstatus spent">Fully Spent</span>
+      <span className="pl-cstatus spent">{t('plan.budget.row.fullySpent')}</span>
     ) : funded ? (
       // YNAB's "Funded. Spent $5.50 of $200.00" (owner, 2026-09-25) — the bar tooltip's own
       // figures; just "Funded" until something is spent.
       <span className="pl-cstatus funded">
-        <span className="pl-cstatus-word">Funded</span>
+        <span className="pl-cstatus-word">{t('plan.budget.row.funded')}</span>
         {c.activity < -0.005 && eatenPool > 0.005 && (
           <span className="pl-cstatus-detail">
-            . Spent <span className="mask">{fSmart(-c.activity)}</span> of{' '}
-            <span className="mask">{fSmart(eatenPool)}</span>
+            <Trans
+              k="plan.budget.row.fundedSpent"
+              values={{
+                spent: <span className="mask">{fSmart(-c.activity)}</span>,
+                pool: <span className="mask">{fSmart(eatenPool)}</span>,
+              }}
+            />
           </span>
         )}
       </span>
@@ -1310,11 +1334,17 @@ export function CategoryRow({
     isMobile &&
     (isOver ? (
       <button className={actionCls('pl-caction cover')} onClick={() => onAction(c, 'cover')}>
-        Cover <span className="money mask">{fSmart(-c.available)}</span>
+        <Trans
+          k="plan.budget.row.cover"
+          values={{ amount: <span className="money mask">{fSmart(-c.available)}</span> }}
+        />
       </button>
     ) : under ? (
       <button className={actionCls('pl-caction fund')} onClick={() => onAction(c, 'fund')}>
-        Fund <span className="money mask">{fSmart(c.needed)}</span>
+        <Trans
+          k="plan.budget.row.fund"
+          values={{ amount: <span className="money mask">{fSmart(c.needed)}</span> }}
+        />
       </button>
     ) : overfunded ? (
       <button
@@ -1327,7 +1357,10 @@ export function CategoryRow({
           })
         }
       >
-        Move <span className="money mask">{fSmart(excess)}</span>
+        <Trans
+          k="plan.budget.row.move"
+          values={{ amount: <span className="money mask">{fSmart(excess)}</span> }}
+        />
       </button>
     ) : null)
   const kebabNode = locked ? (
@@ -1342,7 +1375,7 @@ export function CategoryRow({
     </span>
   ) : (
     <Kebab
-      label={c.label + ' options'}
+      label={t('plan.budget.row.options', { name: c.label })}
       items={categoryKebabItems(c, otherGroups, allGroups, catLabel, {
         onRename: () => setRenaming(true),
         onEditTarget: () => onEditTarget(c, gid, 'edit'),
@@ -1379,7 +1412,7 @@ export function CategoryRow({
   ) : (
     <button
       className={'pl-assign mask' + (c.assigned < 0.005 ? ' zero' : '')}
-      title="Click to assign"
+      title={t('plan.budget.row.clickToAssign')}
       onClick={(e) => {
         e.stopPropagation()
         startAssign()
@@ -1436,7 +1469,11 @@ export function CategoryRow({
         actionButton={actionButtonNode}
         nums={
           <MobileNumsGrid
-            availableLabel={c.isPaymentEnvelope ? 'PAYMENT' : 'AVAILABLE'}
+            availableLabel={
+              c.isPaymentEnvelope
+                ? t('plan.budget.row.paymentCaps')
+                : t('plan.budget.row.availableCaps')
+            }
             assigned={assignNode}
             activity={activityNode}
             available={availabilityCellNode}
@@ -1494,16 +1531,20 @@ export function CategoryRow({
             title={
               paymentOverpaid
                 ? maskText(
-                    `You sent ${fSmart(-payAvail)} more to ${c.label} than you had set aside.`,
+                    t('plan.budget.row.payOverpaid', { amount: fSmart(-payAvail), name: c.label }),
                   )
                 : paymentUnderfundedNow
                   ? maskText(
-                      `You have a ${fSmart(paymentOwed)} bill but only ${fSmart(payAvail)} set aside for ${c.label}.`,
+                      t('plan.budget.row.payUnderfunded', {
+                        owed: fSmart(paymentOwed),
+                        avail: fSmart(payAvail),
+                        name: c.label,
+                      }),
                     )
                   : undefined
             }
           >
-            <span className="pl-paycell-label">Payment</span>
+            <span className="pl-paycell-label">{t('plan.budget.row.payment')}</span>
             {availabilityCellNode}
           </span>
         ) : (
@@ -1545,6 +1586,7 @@ export function GroupBlock({
   allGroups: LocalGroup[]
   h: GroupHandlers
 }) {
+  const t = useT()
   const [renaming, setRenaming] = useState(false)
   const isMobile = useIsMobile()
   const collapsed = g.collapsed
@@ -1580,8 +1622,8 @@ export function GroupBlock({
     renaming && !locked ? (
       <InlineEdit
         initial={g.name}
-        onSave={(t) => {
-          h.onRenameGroup(g.id, t)
+        onSave={(v) => {
+          h.onRenameGroup(g.id, v)
           setRenaming(false)
         }}
         onCancel={() => setRenaming(false)}
@@ -1595,7 +1637,11 @@ export function GroupBlock({
             guardedToggle()
           }}
           aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand ' + g.name : 'Collapse ' + g.name}
+          aria-label={
+            collapsed
+              ? t('plan.budget.group.expand', { name: g.name })
+              : t('plan.budget.group.collapse', { name: g.name })
+          }
         >
           <span className="pl-chevron">
             <Chevron dir={collapsed ? 'right' : 'down'} size={13} />
@@ -1615,7 +1661,7 @@ export function GroupBlock({
               e.stopPropagation()
               setRenaming(true)
             }}
-            title={'Rename ' + g.name}
+            title={t('plan.budget.group.renameTitle', { name: g.name })}
           >
             {g.name}
           </button>
@@ -1632,18 +1678,18 @@ export function GroupBlock({
       }}
       title={
         isPaymentGroup
-          ? 'Synced from your credit cards — click to open Accounts. Assign and move money for these here in Plan.'
-          : 'Synced from your Commitments — click to open the Commitments tab. Assign and move money for these here in Plan.'
+          ? t('plan.budget.group.syncedCards')
+          : t('plan.budget.group.syncedCommitments')
       }
     >
-      Synced
+      {t('plan.budget.group.synced')}
     </button>
   ) : (
     <>
       <button
         className="pl-gadd"
-        title={'Add an envelope to ' + g.name}
-        aria-label="Add envelope"
+        title={t('plan.budget.group.addEnvelopeTo', { name: g.name })}
+        aria-label={t('plan.budget.group.addEnvelope')}
         onClick={(e) => {
           e.stopPropagation()
           h.onAddCatStart(g.id)
@@ -1652,13 +1698,17 @@ export function GroupBlock({
         <Plus />
       </button>
       <Kebab
-        label={g.name + ' group options'}
+        label={t('plan.budget.group.options', { name: g.name })}
         items={[
-          { label: 'Rename group', onClick: () => setRenaming(true) },
-          { label: 'Add envelope', onClick: () => h.onAddCatStart(g.id) },
-          { label: 'Hide group', onClick: () => h.onHideGroup(g.id) },
+          { label: t('plan.budget.group.rename'), onClick: () => setRenaming(true) },
+          { label: t('plan.budget.group.addEnvelope'), onClick: () => h.onAddCatStart(g.id) },
+          { label: t('plan.budget.group.hide'), onClick: () => h.onHideGroup(g.id) },
           { divider: true },
-          { label: 'Delete group', danger: true, onClick: () => h.onDeleteGroup(g.id) },
+          {
+            label: t('plan.budget.group.delete'),
+            danger: true,
+            onClick: () => h.onDeleteGroup(g.id),
+          },
         ]}
       />
     </>
@@ -1744,8 +1794,8 @@ export function GroupBlock({
               draggable
               onDragStart={h.dnd.groupStart(g.id)}
               onClick={(e) => e.stopPropagation()}
-              aria-label={'Drag group ' + g.name}
-              title="Drag to reorder groups"
+              aria-label={t('plan.budget.group.drag', { name: g.name })}
+              title={t('plan.budget.group.dragTitle')}
             >
               <Grip />
             </button>
@@ -1819,6 +1869,7 @@ export function BudgetTab({
   onOpenRegister,
   categoriesVersion = 0,
 }: BudgetTabProps) {
+  const t = useT()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   // Desktop-only (≥1024px) right-hand rail (RFC feat/budget-summary-rail) — gated on the
@@ -1949,8 +2000,9 @@ export function BudgetTab({
   // key → label for EVERY category (including a merged envelope's non-primary members,
   // which have no row of their own) — the badge tooltip + chip popover + kebab submenu.
   const catLabel = useCallback(
-    (key: string) => m.categories.find((c) => c.id === key)?.label ?? 'Uncategorized',
-    [m.categories],
+    (key: string) =>
+      m.categories.find((c) => c.id === key)?.label ?? t('plan.budget.outside.uncategorized'),
+    [m.categories, t],
   )
   // key → the CATEGORY's own colour (handoff item 15 — "member dots use each category's own
   // colour", distinct from the envelope's own colour used for the row dot).
@@ -2058,10 +2110,10 @@ export function BudgetTab({
     return facts
   })
   useRegisterScreenPrompts(() => [
-    'How much do I have left to assign?',
-    'Which categories are overspent?',
-    'Help me fund all my targets',
-    "What's my age of money?",
+    t('plan.budget.prompt.leftToAssign'),
+    t('plan.budget.prompt.overspent'),
+    t('plan.budget.prompt.fundTargets'),
+    t('plan.budget.prompt.ageOfMoney'),
   ])
 
   // ── drag-and-drop ──
@@ -2159,7 +2211,7 @@ export function BudgetTab({
   }
   function requestDeleteGroup(gid: string) {
     if (model.length <= 1) {
-      toast('Keep at least one group')
+      toast(t('plan.budget.toast.keepOneGroup'))
       return
     }
     const g = model.find((x) => x.id === gid)
@@ -2201,11 +2253,11 @@ export function BudgetTab({
     totalAvailable: totals.available,
   }
   const FILTERS: [string, string][] = [
-    ['all', 'All'],
-    ['underfunded', 'Underfunded'],
-    ['overspent', 'Overspent'],
-    ['overfunded', 'Overfunded'],
-    ['funded', 'Money available'],
+    ['all', t('plan.budget.filter.all')],
+    ['underfunded', t('plan.budget.filter.underfunded')],
+    ['overspent', t('plan.budget.filter.overspent')],
+    ['overfunded', t('plan.budget.filter.overfunded')],
+    ['funded', t('plan.budget.filter.funded')],
   ]
 
   // sticky-header horizontal-scroll mirror
@@ -2233,14 +2285,14 @@ export function BudgetTab({
         // screen said $X, the click did nothing, with no explanation why.
         toast(
           label === 'Underfunded' && cardDebtUnderfunded.amount > 0.005
-            ? 'That total is card debt — pay it down in Credit Card Payments, not by assigning'
-            : 'Nothing to assign',
+            ? t('plan.budget.toast.cardDebt')
+            : t('plan.budget.toast.nothingToAssign'),
         )
         return
       }
       setAutoPrev(prev)
     } catch {
-      toast('Failed to preview auto-assign')
+      toast(t('plan.budget.toast.previewFailed'))
     }
   }
 
@@ -2270,7 +2322,7 @@ export function BudgetTab({
     onRecolor: (envelopeId, color) => m.recolorEnvelope(envelopeId, color, toast),
     onMoveTo: (key, _from, to) => {
       m.moveCatBetween(key, to, null, toast)
-      toast('Moved to ' + (model.find((g) => g.id === to)?.name ?? ''))
+      toast(t('plan.budget.toast.movedTo', { name: model.find((g) => g.id === to)?.name ?? '' }))
     },
     onToggleHide: (key) => m.toggleHide(key, toast),
     onDeleteEnvelope: requestDeleteEnvelope,
@@ -2332,8 +2384,8 @@ export function BudgetTab({
     cat: allCats.find((c) => c.key === tgtCat.cat.key) || tgtCat.cat,
     initialMode: tgtCat.mode,
     onCancel: () => setTgtCat(null),
-    onSave: (t: Parameters<typeof m.saveTarget>[1]) => {
-      m.saveTarget(tgtCat.cat.key, t, toast)
+    onSave: (target: Parameters<typeof m.saveTarget>[1]) => {
+      m.saveTarget(tgtCat.cat.key, target, toast)
       setTgtCat(null)
     },
     onRemove: () => {
@@ -2364,7 +2416,7 @@ export function BudgetTab({
   if (m.loading && !m.data)
     return (
       <div className="pl-sub">
-        <TabSkeleton variant="budget" label="Loading your budget…" header={false} />
+        <TabSkeleton variant="budget" label={t('plan.budget.loading')} header={false} />
       </div>
     )
 
@@ -2443,11 +2495,11 @@ export function BudgetTab({
               type="button"
               className="pl-madd-group"
               onClick={() => setAddingGroup(true)}
-              title="Add an envelope group"
+              title={t('plan.budget.toolbar.addGroupTitle')}
             >
               {/* Owner feedback: "Add" is redundant with the leading + icon — "Group" alone
                 reads the same, one word shorter, matching the compact toolbar row. */}
-              <Plus size={11} /> Group
+              <Plus size={11} /> {t('plan.budget.toolbar.group')}
             </button>
           )}
         </div>
@@ -2475,9 +2527,9 @@ export function BudgetTab({
               {addingGroup && (
                 <div className="pl-mcard pl-maddrow">
                   <InlineEdit
-                    placeholder="New group name…  (Enter to add, Esc to cancel)"
-                    onSave={(t) => {
-                      m.addGroup(t, toast)
+                    placeholder={t('plan.budget.newGroupPlaceholder')}
+                    onSave={(v) => {
+                      m.addGroup(v, toast)
                       setAddingGroup(false)
                     }}
                     onCancel={() => setAddingGroup(false)}
@@ -2491,18 +2543,29 @@ export function BudgetTab({
                 <div className="pl-trow pl-emptyrow">
                   {filter ? (
                     <span>
-                      Nothing matches this filter —{' '}
-                      <button className="pl-empty-clear" onClick={() => setFilter(null)}>
-                        clear
-                      </button>
+                      <Trans
+                        k="plan.budget.empty.noMatch"
+                        values={{
+                          clear: (c) => (
+                            <button className="pl-empty-clear" onClick={() => setFilter(null)}>
+                              {c}
+                            </button>
+                          ),
+                        }}
+                      />
                     </span>
                   ) : (
                     <span>
-                      No envelopes yet —{' '}
-                      <button className="pl-empty-clear" onClick={() => setAddingGroup(true)}>
-                        add a group
-                      </button>
-                      , then use its &ldquo;+&rdquo; to create your first envelope.
+                      <Trans
+                        k="plan.budget.empty.noEnvelopes"
+                        values={{
+                          add: (c) => (
+                            <button className="pl-empty-clear" onClick={() => setAddingGroup(true)}>
+                              {c}
+                            </button>
+                          ),
+                        }}
+                      />
                     </span>
                   )}
                 </div>
@@ -2529,7 +2592,7 @@ export function BudgetTab({
                 />
               )}
               <div className="pl-mtotal">
-                <span className="pl-mtotal-lbl">Total</span>
+                <span className="pl-mtotal-lbl">{t('plan.budget.table.total')}</span>
                 <MobileNumsGrid
                   assigned={<span className="pl-fig sub mask">{fBase(totals.assigned)}</span>}
                   activity={<span className="pl-fig sub mask">{fBase(totals.activity)}</span>}
@@ -2544,18 +2607,18 @@ export function BudgetTab({
                   <div className="pl-table-inner" ref={theadInnerRef}>
                     <div className="pl-trow pl-thead">
                       <span className="pl-thead-cat">
-                        Envelope
+                        {t('plan.budget.table.envelope')}
                         <button
                           className="pl-thead-addbtn"
                           onClick={() => setAddingGroup(true)}
-                          title="Add an envelope group"
+                          title={t('plan.budget.toolbar.addGroupTitle')}
                         >
-                          <Plus size={11} /> Add group
+                          <Plus size={11} /> {t('plan.budget.table.addGroup')}
                         </button>
                       </span>
-                      <span className="num">Assigned</span>
-                      <span className="num">Activity</span>
-                      <span className="num">Available</span>
+                      <span className="num">{t('plan.budget.table.assigned')}</span>
+                      <span className="num">{t('plan.budget.table.activity')}</span>
+                      <span className="num">{t('plan.budget.table.available')}</span>
                     </div>
                   </div>
                 </div>
@@ -2568,9 +2631,9 @@ export function BudgetTab({
                         <span className="pl-gname">
                           <span className="pl-grip pl-grip--group" aria-hidden="true" />
                           <InlineEdit
-                            placeholder="New group name…  (Enter to add, Esc to cancel)"
-                            onSave={(t) => {
-                              m.addGroup(t, toast)
+                            placeholder={t('plan.budget.newGroupPlaceholder')}
+                            onSave={(v) => {
+                              m.addGroup(v, toast)
                               setAddingGroup(false)
                             }}
                             onCancel={() => setAddingGroup(false)}
@@ -2585,18 +2648,35 @@ export function BudgetTab({
                       <div className="pl-trow pl-emptyrow">
                         {filter ? (
                           <span>
-                            Nothing matches this filter —{' '}
-                            <button className="pl-empty-clear" onClick={() => setFilter(null)}>
-                              clear
-                            </button>
+                            <Trans
+                              k="plan.budget.empty.noMatch"
+                              values={{
+                                clear: (c) => (
+                                  <button
+                                    className="pl-empty-clear"
+                                    onClick={() => setFilter(null)}
+                                  >
+                                    {c}
+                                  </button>
+                                ),
+                              }}
+                            />
                           </span>
                         ) : (
                           <span>
-                            No envelopes yet —{' '}
-                            <button className="pl-empty-clear" onClick={() => setAddingGroup(true)}>
-                              add a group
-                            </button>
-                            , then use its &ldquo;+&rdquo; to create your first envelope.
+                            <Trans
+                              k="plan.budget.empty.noEnvelopes"
+                              values={{
+                                add: (c) => (
+                                  <button
+                                    className="pl-empty-clear"
+                                    onClick={() => setAddingGroup(true)}
+                                  >
+                                    {c}
+                                  </button>
+                                ),
+                              }}
+                            />
                           </span>
                         )}
                       </div>
@@ -2626,7 +2706,7 @@ export function BudgetTab({
                       />
                     )}
                     <div className="pl-trow pl-trow--total">
-                      <span className="pl-tname">Total</span>
+                      <span className="pl-tname">{t('plan.budget.table.total')}</span>
                       <span className="pl-c-num pl-fig sub mask">{fBase(totals.assigned)}</span>
                       <span className="pl-c-num pl-fig sub mask">{fBase(totals.activity)}</span>
                       <span className="pl-c-num">
@@ -2648,12 +2728,16 @@ export function BudgetTab({
               className="pl-budget-rail-handle"
               role="separator"
               aria-orientation="vertical"
-              aria-label="Resize rail"
-              title="Drag to resize · double-click to reset"
+              aria-label={t('plan.budget.rail.resize')}
+              title={t('plan.budget.rail.resizeTitle')}
               onPointerDown={onRailHandlePointerDown}
               onDoubleClick={onRailHandleReset}
             />
-            <aside className="pl-budget-rail" aria-label="This month at a glance" ref={railRefCb}>
+            <aside
+              className="pl-budget-rail"
+              aria-label={t('plan.budget.rail.label')}
+              ref={railRefCb}
+            >
               {/* .pl-pane-body is the rail's scroll content as ONE box, so the workspace can
                   offset it (a transform) while the chrome above scrolls away — see plan.css. */}
               <div className="pl-pane-body">

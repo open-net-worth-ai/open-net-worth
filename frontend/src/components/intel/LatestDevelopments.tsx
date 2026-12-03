@@ -2,6 +2,7 @@ import { newsTime, safeHref } from '../../utils/format'
 import type { NewsItem } from '../../types/assetDetail'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { Favicon } from './Favicon'
+import { useT } from '../../i18n'
 
 interface Props {
   items: NewsItem[]
@@ -25,6 +26,7 @@ export function LatestDevelopments({
   onToggle,
 }: Props) {
   const isMobile = useIsMobile()
+  const t = useT()
   const cap = isMobile && phoneLimit != null ? phoneLimit : limit
   const rest = items.slice(offset)
   if (!rest.length) return null
@@ -35,10 +37,12 @@ export function LatestDevelopments({
   return (
     <div>
       <div className="asd-section-head">
-        <span className="asd-section-title">Latest Developments</span>
+        <span className="asd-section-title">{t('intel.latest.title')}</span>
         {canToggle && onToggle && (
           <button type="button" className="asd-view-all-btn" onClick={onToggle}>
-            {expanded ? 'Show less' : `View all (${rest.length})`}
+            {expanded
+              ? t('intel.latest.showLess')
+              : t('intel.latest.viewAll', { count: rest.length })}
           </button>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import { Badge, Cluster, Stack, Switch, Text } from '../../ui'
 import { timeAgo } from '../../../utils/format'
+import { useT, type TFunction } from '../../../i18n'
 
 // Yahoo Finance connector config — reuses the SAME /api/market-data/config + /status
 // endpoints the retired "Data" settings panel used (MarketDataPanel.tsx), just hosted
@@ -39,26 +40,31 @@ interface MarketDataStatus extends ProviderHealth {
 const CONFIG_URL = '/api/market-data/config'
 const STATUS_URL = '/api/market-data/status'
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, t: TFunction): string {
   const at = new Date(iso).getTime()
-  return Number.isFinite(at) && at > Date.now() ? 'just now' : timeAgo(iso)
+  return Number.isFinite(at) && at > Date.now()
+    ? t('connectors.yahooFinanceSection.justNow')
+    : timeAgo(iso)
 }
 
 function health(status: ProviderHealth): {
-  label: string
+  labelKey: string
   tone: 'pos' | 'warn' | 'neg' | 'neutral'
 } {
-  if (status.cooldown_until) return { label: 'Cooling down', tone: 'warn' }
+  if (status.cooldown_until)
+    return { labelKey: 'connectors.yahooFinanceSection.health.coolingDown', tone: 'warn' }
   if (status.failure_streak > 0) {
     return status.last_ok_at
-      ? { label: 'Recovering', tone: 'warn' }
-      : { label: 'Unavailable', tone: 'neg' }
+      ? { labelKey: 'connectors.yahooFinanceSection.health.recovering', tone: 'warn' }
+      : { labelKey: 'connectors.yahooFinanceSection.health.unavailable', tone: 'neg' }
   }
-  if (!status.last_ok_at) return { label: 'Not checked yet', tone: 'neutral' }
-  return { label: 'Available', tone: 'pos' }
+  if (!status.last_ok_at)
+    return { labelKey: 'connectors.yahooFinanceSection.health.notChecked', tone: 'neutral' }
+  return { labelKey: 'connectors.yahooFinanceSection.health.available', tone: 'pos' }
 }
 
 export function YahooFinanceSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<MarketDataConfig | null>(null)
   const [status, setStatus] = useState<MarketDataStatus | null>(null)
   const [error, setError] = useState(false)
@@ -96,7 +102,7 @@ export function YahooFinanceSection() {
       setCfg((await r.json()) as MarketDataConfig)
     } catch {
       setCfg(previous)
-      setSaveErr('Could not save — try again.')
+      setSaveErr(t('connectors.yahooFinanceSection.saveError'))
     } finally {
       setSaving(false)
     }
@@ -105,58 +111,57 @@ export function YahooFinanceSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load Yahoo Finance&apos;s settings.
+        {t('connectors.yahooFinanceSection.loadError')}
       </Text>
     )
   }
   if (!cfg) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
 
   const yahooHealth = status
     ? health(status.yahoo)
-    : { label: 'Not checked yet', tone: 'neutral' as const }
+    : { labelKey: 'connectors.yahooFinanceSection.health.notChecked', tone: 'neutral' as const }
 
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Every equity and ETF quote comes from Yahoo Finance — no account or API key needed.
-        Supported major crypto pairs priced in USD use it first too, before falling back to
-        CoinGecko.
+        {t('connectors.yahooFinanceSection.intro')}
       </Text>
 
       <Cluster justify="between" gap="--space-4" wrap={false}>
         <Text size="xs" tone="faint">
           {status?.yahoo.last_ok_at
-            ? `Last successful ${relativeTime(status.yahoo.last_ok_at)}`
-            : 'No successful call recorded yet.'}
+            ? t('connectors.yahooFinanceSection.lastSuccessful', {
+                when: relativeTime(status.yahoo.last_ok_at, t),
+              })
+            : t('connectors.yahooFinanceSection.noSuccessYet')}
         </Text>
-        <Badge tone={yahooHealth.tone}>{yahooHealth.label}</Badge>
+        <Badge tone={yahooHealth.tone}>{t(yahooHealth.labelKey)}</Badge>
       </Cluster>
 
       <Cluster justify="between" gap="--space-4" align="center" wrap={false}>
         <Stack gap="--space-1">
-          <Text size="sm">Use Yahoo Finance first for supported major crypto</Text>
+          <Text size="sm">{t('connectors.yahooFinanceSection.yahooFirstLabel')}</Text>
           <Text size="xs" tone="faint">
-            Recommended. Turn this off only to temporarily restore CoinGecko-first chart and quote
-            requests — identities and saved charts do not change.
+            {t('connectors.yahooFinanceSection.yahooFirstHelp')}
           </Text>
         </Stack>
         <Switch
           checked={cfg.yahoo_primary_for_major_crypto}
           disabled={saving}
-          aria-label="Use Yahoo Finance first for supported major crypto"
+          aria-label={t('connectors.yahooFinanceSection.yahooFirstLabel')}
           onChange={(e) => void setYahooFirst(e.target.checked)}
         />
       </Cluster>
 
       {!cfg.yahoo_primary_for_major_crypto && (
         <Text size="xs" tone="warn">
-          CoinGecko is used first for major crypto right now, not Yahoo Finance.
+          {t('connectors.yahooFinanceSection.coinGeckoFirstNote')}
         </Text>
       )}
 

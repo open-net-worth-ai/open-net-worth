@@ -1,6 +1,7 @@
 // What each asset category asks, and how its steps and sections are worded. Shared by the
 // create wizard and the asset page's section editors, so a create step and the editor built
 // from it can never disagree about a category.
+import { t } from '../../../i18n'
 
 /** A guided detail: its label (also the saved fact's label), a stable key, a placeholder. */
 export type FactPrompt = [label: string, key: string, placeholder: string]
@@ -50,23 +51,36 @@ export const CATEGORY_FACTS: Record<string, FactPrompt[]> = {
   other: [...COMMON_FACTS, ['Detail', 'detail', 'optional']],
 }
 
+/** A prompt's label and placeholder as shown — the saved label stays the English one above (it
+ *  is how a saved fact is matched back to its prompt), the screen shows it in the reader's
+ *  language. */
+export function factLabel(prompt: FactPrompt): string {
+  return t(`assets.fact.${prompt[1]}`)
+}
+
+export function factPlaceholder(prompt: FactPrompt): string {
+  return t(`assets.fact.${prompt[1]}Placeholder`)
+}
+
 /** A category's guided detail prompts — its own, else just where it's kept. */
 export function guidedFactsFor(category: string | null): FactPrompt[] {
   return category ? (CATEGORY_FACTS[category] ?? COMMON_FACTS) : COMMON_FACTS
 }
 
-const NAME_PLACEHOLDERS: Record<string, string> = {
-  property: 'e.g. 88 Marina Rise',
-  vehicle: 'e.g. 2022 Volvo XC60',
-  watch: 'e.g. Rolex Submariner',
-  art: 'e.g. Tan Swie Hian painting',
-  metal: 'e.g. Gold bars',
-  policy: 'e.g. Great Eastern Endowment Plan',
-  other: 'e.g. Vintage camera collection',
-}
+const NAME_PLACEHOLDERS = new Set([
+  'property',
+  'vehicle',
+  'watch',
+  'art',
+  'metal',
+  'policy',
+  'other',
+])
 
 export function namePlaceholder(category: string): string {
-  return NAME_PLACEHOLDERS[category] ?? 'Enter a recognizable name'
+  return NAME_PLACEHOLDERS.has(category)
+    ? t(`assets.rules.namePlaceholder.${category}`)
+    : t('assets.rules.namePlaceholderDefault')
 }
 
 function isCustom(category: string): boolean {
@@ -89,43 +103,30 @@ export function showsInsured(category: string): boolean {
 }
 
 export function valueLabel(category: string): string {
-  return category === 'policy' ? 'Cash value today' : 'Worth today'
+  return category === 'policy' ? t('assets.rules.cashValueToday') : t('assets.rules.worthToday')
 }
 
 export function valueHelp(category: string): string {
-  return category === 'policy'
-    ? 'The surrender value on your latest statement — not the sum assured.'
-    : 'Your best estimate is fine'
+  return category === 'policy' ? t('assets.rules.cashValueHelp') : t('assets.rules.worthHelp')
 }
 
 // A value's note is usually where the figure came from — the usual source, by category.
-const NOTE_PLACEHOLDERS: Record<string, string> = {
-  property: 'e.g. Bank valuation',
-  vehicle: 'e.g. Dealer quote',
-  watch: 'e.g. Chrono24 median',
-  art: 'e.g. Auction estimate',
-  metal: 'e.g. Spot price',
-  policy: 'e.g. Annual statement',
-}
+const NOTE_PLACEHOLDERS = new Set(['property', 'vehicle', 'watch', 'art', 'metal', 'policy'])
 
 export function notePlaceholder(category: string): string {
-  return NOTE_PLACEHOLDERS[category] ?? 'e.g. Where the figure came from'
+  return NOTE_PLACEHOLDERS.has(category)
+    ? t(`assets.rules.notePlaceholder.${category}`)
+    : t('assets.rules.notePlaceholderDefault')
 }
 
 // An asset's attachments are the paperwork that goes with it — not evidence for its value.
-const ATTACHMENT_HINTS: Record<string, string> = {
-  property: 'the purchase agreement, title deed, receipts and photos',
-  vehicle: 'registration, insurance, service records and photos',
-  watch: 'box and papers, certificates, the receipt and photos',
-  art: 'certificate of authenticity, invoice, provenance and photos',
-  metal: 'purchase invoices, assay certificates and storage statements',
-  policy: 'the policy contract and each annual statement',
-}
+const ATTACHMENT_HINTS = new Set(['property', 'vehicle', 'watch', 'art', 'metal', 'policy'])
 
 /** The empty Documents tab's line: the documents this kind of asset usually comes with. */
 export function attachmentsHint(category: string): string {
-  const kinds = ATTACHMENT_HINTS[category] ?? 'contracts, receipts, warranties and photos'
-  return `Keep its documents here — ${kinds}.`
+  return ATTACHMENT_HINTS.has(category)
+    ? t(`assets.rules.attachmentsHint.${category}`)
+    : t('assets.rules.attachmentsHintDefault')
 }
 
 export interface PurchaseCopy {
@@ -143,32 +144,24 @@ export interface PurchaseCopy {
   chartLabel: string
 }
 
-const PURCHASE: PurchaseCopy = {
-  question: 'How much did you pay?',
-  intro: 'Optional — adds your gain and yearly return.',
-  costLabel: 'Bought for',
-  dateLabel: 'Bought on',
-  cardTitle: 'Purchase',
-  chipLabel: 'What you paid',
-  editIntro: 'Adds your gain and yearly return.',
-  chartLabel: 'Bought for',
-}
+const COPY_FIELDS: (keyof PurchaseCopy)[] = [
+  'question',
+  'intro',
+  'costLabel',
+  'dateLabel',
+  'cardTitle',
+  'chipLabel',
+  'editIntro',
+  'chartLabel',
+]
 
 // A policy's `cost` is premiums paid so far and its `cost_date` the day it started — there is
-// no purchase point, so none of this copy mentions one.
-const PREMIUMS: PurchaseCopy = {
-  question: 'How much have you paid in?',
-  intro: "Optional. Shows whether the cash value is above what you've paid.",
-  costLabel: 'Premiums paid so far',
-  dateLabel: 'Policy started on',
-  cardTitle: 'Premiums paid',
-  chipLabel: 'What you’ve paid in',
-  editIntro: "Shows whether the cash value is above what you've paid.",
-  chartLabel: 'Premiums paid',
-}
-
+// no purchase point, so none of its copy (assets.premiums.*) mentions one.
 export function purchaseCopy(category: string): PurchaseCopy {
-  return category === 'policy' ? PREMIUMS : PURCHASE
+  const group = category === 'policy' ? 'premiums' : 'purchase'
+  return Object.fromEntries(
+    COPY_FIELDS.map((f) => [f, t(`assets.${group}.${f}`)]),
+  ) as unknown as PurchaseCopy
 }
 
 /** Drops blank rows (both sides trimmed empty) — a free-typed label/value editor accumulates

@@ -8,6 +8,7 @@ import { preloadPortfolioPictures } from './portfolioPhotos'
 import { useDirectory } from './useFollowing'
 import { useSlow } from './useSlow'
 import { FetchBanner } from './FirstLoad'
+import { useT } from '../../../i18n'
 
 export type PortfolioRef = Pick<DirectoryEntry, 'kind' | 'source_ref' | 'name' | 'subtitle'>
 
@@ -20,10 +21,18 @@ interface Props {
 // Filters by what a portfolio IS (its source), never by an investing style we would have to guess.
 const TYPES = { Funds: 'fund_13f', Politicians: 'house_member', ETFs: 'etf_daily' } as const
 type Filter = 'All' | 'Watching' | keyof typeof TYPES
+/** A filter's value stays English (it is compared in code); its label is translated. */
+const FILTER_KEYS: Record<Filter, string> = {
+  All: 'intel.following.discover.filterAll',
+  Watching: 'intel.following.discover.filterWatching',
+  Funds: 'intel.following.discover.filterFunds',
+  Politicians: 'intel.following.discover.filterPoliticians',
+  ETFs: 'intel.following.discover.filterEtfs',
+}
 const SORTS = [
-  { value: 'featured', label: 'Featured' },
-  { value: 'return', label: '1Y return' },
-  { value: 'latest', label: 'Latest activity' },
+  { value: 'featured', labelKey: 'intel.following.discover.sortFeatured' },
+  { value: 'return', labelKey: 'intel.following.discover.sortReturn' },
+  { value: 'latest', labelKey: 'intel.following.discover.sortLatest' },
 ] as const
 type Sort = (typeof SORTS)[number]['value']
 const isSort = (v: string): v is Sort => SORTS.some((s) => s.value === v)
@@ -54,6 +63,7 @@ function matches(term: string, e: PortfolioRef): boolean {
 
 /** Famous portfolios, as cards to browse. Search sits in place; there is no dialog. */
 export function Discover({ watched, onOpen }: Props) {
+  const t = useT()
   const [filter, setFilter] = useState<Filter>('All')
   const [typed, setTyped] = useState('')
   const [sort, setSort] = useState<Sort>('featured')
@@ -133,14 +143,14 @@ export function Discover({ watched, onOpen }: Props) {
           onChange={(v) => {
             if (isSort(v)) setSort(v)
           }}
-          options={SORTS.map((o) => ({ value: o.value, label: o.label }))}
+          options={SORTS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         />
       </div>
       <FilterChips
         label={COPY.filterLabel}
         value={filter}
         onChange={setFilter}
-        options={filters.map((f) => ({ value: f, label: f, count: countOf(f) }))}
+        options={filters.map((f) => ({ value: f, label: t(FILTER_KEYS[f]), count: countOf(f) }))}
       />
       {!featured.data && featured.error != null && !searching && (
         <ErrorState

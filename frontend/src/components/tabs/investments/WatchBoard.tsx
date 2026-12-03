@@ -9,6 +9,7 @@ import type { TickerStories } from '../../../hooks/useIntelStoryIndex'
 import { fCompact, fPct, fUnitPrice } from '../../../utils/format'
 import type { WatchSort, WatchSortKey } from './useWatchlistBoard'
 import { fChange, fSignedBase, quoteDigits, tone, type WatchColumn } from './watchColumns'
+import { useT } from '../../../i18n'
 
 interface CommonProps {
   rows: WatchQuoteRow[]
@@ -39,12 +40,13 @@ function SortHead({
   sort: WatchSort
   onSort: (key: WatchSortKey) => void
 }) {
+  const t = useT()
   return (
     <span
       className="mk-ch-sort"
       role="button"
       tabIndex={0}
-      aria-label={`Sort by ${label}`}
+      aria-label={t('investments.watchBoard.sortBy', { column: label })}
       onClick={() => onSort(k)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -59,6 +61,7 @@ function SortHead({
 }
 
 function Identity({ r, ...story }: { r: WatchQuoteRow } & StoryProps) {
+  const t = useT()
   const p = r.position
   return (
     <div className="mk-wid">
@@ -69,13 +72,15 @@ function Identity({ r, ...story }: { r: WatchQuoteRow } & StoryProps) {
       {p ? (
         <div className="mk-wpos mask">
           <span>
-            Pos <b>{p.quantity.toLocaleString()}</b>
+            {t('investments.watchBoard.pos')} <b>{p.quantity.toLocaleString()}</b>
           </span>
           <span>
-            P&amp;L <b style={{ color: tone(p.day_pl) }}>{fSignedBase(p.day_pl)}</b>
+            {t('investments.watchBoard.pl')}{' '}
+            <b style={{ color: tone(p.day_pl) }}>{fSignedBase(p.day_pl)}</b>
           </span>
           <span>
-            Unrlz <b style={{ color: tone(p.unrealized) }}>{fSignedBase(p.unrealized)}</b>
+            {t('investments.watchBoard.unrealized')}{' '}
+            <b style={{ color: tone(p.unrealized) }}>{fSignedBase(p.unrealized)}</b>
           </span>
         </div>
       ) : (
@@ -114,16 +119,42 @@ export function WatchCards({
   storyIndex,
   onOpenStory,
 }: CommonProps) {
+  const t = useT()
   const cls = `mk-wcard${showSpark ? ' mk-wcard--spark' : ''}`
   return (
     <section className="intel-sec">
       <div className={`${cls} mk-wcardhead`}>
-        <SortHead k="sym" label="Instrument" sort={sort} onSort={onSort} />
-        {showSpark && <span className="mk-wc-spark">30D</span>}
-        <SortHead k="price" label="Last" sort={sort} onSort={onSort} />
-        <SortHead k="change" label="Change" sort={sort} onSort={onSort} />
-        <SortHead k="change_pct" label="Change %" sort={sort} onSort={onSort} />
-        <SortHead k="volume" label="Volume" sort={sort} onSort={onSort} />
+        <SortHead
+          k="sym"
+          label={t('investments.watchBoard.instrument')}
+          sort={sort}
+          onSort={onSort}
+        />
+        {showSpark && <span className="mk-wc-spark">{t('investments.watchBoard.spark30d')}</span>}
+        <SortHead
+          k="price"
+          label={t('investments.watchColumns.last')}
+          sort={sort}
+          onSort={onSort}
+        />
+        <SortHead
+          k="change"
+          label={t('investments.watchColumns.change')}
+          sort={sort}
+          onSort={onSort}
+        />
+        <SortHead
+          k="change_pct"
+          label={t('investments.watchColumns.changePct')}
+          sort={sort}
+          onSort={onSort}
+        />
+        <SortHead
+          k="volume"
+          label={t('investments.watchColumns.volume')}
+          sort={sort}
+          onSort={onSort}
+        />
       </div>
       {rows.map((r) => {
         const dir = (r.change_pct ?? 0) > 0 ? 'up' : (r.change_pct ?? 0) < 0 ? 'down' : 'flat'
@@ -133,7 +164,7 @@ export function WatchCards({
             className="mk-hold clickable"
             role="button"
             tabIndex={0}
-            aria-label={`Open ${r.ticker}`}
+            aria-label={t('investments.watchBoard.open', { ticker: r.ticker })}
             onClick={() => onOpen(r)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onOpen(r)
@@ -157,12 +188,12 @@ export function WatchCards({
                 <span className={`mk-day ${dir}`}>{fPct(r.change_pct, { sign: true })}</span>
               </span>
               <span className="mk-wc-num mk-wc-vol">
-                <span className="mk-wc-vlab">Vol </span>
+                <span className="mk-wc-vlab">{t('investments.watchBoard.vol')} </span>
                 {r.volume == null ? '—' : fCompact(r.volume)}
               </span>
               {r.position && (
                 <span className="mk-wc-pos mask">
-                  Pos {r.position.quantity.toLocaleString()} ·{' '}
+                  {t('investments.watchBoard.pos')} {r.position.quantity.toLocaleString()} ·{' '}
                   <span style={{ color: tone(r.position.day_pl) }}>
                     {fSignedBase(r.position.day_pl)}
                   </span>
@@ -186,10 +217,11 @@ export function WatchTable({
   storyIndex,
   onOpenStory,
 }: CommonProps & { columns: WatchColumn[] }) {
+  const t = useT()
   const minWidth = 240 + (showSpark ? 110 : 0) + columns.reduce((s, c) => s + c.width, 0)
   const th = (k: WatchSortKey | undefined, label: string) =>
     k ? (
-      <th key={label} onClick={() => onSort(k)} title="Sort by this column">
+      <th key={label} onClick={() => onSort(k)} title={t('investments.watchBoard.sortColumn')}>
         {label} <span className="ar">{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span>
       </th>
     ) : (
@@ -210,9 +242,9 @@ export function WatchTable({
           </colgroup>
           <thead>
             <tr>
-              {th('sym', 'Instrument')}
-              {showSpark && th(undefined, '30D')}
-              {columns.map((c) => th(c.sortKey, c.label))}
+              {th('sym', t('investments.watchBoard.instrument'))}
+              {showSpark && th(undefined, t('investments.watchBoard.spark30d'))}
+              {columns.map((c) => th(c.sortKey, t(c.labelKey)))}
             </tr>
           </thead>
           <tbody>

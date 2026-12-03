@@ -9,6 +9,7 @@
 // reports what it zeroed; this turns that into one sentence a user can act on.
 
 import { fBase } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 /** One retirement, as `PUT /api/accounts/{id}` reports it under `retired_payment_envelopes`. */
 export interface RetiredPaymentEnvelope {
@@ -26,16 +27,11 @@ export function retiredEnvelopeNotice(retired: RetiredPaymentEnvelope[]): string
   if (retired.length === 1) {
     const r = retired[0]!
     const n = months(r)
-    const label = r.name ? `“${r.name}”` : 'the card’s payment envelope'
-    return (
-      `Retired ${label} — ${fBase(r.zeroed_total)} assigned across ` +
-      `${n} month${n === 1 ? '' : 's'} was released. Changing the type back creates a new ` +
-      `envelope; this one does not come back.`
-    )
+    const vars = { name: r.name, amount: fBase(r.zeroed_total), count: n }
+    return r.name
+      ? t('accounts.retiredEnvelope.oneNamed', vars)
+      : t('accounts.retiredEnvelope.oneUnnamed', vars)
   }
   const total = retired.reduce((s, r) => s + r.zeroed_total, 0)
-  return (
-    `Retired ${retired.length} payment envelopes — ${fBase(total)} assigned was released. ` +
-    `Changing the type back creates new envelopes; these do not come back.`
-  )
+  return t('accounts.retiredEnvelope.many', { count: retired.length, amount: fBase(total) })
 }

@@ -14,6 +14,8 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { authFetch } from '../../../api/client'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { invalidateQueryCache } from '../../../state/queryCache'
 import { useChatComposerOptional } from '../../../state/chatComposer'
 import { ErrorState, TabSkeleton } from '../../ui'
@@ -24,7 +26,8 @@ import { ConnectorList, statusCounts } from './ConnectorList'
 import { ConnectorDetail } from './ConnectorDetail'
 import { ConnectorConfig, hasConfigForm } from './ConnectorConfig'
 import { DirectoryModal } from './DirectoryModal'
-import { filterDirectory, skipsPreview } from './catalog'
+import { filterDirectory, matchesSearch, skipsPreview, type DirectoryRow } from './catalog'
+import { categoryLabel, localizeRow } from './catalogText'
 import { resolveDirectory, setupTargetFor, suggestionsBySection } from './directoryRows'
 import { InstitutionPickerModal } from './InstitutionPickerModal'
 import { McpEditModal } from './McpEditModal'
@@ -60,28 +63,34 @@ import {
 const MCP_PREFIX = 'mcp:'
 
 export function ConnectorsTab(): JSX.Element {
+  const t = useT()
   const { connectors, entries, initialLoading, error, refresh } = useConnectors()
   const [tab, setTab] = useState<FamilyTab>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
   // A search also lists matching connectors not added yet, so it never dead-ends in "No
   // connectors match" for something the app does support.
-  const suggestions = useMemo(
-    () =>
-      query.trim()
-        ? filterDirectory(resolveDirectory(connectors), tab, query, 'popular').filter(
-            (d) => !d.installed && !d.generic,
-          )
-        : [],
-    [connectors, tab, query],
-  )
+  // Matches the English text, and the text and categories in the interface language.
+  const suggestions = useMemo(() => {
+    if (!query.trim()) return []
+    const rows = resolveDirectory(connectors)
+    const english = new Set(filterDirectory(rows, tab, query, 'popular').map((d) => d.id))
+    const translated = (d: DirectoryRow) => {
+      const l = localizeRow(t, d)
+      const cats = d.categories.map((c) => categoryLabel(t, c)).join(' ')
+      return matchesSearch(`${l.name} ${l.sub} ${cats}`, query.trim().toLowerCase())
+    }
+    return filterDirectory(rows, tab, '', 'popular').filter(
+      (d) => (english.has(d.id) || translated(d)) && !d.installed && !d.generic,
+    )
+  }, [connectors, tab, query, t])
   // The unsearched, unfiltered list also offers up to three popular connectors per section
   // that aren't added yet — the Connectors twin of the Assets screen's "Add more".
   const sectionSuggestions = useMemo(
     () => (query.trim() || statusFilter !== 'all' ? undefined : suggestionsBySection(connectors)),
     [connectors, query, statusFilter],
   )
-  const counts = useMemo(() => statusCounts(entries, { query, tab }), [entries, query, tab])
+  const counts = useMemo(() => statusCounts(entries, { query, tab }, t), [entries, query, tab, t])
   const [detailId, setDetailId] = useState<string | null>(null)
   /** The MCP server whose connection is being edited — the add flow, reopened pre-filled. */
   const [editMcpId, setEditMcpId] = useState<string | null>(null)
@@ -289,7 +298,7 @@ export function ConnectorsTab(): JSX.Element {
   function applySetup({ id, connect }: { id: string; connect: boolean }) {
     const target = setupTargetFor(connectors, id)
     if (target.kind === 'unknown') {
-      toast("Lucius suggested a connector that isn't in the directory.")
+      toast(t('connectors.connectorsTab.unknownSuggestion'))
       return
     }
     if (target.kind === 'add') {
@@ -392,8 +401,8 @@ export function ConnectorsTab(): JSX.Element {
         await reload()
         toast(
           outcome.ok
-            ? `${entry.name} reconnected`
-            : outcome.error || `Couldn't reconnect ${entry.name}`,
+            ? t('connectors.connectorsTab.reconnected', { name: entry.name })
+            : outcome.error || t('connectors.connectorsTab.reconnectFailed', { name: entry.name }),
         )
         return
       }
@@ -403,10 +412,10 @@ export function ConnectorsTab(): JSX.Element {
       // The route answers 200 for a failed read too: the result's status is the answer.
       const status = res.ok ? ((await res.json()) as { last_status?: string }).last_status : null
       await reload()
-      if (status === 'ok') toast(`${entry.name} reconnected`)
+      if (status === 'ok') toast(t('connectors.connectorsTab.reconnected', { name: entry.name }))
       else if (status === 'auth_error' && wire && mcpAuthType(wire) === 'oauth')
-        toast(`${entry.name} needs you to sign in again. Select Reconnect to do it.`)
-      else toast(`Couldn't reach ${entry.name}`)
+        toast(t('connectors.connectorsTab.signInAgain', { name: entry.name }))
+      else toast(t('connectors.connectorsTab.unreachable', { name: entry.name }))
     } finally {
       // A newer sign-in that replaced this one owns the waiting state — leave it alone.
       const superseded =
@@ -458,7 +467,7 @@ export function ConnectorsTab(): JSX.Element {
     }
     setDetailId(null)
     await reload()
-    toast(`${entry.name} removed`)
+    toast(t('connectors.connectorsTab.removed', { name: entry.name }))
   }
 
   useRegisterScreenFacts(() => {
@@ -498,10 +507,8 @@ export function ConnectorsTab(): JSX.Element {
       {/* Static chrome — up during the first load too, so only the list is a skeleton. */}
       <header ref={mastheadRef} className={'rd-masthead' + (scrolled ? ' scrolled' : '')}>
         <div className="rd-masthead-head">
-          <div className="rd-masthead-title">Connectors</div>
-          <div className="rd-masthead-sub">
-            Channels, data feeds, and tools wired into this instance
-          </div>
+          <div className="rd-masthead-title">{t('connectors.connectorsTab.title')}</div>
+          <div className="rd-masthead-sub">{t('connectors.connectorsTab.subtitle')}</div>
         </div>
         <div className="rd-masthead-pinned">
           <div className="rd-masthead-toolbar">
@@ -510,17 +517,21 @@ export function ConnectorsTab(): JSX.Element {
               <input
                 className="rd-input"
                 type="search"
-                placeholder="Search connectors…"
+                placeholder={t('connectors.connectorsTab.searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search connectors"
+                aria-label={t('connectors.connectorsTab.searchLabel')}
               />
             </span>
-            <Btn variant="primary" onClick={() => openDirectory('all')} aria-label="Browse & add">
+            <Btn
+              variant="primary"
+              onClick={() => openDirectory('all')}
+              aria-label={t('connectors.emptyState.browseAdd')}
+            >
               <Icons.plus />
               {/* A phone keeps search and this button on ONE line, so the label shortens there. */}
-              <span className="cn-label-wide">Browse &amp; add</span>
-              <span className="cn-label-narrow">Add</span>
+              <span className="cn-label-wide">{t('connectors.emptyState.browseAdd')}</span>
+              <span className="cn-label-narrow">{t('connectors.connectorsTab.addShort')}</span>
             </Btn>
           </div>
           <div className="rd-masthead-subrow">
@@ -528,19 +539,23 @@ export function ConnectorsTab(): JSX.Element {
               value={tab}
               onChange={setTab}
               tabs={[
-                { key: 'all', label: 'All', count: initialLoading ? undefined : entries.length },
-                ...FAMILY_SECTIONS.map((s) => ({ key: s.key, label: s.title })),
+                {
+                  key: 'all',
+                  label: t('connectors.connectorsTab.tabAll'),
+                  count: initialLoading ? undefined : entries.length,
+                },
+                ...FAMILY_SECTIONS.map((s) => ({ key: s.key, label: t(s.titleKey) })),
               ]}
             />
             <div className="rd-seg cn-statusseg">
-              {STATUS_FILTERS.map(([k, label]) => (
+              {STATUS_FILTERS.map(([k, labelKey]) => (
                 <button
                   key={k}
                   className={'rd-seg-b' + (statusFilter === k ? ' on' : '')}
                   aria-pressed={statusFilter === k}
                   onClick={() => setStatusFilter(k)}
                 >
-                  {label}
+                  {t(labelKey)}
                   {initialLoading || error ? null : (
                     <span
                       className={
@@ -559,9 +574,16 @@ export function ConnectorsTab(): JSX.Element {
 
       <div className="rd-content">
         {initialLoading ? (
-          <TabSkeleton variant="connectors" label="Loading connectors…" header={false} />
+          <TabSkeleton
+            variant="connectors"
+            label={t('connectors.connectorsTab.loading')}
+            header={false}
+          />
         ) : error ? (
-          <ErrorState message="Couldn't load connectors." onRetry={() => void refresh()} />
+          <ErrorState
+            message={t('connectors.connectorsTab.loadFailed')}
+            onRetry={() => void refresh()}
+          />
         ) : (
           <ConnectorList
             entries={entries}
@@ -578,18 +600,22 @@ export function ConnectorsTab(): JSX.Element {
         )}
 
         <span className="rd-help">
-          Want Claude Desktop, Cursor or ChatGPT to use your book? That&apos;s the other direction —
-          set it up in{' '}
-          <a
-            href="/settings?sub=mcp"
-            onClick={(e) => {
-              e.preventDefault()
-              void navigate({ to: '/settings', search: { sub: 'mcp' } })
+          <Trans
+            k="connectors.connectorsTab.otherDirection"
+            values={{
+              link: (c) => (
+                <a
+                  href="/settings?sub=mcp"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    void navigate({ to: '/settings', search: { sub: 'mcp' } })
+                  }}
+                >
+                  {c}
+                </a>
+              ),
             }}
-          >
-            Settings → MCP
-          </a>
-          .
+          />
         </span>
       </div>
 
@@ -620,9 +646,7 @@ export function ConnectorsTab(): JSX.Element {
               : undefined
           }
           onRefreshTools={() =>
-            detail.mcp
-              ? void reconnect(detail)
-              : toast('Built-in connectors have a fixed set of tools — nothing to rediscover.')
+            detail.mcp ? void reconnect(detail) : toast(t('connectors.connectorPanel.fixedTools'))
           }
           // Every connector now gets the real confirm-and-remove flow — MCP's own delete
           // route or the native reset-to-defaults route, dispatched inside removeConnector —
@@ -656,7 +680,7 @@ export function ConnectorsTab(): JSX.Element {
                   // The list has to hold the new connector before its page can open.
                   void reload().then(() => openConnector(id))
                   justCreated.current = true
-                  toast(`${name} added`)
+                  toast(t('connectors.connectorsTab.added', { name }))
                 }}
                 onSaveError={toast}
               />
@@ -668,7 +692,7 @@ export function ConnectorsTab(): JSX.Element {
           onSaved={() => {
             // A save that CREATED a connector has already said so, by name.
             if (justCreated.current) justCreated.current = false
-            else toast('Configuration saved')
+            else toast(t('connectors.connectorPanel.configSaved'))
           }}
         />
       ) : null}
@@ -705,7 +729,7 @@ export function ConnectorsTab(): JSX.Element {
           target={editTarget}
           onClose={() => backFromEdit()}
           onSaved={(name) => {
-            toast(`${name} updated`)
+            toast(t('connectors.connectorsTab.updated', { name }))
             void reload()
             backFromEdit()
           }}

@@ -5,6 +5,7 @@ import { fPrice } from '../../utils/format'
 import { PriceAlertsModal } from './PriceAlertsModal'
 import type { PriceAlertCondition } from '../../types/assetDetail'
 import { BuildWithLucius, alertsBuildPrompt } from './BuildWithLucius'
+import { useT } from '../../i18n'
 
 const OP_SYM: Record<string, string> = { '>=': '≥', '<=': '≤', '>': '>', '<': '<' }
 
@@ -70,6 +71,7 @@ export function AssetAlertsCard({
   customFeedUrls,
   onChanged,
 }: Props) {
+  const tr = useT()
   const [editing, setEditing] = useState<EditTarget | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -93,12 +95,12 @@ export function AssetAlertsCard({
   // watchlist card's "Manage all →"). The empty state keeps a primary CTA in the body.
   const manageAction = hasAlerts ? (
     <button type="button" className="asd-rail-manage" onClick={() => void openEditor()}>
-      Manage <ArrowRight size={12} />
+      {tr('intel.assetAlerts.manage')} <ArrowRight size={12} />
     </button>
   ) : undefined
 
   return (
-    <Panel title="Price Alerts" actions={manageAction} className="asd-rail-panel">
+    <Panel title={tr('intel.assetAlerts.title')} actions={manageAction} className="asd-rail-panel">
       <Stack gap="--space-3">
         {hasAlerts ? (
           <div className="asd-alerts-list">
@@ -116,7 +118,7 @@ export function AssetAlertsCard({
         ) : (
           <>
             <Text size="sm" tone="faint">
-              Get notified when {displaySymbol || ticker} crosses a price you set.
+              {tr('intel.assetAlerts.empty', { symbol: displaySymbol || ticker })}
             </Text>
             <div className="asd-alerts-start">
               <BuildWithLucius
@@ -131,7 +133,7 @@ export function AssetAlertsCard({
                 onClick={() => void openEditor()}
                 className="asd-alerts-btn"
               >
-                Add price alert
+                {tr('intel.assetAlerts.add')}
               </Button>
             </div>
           </>
@@ -151,7 +153,7 @@ export function AssetAlertsCard({
           livePrice={livePrice}
           changePct={changePct}
           canRemove={false}
-          backLabel="Close"
+          backLabel={tr('intel.assetAlerts.close')}
           onClose={() => setEditing(null)}
           onSaved={onChanged}
         />

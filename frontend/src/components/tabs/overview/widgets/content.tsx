@@ -35,21 +35,23 @@ import type { WidgetContentProps } from '../types'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetPlaceholder } from '../WidgetPlaceholder'
 import { Spark } from '../../../../lucius/identity'
+import { useT } from '../../../../i18n'
 
 // ── Text (Markdown note) ─────────────────────────────────────────────────────
 
 const TextNote: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const markdown = (instance.config?.markdown as string) || ''
   const [mode, setMode] = useState<'edit' | 'preview'>(markdown ? 'preview' : 'edit')
 
   const toggle = (
     <SegmentedControl
-      ariaLabel="Edit or preview"
+      ariaLabel={t('dashboard.widgets.content.editOrPreview')}
       value={mode}
       onChange={setMode}
       options={[
-        { value: 'edit', label: 'Edit' },
-        { value: 'preview', label: 'Preview' },
+        { value: 'edit', label: t('dashboard.widgets.content.edit') },
+        { value: 'preview', label: t('dashboard.widgets.content.preview') },
       ]}
     />
   )
@@ -62,10 +64,14 @@ const TextNote: ComponentType<WidgetContentProps> = ({ instance, def, onPatch })
           rows={6}
           value={markdown}
           onChange={(e) => onPatch({ config: { ...instance.config, markdown: e.target.value } })}
-          placeholder="Write in Markdown — # heading, **bold**, *italic*, - list, [link](url)…"
+          placeholder={t('dashboard.widgets.content.markdownPlaceholder')}
         />
       ) : markdown ? (
-        <div className="ov-note-md" onClick={() => setMode('edit')} title="Click to edit">
+        <div
+          className="ov-note-md"
+          onClick={() => setMode('edit')}
+          title={t('dashboard.widgets.content.clickToEdit')}
+        >
           <ReactMarkdown
             remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
             components={SAFE_MARKDOWN_COMPONENTS}
@@ -75,7 +81,7 @@ const TextNote: ComponentType<WidgetContentProps> = ({ instance, def, onPatch })
         </div>
       ) : (
         <div className="ov-note-md ov-note-empty" onClick={() => setMode('edit')}>
-          <WidgetPlaceholder detail="Click Edit to write a note." />
+          <WidgetPlaceholder detail={t('dashboard.widgets.content.emptyNote')} />
         </div>
       )}
     </WidgetShell>
@@ -90,6 +96,7 @@ function normalizeUrl(raw: string): string {
 }
 
 const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const url = (instance.config?.url as string) || ''
   const [draft, setDraft] = useState(url)
   const [broken, setBroken] = useState(false)
@@ -110,7 +117,7 @@ const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       <WidgetShell title={instance.title} base={def.title}>
         <div className="ov-image-setup">
           <Text as="p" size="xs" tone="faint">
-            A picture — your goal, a chart screenshot, a family photo.
+            {t('dashboard.widgets.content.imageIntro')}
           </Text>
           <div className="ov-image-setup-row">
             <TextField
@@ -123,7 +130,7 @@ const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
               }}
             />
             <Button size="sm" variant="primary" onClick={save} disabled={!draft.trim()}>
-              Add image
+              {t('dashboard.widgets.content.addImage')}
             </Button>
           </div>
         </div>
@@ -136,10 +143,10 @@ const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       {broken ? (
         <div className="ov-image-broken">
           <Text as="p" size="xs" tone="faint">
-            Couldn&rsquo;t load this image.
+            {t('dashboard.widgets.content.imageBroken')}
           </Text>
           <Button size="sm" variant="secondary" onClick={clear}>
-            Change URL
+            {t('dashboard.widgets.content.changeUrl')}
           </Button>
         </div>
       ) : (
@@ -147,11 +154,11 @@ const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
           <img
             className="ov-image-img"
             src={url}
-            alt={instance.title || def.title || 'Widget image'}
+            alt={instance.title || def.title || t('dashboard.widgets.content.widgetImage')}
             onError={() => setBroken(true)}
           />
           <button type="button" className="ov-image-change" onClick={clear}>
-            Change
+            {t('dashboard.widgets.content.change')}
           </button>
         </>
       )}
@@ -162,6 +169,7 @@ const ImageWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
 // ── Embed ─────────────────────────────────────────────────────────────────────
 
 const EmbedWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
+  const t = useT()
   const url = (instance.config?.url as string) || ''
   const [draft, setDraft] = useState(url)
 
@@ -178,7 +186,7 @@ const EmbedWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       <WidgetShell title={instance.title} base={def.title}>
         <div className="ov-embed-setup">
           <Text as="p" size="xs" tone="faint">
-            Show an external page here — a Google Sheet, a TradingView chart, a Notion doc.
+            {t('dashboard.widgets.content.embedIntro')}
           </Text>
           <div className="ov-embed-setup-row">
             <TextField
@@ -191,11 +199,11 @@ const EmbedWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
               }}
             />
             <Button size="sm" variant="primary" onClick={save} disabled={!draft.trim()}>
-              Embed
+              {t('dashboard.widgets.content.embed')}
             </Button>
           </div>
           <Text as="p" size="xs" tone="faint">
-            Note: some sites refuse to be embedded (X-Frame-Options).
+            {t('dashboard.widgets.content.embedNote')}
           </Text>
         </div>
       </WidgetShell>
@@ -220,11 +228,11 @@ const EmbedWidget: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       <iframe
         className="ov-embed-frame"
         src={url}
-        title={instance.title || def.title || 'Embed'}
+        title={instance.title || def.title || t('dashboard.widgets.content.embed')}
         sandbox="allow-scripts allow-popups"
       />
       <button type="button" className="ov-embed-change" onClick={clear}>
-        Change URL
+        {t('dashboard.widgets.content.changeUrl')}
       </button>
     </WidgetShell>
   )
@@ -242,6 +250,7 @@ const DEFAULT_LUX_HTML_PROMPT =
   'Create a dashboard widget artifact via create_artifact — a small, self-contained HTML card I can pin to my Overview dashboard.'
 
 const LuxHtml: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, onAskLucius }) => {
+  const t = useT()
   const cfg = (instance.config || {}) as LuxHtmlConfig
   const [recent, setRecent] = useState<RecentArtifact[] | null>(null)
   const [listError, setListError] = useState(false)
@@ -302,7 +311,7 @@ const LuxHtml: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, on
         lead={spark}
         actions={
           <button type="button" className="ov-lux-chip" onClick={clearPick}>
-            Change artifact
+            {t('dashboard.widgets.content.changeArtifact')}
           </button>
         }
       >
@@ -315,36 +324,36 @@ const LuxHtml: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, on
     <WidgetShell title={instance.title} base={def.title} lead={spark}>
       <div className="ov-luxhtml-setup">
         <Text as="p" size="xs" tone="faint">
-          Pin a Lucius-generated artifact — a chart, a card, a mini dashboard — to this widget.
+          {t('dashboard.widgets.content.luxIntro')}
         </Text>
         {recent && recent.length > 0 && (
           <div className="ov-luxhtml-pick-row">
             <Select
               options={recent.map((r) => ({ value: r.id, label: r.title || r.filename }))}
-              placeholder="Pick a recent artifact…"
+              placeholder={t('dashboard.widgets.content.pickArtifact')}
               value=""
               onChange={(e) => pick(e.target.value)}
             />
             <Button size="sm" variant="ghost" onClick={loadRecent} disabled={loadingList}>
-              Refresh
+              {t('dashboard.widgets.content.refresh')}
             </Button>
           </div>
         )}
         {recent && recent.length === 0 && !listError && (
           <Text as="p" size="xs" tone="faint">
-            No artifacts yet — ask Lucius to build one below.
+            {t('dashboard.widgets.content.noArtifacts')}
           </Text>
         )}
         {listError && (
           <Text as="p" size="xs" tone="bad">
-            Could not load your recent artifacts.
+            {t('dashboard.widgets.content.artifactsError')}
           </Text>
         )}
         <TextArea
           rows={2}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Describe the widget Lucius should build…"
+          placeholder={t('dashboard.widgets.content.describePlaceholder')}
         />
         <div className="ov-lux-ask-actions">
           <Button
@@ -354,7 +363,7 @@ const LuxHtml: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, on
             iconLeft={<Spark size={15} ariaHidden />}
             onClick={askLucius}
           >
-            Create with Lucius
+            {t('dashboard.widgets.content.createWithLucius')}
           </Button>
         </div>
       </div>

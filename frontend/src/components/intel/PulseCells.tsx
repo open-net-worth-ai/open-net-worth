@@ -3,19 +3,22 @@ import { Sparkline } from '../ui/Sparkline'
 import { Explain } from './Explain'
 import { fLevel, moveNote, nextEventText, pct1, toneColor } from './pulseHelp'
 import type { TrendPeriod, WatchPulseRow } from '../../types/watchPulse'
+import { useT, type MessageKey, type TFunction } from '../../i18n'
 
 // The cells of one pulse row, left to right after the ticker: the trend line against its
 // comparison (a dotted stand-in when there's no history for the period), the next scheduled
 // event, and today's move with how unusual it is for this stock.
 
 // The 52-week context and your buy zone, in words — the trend cell's tooltip when there's no line.
-function rangeText(row: WatchPulseRow, sym: string): string | null {
+function rangeText(row: WatchPulseRow, sym: string, t: TFunction): string | null {
   const lo = row.week52_low
   const hi = row.week52_high
   if (lo == null || hi == null) return null
   const fromHigh = row.from_high_pct ?? 0
   const where =
-    fromHigh >= -0.1 ? 'at the 52-week high' : `${Math.abs(fromHigh).toFixed(1)}% below the high`
+    fromHigh >= -0.1
+      ? t('intel.pulse.trend.atHigh')
+      : t('intel.pulse.trend.belowHigh', { pct: Math.abs(fromHigh).toFixed(1) })
   const top = row.intent?.buy_below
   const zone = top
     ? row.intent?.buy_above
@@ -23,20 +26,21 @@ function rangeText(row: WatchPulseRow, sym: string): string | null {
       : `≤ ${fLevel(top)}`
     : null
   return (
-    `52-week range ${sym}${fLevel(lo)} to ${sym}${fLevel(hi)} · ${where}` +
-    (zone ? ` · your buy zone ${zone}` : '')
+    t('intel.pulse.trend.range', { lo: `${sym}${fLevel(lo)}`, hi: `${sym}${fLevel(hi)}` }) +
+    ` · ${where}` +
+    (zone ? ' · ' + t('intel.pulse.trend.yourZone', { zone }) : '')
   )
 }
 
-const PERIOD_WORDS: Record<TrendPeriod, string> = {
-  '1M': 'Past month',
-  '3M': 'Past 3 months',
-  '1Y': 'Past year',
+const PERIOD_WORDS: Record<TrendPeriod, MessageKey> = {
+  '1M': 'intel.pulse.trend.period.1M',
+  '3M': 'intel.pulse.trend.period.3M',
+  '1Y': 'intel.pulse.trend.period.1Y',
 }
-const PERIOD_SPAN: Record<TrendPeriod, string> = {
-  '1M': 'a month',
-  '3M': '3 months',
-  '1Y': 'a year',
+const UNDER_SPAN: Record<TrendPeriod, MessageKey> = {
+  '1M': 'intel.pulse.trend.under.1M',
+  '3M': 'intel.pulse.trend.under.3M',
+  '1Y': 'intel.pulse.trend.under.1Y',
 }
 
 // No line for this period: a flat dotted stand-in the same shape as a trend, never a second kind
@@ -50,11 +54,9 @@ function TrendEmpty({
   period: TrendPeriod
   sym: string
 }) {
-  const text = row.trend ? `Under ${PERIOD_SPAN[period]} of history` : 'No history yet'
-  const tip = [
-    `${text} — the line appears once enough daily closes are on file`,
-    rangeText(row, sym),
-  ]
+  const t = useT()
+  const text = row.trend ? t(UNDER_SPAN[period]) : t('intel.pulse.trend.noHistory')
+  const tip = [t('intel.pulse.trend.emptyTip', { text }), rangeText(row, sym, t)]
     .filter(Boolean)
     .join(' · ')
   return (
@@ -90,13 +92,16 @@ export function TrendCell({
   sym: string
   benchSymbol?: string | null
 }) {
+  const t = useT()
   const s = row.trend?.[period]
   if (!s || s.closes.length < 2) return <TrendEmpty row={row} period={period} sym={sym} />
   const intent = row.intent
   const band = intent?.buy_below ? { lo: intent.buy_above ?? 0, hi: intent.buy_below } : null
-  const cmp = row.compare?.symbol || benchSymbol || 'market'
+  const cmp = row.compare?.symbol || benchSymbol || t('intel.pulse.trend.market')
   const cmpWords =
-    row.compare?.kind === 'sector' ? `${cmp}, its sector fund` : `${cmp}, your benchmark`
+    row.compare?.kind === 'sector'
+      ? t('intel.pulse.trend.sectorFund', { cmp })
+      : t('intel.pulse.trend.yourBenchmark', { cmp })
   const first = s.closes[0]!
   const last = s.closes[s.closes.length - 1]!
   // The comparison rebased to the stock's first close, so both lines start together and the gap
@@ -104,17 +109,20 @@ export function TrendCell({
   const b0 = s.bench?.[0]
   const compare = s.bench && b0 ? s.bench.map((b) => (b / b0) * first) : null
   const tip = [
-    `${PERIOD_WORDS[period]}: ${sym}${fLevel(first)} → ${sym}${fLevel(last)} (${pct1(s.pct)})`,
+    `${t(PERIOD_WORDS[period])}: ${sym}${fLevel(first)} → ${sym}${fLevel(last)} (${pct1(s.pct)})`,
     s.vs_bench_pct != null && compare
-      ? `Dashed line: ${cmpWords} — ${pct1(s.vs_bench_pct)} vs it`
+      ? t('intel.pulse.trend.dashed', { what: cmpWords, pct: pct1(s.vs_bench_pct) })
       : null,
     s.vs_market_pct != null && benchSymbol
-      ? `${pct1(s.vs_market_pct)} vs ${benchSymbol}, your benchmark`
+      ? t('intel.pulse.trend.vsBenchmark', { pct: pct1(s.vs_market_pct), bench: benchSymbol })
       : null,
-    compare ? `Shading: green where it's ahead of ${cmp}, red where it's behind` : null,
-    band ? 'Tinted band: your buy zone' : null,
+    compare ? t('intel.pulse.trend.shading', { cmp }) : null,
+    band ? t('intel.pulse.trend.band') : null,
     period === '1Y' && row.week52_low != null && row.week52_high != null
-      ? `52-week range ${sym}${fLevel(row.week52_low)}–${sym}${fLevel(row.week52_high)}`
+      ? t('intel.pulse.trend.range52', {
+          lo: `${sym}${fLevel(row.week52_low)}`,
+          hi: `${sym}${fLevel(row.week52_high)}`,
+        })
       : null,
   ]
     .filter(Boolean)
@@ -139,7 +147,7 @@ export function TrendCell({
           <span className="intel-pulse-trend-vs">
             {' · '}
             <DashKey />
-            {pct1(s.vs_bench_pct)} vs {cmp}
+            {t('intel.pulse.trend.vs', { pct: pct1(s.vs_bench_pct), cmp })}
           </span>
         )}
       </span>
@@ -148,23 +156,25 @@ export function TrendCell({
 }
 
 export function NextCell({ row }: { row: WatchPulseRow }) {
-  const t = row.next_event ? nextEventText(row.next_event) : null
-  if (!t) return <span className="intel-pulse-next intel-pulse-next--none">—</span>
+  useT() // re-render on a language change: nextEventText translates at call time
+  const ev = row.next_event ? nextEventText(row.next_event) : null
+  if (!ev) return <span className="intel-pulse-next intel-pulse-next--none">—</span>
   return (
     <Explain
-      className={`intel-pulse-next${t.soon ? ' intel-pulse-next--soon' : ''}`}
-      text={t.title}
+      className={`intel-pulse-next${ev.soon ? ' intel-pulse-next--soon' : ''}`}
+      text={ev.title}
     >
-      <span className="intel-pulse-next-main">{t.main}</span>
-      <span className="intel-pulse-next-sub">{t.date}</span>
+      <span className="intel-pulse-next-main">{ev.main}</span>
+      <span className="intel-pulse-next-sub">{ev.date}</span>
     </Explain>
   )
 }
 
 export function TodayCell({ row }: { row: WatchPulseRow }) {
+  const t = useT()
   const note = moveNote(row.move)
   return (
-    <span className="intel-pulse-today" role="group" aria-label="Change today">
+    <span className="intel-pulse-today" role="group" aria-label={t('intel.pulse.changeToday')}>
       <span className="intel-pulse-day money" style={{ color: toneColor(row.day_pct) }}>
         {row.day_pct != null ? fPct(row.day_pct, { sign: true }) : '—'}
       </span>

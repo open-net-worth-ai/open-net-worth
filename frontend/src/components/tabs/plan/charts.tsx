@@ -5,6 +5,7 @@
 import { useState, useRef, useLayoutEffect } from 'react'
 import { useMaskText } from '../../../utils/amountMask'
 import { fBase, fBaseCompact } from '../../../utils/format'
+import { useT } from '../../../i18n'
 import type { BandRow } from './planData'
 
 const VW = 760 // svg viewBox width (preserveAspectRatio none → x maps linearly to container)
@@ -109,6 +110,8 @@ export function FanChart({
   incomeStreams = null,
   focusLayer = null,
 }: FanChartProps) {
+  // `tr`, not `t`: the FIRE-crossing interpolation below already uses a local `t`.
+  const tr = useT()
   const maskText = useMaskText()
   const W = VW,
     H = height,
@@ -655,17 +658,17 @@ export function FanChart({
             transform: `translateX(${hxPct > 60 ? '-100%' : '0'})`,
           }}
         >
-          <div className="d">Age {Math.round(hb.age)}</div>
+          <div className="d">{tr('plan.charts.age', { age: Math.round(hb.age) })}</div>
           <div className="r">
             <i style={{ background: color }} />
-            Typical{' '}
+            {tr('plan.charts.typical')}{' '}
             <b className="mask" title={maskText(fBase(hb.p50))}>
               {fBaseCompact(hb.p50)}
             </b>
           </div>
           <div className="r">
             <i style={{ background: `color-mix(in srgb, ${color} 45%, transparent)` }} />
-            Range{' '}
+            {tr('plan.charts.range')}{' '}
             <b className="mask" title={maskText(`${fBase(hb.p10)}–${fBase(hb.p90)}`)}>
               {fBaseCompact(hb.p10)}–{fBaseCompact(hb.p90)}
             </b>
@@ -673,7 +676,7 @@ export function FanChart({
           {overlay && overlay[hi!] && (
             <div className="r">
               <i style={{ background: 'var(--muted)', opacity: 0.55 }} />
-              Your plan{' '}
+              {tr('plan.charts.yourPlan')}{' '}
               <b className="mask" title={maskText(fBase(overlay[hi!]!.p50))}>
                 {fBaseCompact(overlay[hi!]!.p50)}
               </b>
@@ -732,7 +735,7 @@ export function FanChart({
                   e.stopPropagation()
                   onEventRemove(ev.id)
                 }}
-                aria-label="Remove"
+                aria-label={tr('plan.charts.remove')}
               >
                 <svg
                   width="10"
@@ -783,8 +786,11 @@ export function FanChart({
         >
           <span className="cf-tri" />
           <span className="cf-lbl">
-            {s.label} • <span className="mask">{fBaseCompact(s.amount)}/mo</span> •{' '}
-            {Math.round(s.age)}
+            {s.label} •{' '}
+            <span className="mask">
+              {tr('plan.charts.perMonth', { amount: fBaseCompact(s.amount) })}
+            </span>{' '}
+            • {Math.round(s.age)}
             {s.endAge != null ? `–${Math.round(s.endAge)}` : ''}
           </span>
         </div>
@@ -810,7 +816,7 @@ export function FanChart({
             boxShadow: '0 1px 3px rgba(0,0,0,.3)',
           }}
         >
-          ⠿ Retire • {retireAge}
+          {tr('plan.charts.retireGrip', { age: retireAge })}
         </button>
       )}
       {retX != null && !draggable && !hb && (
@@ -830,7 +836,7 @@ export function FanChart({
             whiteSpace: 'nowrap',
           }}
         >
-          Retire • age {retireAge}
+          {tr('plan.charts.retireAge', { age: retireAge })}
         </div>
       )}
       {dist != null && retX != null && !hb && (
@@ -850,7 +856,7 @@ export function FanChart({
             whiteSpace: 'nowrap',
           }}
         >
-          pot{' '}
+          {tr('plan.charts.pot')}{' '}
           <span className="mask">
             {fBaseCompact(dist.p10)}–{fBaseCompact(dist.p90)}
           </span>
@@ -873,7 +879,7 @@ export function FanChart({
             whiteSpace: 'nowrap',
           }}
         >
-          FIRE target <span className="mask">{fBaseCompact(fireNumber!)}</span>
+          {tr('plan.charts.fireTarget')} <span className="mask">{fBaseCompact(fireNumber!)}</span>
         </div>
       )}
       {fireCrossX != null && fireY != null && (
@@ -897,7 +903,7 @@ export function FanChart({
             border: '1px solid color-mix(in srgb, var(--warn) 30%, transparent)',
           }}
         >
-          ◆ FIRE number reached • ~{Math.round(fireCrossAge!)}
+          {tr('plan.charts.fireReached', { age: Math.round(fireCrossAge!) })}
         </div>
       )}
       {dryX != null && <MarkerDot leftPct={(dryX / W) * 100} top={yAt(0)} color="var(--bad)" />}
@@ -921,7 +927,7 @@ export function FanChart({
             zIndex: 7,
           }}
         >
-          ✕ Typical runs dry • ~{Math.round(dryAge ?? 0)}
+          {tr('plan.charts.runsDry', { age: Math.round(dryAge ?? 0) })}
         </div>
       )}
       {safeX != null && !hb && (
@@ -943,7 +949,7 @@ export function FanChart({
             zIndex: 7,
           }}
         >
-          ◇ Safe to retire • ~{Math.round(safeStopAge!)}
+          {tr('plan.charts.safeToRetire', { age: Math.round(safeStopAge!) })}
         </div>
       )}
       <div
@@ -956,9 +962,9 @@ export function FanChart({
           fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <span>Age {Math.round(minAge)}</span>
-        <span>Age {Math.round((minAge + maxAge) / 2)}</span>
-        <span>Age {Math.round(maxAge)}</span>
+        <span>{tr('plan.charts.age', { age: Math.round(minAge) })}</span>
+        <span>{tr('plan.charts.age', { age: Math.round((minAge + maxAge) / 2) })}</span>
+        <span>{tr('plan.charts.age', { age: Math.round(maxAge) })}</span>
       </div>
       {!hb && (
         <div
@@ -1044,6 +1050,7 @@ export function RbdChart({
   height?: number
   conditional?: boolean
 }) {
+  const t = useT()
   const W = VW,
     H = height,
     padL = 8,
@@ -1130,20 +1137,20 @@ export function RbdChart({
           className="pl-chart-tip"
           style={{ left: hxPct + '%', transform: `translateX(${hxPct > 60 ? '-100%' : '0'})` }}
         >
-          <div className="d">Age {Math.round(hd.age)}</div>
+          <div className="d">{t('plan.charts.age', { age: Math.round(hd.age) })}</div>
           {!conditional && (
             <div className="r">
               <i style={{ background: '#5b626e' }} />
-              No longer living <b>{pct(hd.dead)}%</b>
+              {t('plan.charts.noLongerLiving')} <b>{pct(hd.dead)}%</b>
             </div>
           )}
           <div className="r">
             <i style={{ background: 'var(--bad)' }} />
-            Money ran out <b>{pct(conditional ? hd.cond.broke : hd.broke)}%</b>
+            {t('plan.charts.moneyRanOut')} <b>{pct(conditional ? hd.cond.broke : hd.broke)}%</b>
           </div>
           <div className="r">
             <i style={{ background: '#46c08d' }} />
-            Still have money <b>{pct(haveMoney(hd))}%</b>
+            {t('plan.charts.stillHaveMoney')} <b>{pct(haveMoney(hd))}%</b>
           </div>
         </div>
       )}
@@ -1157,9 +1164,9 @@ export function RbdChart({
           fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <span>Age {Math.round(minAge)}</span>
-        <span>Age {Math.round((minAge + maxAge) / 2)}</span>
-        <span>Age {Math.round(maxAge)}</span>
+        <span>{t('plan.charts.age', { age: Math.round(minAge) })}</span>
+        <span>{t('plan.charts.age', { age: Math.round((minAge + maxAge) / 2) })}</span>
+        <span>{t('plan.charts.age', { age: Math.round(maxAge) })}</span>
       </div>
     </div>
   )

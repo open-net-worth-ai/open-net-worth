@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Clock3 } from 'lucide-react'
 import { directionLabels, sendSync } from '../../imports/sync'
 import { AutomationMenu } from '../AutomationMenu'
+import { useT } from '../../../../i18n'
 import { YNAB_APP, appBlurb, type BudgetAppInfo } from './budgetApps'
 import { scheduleLabel, type YnabSyncSummary } from './ynabSync'
 
@@ -21,6 +22,7 @@ export function DataSyncCard({
   /** What a refused action said; null as an action starts. */
   onError?: (message: string | null) => void
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const on = sync.stage === 'on'
   const paused = !!sync.status?.connector_paused
@@ -46,9 +48,15 @@ export function DataSyncCard({
       <span className="a3-row-body">
         <span className="a3-row-title">
           <span className="t">{app.name}</span>
-          {sync.toReview > 0 && <span className="a3-tag warn">{sync.toReview} to review</span>}
-          {!on && <span className="a3-tag warn">Off</span>}
-          {on && paused && <span className="a3-tag warn">Connection paused</span>}
+          {sync.toReview > 0 && (
+            <span className="a3-tag warn">
+              {t('automations.datasync.toReview', { count: sync.toReview })}
+            </span>
+          )}
+          {!on && <span className="a3-tag warn">{t('automations.datasync.off')}</span>}
+          {on && paused && (
+            <span className="a3-tag warn">{t('automations.datasync.connectionPaused')}</span>
+          )}
         </span>
         <span className="a3-row-blurb">
           {sync.planName ? `${sync.planName}: ` : ''}
@@ -57,7 +65,7 @@ export function DataSyncCard({
         <span className={`a3-when${on ? '' : ' off'}`}>
           <Clock3 size={13} strokeWidth={1.7} aria-hidden="true" />
           {sync.running
-            ? 'Syncing now…'
+            ? t('automations.datasync.syncingNow')
             : [
                 sync.status && directionLabels(app)[sync.status.direction],
                 scheduleLabel(sync.status),
@@ -70,16 +78,16 @@ export function DataSyncCard({
         <AutomationMenu
           items={[
             {
-              label: 'Sync now',
+              label: t('automations.datasync.syncNow'),
               disabled: busy || !on || sync.running || paused,
               onSelect: () => void act('/run', 'POST'),
             },
             {
-              label: on ? 'Turn off' : 'Turn on',
+              label: on ? t('automations.datasync.turnOff') : t('automations.datasync.turnOn'),
               disabled: busy || sync.running || !sync.planId,
               onSelect: () => void act('/settings', 'PUT', { enabled: !on, plan_id: sync.planId }),
             },
-            { label: 'Open', onSelect: onOpen },
+            { label: t('automations.datasync.open'), onSelect: onOpen },
           ]}
         />
       </span>

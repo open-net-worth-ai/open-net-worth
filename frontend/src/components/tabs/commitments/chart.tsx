@@ -11,6 +11,7 @@ import { fBase } from '../../../utils/format'
 import { fCompactCurrency as fCompact, monthLong, monthShort } from '../../../utils/commitments'
 import { useElementWidth } from './useElementWidth'
 import { useNarrow } from './useNarrow'
+import { useT } from '../../../i18n'
 
 interface ChartProps {
   timeline: CoverageTimelineMonth[]
@@ -36,6 +37,7 @@ export function tipStyle(index: number, count: number): CSSProperties {
 }
 
 export function Chart({ timeline, floor, gapIdx }: ChartProps) {
+  const t = useT()
   const [hover, setHover] = useState<number | null>(null)
   const cells = timeline
   const n = cells.length || 1
@@ -119,7 +121,7 @@ export function Chart({ timeline, floor, gapIdx }: ChartProps) {
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label="Projected cash cushion against committed payments"
+          aria-label={t('commitments.chart.aria')}
           onMouseLeave={() => setHover(null)}
         >
           {/* The at-risk region: everything from the gap month to the end of the horizon.
@@ -245,14 +247,14 @@ export function Chart({ timeline, floor, gapIdx }: ChartProps) {
         </svg>
 
         <span className="c2-chart-zero" style={{ bottom: `calc(${(1 - zeroY / H) * 100}% + 6px)` }}>
-          <span className="money">$0</span> cash
+          <span className="money">$0</span> {t('commitments.masthead.legCash')}
         </span>
         {floor > 0 && (
           <span
             className="c2-chart-floor"
             style={{ bottom: `calc(${(1 - balY(floor) / H) * 100}% + 6px)` }}
           >
-            cash floor <span className="money">{fCompact(floor)}</span>
+            {t('commitments.chart.cashFloor')} <span className="money">{fCompact(floor)}</span>
           </span>
         )}
 
@@ -262,22 +264,22 @@ export function Chart({ timeline, floor, gapIdx }: ChartProps) {
             {hc.total_out > 0 && (
               <div className="c2-tip-row">
                 <i className="out" />
-                <span className="n">Payments due</span>
+                <span className="n">{t('commitments.chart.paymentsDue')}</span>
                 <span className="a neg">−{fCompact(hc.total_out)}</span>
               </div>
             )}
             {hc.total_in > 0 && (
               <div className="c2-tip-row">
                 <i className="in" />
-                <span className="n">Funding in</span>
+                <span className="n">{t('commitments.chart.fundingIn')}</span>
                 <span className="a pos">+{fCompact(hc.total_in)}</span>
               </div>
             )}
             {hc.total_out <= 0 && hc.total_in <= 0 && (
-              <div className="c2-tip-none">No committed payments or draws</div>
+              <div className="c2-tip-none">{t('commitments.chart.none')}</div>
             )}
             <div className="c2-tip-foot">
-              <span>Cushion, end of month</span>
+              <span>{t('commitments.chart.cushionEnd')}</span>
               <b className={hc.balance < 0 ? 'neg' : ''}>{fBase(hc.balance)}</b>
             </div>
           </div>

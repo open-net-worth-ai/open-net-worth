@@ -8,6 +8,7 @@ import { Tag } from '../../ui'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { scrollHiIntoView, useAnchoredFixed } from '../accounts/pickers'
 import { ComboSheet } from './ComboSheet'
+import { useT } from '../../../i18n'
 
 const SEARCH_FROM = 10
 
@@ -43,6 +44,7 @@ export function ComboSelect({
   /** Offer "Create “…”" for a typed name nothing matches; resolves to the new id. */
   onCreate?: (name: string) => Promise<string | null>
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
@@ -110,7 +112,7 @@ export function ComboSelect({
       setMade((current) => [...current, [created, shown] as const])
       choose(created)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not create it.')
+      setError(failure instanceof Error ? failure.message : t('automations.combo.createFailed'))
     }
   }
   function onKey(event: KeyboardEvent) {
@@ -177,7 +179,7 @@ export function ComboSelect({
               ) : (
                 <Tag
                   key={key}
-                  removeLabel={`Remove ${labelOf(key)}`}
+                  removeLabel={t('automations.combo.remove', { label: labelOf(key) })}
                   onRemove={() => emit(chosen.filter((k) => k !== key))}
                 >
                   {labelOf(key)}
@@ -192,7 +194,7 @@ export function ComboSelect({
               chosen.length && !(open && !multiple)
                 ? ''
                 : open && single
-                  ? `Search — now ${single}`
+                  ? t('automations.combo.searchNow', { value: single })
                   : placeholder
             }
             value={q}
@@ -236,7 +238,7 @@ export function ComboSelect({
             title ??
             document.querySelector(`label[for="${id}"]`)?.textContent ??
             placeholder ??
-            'Choose'
+            t('automations.combo.choose')
           }
           searchable={searchable}
           multiple={multiple}
@@ -292,12 +294,15 @@ export function ComboSelect({
                   void create()
                 }}
               >
-                <Plus size={12} aria-hidden="true" /> Create “{q.trim()}”
+                <Plus size={12} aria-hidden="true" />{' '}
+                {t('automations.combo.create', { name: q.trim() })}
               </button>
             )}
             {items.length === 0 && !canCreate && (
               <div className="acct-payf-empty">
-                {multiple && chosen.length && !ql ? 'All chosen' : 'No matches'}
+                {multiple && chosen.length && !ql
+                  ? t('automations.combo.allChosen')
+                  : t('automations.combo.noMatches')}
               </div>
             )}
           </div>
@@ -322,13 +327,14 @@ function ColorChip({
   color: string
   onRemove: () => void
 }) {
+  const t = useT()
   return (
     <span className="acct-pill rl-color-chip" style={{ background: `${color}26`, color }}>
       {label}
       <button
         type="button"
         className="rl-color-chip-x"
-        aria-label={`Remove ${label}`}
+        aria-label={t('automations.combo.remove', { label })}
         onClick={onRemove}
       >
         <X size={11} aria-hidden="true" />

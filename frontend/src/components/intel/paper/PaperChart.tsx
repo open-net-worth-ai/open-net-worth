@@ -7,15 +7,15 @@ import { ActivityChart, CHART_BOX, type ChartColors } from '../following/Activit
 import { evenSpacing } from '../following/evenSpacing'
 import { shortDate, signedPct, toneOf } from '../following/following.format'
 import { usePaperPerformance } from './usePaper'
+import { useT } from '../../../i18n'
 
 const RANGE_OPTIONS = [
   { value: '1W', label: '1W' },
   { value: '1M', label: '1M' },
   { value: '3M', label: '3M' },
   { value: '1Y', label: '1Y' },
-  { value: 'ALL', label: 'All' },
+  { value: 'ALL', labelKey: 'intel.paper.chart.rangeAll' },
 ]
-const YOURS = 'Your investments'
 
 interface Move {
   date: string
@@ -37,6 +37,11 @@ export function PaperChart({
   benchmark: string
   orders: PaperOrder[]
 }) {
+  const t = useT()
+  const YOURS = t('intel.paper.chart.yours')
+  const rangeOptions = RANGE_OPTIONS.map((o) =>
+    'labelKey' in o ? { value: o.value, label: t(o.labelKey ?? o.value) } : o,
+  )
   const [range, setRange] = useState('ALL')
   const fetched = usePaperPerformance(id, range).data
   // A new period keeps the last chart on screen until its own data arrives: dropping it while
@@ -97,7 +102,7 @@ export function PaperChart({
       const when = intraday ? crosshairTimeFormatterFor(undefined)(toTime(p.date)) : shortDate(date)
       return (
         <>
-          <div className="asd-chart-tip-date">{p.start ? 'Start' : when}</div>
+          <div className="asd-chart-tip-date">{p.start ? t('intel.paper.chart.start') : when}</div>
           <div className="asd-chart-tip-row">
             <span className="asd-chart-tip-k">{name}</span>
             <span className={toneOf(p.paper)}>{signedPct(p.paper)}</span>
@@ -117,21 +122,23 @@ export function PaperChart({
           {here.map((m) => (
             <div key={`${m.symbol}${m.up}`} className="fol-tip-move">
               <span className={m.up ? 'up' : 'down'}>
-                {m.up ? 'Bought' : 'Sold'} {m.symbol}
+                {m.up
+                  ? t('intel.paper.chart.boughtSymbol', { symbol: m.symbol })
+                  : t('intel.paper.chart.soldSymbol', { symbol: m.symbol })}
               </span>
             </div>
           ))}
         </>
       )
     },
-    [series, moves, name, benchmark, intraday],
+    [series, moves, name, benchmark, intraday, t, YOURS],
   )
   const period = (
     <div className="fol-tf fol-tf--under">
       <div className="asd-tf-tabs">
         <SegmentedControl
-          ariaLabel="Period"
-          options={RANGE_OPTIONS}
+          ariaLabel={t('intel.paper.chart.period')}
+          options={rangeOptions}
           value={range}
           onChange={setRange}
         />
@@ -142,10 +149,14 @@ export function PaperChart({
   // same heights, so nothing below it moves when the data arrives.
   if (!perf)
     return (
-      <section className="fol-sec fol-act" aria-label={`${name} performance`} aria-busy="true">
+      <section
+        className="fol-sec fol-act"
+        aria-label={t('intel.paper.chart.sectionLabel', { name })}
+        aria-busy="true"
+      >
         <div className="fol-perf fol-panel">
           <div className="fol-sec-head">
-            <h2 className="fol-sec-title">Performance</h2>
+            <h2 className="fol-sec-title">{t('intel.paper.chart.title')}</h2>
           </div>
           <Skeleton height={CHART_BOX} />
           <div className="fol-ret3">
@@ -159,10 +170,10 @@ export function PaperChart({
     )
   if (points.length < 2) return null
   return (
-    <section className="fol-sec fol-act" aria-label={`${name} performance`}>
+    <section className="fol-sec fol-act" aria-label={t('intel.paper.chart.sectionLabel', { name })}>
       <div className="fol-perf fol-panel">
         <div className="fol-sec-head">
-          <h2 className="fol-sec-title">Performance</h2>
+          <h2 className="fol-sec-title">{t('intel.paper.chart.title')}</h2>
         </div>
         <ActivityChart
           points={points}
@@ -172,7 +183,7 @@ export function PaperChart({
           mine={mine.length ? mine : undefined}
           tip={tip}
           intraday={intraday}
-          label={`${name}: return since the start, against ${YOURS.toLowerCase()} and ${benchmark}`}
+          label={t('intel.paper.chart.label', { name, benchmark })}
         />
         {/* Below the chart, so the page's top row is only its two amounts. */}
         <div className="fol-ret3">

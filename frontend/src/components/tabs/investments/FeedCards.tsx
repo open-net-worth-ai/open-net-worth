@@ -8,6 +8,7 @@ import { storyKey } from './storyKey'
 import { fBase, fUnitPrice, fPct, priceDigits } from '../../../utils/format'
 import { ASSET_CLASS_COLOR, paletteColor } from '../../../utils/constants'
 import { EntityRow } from '../../../lucius/EntityRow'
+import { useT } from '../../../i18n'
 
 // Wrapper badges for certain asset sub-classes (mirrors prototype WRAP map)
 const WRAP: Record<string, string> = {
@@ -35,19 +36,20 @@ interface SortState {
 }
 
 // Card-mode column header → the sortRows() key it sorts by (mirrors the table-mode thead).
-const HEAD_COLS: { k: string; label: string }[] = [
-  { k: 'sym', label: 'Holding' },
-  { k: 'value', label: 'Value' },
-  { k: 'wt', label: 'Weight' },
-  { k: 'pl', label: 'P&L' },
+const HEAD_COLS: { k: string; labelKey: string }[] = [
+  { k: 'sym', labelKey: 'investments.feedCards.holding' },
+  { k: 'value', labelKey: 'investments.feedCards.value' },
+  { k: 'wt', labelKey: 'investments.feedCards.weight' },
+  { k: 'pl', labelKey: 'investments.feedCards.pl' },
   // Price is its own labelled column rather than a second line under TODAY — a
   // per-share quote sitting beneath a "Today" header reads as a day figure.
-  { k: 'price', label: 'Price' },
-  { k: 'day', label: 'Today' },
+  { k: 'price', labelKey: 'investments.feedCards.price' },
+  { k: 'day', labelKey: 'investments.feedCards.today' },
 ]
 
 // Stable module-level component so it isn't remounted on every FeedCards render.
 function CardHead({ sort, onSort }: { sort?: SortState; onSort?: (key: string) => void }) {
+  const t = useT()
   return (
     <div className="mk-cardhead">
       {HEAD_COLS.map((c) =>
@@ -57,8 +59,8 @@ function CardHead({ sort, onSort }: { sort?: SortState; onSort?: (key: string) =
             className="mk-ch-sort"
             role="button"
             tabIndex={0}
-            title="Sort by this column"
-            aria-label={`Sort by ${c.label}`}
+            title={t('investments.feedCards.sortColumn')}
+            aria-label={t('investments.feedCards.sortBy', { column: t(c.labelKey) })}
             onClick={() => onSort(c.k)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -67,11 +69,11 @@ function CardHead({ sort, onSort }: { sort?: SortState; onSort?: (key: string) =
               }
             }}
           >
-            {c.label}{' '}
+            {t(c.labelKey)}{' '}
             <span className="ar">{sort?.key === c.k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span>
           </span>
         ) : (
-          <span key={c.k}>{c.label}</span>
+          <span key={c.k}>{t(c.labelKey)}</span>
         ),
       )}
     </div>
@@ -102,6 +104,7 @@ export function FeedCards({
   storyIndex,
   onOpenStory,
 }: Props) {
+  const t = useT()
   return (
     <>
       {groups.map((g) => {
@@ -112,14 +115,16 @@ export function FeedCards({
           <section key={g.key} className="intel-sec">
             <div className="intel-sec-head">
               {g.color && <span className="intel-sec-dot" style={{ background: g.color }} />}
-              <span className="intel-sec-title">{g.label || 'All holdings'}</span>
+              <span className="intel-sec-title">
+                {g.label || t('investments.feedCards.allHoldings')}
+              </span>
               <span className="intel-sec-count">{g.rows.length}</span>
               <span className="mk-sec-sub mask">
-                {fBase(g.subtotal)} • {g.cur}% of book
+                {t('investments.feedCards.ofBook', { amount: fBase(g.subtotal), pct: g.cur })}
               </span>
               {off && (
                 <span className="mk-sec-sub">
-                  target {g.tgt}%{' '}
+                  {t('investments.feedCards.target', { pct: g.tgt ?? 0 })}{' '}
                   <span className="mk-sec-drift money">
                     {(drift! > 0 ? '+' : '−') + Math.abs(drift!)}
                   </span>
@@ -164,7 +169,11 @@ export function FeedCards({
                           {r.coupon != null && (
                             <span className="mk-bond-meta">
                               {r.coupon}%{' '}
-                              {r.maturity ? '• mat ' + String(r.maturity).slice(0, 4) : '• fund'}
+                              {r.maturity
+                                ? t('investments.feedTable.maturity', {
+                                    year: String(r.maturity).slice(0, 4),
+                                  })
+                                : t('investments.feedTable.fund')}
                             </span>
                           )}
                         </div>
@@ -193,7 +202,10 @@ export function FeedCards({
                     </div>
                     <div
                       className="mk-market-move"
-                      aria-label={`Latest price ${fUnitPrice(r.price, r.ccy, priceDigits(r.cls))}, today ${fPct(r.day)}`}
+                      aria-label={t('investments.feedCards.priceAria', {
+                        price: fUnitPrice(r.price, r.ccy, priceDigits(r.cls)),
+                        day: fPct(r.day),
+                      })}
                     >
                       <div className="mk-market">
                         <span>{fUnitPrice(r.price, r.ccy, priceDigits(r.cls))}</span>

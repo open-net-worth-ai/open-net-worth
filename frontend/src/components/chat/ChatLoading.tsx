@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { useBrand } from '../../brand-context'
+import { useT } from '../../i18n'
 
 const LOADING_DELAY_MS = 250
 const CATCHING_UP_DELAY_MS = 500
@@ -20,6 +21,7 @@ function useShownAfter(ms: number): boolean {
 
 /** Centered in the message area while a conversation's transcript has not loaded yet. */
 export function ChatLoading() {
+  const t = useT()
   const shown = useShownAfter(LOADING_DELAY_MS)
   const brand = useBrand()
   if (!shown) return null
@@ -35,7 +37,7 @@ export function ChatLoading() {
         width={44}
         height={44}
       />
-      <span className="lx-loading-text">Loading messages</span>
+      <span className="lx-loading-text">{t('chat.loading.messages')}</span>
     </div>
   )
 }
@@ -44,11 +46,12 @@ export function ChatLoading() {
  *  Out of the message flow on purpose: in it, appearing and disappearing pushed the
  *  conversation up and back down. */
 export function CatchingUp() {
+  const t = useT()
   const shown = useShownAfter(CATCHING_UP_DELAY_MS)
   if (!shown) return null
   return (
     <div className="lx-catchup-pill" role="status" aria-live="polite">
-      <span className="lx-loading-text">Catching up…</span>
+      <span className="lx-loading-text">{t('chat.loading.catchingUp')}</span>
     </div>
   )
 }

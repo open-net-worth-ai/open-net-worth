@@ -15,6 +15,7 @@ import type {
 } from '../../../types/portfolio'
 import { fBase, fPct } from '../../../utils/format'
 import { ViewCache } from './viewCache'
+import { t as tCurrent, useT, type TFunction } from '../../../i18n'
 import { rememberPerformancePeriod, rememberedPerformancePeriod } from './performancePeriod'
 
 // The picked benchmark is the ONE "vs the market" index: saved to the profile so the Intel
@@ -114,6 +115,7 @@ function tone(v: number | null | undefined): 'pos' | 'neg' | undefined {
 }
 
 export function usePerformanceView(): PerformanceViewModel {
+  const t = useT()
   const [period, setPeriodState] = useState<ReturnPeriod>(rememberedPerformancePeriod)
   const setPeriod = useCallback((p: ReturnPeriod) => {
     setPeriodState(p)
@@ -227,40 +229,43 @@ export function usePerformanceView(): PerformanceViewModel {
 
   const windowLabel = data?.label ?? ''
   const isClamped = windowLabel.startsWith('Since')
-  const fallbackNote = fallbackPricedNote(data?.data_quality.fallback_priced ?? [])
+  const fallbackNote = fallbackPricedNote(data?.data_quality.fallback_priced ?? [], t)
 
   // Return stat cards (matches prototype: TWR, MWR, Period gain)
   const returnCards: PerfStatCard[] = data
     ? [
         {
           key: 'twr',
-          label: annualized ? 'TWR (ann.)' : 'TWR',
+          label: annualized
+            ? t('investments.usePerformanceView.twrAnn')
+            : t('investments.usePerformanceView.twr'),
           value: twrValue != null ? fReturn(twrValue) : '—',
           tone: tone(twrValue),
-          help:
-            "Time-weighted return. The portfolio's performance stripped of the timing of your deposits and withdrawals" +
-            (annualized ? ', shown annualized' : '') +
-            ' — the standard for comparing against a benchmark.',
+          help: annualized
+            ? t('investments.usePerformanceView.twrHelpAnn')
+            : t('investments.usePerformanceView.twrHelp'),
         },
         ...(mwr !== null
           ? [
               {
                 key: 'mwr',
-                label: mwrAnnualized ? 'MWR (ann.)' : 'MWR (your IRR)',
+                label: mwrAnnualized
+                  ? t('investments.usePerformanceView.mwrAnn')
+                  : t('investments.usePerformanceView.mwrIrr'),
                 value: mwrValue != null ? fReturn(mwrValue) : '—',
                 tone: tone(mwrValue),
                 help: mwrAnnualized
-                  ? 'Money-weighted return, annualized — your personal internal rate of return over a full year. Unlike TWR it counts the size and timing of your cash flows.'
-                  : 'Money-weighted return — your personal internal rate of return over this period. Unlike TWR it counts the size and timing of your cash flows, so it answers "how did my actual money do?"',
+                  ? t('investments.usePerformanceView.mwrHelpAnn')
+                  : t('investments.usePerformanceView.mwrHelp'),
               } satisfies PerfStatCard,
             ]
           : []),
         {
           key: 'pg',
-          label: 'Period gain',
+          label: t('investments.usePerformanceView.periodGain'),
           value: (data.period_gain_base >= 0 ? '+' : '') + fBase(data.period_gain_base),
           tone: tone(data.period_gain_base),
-          help: "The change in your portfolio's value over this period in dollars — market moves plus income earned.",
+          help: t('investments.usePerformanceView.periodGainHelp'),
         },
       ]
     : []
@@ -274,14 +279,14 @@ export function usePerformanceView(): PerformanceViewModel {
             label: benchSymbol,
             value: fReturn(benchTwr),
             tone: tone(benchTwr),
-            help: "The benchmark's total return over the same period, for a like-for-like comparison.",
+            help: t('investments.usePerformanceView.benchHelp'),
           },
           {
             key: 'ex',
-            label: `Excess vs ${benchSymbol}`,
+            label: t('investments.usePerformanceView.excessVs', { symbol: benchSymbol }),
             value: excess !== null ? fReturn(excess) : '—',
             tone: tone(excess),
-            help: "Your TWR minus the benchmark's — how many points you beat (or trailed) the index by. Positive means you're ahead.",
+            help: t('investments.usePerformanceView.excessHelp'),
           },
         ]
       : []
@@ -325,7 +330,10 @@ export function usePerformanceView(): PerformanceViewModel {
 }
 
 /** One sentence naming the holdings valued without a recorded price, or null. */
-export function fallbackPricedNote(rows: FallbackPriced[]): string | null {
+export function fallbackPricedNote(
+  rows: FallbackPriced[],
+  tr: TFunction = tCurrent,
+): string | null {
   if (rows.length === 0) return null
   // One phrase per holding: a hand-priced holding bought twice has a cost span, then a manual one.
   const byHolding = new Map<string, { label: string; spans: FallbackPriced[] }>()
@@ -336,9 +344,14 @@ export function fallbackPricedNote(rows: FallbackPriced[]): string | null {
   }
   const parts = [...byHolding.values()].map(({ label, spans }) => {
     const how = spans.map((r) =>
-      r.source === 'cost' ? `at what you paid from ${r.from} to ${r.to}` : 'at its manual price',
+      r.source === 'cost'
+        ? tr('investments.usePerformanceView.note.atCost', { from: r.from, to: r.to })
+        : tr('investments.usePerformanceView.note.atManual'),
     )
-    return `${label} is valued ${how.join(', then ')}`
+    return tr('investments.usePerformanceView.note.valued', {
+      label,
+      how: how.join(`, ${tr('investments.usePerformanceView.note.then')} `),
+    })
   })
-  return `Some holdings have no price history for part of this range: ${parts.join('; ')}.`
+  return tr('investments.usePerformanceView.note.sentence', { parts: parts.join('; ') })
 }

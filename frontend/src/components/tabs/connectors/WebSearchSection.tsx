@@ -13,6 +13,7 @@ import {
 } from '../../ui'
 import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { revealConnectorSecret } from './secrets'
+import { useT } from '../../../i18n'
 
 // Web Search connector config for ONE provider over /api/search/config (the native web-search
 // providers — the Web family). One card per provider; each has its own enable state + API key
@@ -67,6 +68,7 @@ function extraFieldsOf(p: ProviderEntry | undefined): Record<string, string> {
 }
 
 export function WebSearchSection({ providerId }: { providerId: string }) {
+  const t = useT()
   const [cfg, setCfg] = useState<SearchStatus | null>(null)
   const [error, setError] = useState(false)
   const [apiKey, setApiKey] = useState('')
@@ -109,14 +111,14 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the web-search configuration.')
+        setSaveErr(d.detail || t('connectors.webSearchSection.saveError'))
         return false
       }
       setApiKey('')
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.webSearchSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -170,14 +172,14 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load this provider&apos;s settings.
+        {t('connectors.webSearchSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !provider) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -193,7 +195,7 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
           {provider.hint}{' '}
           {provider.docs_url && (
             <a href={provider.docs_url} target="_blank" rel="noreferrer">
-              Get a key →
+              {t('connectors.webSearchSection.getKey')}
             </a>
           )}
         </Text>
@@ -213,25 +215,29 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
           doesn't — that THIS provider has no key concept at all. */}
       {!needsKey && (
         <Cluster gap="--space-3" align="center" wrap>
-          <Badge tone="pos">No key needed</Badge>
+          <Badge tone="pos">{t('connectors.webSearchSection.noKeyNeeded')}</Badge>
         </Cluster>
       )}
 
       {needsKey && (
         <FormField
-          label="API key"
+          label={t('connectors.webSearchSection.keyLabel')}
           htmlFor={`conn-search-key-${providerId}`}
           required
           help={apiKeyReveal.caption || undefined}
           error={
             apiKeyReveal.error ||
-            (apiKeyTouched.touched && !apiKeyValid ? 'An API key is required.' : undefined)
+            (apiKeyTouched.touched && !apiKeyValid
+              ? t('connectors.webSearchSection.keyRequired')
+              : undefined)
           }
         >
           <PasswordField
             id={`conn-search-key-${providerId}`}
             value={apiKey}
-            placeholder={provider.has_key ? '••••••••' : 'paste the API key'}
+            placeholder={
+              provider.has_key ? '••••••••' : t('connectors.webSearchSection.keyPlaceholder')
+            }
             onChange={(e) => setApiKey(e.target.value)}
             onBlur={apiKeyTouched.onBlur}
             {...apiKeyReveal.fieldProps}
@@ -272,12 +278,12 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
         <Cluster gap="--space-3" align="center" wrap>
           {!provider.is_active && (
             <Button size="sm" variant="secondary" loading={settingDefault} onClick={makeDefault}>
-              Make default
+              {t('connectors.webSearchSection.makeDefault')}
             </Button>
           )}
           {madeDefault && (
             <Text size="xs" tone="good">
-              Now the default.
+              {t('connectors.webSearchSection.nowDefault')}
             </Text>
           )}
         </Cluster>
@@ -287,8 +293,7 @@ export function WebSearchSection({ providerId }: { providerId: string }) {
           substantive half — they are the bigger consumer of the default and the old copy never
           mentioned them, while claiming the setting decided what Lucius could use at all. */}
       <Text size="xs" tone="faint">
-        Searches that don’t name a provider use the default — Lucius’s general web lookups, plus
-        background news scans and asset briefs.
+        {t('connectors.webSearchSection.defaultExplainer')}
       </Text>
     </Stack>
   )

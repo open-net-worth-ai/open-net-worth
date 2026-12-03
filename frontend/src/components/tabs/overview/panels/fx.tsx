@@ -10,6 +10,7 @@ import { WidgetPlaceholder } from '../WidgetPlaceholder'
 import type { WidgetInstance } from '../types'
 import type { PanelDefinition, PanelViewProps } from './panel'
 import type { FxPanel } from './types'
+import { useT } from '../../../../i18n'
 
 function stringList(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((k): k is string => typeof k === 'string') : []
@@ -27,6 +28,7 @@ function watchPairs(instance: WidgetInstance): string[] {
 }
 
 function FxView({ instance, def, onPatch, data, loading }: PanelViewProps<FxPanel>) {
+  const t = useT()
   const flipped = stringList(instance.config?.flipped)
   const toggleFlip = (key: string) => {
     const next = flipped.includes(key) ? flipped.filter((k) => k !== key) : [...flipped, key]
@@ -36,7 +38,7 @@ function FxView({ instance, def, onPatch, data, loading }: PanelViewProps<FxPane
     return (
       <WidgetShell title={instance.title} base={def.title}>
         <WidgetPlaceholder
-          detail={<>All your holdings are in {data.base_currency} — nothing to convert.</>}
+          detail={<>{t('dashboard.widgets.investing.allInBase', { base: data.base_currency })}</>}
         />
       </WidgetShell>
     )
@@ -50,17 +52,29 @@ function FxView({ instance, def, onPatch, data, loading }: PanelViewProps<FxPane
               type="button"
               className="ov-fx-pair"
               onClick={() => toggleFlip(r.key)}
-              title={`Show ${r.from} per ${r.to}`}
-              aria-label={`${r.from} / ${r.to}. Show ${r.from} per ${r.to} instead`}
+              title={t('dashboard.widgets.investing.showPer', { from: r.from, to: r.to })}
+              aria-label={t('dashboard.widgets.investing.showPerInstead', {
+                from: r.from,
+                to: r.to,
+              })}
             >
               {r.from} / {r.to}
               <ArrowLeftRight size={12} aria-hidden="true" className="ov-fx-flip" />
             </button>
             <span className="ov-fx-note">
               {r.held && r.held_amount_base != null ? (
-                <MaskedText>{`${fBase(r.held_amount_base)} ${r.held_state ?? 'held'}`}</MaskedText>
+                <MaskedText>
+                  {t(
+                    r.held_state === 'owed'
+                      ? 'dashboard.widgets.investing.owed'
+                      : 'dashboard.widgets.investing.held',
+                    {
+                      amount: fBase(r.held_amount_base),
+                    },
+                  )}
+                </MaskedText>
               ) : (
-                'Watching'
+                t('dashboard.widgets.investing.watching')
               )}
             </span>
             <span className="ov-fx-rate money">
@@ -71,11 +85,11 @@ function FxView({ instance, def, onPatch, data, loading }: PanelViewProps<FxPane
       </div>
       {data?.error && (
         <Text as="p" size="xs" tone="bad">
-          Couldn't fetch live rates.
+          {t('dashboard.widgets.investing.ratesError')}
         </Text>
       )}
       <Text as="p" size="xs" tone="faint">
-        Live mid rates. Day-over-day change isn't tracked for currencies yet.
+        {t('dashboard.widgets.investing.liveMidRates')}
       </Text>
     </WidgetShell>
   )

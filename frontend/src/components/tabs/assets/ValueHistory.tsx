@@ -13,6 +13,7 @@ import { canRemoveMark, fmt, fullDate } from './assetsData'
 import { SaveError, useEditorSave } from './editorKit'
 import { CorrectValueDialog } from './ValueDialogs'
 import { ChevronRight } from '../../../ui/icons'
+import { useT, type TFunction } from '../../../i18n'
 
 export interface ValueHistoryProps {
   a: OwnedAsset
@@ -31,16 +32,22 @@ interface HistoryRow {
   label: string
 }
 
-function rowsOf(a: OwnedAsset): HistoryRow[] {
+function rowsOf(a: OwnedAsset, t: TFunction): HistoryRow[] {
   return a.marks.map((m, i) => {
     const older = a.marks[i + 1]
     const purchase = m.kind === 'purchase'
-    const said = [purchase ? 'Bought' : m.note, m.by === 'automation' ? 'automation' : '']
+    const said = [
+      purchase ? t('assets.history.bought') : m.note,
+      m.by === 'automation' ? t('assets.history.automation') : '',
+    ]
+    const vars = { date: fullDate(m.date), value: fmt(m.value) }
     return {
       m,
       change: older ? m.value - older.value : null,
       note: said.filter(Boolean).join(' · '),
-      label: `Edit the ${purchase ? 'purchase' : 'value'} from ${fullDate(m.date)}, ${fmt(m.value)}`,
+      label: purchase
+        ? t('assets.history.editPurchase', vars)
+        : t('assets.history.editValue', vars),
     }
   })
 }
@@ -68,6 +75,7 @@ interface HistoryViewProps {
 
 /** Desktop: the whole row opens its editor; the trailing › is its keyboard/AT control. */
 function HistoryTable({ rows, onOpen }: HistoryViewProps) {
+  const t = useT()
   const maskText = useMaskText()
   return (
     <div className="as-tbl-wrap">
@@ -75,12 +83,12 @@ function HistoryTable({ rows, onOpen }: HistoryViewProps) {
         <table className="as-tbl" style={{ minWidth: 640 }}>
           <thead>
             <tr>
-              <th className="l">Date</th>
-              <th>Value</th>
-              <th className="l">Note</th>
-              <th>Change</th>
+              <th className="l">{t('assets.common.date')}</th>
+              <th>{t('assets.common.value')}</th>
+              <th className="l">{t('assets.common.note')}</th>
+              <th>{t('assets.history.change')}</th>
               <th>
-                <span className="ui-visually-hidden">Open</span>
+                <span className="ui-visually-hidden">{t('assets.history.open')}</span>
               </th>
             </tr>
           </thead>
@@ -160,6 +168,7 @@ interface RemoveValueConfirmProps {
 
 /** "Remove this value?" — it waits for the server and says why a refusal refused. */
 function RemoveValueConfirm({ a, mark, onClose, onRemoved }: RemoveValueConfirmProps) {
+  const t = useT()
   const { saving, save, dialogError } = useEditorSave()
   async function confirm() {
     if (await save(() => api.removeMark(a.id, mark.id))) onRemoved()
@@ -167,15 +176,14 @@ function RemoveValueConfirm({ a, mark, onClose, onRemoved }: RemoveValueConfirmP
   return (
     <ConfirmDialog
       data={{
-        title: 'Remove this value?',
+        title: t('assets.history.removeTitle'),
         body: (
           <>
-            This removes the {fullDate(mark.date)} entry — {fmt(mark.value)}. This can&apos;t be
-            undone.
+            {t('assets.history.removeBody', { date: fullDate(mark.date), value: fmt(mark.value) })}
             <SaveError message={dialogError([])} />
           </>
         ),
-        confirmLabel: saving ? 'Removing…' : 'Remove',
+        confirmLabel: saving ? t('assets.docs.removing') : t('assets.docs.remove'),
         danger: true,
         confirmDisabled: saving,
       }}
@@ -186,6 +194,7 @@ function RemoveValueConfirm({ a, mark, onClose, onRemoved }: RemoveValueConfirmP
 }
 
 export function ValueHistory({ a, onEditPurchase, onToast }: ValueHistoryProps) {
+  const t = useT()
   const isMobile = useIsMobile()
   const [correcting, setCorrecting] = useState<AssetMark | null>(null)
   const [removing, setRemoving] = useState<AssetMark | null>(null)
@@ -194,12 +203,12 @@ export function ValueHistory({ a, onEditPurchase, onToast }: ValueHistoryProps) 
     return (
       <div className="as-tab-panel">
         <div className="as-tbl-wrap">
-          <EmptyState title="No values yet" />
+          <EmptyState title={t('assets.history.empty')} />
         </div>
       </div>
     )
 
-  const rows = rowsOf(a)
+  const rows = rowsOf(a, t)
   const open = (m: AssetMark) => (m.kind === 'purchase' ? onEditPurchase() : setCorrecting(m))
   const done = (message: string) => {
     setCorrecting(null)
@@ -229,7 +238,7 @@ export function ValueHistory({ a, onEditPurchase, onToast }: ValueHistoryProps) 
           a={a}
           mark={removing}
           onClose={() => setRemoving(null)}
-          onRemoved={() => done('Value removed.')}
+          onRemoved={() => done(t('assets.history.removed'))}
         />
       )}
     </div>

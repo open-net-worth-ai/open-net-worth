@@ -14,6 +14,8 @@ import { LockKeyhole } from '../../ui/icons'
 import { Button, ErrorState, Loading, PasswordField, RadioGroup } from '../ui'
 import { decideConsent, loadConsent, signIn } from './consentApi'
 import type { ConsentDetails } from './consentApi'
+import { useT, type MessageKey, type TFunction } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 type Load =
   | { state: 'loading' }
@@ -21,14 +23,15 @@ type Load =
   | { state: 'ready'; details: ConsentDetails }
   | { state: 'leaving' }
 
-const ERRORS = {
-  expired: 'This request has expired. Start again from the app.',
+const ERROR_KEYS: Record<'expired' | 'failed', MessageKey> = {
+  expired: 'shell.consent.expired',
   // The request is still good: the call didn't get a normal answer (a dropped connection, a
   // tunnel or server hiccup), so trying again on this page is the fix.
-  failed: "Couldn't reach Open Net Worth. Try again.",
-} as const
+  failed: 'shell.consent.failed',
+}
 
 export function ConsentPage() {
+  const t = useT()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const request = new URLSearchParams(window.location.search).get('request') ?? ''
 
@@ -74,12 +77,12 @@ export function ConsentPage() {
         {load.state !== 'ready' ? (
           <>
             <Pairing app={null} />
-            {load.state === 'loading' ? <Loading label="Opening…" /> : null}
-            {load.state === 'leaving' ? <Loading label="Returning to the app…" /> : null}
+            {load.state === 'loading' ? <Loading label={t('shell.consent.opening')} /> : null}
+            {load.state === 'leaving' ? <Loading label={t('shell.consent.returning')} /> : null}
             {load.state === 'gone' ? (
               <ErrorState
-                title="This request no longer works"
-                message="It expired or was already answered. Start again from the app you were connecting."
+                title={t('shell.consent.goneTitle')}
+                message={t('shell.consent.goneMessage')}
               />
             ) : null}
           </>
@@ -132,6 +135,7 @@ function SignInStep({
   details: ConsentDetails
   onSignedIn: () => void
 }) {
+  const t = useT()
   const brand = useBrand()
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -154,10 +158,12 @@ function SignInStep({
     <form className="consent-form" onSubmit={submit}>
       <Pairing app={details} request={request} />
       <header className="consent-head">
-        <h1>Sign in to connect {details.app_name}</h1>
+        <h1>{t('shell.consent.signInTitle', { app: details.app_name })}</h1>
         <p>
-          <strong>{details.app_host}</strong> is asking to use {brand.app_name}. Sign in first, then
-          choose what it can do.
+          <Trans
+            k="shell.consent.signInBody"
+            values={{ host: <strong>{details.app_host}</strong>, brand: brand.app_name }}
+          />
         </p>
       </header>
       {/* The same hidden username as the main sign-in, so a password manager fills the login it
@@ -173,7 +179,7 @@ function SignInStep({
         className="sr-only"
       />
       <div className="consent-password">
-        <label htmlFor="consent-password">Password</label>
+        <label htmlFor="consent-password">{t('shell.login.password')}</label>
         <PasswordField
           id="consent-password"
           name="password"
@@ -186,7 +192,7 @@ function SignInStep({
         {error ? <p className="consent-error">{error}</p> : null}
       </div>
       <Button type="submit" variant="primary" loading={busy} disabled={!password || busy}>
-        Sign in
+        {t('shell.login.signIn')}
       </Button>
     </form>
   )
@@ -194,18 +200,24 @@ function SignInStep({
 
 type Access = 'read' | 'write' | 'talk'
 
-function accessOptions(canWrite: boolean) {
-  const options = [{ value: 'read', label: 'Read', description: 'See everything, change nothing.' }]
+function accessOptions(canWrite: boolean, t: TFunction) {
+  const options = [
+    {
+      value: 'read',
+      label: t('shell.consent.read'),
+      description: t('shell.consent.readDesc'),
+    },
+  ]
   if (canWrite)
     options.push({
       value: 'write',
-      label: 'Read and change',
-      description: 'See and change everything. Changes can be undone.',
+      label: t('shell.consent.write'),
+      description: t('shell.consent.writeDesc'),
     })
   options.push({
     value: 'talk',
-    label: 'Talk to Lucius',
-    description: 'Only talk to Lucius. He follows your permissions.',
+    label: t('shell.consent.talk'),
+    description: t('shell.consent.talkDesc'),
   })
   return options
 }
@@ -221,6 +233,7 @@ function Decide({
   onLeave: (url: string) => void
   onSignedOut: () => void
 }) {
+  const t = useT()
   const brand = useBrand()
   const [access, setAccess] = useState<Access>('read')
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null)
@@ -241,7 +254,7 @@ function Decide({
     setBusy(null)
     if (result.ok) onLeave(result.redirect)
     else if (result.reason === 'signin') onSignedOut()
-    else setError(ERRORS[result.reason])
+    else setError(t(ERROR_KEYS[result.reason]))
   }
 
   function submit(e: FormEvent) {
@@ -253,29 +266,27 @@ function Decide({
     <form className="consent-form" onSubmit={submit}>
       <Pairing app={details} request={request} />
       <header className="consent-head">
-        <h1>
-          Connect {app} to {brand.app_name}?
-        </h1>
+        <h1>{t('shell.consent.connectTitle', { app, brand: brand.app_name })}</h1>
         <p>
-          Requested by <strong>{details.app_host}</strong>
+          <Trans
+            k="shell.consent.requestedBy"
+            values={{ host: <strong>{details.app_host}</strong> }}
+          />
         </p>
       </header>
 
-      <section className="consent-scope" aria-label={`What ${app} can do`}>
-        <p className="consent-scope__title">What can {app} do?</p>
+      <section className="consent-scope" aria-label={t('shell.consent.scopeLabel', { app })}>
+        <p className="consent-scope__title">{t('shell.consent.scopeTitle', { app })}</p>
         <RadioGroup
           name="consent-access"
-          ariaLabel={`What ${app} can do`}
+          ariaLabel={t('shell.consent.scopeLabel', { app })}
           value={access}
           onChange={(next) => setAccess(next as Access)}
-          options={accessOptions(canWrite)}
+          options={accessOptions(canWrite, t)}
         />
       </section>
 
-      <p className="consent-warn">
-        Only continue if you just added {brand.app_name} in {app} yourself. If someone sent you this
-        link, choose Deny.
-      </p>
+      <p className="consent-warn">{t('shell.consent.warn', { brand: brand.app_name, app })}</p>
 
       {error ? <p className="consent-error">{error}</p> : null}
 
@@ -287,21 +298,18 @@ function Decide({
           disabled={busy !== null}
           onClick={() => void decide('deny')}
         >
-          Deny
+          {t('shell.consent.deny')}
         </Button>
         <Button type="submit" variant="primary" loading={busy === 'allow'} disabled={busy !== null}>
           {talk
-            ? 'Allow talking to Lucius'
+            ? t('shell.consent.allowTalk')
             : changes
-              ? 'Allow read and write access'
-              : 'Allow read access'}
+              ? t('shell.consent.allowWrite')
+              : t('shell.consent.allowRead')}
         </Button>
       </div>
 
-      <p className="consent-foot">
-        You'll return to {details.redirect_host}. Disconnect any time in Settings → MCP; changing
-        your password disconnects every app.
-      </p>
+      <p className="consent-foot">{t('shell.consent.foot', { host: details.redirect_host })}</p>
     </form>
   )
 }

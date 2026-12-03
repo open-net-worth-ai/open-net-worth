@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import { invalidateQueryCache, useQueryCache } from '../../../state/queryCache'
 import { YNAB_APP, type BudgetAppInfo } from '../automations/datasync/budgetApps'
 import { detailOf } from './runs'
@@ -105,21 +106,44 @@ export interface SyncWarning {
 export type SyncDirection = 'both' | 'from_ynab' | 'to_ynab'
 /** What an import does to the sync when it ends: turn it on this way, or leave it. */
 export type SyncChoice = SyncDirection | 'off'
+// Labels are read when a screen renders, never at module load, so each is in the current language.
 export const directionLabels = (app: BudgetAppInfo): Record<SyncDirection, string> => ({
-  both: 'Both ways',
-  from_ynab: `From ${app.name}`,
-  to_ynab: `To ${app.name}`,
+  both: t('imports.direction.both'),
+  from_ynab: t('imports.direction.from', { name: app.name }),
+  to_ynab: t('imports.direction.to', { name: app.name }),
 })
-export const DIRECTION_LABELS = directionLabels(YNAB_APP)
+export const DIRECTION_LABELS: Record<SyncDirection, string> = {
+  get both() {
+    return directionLabels(YNAB_APP).both
+  },
+  get from_ynab() {
+    return directionLabels(YNAB_APP).from_ynab
+  },
+  get to_ynab() {
+    return directionLabels(YNAB_APP).to_ynab
+  },
+}
 
 export const SYNC_ENDPOINT = '/api/ynab/sync'
 export const INTERVAL_LABELS: Record<string, string> = {
-  '15m': 'Every 15 minutes',
-  '30m': 'Every 30 minutes',
-  '1h': 'Every hour',
-  '6h': 'Every 6 hours',
-  daily: 'Once a day',
-  manual: 'Manual only',
+  get '15m'() {
+    return t('imports.interval.15m')
+  },
+  get '30m'() {
+    return t('imports.interval.30m')
+  },
+  get '1h'() {
+    return t('imports.interval.1h')
+  },
+  get '6h'() {
+    return t('imports.interval.6h')
+  },
+  get daily() {
+    return t('imports.interval.daily')
+  },
+  get manual() {
+    return t('imports.interval.manual')
+  },
 }
 
 export function useSyncStatus(enabled = true, app: BudgetAppInfo = YNAB_APP) {
@@ -131,7 +155,7 @@ export function useSyncStatus(enabled = true, app: BudgetAppInfo = YNAB_APP) {
       // Every write revalidates every subscriber, so this is what keeps an app that's off quiet.
       if (!enabled) return undefined as unknown as SyncStatus
       const r = await authFetch(endpoint)
-      if (!r.ok) throw new Error(await detailOf(r, 'Could not read the sync status.'))
+      if (!r.ok) throw new Error(await detailOf(r, t('imports.syncApi.statusFailed')))
       return (await r.json()) as SyncStatus
     },
     { enabled, refetchInterval: enabled && polling ? 1500 : undefined },
@@ -155,11 +179,11 @@ export async function sendSync(
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    if (!r.ok) return await detailOf(r, 'That did not work.')
+    if (!r.ok) return await detailOf(r, t('imports.syncApi.didNotWork'))
     invalidateQueryCache('/api/imports/runs')
     invalidateQueryCache(endpoint)
     return null
   } catch {
-    return 'Could not reach the server.'
+    return t('imports.common.unreachable')
   }
 }

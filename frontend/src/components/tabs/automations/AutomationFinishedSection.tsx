@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Automation } from '../../../api/automations'
 import { AutomationCard } from './AutomationCard'
 import type { AutomationOptions } from './AutomationTriggerSummary'
+import { useT } from '../../../i18n'
 
 /** Automations whose schedule ran out (`status: completed`) — collapsed under the live list so
  *  a pile of spent one-shots never crowds what is still on watch. A search opens it, since a
@@ -30,6 +31,7 @@ export function AutomationFinishedSection({
   onDelete: (automation: Automation) => void
   onClear: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   if (automations.length === 0) return null
   const expanded = open || searching
@@ -49,11 +51,11 @@ export function AutomationFinishedSection({
             strokeWidth={2}
             aria-hidden="true"
           />
-          Finished · {automations.length}
+          {t('automations.finished.toggle', { count: automations.length })}
         </button>
         <span className="rule" />
         <button type="button" className="a3-linkbtn a3-done-clear" onClick={onClear}>
-          Clear finished
+          {t('automations.finished.clear')}
         </button>
       </div>
       {expanded && (

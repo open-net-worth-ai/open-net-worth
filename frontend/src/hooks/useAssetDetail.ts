@@ -1,3 +1,4 @@
+import { t, type MessageKey } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDataVersion } from './useDataVersion'
 import { authFetch } from '../api/client'
@@ -60,12 +61,12 @@ interface UseAssetDetailResult {
 
 // Backend `reason` (asset_brief.refresh_asset_brief) -> a short human explanation for why an
 // explicit Refresh tap didn't actually trigger a new search+LLM pass.
-const REFRESH_DECLINED_MESSAGES: Record<string, string> = {
-  rate_limited: 'Just refreshed — try again shortly',
-  fresh: 'Already up to date',
-  search_unconfigured: "Search isn't configured",
-  no_ticker: 'No ticker to research',
-  refresh_failed: 'Refresh failed — try again',
+const REFRESH_DECLINED_MESSAGES: Record<string, MessageKey> = {
+  rate_limited: 'misc.assetDetail.refresh.rateLimited',
+  fresh: 'misc.assetDetail.refresh.fresh',
+  search_unconfigured: 'misc.assetDetail.refresh.searchUnconfigured',
+  no_ticker: 'misc.assetDetail.refresh.noTicker',
+  refresh_failed: 'misc.assetDetail.refresh.failed',
 }
 const REFRESH_NOTICE_MS = 4000
 
@@ -169,7 +170,10 @@ export function useAssetDetail(instrumentId: string): UseAssetDetailResult {
           // rewritten — that is progress, not "try again shortly".
           if (body.refreshed === false && !body.take_refreshing) {
             setRefreshNotice(
-              (body.reason && REFRESH_DECLINED_MESSAGES[body.reason]) || 'Refresh unavailable',
+              t(
+                (body.reason && REFRESH_DECLINED_MESSAGES[body.reason]) ||
+                  'misc.assetDetail.refresh.unavailable',
+              ),
             )
           }
         }

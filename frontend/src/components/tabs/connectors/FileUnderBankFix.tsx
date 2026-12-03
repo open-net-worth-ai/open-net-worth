@@ -5,6 +5,7 @@
 // themselves (anything but the placeholder or blank) is never touched.
 import { useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { useT } from '../../../i18n'
 import { Button, Text } from '../../ui'
 import { misfiled, type MisfileAccount, type ProviderAccountRow } from './accountRows'
 
@@ -19,6 +20,7 @@ export function FileUnderBankFix({
   providerLabel: string
   onFixed: () => void
 }) {
+  const t = useT()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const groups = [...misfiled(rows, accounts, providerLabel)]
@@ -35,7 +37,7 @@ export function FileUnderBankFix({
           body: JSON.stringify({ institution: bank }),
         })
         if (!r.ok) {
-          setError(`Could not update ${acct.name} — try again.`)
+          setError(t('connectors.fileUnderBankFix.updateFailed', { name: acct.name }))
           return
         }
       }
@@ -46,16 +48,28 @@ export function FileUnderBankFix({
   }
 
   return (
-    <div className="conn-file-fix" role="region" aria-label="Accounts filed under the wrong bank">
+    <div
+      className="conn-file-fix"
+      role="region"
+      aria-label={t('connectors.fileUnderBankFix.regionLabel')}
+    >
       {groups.map(([bank, list]) => (
         <div key={bank} className="conn-file-fix-row">
           <Text size="xs" tone="muted">
             {list.length === 1
-              ? `“${list[0]?.name}” is filed under ${providerLabel} instead of ${bank}.`
-              : `${list.length} accounts are filed under ${providerLabel} instead of ${bank}.`}
+              ? t('connectors.fileUnderBankFix.oneMisfiled', {
+                  name: list[0]?.name ?? '',
+                  provider: providerLabel,
+                  bank,
+                })
+              : t('connectors.fileUnderBankFix.manyMisfiled', {
+                  count: list.length,
+                  provider: providerLabel,
+                  bank,
+                })}
           </Text>
           <Button size="sm" loading={busy === bank} onClick={() => void fileUnder(bank, list)}>
-            File {list.length === 1 ? 'it' : 'them'} under {bank}
+            {t('connectors.fileUnderBankFix.fileUnder', { count: list.length, bank })}
           </Button>
         </div>
       ))}

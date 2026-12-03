@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback } from 'react'
 import type {
   AssetCategory,
@@ -40,7 +41,7 @@ export function useAssets(): AssetsState {
     '/api/assets',
     async () => {
       const response = await authFetch('/api/assets')
-      if (!response.ok) throw new Error(`Failed to load assets (${response.status})`)
+      if (!response.ok) throw new Error(t('misc.error.loadAssets', { status: response.status }))
       return response.json()
     },
     { staleTime: 0, version },

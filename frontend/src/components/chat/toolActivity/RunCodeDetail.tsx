@@ -1,3 +1,5 @@
+import { useT } from '../../../i18n'
+
 // `run_code`'s own expanded view — moved verbatim out of `MessageBubble.tsx`, restyled onto
 // the shared boxes.
 //
@@ -13,6 +15,7 @@ export function RunCodeDetail({
   input?: Record<string, unknown>
   result?: string
 }) {
+  const t = useT()
   const inp = (input || {}) as { source?: string; input?: unknown; purpose?: string }
   const source = typeof inp.source === 'string' ? inp.source : ''
   const scriptInput = inp.input
@@ -48,7 +51,7 @@ export function RunCodeDetail({
       {inp.purpose && (
         <div className="msg-toolact__box">
           <div className="msg-toolact__box-head">
-            <span className="msg-toolact__box-title">Purpose</span>
+            <span className="msg-toolact__box-title">{t('chat.tool.purpose')}</span>
           </div>
           <div className="msg-toolact__purpose">{inp.purpose}</div>
         </div>
@@ -56,7 +59,8 @@ export function RunCodeDetail({
       {source && (
         <div className="msg-toolact__box">
           <div className="msg-toolact__box-head">
-            <span className="msg-toolact__box-title">Script</span>
+            <span className="msg-toolact__box-title">{t('chat.tool.script')}</span>
+            {/* i18n-ignore */}
             <span className="msg-toolact__box-meta">python</span>
           </div>
           <pre className="msg-toolact__code">{source}</pre>
@@ -65,7 +69,7 @@ export function RunCodeDetail({
       {scriptInput != null && JSON.stringify(scriptInput) !== '{}' && (
         <div className="msg-toolact__box">
           <div className="msg-toolact__box-head">
-            <span className="msg-toolact__box-title">Input</span>
+            <span className="msg-toolact__box-title">{t('chat.tool.input')}</span>
           </div>
           <pre className="msg-toolact__code">{JSON.stringify(scriptInput, null, 2)}</pre>
         </div>
@@ -73,8 +77,12 @@ export function RunCodeDetail({
       {resultBody !== null && (
         <div className="msg-toolact__box">
           <div className="msg-toolact__box-head">
-            <span className="msg-toolact__box-title">Result</span>
-            {durationMs != null && <span className="msg-toolact__box-meta">{durationMs}ms</span>}
+            <span className="msg-toolact__box-title">{t('chat.tool.result')}</span>
+            {durationMs != null && (
+              <span className="msg-toolact__box-meta">
+                {t('chat.tool.durationMs', { ms: durationMs })}
+              </span>
+            )}
           </div>
           <pre className={`msg-toolact__code${resultIsError ? ' msg-toolact__code--error' : ''}`}>
             {resultBody}

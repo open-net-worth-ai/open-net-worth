@@ -7,6 +7,8 @@ import { fPct, fPrice, getCurrencySymbol, getBaseCurrency, priceDigits } from '.
 import { AssetLink } from './AssetLink'
 import { toneColor } from './pulseHelp'
 import { alertChipText } from './priceAlerts/alertModel'
+import { useT } from '../../i18n'
+import { watchlistName } from './watchlistName'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -144,6 +146,7 @@ function AssetRow({
   const sym = ccySym(item.value, tickerCcy)
   const alerts = alertsProp || []
   const muted = item.monitor_news === false
+  const t = useT()
 
   return (
     <div className="intel-wlc-row">
@@ -158,8 +161,16 @@ function AssetRow({
           <span className="intel-wlc-row-name" title={meta?.name || item.label || item.value}>
             {meta?.name || item.label || item.value}
           </span>
-          {owned && <span className="intel-wlc-row-badge intel-wlc-row-badge--owned">OWNED</span>}
-          {muted && <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">MUTED</span>}
+          {owned && (
+            <span className="intel-wlc-row-badge intel-wlc-row-badge--owned">
+              {t('intel.watchlists.owned')}
+            </span>
+          )}
+          {muted && (
+            <span className="intel-wlc-row-badge intel-wlc-row-badge--muted">
+              {t('intel.watchlists.mutedBadge')}
+            </span>
+          )}
         </AssetLink>
         <span className="intel-wlc-row-price money">
           {meta?.price != null ? (
@@ -179,8 +190,8 @@ function AssetRow({
             <span
               className="intel-wlc-row-storydot"
               role="img"
-              aria-label="Has a live story in the feed"
-              title="Has a live story in the feed"
+              aria-label={t('intel.watchlists.hasStory')}
+              title={t('intel.watchlists.hasStory')}
             />
           )}
         </span>
@@ -188,8 +199,8 @@ function AssetRow({
           type="button"
           className="intel-wlc-row-edit"
           onClick={() => onEdit(item)}
-          title="Edit alerts"
-          aria-label={`Edit alerts for ${item.label || item.value}`}
+          title={t('intel.watchlists.editAlerts')}
+          aria-label={t('intel.watchlists.editAlertsFor', { name: item.label || item.value })}
         >
           <ChevronRight size={11} />
         </button>
@@ -203,7 +214,7 @@ function AssetRow({
             {alerts.length > 3 && <span className="intel-wlc-row-more">+{alerts.length - 3}</span>}
           </>
         ) : (
-          <span className="intel-wlc-row-noalert">No alerts • tap to add</span>
+          <span className="intel-wlc-row-noalert">{t('intel.watchlists.noAlerts')}</span>
         )}
       </div>
     </div>
@@ -216,6 +227,7 @@ function CockpitAddTicker({ listId, onAdded }: { listId: string; onAdded: () => 
   const [val, setVal] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const tr = useT()
   async function add() {
     const t = val.trim().toUpperCase()
     if (!t) return
@@ -233,17 +245,17 @@ function CockpitAddTicker({ listId, onAdded }: { listId: string; onAdded: () => 
         }),
       })
       if (res.status === 409) {
-        setErr(`${t} is already in this watchlist.`)
+        setErr(tr('intel.watchlists.alreadyIn', { sym: t }))
         return
       }
       if (!res.ok) {
-        setErr(await errorDetail(res, 'Could not add — try again.'))
+        setErr(await errorDetail(res, tr('intel.watchlists.addFailed')))
         return
       }
       setVal('')
       onAdded()
     } catch {
-      setErr('Could not add — try again.')
+      setErr(tr('intel.watchlists.addFailed'))
     } finally {
       setBusy(false)
     }
@@ -259,7 +271,7 @@ function CockpitAddTicker({ listId, onAdded }: { listId: string; onAdded: () => 
             if (err) setErr(null)
           }}
           onKeyDown={(e) => e.key === 'Enter' && void add()}
-          placeholder="Add ticker — e.g. NVDA"
+          placeholder={tr('intel.watchlists.addPlaceholder')}
         />
         <button
           type="button"
@@ -267,7 +279,7 @@ function CockpitAddTicker({ listId, onAdded }: { listId: string; onAdded: () => 
           onClick={() => void add()}
           disabled={!val.trim() || busy}
         >
-          {busy ? '…' : 'Add'}
+          {busy ? '…' : tr('intel.watchlists.add')}
         </button>
       </div>
       {err && <div className="intel-wlc-add-err">{err}</div>}
@@ -315,6 +327,7 @@ export function WatchlistsSection({
   loading,
   error,
 }: Props) {
+  const t = useT()
   if (loading) {
     return (
       <div className="intel-wlc">
@@ -330,9 +343,9 @@ export function WatchlistsSection({
     return (
       <div className="intel-wlc">
         <div className="intel-wlc-error">
-          Could not load watchlists.{' '}
+          {t('intel.watchlists.loadFailed')}{' '}
           <button type="button" className="intel-wlc-retry" onClick={onRefresh}>
-            Retry
+            {t('intel.watchlists.retry')}
           </button>
         </div>
       </div>
@@ -343,7 +356,7 @@ export function WatchlistsSection({
   if (!active) {
     return (
       <div className="intel-wlc">
-        <div className="intel-wlc-error">No watchlists yet.</div>
+        <div className="intel-wlc-error">{t('intel.watchlists.none')}</div>
       </div>
     )
   }
@@ -359,12 +372,14 @@ export function WatchlistsSection({
         type="button"
         className="intel-wlc-head"
         onClick={onManageAll}
-        title="Manage all watchlists & monitors"
+        title={t('intel.watchlists.manageAllTitle')}
       >
-        <span className="intel-wlc-head-title">{active.name}</span>
-        {active.muted && <span className="intel-wlc-switch-muted">muted</span>}
+        <span className="intel-wlc-head-title">{watchlistName(t, active)}</span>
+        {active.muted && (
+          <span className="intel-wlc-switch-muted">{t('intel.watchlists.muted')}</span>
+        )}
         <span className="intel-wlc-manage">
-          Manage all <ArrowRight size={12} />
+          {t('intel.watchlists.manageAll')} <ArrowRight size={12} />
         </span>
       </button>
 
@@ -386,8 +401,8 @@ export function WatchlistsSection({
         {assets.length === 0 && (
           <div className="intel-wlc-empty">
             {active.is_auto_sync
-              ? 'No positions yet.'
-              : 'No tickers in this list yet — add one below.'}
+              ? t('intel.watchlists.noPositions')
+              : t('intel.watchlists.noTickers')}
           </div>
         )}
         {!active.is_auto_sync && (

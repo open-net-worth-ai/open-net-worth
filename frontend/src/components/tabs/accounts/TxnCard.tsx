@@ -22,6 +22,7 @@ import { fBase } from './format'
 import { fDate } from '../../../utils/format'
 import { buildTxnView } from './txnView'
 import { categoryPill, transferLabel } from './TxnRow'
+import { useT } from '../../../i18n'
 import { SourceIcon, IconCheck } from './pickers'
 import { Check, Circle } from '../../../ui/icons'
 import { SplitChip, SplitLines } from './SplitView'
@@ -61,6 +62,7 @@ export function TxnCard({
   onSplit,
   showDate = true,
 }: TxnCardProps) {
+  const tr = useT()
   const {
     ccy,
     pos,
@@ -151,20 +153,21 @@ export function TxnCard({
             ) : t.category && !isAdjustment ? (
               categoryPill(t.category, catMap)
             ) : !isTransfer && (t.kind === 'expense' || t.kind === 'income') ? (
-              <span
-                className="acct-unsorted"
-                title="No category — this won't count toward any budget envelope"
-              >
-                Uncategorized
+              <span className="acct-unsorted" title={tr('accounts.txnCard.noCategoryTitle')}>
+                {tr('accounts.txnCard.uncategorized')}
               </span>
             ) : null}
             {showAccount && primaryAcct && !isTransfer && (
               <span className="acct-card-acct">{primaryAcct.name}</span>
             )}
-            {t.needsReview && <span className="acct-review-pill">Review</span>}
+            {t.needsReview && (
+              <span className="acct-review-pill">{tr('accounts.txnCard.review')}</span>
+            )}
             <span
               className="acct-clr"
-              title={t.cleared ? 'Cleared — tap to unclear' : 'Uncleared — tap to clear'}
+              title={tr(
+                t.cleared ? 'accounts.txnCard.clearedTitle' : 'accounts.txnCard.unclearedTitle',
+              )}
               onClick={(e) => {
                 e.stopPropagation()
                 onUpdate(t.id, { cleared: !t.cleared })

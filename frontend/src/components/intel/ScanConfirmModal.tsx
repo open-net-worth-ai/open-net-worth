@@ -1,4 +1,5 @@
 import { Button, Cluster, Modal, Text } from '../ui'
+import { useT } from '../../i18n'
 
 export function ScanConfirmModal({
   open,
@@ -9,27 +10,25 @@ export function ScanConfirmModal({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      title="Run intelligence scan?"
+      title={t('intel.scan.confirmTitle')}
       size="sm"
       footer={
         <Cluster justify="end" gap="--space-2">
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('intel.scan.cancel')}
           </Button>
           <Button variant="primary" onClick={onConfirm}>
-            Scan now
+            {t('intel.scan.scanNow')}
           </Button>
         </Cluster>
       }
     >
-      <Text size="sm">
-        This scan makes external web-search API calls to fetch news and market signals for your
-        watchlist. It counts against your search quota.
-      </Text>
+      <Text size="sm">{t('intel.scan.confirmBody')}</Text>
     </Modal>
   )
 }

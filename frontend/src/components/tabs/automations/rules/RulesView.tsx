@@ -13,6 +13,7 @@ import {
 } from '../../../../api/automations'
 import { authFetch } from '../../../../api/client'
 import { useQueryCache } from '../../../../state/queryCache'
+import { t as translate, useT } from '../../../../i18n'
 import { Button, EmptyState, Modal } from '../../../ui'
 import { LuciusMark, Workflow } from '../../../../ui/icons'
 import { AutomationMenu } from '../AutomationMenu'
@@ -26,13 +27,18 @@ import './rules.css'
 
 const CATEGORIES_KEY = '/api/categories'
 
+// A message to Lucius, not interface text: it stays English.
 const NEW_RULE_PROMPT =
   'Draft a new transaction Rule for me. Ask which transactions it should match and what it should ' +
   'do to them, then show me the completed rule before creating it.'
 
 async function fetchCategories(): Promise<Array<{ id: string; label: string; color?: string }>> {
   const response = await authFetch(CATEGORIES_KEY)
-  if (!response.ok) throw new Error(`Categories could not be loaded (${response.status})`)
+  if (!response.ok) {
+    throw new Error(
+      translate('automations.rules.view.categoriesFailed', { status: response.status }),
+    )
+  }
   return (await response.json()) as Array<{ id: string; label: string; color?: string }>
 }
 
@@ -53,6 +59,7 @@ export function RulesView({
   /** Opens Lucius with this message; omitted where there is no chat. */
   onAskLucius?: (text: string) => void
 }) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [editor, setEditor] = useState<{ rule?: Automation; seed?: RuleForm } | null>(() => {
@@ -87,7 +94,7 @@ export function RulesView({
       replaceRows(await reorderRules(order.map((rule) => rule.id)))
     } catch (error) {
       replaceRows(previous)
-      onError(messageOf(error, 'The order could not be saved.'))
+      onError(messageOf(error, t('automations.rules.view.orderFailed')))
     }
   }
 
@@ -100,7 +107,7 @@ export function RulesView({
       replaceRows([await updateAutomation(rule.id, { status })])
     } catch (error) {
       replaceRows([rule])
-      onError(messageOf(error, 'The rule could not be updated.'))
+      onError(messageOf(error, t('automations.rules.view.updateFailed')))
     } finally {
       setBusyId(null)
     }
@@ -115,7 +122,7 @@ export function RulesView({
       setAutomations((rows) => rows.filter((row) => row.id !== deleteTarget.id))
       setDeleteTarget(null)
     } catch (error) {
-      onError(messageOf(error, 'The rule could not be deleted.'))
+      onError(messageOf(error, t('automations.rules.view.deleteFailed')))
     } finally {
       setBusyId(null)
     }
@@ -126,11 +133,11 @@ export function RulesView({
       <div className="a3-toolbar" data-od-id="rules-toolbar">
         <label className="a3-search">
           <Search size={15} strokeWidth={1.6} aria-hidden="true" />
-          <span className="ui-visually-hidden">Search rules</span>
+          <span className="ui-visually-hidden">{t('automations.rules.view.searchLabel')}</span>
           <input
             type="search"
             value={query}
-            placeholder="Search rules…"
+            placeholder={t('automations.rules.view.searchPlaceholder')}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
@@ -139,11 +146,11 @@ export function RulesView({
           <AutomationMenu
             triggerClassName="a3-new-button"
             popoverClassName="a3-new-pop"
-            label="New rule"
+            label={t('automations.rules.view.newRule')}
             trigger={
               <>
                 <Plus className="a3-toolbar-ic" size={14} aria-hidden="true" />
-                <span className="a3-toolbar-label">New rule</span>
+                <span className="a3-toolbar-label">{t('automations.rules.view.newRule')}</span>
                 <ChevronDown
                   className="a3-toolbar-chevron"
                   size={12}
@@ -154,7 +161,7 @@ export function RulesView({
             }
             items={[
               {
-                label: 'Create with Lucius',
+                label: t('automations.rules.view.createWithLucius'),
                 icon: (
                   <span className="a3-menu-ic lucius">
                     <LuciusMark size={13} aria-hidden="true" />
@@ -163,7 +170,7 @@ export function RulesView({
                 onSelect: () => onAskLucius(NEW_RULE_PROMPT),
               },
               {
-                label: 'Set up manually',
+                label: t('automations.rules.view.setUpManually'),
                 icon: (
                   <span className="a3-menu-ic">
                     <Wrench size={14} aria-hidden="true" />
@@ -180,23 +187,23 @@ export function RulesView({
             iconLeft={<Plus size={14} aria-hidden="true" />}
             onClick={() => setEditor({})}
           >
-            New rule
+            {t('automations.rules.view.newRule')}
           </Button>
         )}
       </div>
       {rules.length === 0 ? (
         <EmptyState
           icon={<Workflow size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title="No rules yet"
-          body="A rule sets the category, payee or tags of each new transaction, or splits it — instantly, with no AI. Start from a template below."
+          title={t('automations.rules.view.emptyTitle')}
+          body={t('automations.rules.view.emptyBody')}
         />
       ) : (
         <>
           {visible.length === 0 ? (
             <div className="a3-empty">
-              <span>Nothing matches “{query}”</span>.{' '}
+              <span>{t('automations.rules.view.noMatch', { query })}</span>.{' '}
               <button type="button" className="a3-linkbtn" onClick={() => setQuery('')}>
-                Clear the search
+                {t('automations.rules.view.clearSearch')}
               </button>
             </div>
           ) : (
@@ -211,11 +218,9 @@ export function RulesView({
             />
           )}
           <p className="a3-muted rl-note">
-            Rules run from top to bottom. When two change the same thing, the lower one wins. Drag a
-            rule by its handle to change the order.
+            {t('automations.rules.view.noteOrder')}
             <br />
-            Rules run after payee rules, so they match the cleaned-up payee. A payee&rsquo;s default
-            category fills in only when no rule set one.
+            {t('automations.rules.view.notePayee')}
           </p>
         </>
       )}
@@ -242,25 +247,24 @@ export function RulesView({
       )}
       <Modal
         open={deleteTarget !== null}
-        title="Delete this rule?"
+        title={t('automations.rules.view.deleteTitle')}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
-            <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button onClick={() => setDeleteTarget(null)}>
+              {t('automations.rules.view.cancel')}
+            </Button>
             <Button
               variant="danger"
               loading={busyId === deleteTarget?.id}
               onClick={() => void confirmDelete()}
             >
-              Delete rule
+              {t('automations.rules.view.deleteRule')}
             </Button>
           </>
         }
       >
-        <p>
-          “{deleteTarget?.name}” stops applying to new transactions. Transactions it already changed
-          stay as they are.
-        </p>
+        <p>{t('automations.rules.view.deleteBody', { name: deleteTarget?.name ?? '' })}</p>
       </Modal>
     </div>
   )

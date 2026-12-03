@@ -19,6 +19,7 @@ import { usePortfolioDrivers } from '../../../hooks/usePortfolioDrivers'
 import { DriverChips } from '../../shared/DriverChips'
 import { INTEL_SUBTAB_KEY } from '../../../hooks/useIntelStoryIndex'
 import { MaskedText } from '../../ui/MaskedText'
+import { useT } from '../../../i18n'
 
 interface Props {
   d: DerivedBook
@@ -83,13 +84,14 @@ function BriefSkeleton({
   compact: boolean
   rootRef: RefObject<HTMLElement | null>
 }) {
+  const t = useT()
   return (
     <section ref={rootRef} className="intel-brief-card" aria-busy="true">
       <div className="intel-brief-head">
         <span className="lx-mark">
           <LuciusMark size={13} />
         </span>
-        <span className="intel-brief-title">Portfolio brief</span>
+        <span className="intel-brief-title">{t('investments.brief.title')}</span>
       </div>
       <div className="intel-brief-body">
         <div className="brief-lead">
@@ -127,6 +129,7 @@ export function Brief({
   onNavigate,
   onOpenAssetDetail,
 }: Props) {
+  const t = useT()
   const mountedAt = useRef(new Date())
   const { data: driversData, loading: driversLoading } = usePortfolioDrivers()
   // The secondary bullets fold behind a disclosure on a phone or when Lucius narrows the
@@ -159,8 +162,12 @@ export function Brief({
         <span className="lx-mark">
           <LuciusMark size={13} />
         </span>
-        <span className="intel-brief-title">Portfolio brief</span>
-        {decisionsCount > 0 && <span className="intel-brief-pill">{decisionsCount} to decide</span>}
+        <span className="intel-brief-title">{t('investments.brief.title')}</span>
+        {decisionsCount > 0 && (
+          <span className="intel-brief-pill">
+            {t('investments.brief.toDecide', { count: decisionsCount })}
+          </span>
+        )}
         {onNavigate && (
           <a
             className="intel-brief-ask intel-brief-ask--intel"
@@ -177,7 +184,7 @@ export function Brief({
               onNavigate('intel')
             }}
           >
-            Intel{' '}
+            {t('investments.brief.intel')}{' '}
             <span className="intel-brief-ask-spark">
               <ArrowRight size={12} aria-hidden="true" />
             </span>
@@ -210,7 +217,9 @@ export function Brief({
               <span className={`brief-more-caret${moreOpen ? ' is-open' : ''}`} aria-hidden>
                 <ChevronRight size={12} />
               </span>
-              {moreOpen ? 'Show less' : `${shownMore.length} more`}
+              {moreOpen
+                ? t('investments.brief.showLess')
+                : t('investments.brief.more', { count: shownMore.length })}
             </button>
           )}
           {shownMore.length > 0 && (!compact || moreOpen) && (

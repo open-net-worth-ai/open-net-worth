@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { Button, CollapsibleSection, Stack, Text } from '../ui'
-import { TERMINAL_NOTICE } from './privateCloudCopy'
+import { useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 export type CliHostPlatform = 'macos' | 'windows' | 'linux' | 'other'
 export type CliSignInState = 'signed_in' | 'not_signed_in' | 'unknown'
@@ -24,25 +25,26 @@ export interface CliSubscriptionHelpProps {
 
 const PROVIDERS = {
   claude_cli: {
-    label: 'Claude Code',
+    label: 'Claude Code', // i18n-ignore — product name
     unix: 'curl -fsSL https://claude.ai/install.sh | bash',
     windows: 'irm https://claude.ai/install.ps1 | iex',
     login: 'claude auth login',
     instructions: 'https://code.claude.com/docs/en/setup',
-    signIn: 'Choose your Claude subscription when prompted.',
+    signInKey: 'shared.cli.signInClaude',
   },
   codex_cli: {
-    label: 'Codex',
+    label: 'Codex', // i18n-ignore — product name
     unix: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
     windows:
       'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
     login: 'codex login',
     instructions: 'https://developers.openai.com/codex/cli',
-    signIn: 'Choose “Sign in with ChatGPT” when prompted.',
+    signInKey: 'shared.cli.signInCodex',
   },
 } as const
 
 function CopyCommand({ command, label }: { command: string; label: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -74,21 +76,21 @@ function CopyCommand({ command, label }: { command: string; label: string }) {
           type="button"
           className="cli-subscription-copy"
           aria-label={label}
-          title={copied ? 'Copied' : 'Copy'}
+          title={copied ? t('shared.cli.copied') : t('shared.cli.copy')}
           data-copied={copied || undefined}
           onClick={() => void copy()}
         >
           {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-          <span className="sr-only">{copied ? 'Copied' : 'Copy'}</span>
+          <span className="sr-only">{copied ? t('shared.cli.copied') : t('shared.cli.copy')}</span>
         </button>
       </div>
       <span role="status" className="sr-only">
-        {copied ? 'Command copied.' : ''}
+        {copied ? t('shared.cli.commandCopied') : ''}
       </span>
       {failed && (
         <div role="status">
           <Text as="p" size="sm" tone="muted">
-            Could not copy. Select the command and copy it manually.
+            {t('shared.cli.copyFailed')}
           </Text>
         </div>
       )}
@@ -100,6 +102,7 @@ function InstallationSteps({
   provider,
   platform,
 }: Pick<CliSubscriptionHelpProps, 'provider' | 'platform'>) {
+  const t = useT()
   const details = PROVIDERS[provider]
   const knownPlatform = platform === 'windows' || platform === 'macos' || platform === 'linux'
   const command = platform === 'windows' ? details.windows : details.unix
@@ -109,25 +112,28 @@ function InstallationSteps({
         <>
           <Stack gap="--space-2">
             <Text as="p" size="sm" weight={600}>
-              1. Install {details.label} in {platform === 'windows' ? 'PowerShell' : 'Terminal'}
+              {t('shared.cli.installStep', {
+                tool: details.label,
+                shell: platform === 'windows' ? 'PowerShell' : t('shared.cli.terminalApp'),
+              })}
             </Text>
             <CopyCommand
               key={command}
               command={command}
-              label={`Copy ${details.label} install command`}
+              label={t('shared.cli.copyInstall', { tool: details.label })}
             />
           </Stack>
           <Stack gap="--space-2">
             <Text as="p" size="sm" weight={600}>
-              2. Open a new terminal and sign in
+              {t('shared.cli.signInStep')}
             </Text>
             <CopyCommand
               key={details.login}
               command={details.login}
-              label={`Copy ${details.label} sign-in command`}
+              label={t('shared.cli.copySignIn', { tool: details.label })}
             />
             <Text as="p" size="sm" tone="muted">
-              {details.signIn} Plan limits apply.
+              {t(details.signInKey)} {t('shared.cli.planLimits')}
             </Text>
           </Stack>
         </>
@@ -139,7 +145,7 @@ function InstallationSteps({
           target="_blank"
           rel="noreferrer"
         >
-          Official {details.label} installation instructions
+          {t('shared.cli.officialInstructions', { tool: details.label })}
         </a>
       )}
     </Stack>
@@ -156,22 +162,23 @@ function SignInSteps({
   provider,
   inContainer,
 }: Pick<CliSubscriptionHelpProps, 'provider' | 'inContainer'>) {
+  const t = useT()
   const details = PROVIDERS[provider]
   const command = inContainer ? CONTAINER_LOGIN[provider] : details.login
   const signIn =
     inContainer && provider === 'codex_cli'
-      ? 'Open the link it shows on any device and enter the code.'
-      : details.signIn
+      ? t('shared.cli.deviceCodeContainer')
+      : t(details.signInKey)
   return (
     <Stack gap="--space-3">
       <Text as="p" size="sm">
         {inContainer
-          ? `${details.label} runs inside the container. Sign it in from the machine running Docker:`
-          : 'Run this on the computer running Open Net Worth.'}
+          ? t('shared.cli.runsInContainer', { tool: details.label })
+          : t('shared.cli.runOnComputer')}
       </Text>
-      <CopyCommand command={command} label={`Copy ${details.label} sign-in command`} />
+      <CopyCommand command={command} label={t('shared.cli.copySignIn', { tool: details.label })} />
       <Text as="p" size="sm" tone="muted">
-        {signIn} This updates on its own.
+        {signIn} {t('shared.cli.updatesOnItsOwn')}
       </Text>
     </Stack>
   )
@@ -181,26 +188,27 @@ function TerminalSteps({
   provider,
   onOpen,
 }: Pick<CliSubscriptionHelpProps, 'provider'> & { onOpen: () => void }) {
+  const t = useT()
   const details = PROVIDERS[provider]
   // The terminal runs on the server: Codex's default sign-in sends the browser to the server's
   // own 127.0.0.1, which this browser cannot reach. Its device-code sign-in works from anywhere.
   const command = provider === 'claude_cli' ? 'claude' : 'codex login --device-auth'
   const signIn =
-    provider === 'claude_cli'
-      ? details.signIn
-      : 'It shows a link and a code: open the link here and enter the code.'
+    provider === 'claude_cli' ? t(details.signInKey) : t('shared.cli.deviceCodeTerminal')
   return (
     <Stack gap="--space-3">
       <Text as="p" size="sm">
-        Open Terminal and run <code className="cli-subscription-command">{command}</code>. {signIn}{' '}
-        This updates on its own once you are signed in.
+        <Trans
+          k="shared.cli.terminalRun"
+          values={{ command: <code className="cli-subscription-command">{command}</code>, signIn }}
+        />
       </Text>
       <Text as="p" size="sm" tone="muted">
-        {TERMINAL_NOTICE}
+        {t('shared.privateCloud.terminalNotice')}
       </Text>
       <div>
         <Button variant="secondary" onClick={onOpen}>
-          Open Terminal
+          {t('shared.cli.openTerminal')}
         </Button>
       </div>
     </Stack>
@@ -222,6 +230,7 @@ export function CliSubscriptionHelp({
   openRequest,
   openWhenSignedOut,
 }: CliSubscriptionHelpProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   // A new request opens the steps — adjusted during render, React's pattern for a prop change.
   const [seenRequest, setSeenRequest] = useState(openRequest ?? 0)
@@ -275,10 +284,10 @@ export function CliSubscriptionHelp({
     return (
       <div className="cli-terminal-hint rd-help">
         <span>
-          Run <code>{command}</code> in the Terminal to sign in.
+          <Trans k="shared.cli.runToSignIn" values={{ command: <code>{command}</code> }} />
         </span>
         <button type="button" className="rd-btn secondary xs" onClick={terminal.onOpen}>
-          Open Terminal
+          {t('shared.cli.openTerminal')}
         </button>
       </div>
     )
@@ -287,26 +296,32 @@ export function CliSubscriptionHelp({
   return (
     <CollapsibleSection
       className="cli-subscription-help"
-      title={terminal ? 'Sign in from Terminal' : needsSignIn ? 'Sign in' : 'Install & sign in'}
+      title={
+        terminal
+          ? t('shared.cli.titleTerminal')
+          : needsSignIn
+            ? t('shared.cli.titleSignIn')
+            : t('shared.cli.titleInstall')
+      }
       open={open}
       onOpenChange={setOpen}
       actions={
         <span role="status">
           <Text size="sm" tone="muted">
             {!detected
-              ? 'Not installed'
+              ? t('shared.cli.notInstalled')
               : needsSignIn
-                ? 'Not signed in'
+                ? t('shared.cli.notSignedIn')
                 : justSignedIn
-                  ? 'Signed in'
-                  : 'Detected'}
+                  ? t('shared.cli.signedIn')
+                  : t('shared.cli.detected')}
           </Text>
         </span>
       }
     >
       {justSignedIn ? (
         <Text as="p" size="sm">
-          Signed in. Lucius can use it now.
+          {t('shared.cli.signedInReady')}
         </Text>
       ) : terminal ? (
         <TerminalSteps provider={provider} onOpen={terminal.onOpen} />
@@ -315,8 +330,7 @@ export function CliSubscriptionHelp({
       ) : (
         <Stack gap="--space-5">
           <Text as="p" size="sm" tone="muted">
-            Run these on the computer running Open Net Worth. This updates on its own once
-            it&rsquo;s installed.
+            {t('shared.cli.runTheseOnComputer')}
           </Text>
           <InstallationSteps provider={provider} platform={platform} />
         </Stack>
