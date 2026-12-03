@@ -101,6 +101,8 @@ provider and bank names, **MCP**, **API**.
 | Intelligence (tab) | Marktlage | Tin thị trường |
 | Story / signal / alert | Meldung / Signal / Alarm | Tin / Tín hiệu / Cảnh báo |
 | Price alert | Kursalarm | Cảnh báo giá |
+| Market data | Marktdaten | Dữ liệu thị trường |
+| Ticker (status bar) | Kursticker | Bảng giá chạy |
 | Dashboard (tab) | Übersicht | Tổng quan |
 | Automations | Automatisierungen | Tự động hóa |
 | Skills | Skills | Kỹ năng |
