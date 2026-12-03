@@ -3,6 +3,9 @@
 // display-only gap between the balance and what's set aside.
 import * as PD from './planData'
 import type { LocalCat } from './useBudgetModel'
+import { t } from '../../../i18n'
+
+// Called while rendering (never at module load), so `t` reads the current language.
 
 const fMoney = (n: number) => PD.fBaseCents(n)
 
@@ -28,47 +31,44 @@ export function cardPaymentStatus(c: LocalCat): Status {
   if (avail < -0.005)
     return {
       tone: 'warn',
-      title: 'Paid more than set aside',
+      title: t('plan.cardPaymentStatus.overpaidTitle'),
       // Both figures, and how they add up (owner, 2026-09-28: a small overpayment beside a much
       // larger "more needed" read as a contradiction).
-      text:
-        `Your payments went ${fMoney(-avail)} past what was set aside, and the card still owes ` +
-        `${fMoney(owed)}. ${fMoney(toAssign)} covers both.`,
+      text: t('plan.cardPaymentStatus.overpaidText', {
+        over: fMoney(-avail),
+        owed: fMoney(owed),
+        toAssign: fMoney(toAssign),
+      }),
       toAssign,
       clearRed: Math.round(-avail * 100) / 100,
-      why:
-        `Usually these payments cleared debt from before your budget started. The cash is gone, ` +
-        `but Ready to Assign still counts it. Cover it now, or next month's Ready to Assign ` +
-        `starts ${fMoney(-avail)} lower.`,
+      why: t('plan.cardPaymentStatus.overpaidWhy', { over: fMoney(-avail) }),
     }
   if (under > 0.005)
     return {
       tone: 'warn',
-      title: 'Underfunded',
-      text: `${fMoney(under)} more needed for this bill.`,
+      title: t('plan.cardPaymentStatus.underfundedTitle'),
+      text: t('plan.cardPaymentStatus.underfundedText', { amount: fMoney(under) }),
       toAssign: Math.round(under * 100) / 100,
-      why:
-        `Usually it's debt from before your budget started, so nothing was ever set aside for ` +
-        `it. Your spending categories are fine.`,
+      why: t('plan.cardPaymentStatus.underfundedWhy'),
     }
   if (owed <= 0.005)
     return {
       tone: 'muted',
-      title: 'Nothing owed',
-      text: 'This card has no balance to pay.',
+      title: t('plan.cardPaymentStatus.nothingOwedTitle'),
+      text: t('plan.cardPaymentStatus.nothingOwedText'),
       toAssign: 0,
     }
   if (gap > 0.005)
     return {
       tone: 'good',
-      title: 'Spending covered',
-      text: `What you've spent is set aside; ${fMoney(gap)} of the balance isn't yet.`,
+      title: t('plan.cardPaymentStatus.coveredTitle'),
+      text: t('plan.cardPaymentStatus.coveredText', { amount: fMoney(gap) }),
       toAssign,
     }
   return {
     tone: 'good',
-    title: 'Funded',
-    text: 'Enough is set aside to pay the full balance.',
+    title: t('plan.cardPaymentStatus.fundedTitle'),
+    text: t('plan.cardPaymentStatus.fundedText'),
     toAssign: 0,
   }
 }

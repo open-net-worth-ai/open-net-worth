@@ -3,6 +3,7 @@ import type { PendingReleaseItem, ReleaseResult } from '../../../types/equity'
 import { Modal, FormField, TextField, Stack, Cluster, Button, Text, ErrorState } from '../../ui'
 import { authFetch } from '../../../api/client'
 import { fCurrency, fDate, localIso } from '../../../utils/format'
+import { useT } from '../../../i18n'
 
 interface Props {
   item: PendingReleaseItem
@@ -17,6 +18,7 @@ type ModalPhase = 'form' | 'success'
  *  transaction is written and the lot keeps the vest-date basis, so there is nothing
  *  else for the operator to get wrong here. */
 export function MarkReleasedModal({ item, onClose, onDone }: Props) {
+  const t = useT()
   const recordsLegacyDateOnly = item.release_mode === 'record_only'
   const today = localIso()
   const [releaseDate, setReleaseDate] = useState(
@@ -50,12 +52,15 @@ export function MarkReleasedModal({ item, onClose, onDone }: Props) {
       setResult(await res.json())
       setPhase('success')
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Release failed. Please try again.')
+      setSubmitError(err instanceof Error ? err.message : t('equity.markReleased.failed'))
       setSubmitting(false)
     }
   }
 
-  const title = `Mark released — ${item.symbol} • ${fDate(item.vest_date, 'short', 'always')} vest`
+  const vestDate = fDate(item.vest_date, 'short', 'always')
+  const units = item.units.toLocaleString()
+  const price = fCurrency(item.fmv_per_unit, item.fmv_currency)
+  const title = t('equity.markReleased.title', { symbol: item.symbol, date: vestDate })
 
   if (phase === 'success' && result) {
     return (
@@ -68,29 +73,25 @@ export function MarkReleasedModal({ item, onClose, onDone }: Props) {
         dragToDismiss
         footer={
           <Button variant="primary" onClick={onDone}>
-            Done
+            {t('equity.vest.done')}
           </Button>
         }
       >
         <Stack gap="--space-5">
           <Text as="p" size="base" tone="faint">
-            {recordsLegacyDateOnly ? 'Release recorded' : 'Shares delivered'}
+            {recordsLegacyDateOnly
+              ? t('equity.markReleased.recorded')
+              : t('equity.markReleased.delivered')}
           </Text>
           <Text as="p" size="base">
-            {recordsLegacyDateOnly ? (
-              `${item.units.toLocaleString()} units keep their existing vest-date lot; the delivery date is now recorded.`
-            ) : (
-              <>
-                {item.units.toLocaleString()} units are now sellable holdings, at a cost basis of{' '}
-                {fCurrency(item.fmv_per_unit, item.fmv_currency)} per unit from the{' '}
-                {fDate(item.vest_date, 'short', 'always')} vest.
-              </>
-            )}
+            {recordsLegacyDateOnly
+              ? t('equity.markReleased.legacyDone', { units })
+              : t('equity.markReleased.done', { units, price, date: vestDate })}
           </Text>
           <Text as="p" size="sm" tone="faint">
             {recordsLegacyDateOnly
-              ? 'No shares or money were added — the existing lot and any earlier transactions remain unchanged.'
-              : 'No cash transaction was written — this release moves shares and preserves their vest-date cost basis.'}
+              ? t('equity.markReleased.legacyNoMoney')
+              : t('equity.markReleased.noCash')}
           </Text>
         </Stack>
       </Modal>
@@ -100,10 +101,10 @@ export function MarkReleasedModal({ item, onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="secondary" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('equity.grantForm.cancel')}
       </Button>
       <Button variant="primary" onClick={handleConfirm} disabled={!canSubmit}>
-        {submitting ? 'Saving…' : 'Confirm release'}
+        {submitting ? t('equity.grantForm.saving') : t('equity.markReleased.confirm')}
       </Button>
     </Cluster>
   )
@@ -120,26 +121,22 @@ export function MarkReleasedModal({ item, onClose, onDone }: Props) {
     >
       <Stack gap="--space-5">
         <Text as="p" size="sm" tone="faint">
-          {item.units.toLocaleString()} units vested on {fDate(item.vest_date, 'short', 'always')}
           {item.expected_release_date
-            ? ` • expected ${fDate(item.expected_release_date, 'short', 'always')}`
-            : ''}
-          .{' '}
-          {recordsLegacyDateOnly ? (
-            'This legacy vest already has its vest-date lot. Marking it released records when the shares landed without adding shares or changing money.'
-          ) : (
-            <>
-              Marking them released moves them into your sellable holdings. Nothing about the money
-              changes — the lot keeps the vest date and the{' '}
-              {fCurrency(item.fmv_per_unit, item.fmv_currency)} vest-date price.
-            </>
-          )}
+            ? t('equity.markReleased.vestedOnExpected', {
+                units,
+                date: vestDate,
+                expected: fDate(item.expected_release_date, 'short', 'always'),
+              })
+            : t('equity.markReleased.vestedOn', { units, date: vestDate })}{' '}
+          {recordsLegacyDateOnly
+            ? t('equity.markReleased.legacyExplain')
+            : t('equity.markReleased.explain', { price })}
         </Text>
 
         <FormField
-          label="Release date"
+          label={t('equity.markReleased.releaseDate')}
           htmlFor="release-date"
-          help={`The day the shares landed in the account. Cannot be before the ${fDate(item.vest_date, 'short', 'always')} vest date.`}
+          help={t('equity.markReleased.releaseDateHelp', { date: vestDate })}
         >
           <TextField
             id="release-date"
@@ -152,7 +149,7 @@ export function MarkReleasedModal({ item, onClose, onDone }: Props) {
 
         {releaseDate.length === 10 && releaseDate < item.vest_date && (
           <Text as="p" size="sm" tone="bad">
-            Shares can't be delivered before they vest.
+            {t('equity.markReleased.beforeVest')}
           </Text>
         )}
 

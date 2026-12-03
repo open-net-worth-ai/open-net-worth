@@ -16,6 +16,14 @@ import { setCachedQueryData, useCachedFetchState } from '../../../../state/query
 import { Field, Panel, Select, Toggle, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
 import { THEME_OPTIONS, useTheme, type ThemePreference } from '../../../../theme'
+import {
+  LOCALES,
+  useLocalePreference,
+  useT,
+  type Locale,
+  type LocalePreference,
+  type MessageKey,
+} from '../../../../i18n'
 
 interface AppConfig {
   app_name?: string
@@ -34,7 +42,9 @@ function applyLive(c: AppConfig) {
 }
 
 export function AppearanceSection({ toast }: SectionProps) {
+  const t = useT()
   const { preference, setPreference } = useTheme()
+  const language = useLocalePreference()
   const [tickerOn, setTickerOn] = useState(getTickerEnabled)
   const [marketAlways, setMarketAlways] = useState(getTickerMarketAlways)
   const { data, initialLoading, refresh } = useCachedFetchState<AppConfig>(
@@ -65,7 +75,7 @@ export function AppearanceSection({ toast }: SectionProps) {
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { detail?: string } | null
-        toast(body?.detail || `Could not save (HTTP ${res.status})`)
+        toast(body?.detail || t('settings.appearance.saveFailed', { status: res.status }))
         // The swatch was selected optimistically; put it back rather than showing a
         // selection the server never accepted.
         if (patch.accent_color !== undefined) setAccent(previousAccent)
@@ -77,7 +87,7 @@ export function AppearanceSection({ toast }: SectionProps) {
       applyLive(c)
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.appearance.unreachable'))
       if (patch.accent_color !== undefined) setAccent(previousAccent)
       void refresh()
     }
@@ -86,11 +96,11 @@ export function AppearanceSection({ toast }: SectionProps) {
   // Committing per keystroke would toast per keystroke; defaultValue is re-baselined on
   // commit so re-blurring an unchanged field is silent.
   const commit =
-    (key: 'app_name' | 'logo_url', what: string) => (e: React.FocusEvent<HTMLInputElement>) => {
+    (key: 'app_name' | 'logo_url', done: MessageKey) => (e: React.FocusEvent<HTMLInputElement>) => {
       const next = e.target.value
       if (next === e.target.defaultValue) return
       e.target.defaultValue = next
-      void save({ [key]: next.trim() }, what + ' updated')
+      void save({ [key]: next.trim() }, t(done))
     }
 
   return (
@@ -99,24 +109,41 @@ export function AppearanceSection({ toast }: SectionProps) {
           new sections replaced but never re-implemented, and nothing renders that file now.
           First, because it is what people open this section for; and unlike the brand fields
           below it is a per-DEVICE preference (localStorage, instant, no Save). */}
-      <Panel title="Theme" sub="Applies to this device only — instantly, with no Save">
+      <Panel title={t('settings.appearance.theme.title')} sub={t('settings.appearance.theme.sub')}>
         <div className="rd-formgrid">
-          <Field label="Color scheme">
+          <Field label={t('settings.appearance.colorScheme')}>
             <Select
               value={preference}
               onChange={(e) => setPreference(e.target.value as ThemePreference)}
-              aria-label="Color scheme"
+              aria-label={t('settings.appearance.colorScheme')}
             >
-              {THEME_OPTIONS.map(({ value, label }) => (
+              {THEME_OPTIONS.map(({ value }) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(`theme.${value}`)}
                 </option>
               ))}
             </Select>
           </Field>
           <Field
-            label="Status bar price ticker"
-            help="Scroll live prices for your holdings, commodities, coins and FX across the status bar"
+            label={t('settings.appearance.language')}
+            help={t('settings.appearance.language.help')}
+          >
+            <Select
+              value={language.preference}
+              onChange={(e) => language.setPreference(e.target.value as LocalePreference)}
+              aria-label={t('settings.appearance.language')}
+            >
+              <option value="system">{t('language.system')}</option>
+              {(Object.keys(LOCALES) as Locale[]).map((code) => (
+                <option key={code} value={code} lang={code}>
+                  {LOCALES[code].name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={t('settings.appearance.ticker')}
+            help={t('settings.appearance.ticker.help')}
           >
             <Toggle
               on={tickerOn}
@@ -124,12 +151,12 @@ export function AppearanceSection({ toast }: SectionProps) {
                 setTickerEnabled(v)
                 setTickerOn(v)
               }}
-              label="Status bar price ticker"
+              label={t('settings.appearance.ticker')}
             />
           </Field>
           <Field
-            label="Always show market prices"
-            help="Gold, coins, FX and a few large stocks lead the ticker only once you hold market positions or follow a watchlist. Turn this on to show them regardless."
+            label={t('settings.appearance.marketAlways')}
+            help={t('settings.appearance.marketAlways.help')}
           >
             <Toggle
               on={marketAlways}
@@ -137,40 +164,46 @@ export function AppearanceSection({ toast }: SectionProps) {
                 setTickerMarketAlways(v)
                 setMarketAlways(v)
               }}
-              label="Always show market prices"
+              label={t('settings.appearance.marketAlways')}
             />
           </Field>
         </div>
       </Panel>
-      <Panel
-        title="Appearance"
-        sub="Brand this instance — its name, accent color, and an optional logo. Applies to everyone using this instance; it is instance config, not part of your profile."
-      >
+      <Panel title={t('settings.appearance.brand.title')} sub={t('settings.appearance.brand.sub')}>
         <div className="rd-formgrid">
-          <Field label="App name" help="Shown in the sidebar and browser tab">
+          <Field
+            label={t('settings.appearance.appName')}
+            help={t('settings.appearance.appName.help')}
+          >
             <input
               className="rd-input"
               key={'name-' + (data?.app_name ?? '')}
               defaultValue={data?.app_name ?? ''}
-              onBlur={commit('app_name', 'App name')}
+              onBlur={commit('app_name', 'settings.appearance.appName.updated')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
               }}
             />
           </Field>
-          <Field label="Logo URL" help="Optional — shown in the sidebar">
+          <Field
+            label={t('settings.appearance.logoUrl')}
+            help={t('settings.appearance.logoUrl.help')}
+          >
             <input
               className="rd-input"
               placeholder="https://…/logo.svg"
               key={'logo-' + (data?.logo_url ?? '')}
               defaultValue={data?.logo_url ?? ''}
-              onBlur={commit('logo_url', 'Logo')}
+              onBlur={commit('logo_url', 'settings.appearance.logo.updated')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
               }}
             />
           </Field>
-          <Field label="Accent color" help="Empty resets to the built-in accent">
+          <Field
+            label={t('settings.appearance.accent')}
+            help={t('settings.appearance.accent.help')}
+          >
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {SWATCHES.map((c) => (
                 <button
@@ -178,9 +211,9 @@ export function AppearanceSection({ toast }: SectionProps) {
                   key={c}
                   onClick={() => {
                     setAccent(c)
-                    void save({ accent_color: c }, 'Accent updated')
+                    void save({ accent_color: c }, t('settings.appearance.accent.updated'))
                   }}
-                  aria-label={'Accent ' + c}
+                  aria-label={t('settings.appearance.accent.swatch', { color: c })}
                   aria-pressed={accent === c}
                   style={{
                     width: 26,

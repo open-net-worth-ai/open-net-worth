@@ -9,6 +9,7 @@ import {
   ChartBar,
   type IconProps,
 } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 export type ChartType = 'line' | 'candle' | 'baseline' | 'mountain' | 'bar'
 
@@ -16,7 +17,7 @@ const STORAGE_KEY = 'asset-chart-type'
 
 interface ChartTypeDef {
   value: ChartType
-  label: string
+  labelKey: string
   Icon: ComponentType<IconProps>
   /** True for chart types that need real OHLC bars (Candle/Bar) — disabled in the menu
    *  when the current timeframe/asset combo can't supply them. */
@@ -25,11 +26,11 @@ interface ChartTypeDef {
 
 // Yahoo Finance's own dropdown order — Line/Candle/Baseline/Mountain/Bar.
 const CHART_TYPE_DEFS: ChartTypeDef[] = [
-  { value: 'line', label: 'Line', Icon: ChartLine, needsOhlc: false },
-  { value: 'candle', label: 'Candle', Icon: ChartCandlestick, needsOhlc: true },
-  { value: 'baseline', label: 'Baseline', Icon: Baseline, needsOhlc: false },
-  { value: 'mountain', label: 'Mountain', Icon: ChartArea, needsOhlc: false },
-  { value: 'bar', label: 'Bar', Icon: ChartBar, needsOhlc: true },
+  { value: 'line', labelKey: 'intel.chartType.line', Icon: ChartLine, needsOhlc: false },
+  { value: 'candle', labelKey: 'intel.chartType.candle', Icon: ChartCandlestick, needsOhlc: true },
+  { value: 'baseline', labelKey: 'intel.chartType.baseline', Icon: Baseline, needsOhlc: false },
+  { value: 'mountain', labelKey: 'intel.chartType.mountain', Icon: ChartArea, needsOhlc: false },
+  { value: 'bar', labelKey: 'intel.chartType.bar', Icon: ChartBar, needsOhlc: true },
 ]
 
 function isChartType(v: string | null): v is ChartType {
@@ -147,17 +148,18 @@ interface Props {
 
 /** Chart-type picker, anchored to the toolbar's right edge. */
 export function ChartTypeMenu({ value, onChange, ohlcAvailable }: Props) {
+  const tr = useT()
   return (
     <ToolbarMenu
       className="asd-cht--right"
-      ariaLabel="Chart type"
+      ariaLabel={tr('intel.chartType.aria')}
       value={value}
       items={CHART_TYPE_DEFS.map((d) => ({
         value: d.value,
-        label: d.label,
+        label: tr(d.labelKey),
         Icon: d.Icon,
         disabled: d.needsOhlc && !ohlcAvailable,
-        disabledTitle: 'No OHLC data for this range',
+        disabledTitle: tr('intel.chartType.noOhlc'),
       }))}
       onPick={(v) => {
         storeChartType(v)

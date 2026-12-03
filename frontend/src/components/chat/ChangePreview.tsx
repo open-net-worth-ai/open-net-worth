@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from '../../api/client'
-import { GRANT_RESOLVED_SUFFIX, grantTool, type GrantScope } from '../../api/toolPermissions'
+import { grantTool, type GrantScope } from '../../api/toolPermissions'
+import { useT } from '../../i18n'
 import type { ProposedChange } from '../../types/chat'
 import {
   mcpConnectorId,
@@ -59,14 +60,16 @@ export function ProposedChangeDiff({ change }: { change: ProposedChange }) {
 // first tap did nothing — the mobile incident this fixes (2026-09-06). Reuses `.change-confirmed`,
 // the row the card already shows for "✓ Approved"/"✗ Dismissed", so no new className is needed.
 function RefusedRow() {
+  const t = useT()
   return (
     <div className="change-confirmed" role="status" style={{ color: 'var(--muted)' }}>
-      Not run — can't be reused.
+      {t('chat.change.refused')}
     </div>
   )
 }
 
 export function ChangePreview({ change, onRespond, onResolvePendingToolUse, failure }: Props) {
+  const t = useT()
   // Optimistic local response for instant feedback; the persisted `change.status`
   // (written via onRespond) is what survives a reload / conversation switch. Either
   // being set resolves the card and hides the Confirm/Dismiss buttons.
@@ -167,8 +170,8 @@ export function ChangePreview({ change, onRespond, onResolvePendingToolUse, fail
       // permissions that is not true.
       setGrantError(
         scope === 'always'
-          ? "Couldn't save the permanent permission — this call is approved, but you'll be asked again."
-          : "Couldn't save the session permission — this call is approved, but you'll be asked again.",
+          ? t('chat.change.grantAlwaysFailed')
+          : t('chat.change.grantSessionFailed'),
       )
     } finally {
       setGrantBusy(null)
@@ -212,9 +215,7 @@ export function ChangePreview({ change, onRespond, onResolvePendingToolUse, fail
       // Mirrors handleGrant above: the approval for THIS call still stands (tapping Always
       // allow IS an approval of the current call) — only the STANDING permission failed to
       // save, so we proceed and say so rather than silently pretending it stuck.
-      setGrantError(
-        "Couldn't save the permanent permission — this call is approved, but you'll be asked again.",
-      )
+      setGrantError(t('chat.change.grantAlwaysFailed'))
     } finally {
       setGrantBusy(null)
     }
@@ -279,18 +280,24 @@ export function ChangePreview({ change, onRespond, onResolvePendingToolUse, fail
         responded === 'confirmed' ? (
           failure ? (
             <div className="change-confirmed change-confirmed--failed" role="status">
-              {`✗ ${isPermissionCard || isExternalMcpCard ? 'Approved' : 'Confirmed'}, but it failed: ${failure}`}
+              {isPermissionCard || isExternalMcpCard
+                ? t('chat.change.approvedButFailed', { failure })
+                : t('chat.change.confirmedButFailed', { failure })}
             </div>
           ) : (
             <div className="change-confirmed">
               {isPermissionCard || isExternalMcpCard
-                ? `✓ Approved${grantedScope ? GRANT_RESOLVED_SUFFIX[grantedScope] : ''}`
-                : '✓ Confirmed'}
+                ? grantedScope === 'always'
+                  ? t('chat.change.approvedAlways')
+                  : t('chat.change.approved')
+                : t('chat.change.confirmed')}
             </div>
           )
         ) : (
           <div className="change-confirmed" style={{ color: 'var(--muted)' }}>
-            {isPermissionCard || isExternalMcpCard ? '✗ Denied' : '✗ Dismissed'}
+            {isPermissionCard || isExternalMcpCard
+              ? t('chat.change.denied')
+              : t('chat.change.dismissed')}
           </div>
         )
       ) : isPermissionCard || isExternalMcpCard ? (
@@ -322,16 +329,16 @@ export function ChangePreview({ change, onRespond, onResolvePendingToolUse, fail
             className="change-confirm-btn change-grant-btn change-grant-btn--once"
             onClick={() => handleCodeAllow('once')}
           >
-            Allow once
+            {t('chat.change.allowOnce')}
           </button>
           <button
             className="change-confirm-btn change-grant-btn change-grant-btn--always"
             onClick={() => handleCodeAllow('always')}
           >
-            Always allow
+            {t('chat.change.alwaysAllow')}
           </button>
           <button className="change-discard-btn change-grant-btn--deny" onClick={handleCodeReject}>
-            Reject
+            {t('chat.change.reject')}
           </button>
         </div>
       ) : (
@@ -339,9 +346,7 @@ export function ChangePreview({ change, onRespond, onResolvePendingToolUse, fail
         // `code_run` — all three handled above. A card with none of them never resolves, so
         // it is a bug to surface, not a bare Confirm to fall back on.
         <div className="change-preview-actions">
-          <span className="change-grant-error">
-            This change has no way to be applied — please report it.
-          </span>
+          <span className="change-grant-error">{t('chat.change.noWayToApply')}</span>
         </div>
       )}
     </div>

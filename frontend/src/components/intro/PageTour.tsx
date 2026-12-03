@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '../ui'
 import { findTarget, markGuided, tourShowing, visibleRect } from './tourTarget'
+import { useT } from '../../i18n'
 import './intro.css'
 
 export interface TourStep {
@@ -42,6 +43,7 @@ function cardPosition(rect: DOMRect | null): { style: CSSProperties; placement: 
 }
 
 export function PageTour({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
+  const t = useT()
   const [i, setI] = useState(0)
   const [measured, setMeasured] = useState<{ target: string; rect: DOMRect | null } | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -172,7 +174,7 @@ export function PageTour({ steps, onClose }: { steps: TourStep[]; onClose: () =>
           <div className="pt-foot">
             <span className="pt-dots">
               <span className="ui-visually-hidden">
-                Step {i + 1} of {steps.length}
+                {t('onboarding.stepOf', { n: i + 1, total: steps.length })}
               </span>
               {steps.map((s, n) => (
                 <span
@@ -185,16 +187,16 @@ export function PageTour({ steps, onClose }: { steps: TourStep[]; onClose: () =>
             <span className="pt-actions">
               {!last && (
                 <button type="button" className="pt-skip" onClick={onClose}>
-                  Skip
+                  {t('onboarding.skip')}
                 </button>
               )}
               {i > 0 && (
                 <Button size="sm" variant="secondary" onClick={back}>
-                  Back
+                  {t('onboarding.back')}
                 </Button>
               )}
               <Button data-tour-next size="sm" variant="primary" onClick={next}>
-                {last ? 'Done' : 'Next'}
+                {last ? t('onboarding.done') : t('onboarding.next')}
               </Button>
             </span>
           </div>

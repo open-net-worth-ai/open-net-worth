@@ -8,6 +8,8 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo, useId } from 're
 import { createPortal } from 'react-dom'
 import { DRAG_IGNORE_PROPS } from '../../../hooks/useSheetDragToDismiss'
 import { Check, Plus } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Icon paths (Lucide-style) ─────────────────────────────────────────────
 
@@ -123,6 +125,7 @@ export interface ColorPickerProps {
   selected?: boolean
 }
 export function ColorPicker({ value, onChange, selected }: ColorPickerProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const popRef = useRef<HTMLDivElement>(null)
   const [shiftX, setShiftX] = useState(0)
@@ -201,7 +204,7 @@ export function ColorPicker({ value, onChange, selected }: ColorPickerProps) {
           'acct-swatch acct-swatch-custom' + ((selected ?? !COLORS.includes(value)) ? ' on' : '')
         }
         style={COLORS.includes(value) ? undefined : { background: value }}
-        title="Custom colour"
+        title={t('accounts.ds.customColour')}
         onClick={() => {
           setShiftX(0)
           setOpen((o) => !o)
@@ -299,6 +302,7 @@ export function InstitutionPicker({
   options,
   onManage,
 }: InstitutionPickerProps) {
+  const t = useT()
   const generatedId = useId()
   const listId = `${id || generatedId}-options`
   const [open, setOpen] = useState(false)
@@ -364,7 +368,7 @@ export function InstitutionPicker({
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={listId}
-          placeholder="e.g. DBS, IBKR"
+          placeholder={t('accounts.ds.institutionPlaceholder')}
           value={value}
           onFocus={() => {
             setOpen(true)
@@ -382,13 +386,13 @@ export function InstitutionPicker({
         </span>
       </div>
       {!!ql && !isKnown && !open && (
-        <div className="acct-instp-note">Will be saved with this account</div>
+        <div className="acct-instp-note">{t('accounts.ds.institutionNew')}</div>
       )}
       {open && (
         <div className="acct-ccyp-pop">
           <div className="acct-ccyp-list" id={listId} role="listbox">
             {matches.length === 0 && !showCreate && (
-              <div className="acct-instp-empty">No saved institutions yet</div>
+              <div className="acct-instp-empty">{t('accounts.ds.institutionEmpty')}</div>
             )}
             {matches.map((o, i) => (
               <button
@@ -418,7 +422,7 @@ export function InstitutionPicker({
               <button
                 type="button"
                 role="option"
-                aria-label={`Use “${value.trim()}”`}
+                aria-label={t('accounts.ds.useValue', { value: value.trim() })}
                 aria-selected="false"
                 className="acct-ccyp-item create"
                 onMouseDown={(e) => {
@@ -428,7 +432,7 @@ export function InstitutionPicker({
               >
                 <Plus className="acct-payf-plus" size={12} aria-hidden="true" />
                 <span>
-                  Use “<b>{value.trim()}</b>”
+                  <Trans k="accounts.ds.useValueRich" values={{ value: <b>{value.trim()}</b> }} />
                 </span>
               </button>
             )}
@@ -443,7 +447,7 @@ export function InstitutionPicker({
                 onManage()
               }}
             >
-              Manage saved institutions
+              {t('accounts.ds.manageInstitutions')}
             </button>
           )}
         </div>
@@ -628,6 +632,7 @@ export interface CurrencyPickerProps {
   defaultOpen?: boolean
 }
 export function CurrencyPicker({ value, onChange, defaultOpen }: CurrencyPickerProps) {
+  const tr = useT()
   const [open, setOpen] = useState(false),
     [q, setQ] = useState(''),
     [hi, setHi] = useState(0)
@@ -794,7 +799,7 @@ export function CurrencyPicker({ value, onChange, defaultOpen }: CurrencyPickerP
               <input
                 ref={inputRef}
                 className="acct-ccyp-input"
-                placeholder="Search currency…"
+                placeholder={tr('accounts.ds.searchCurrencyEllipsis')}
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value)
@@ -804,7 +809,9 @@ export function CurrencyPicker({ value, onChange, defaultOpen }: CurrencyPickerP
               />
             </div>
             <div className="acct-ccyp-list" ref={popRef}>
-              {matches.length === 0 && <div className="acct-ccyp-empty">No match</div>}
+              {matches.length === 0 && (
+                <div className="acct-ccyp-empty">{tr('accounts.ds.noMatch')}</div>
+              )}
               {matches.map(([c, n], i) => (
                 <button
                   type="button"
@@ -881,6 +888,7 @@ export interface CcyPickerProps {
   onChange: (c: string) => void
 }
 export function CcyPicker({ value, onChange }: CcyPickerProps) {
+  const tr = useT()
   const [open, setOpen] = useState(false),
     [q, setQ] = useState(''),
     [hi, setHi] = useState(0)
@@ -901,7 +909,7 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
     }
   }, [open])
   const ql = q.trim().toLowerCase()
-  const opts = [{ code: '', name: 'Same as account' }].concat(
+  const opts = [{ code: '', name: tr('accounts.ds.sameAsAccount') }].concat(
     ALL_CCY.map((c) => ({ code: c, name: CCY_NAMES[c] || c })),
   )
   const matches = ql
@@ -909,7 +917,8 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
         (o) =>
           o.code.toLowerCase().includes(ql) ||
           o.name.toLowerCase().includes(ql) ||
-          (o.code === '' && 'same'.includes(ql)),
+          (o.code === '' &&
+            ('same'.includes(ql) || tr('accounts.ds.same').toLowerCase().includes(ql))),
       )
     : opts
   const choose = (code: string) => {
@@ -938,7 +947,7 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
         className={'ui-select acct-edit-in acct-ccyp-btn' + (open ? ' open' : '')}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="acct-ccyp-val">{value || 'Same'}</span>
+        <span className="acct-ccyp-val">{value || tr('accounts.ds.same')}</span>
         <Caret />
       </button>
       {open && (
@@ -947,7 +956,7 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
             <input
               ref={inRef}
               className="acct-ccyp-input"
-              placeholder="Search currency"
+              placeholder={tr('accounts.ds.searchCurrency')}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value)
@@ -957,7 +966,9 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
             />
           </div>
           <div className="acct-ccyp-list">
-            {matches.length === 0 && <div className="acct-ccyp-empty">No currency found</div>}
+            {matches.length === 0 && (
+              <div className="acct-ccyp-empty">{tr('accounts.ds.noCurrency')}</div>
+            )}
             {matches.map((o, i) => (
               <button
                 type="button"
@@ -1013,13 +1024,14 @@ export function PMSelect({
   placeholder,
   className,
   searchable,
-  searchPlaceholder = 'Search payees…',
-  emptyText = 'No payees match.',
+  searchPlaceholder,
+  emptyText,
   compact,
   ariaLabel,
   disabled,
   menuWidth = 168,
 }: PMSelectProps) {
+  const t = useT()
   const [open, setOpen] = useState(false),
     [pos, setPos] = useState<React.CSSProperties | null>(null)
   const [q, setQ] = useState(''),
@@ -1121,7 +1133,7 @@ export function PMSelect({
         ref={btnRef}
         type="button"
         className={'acct-acctsel-btn' + (open ? ' open' : '')}
-        title={compact ? 'Sort' : undefined}
+        title={compact ? t('accounts.ds.sort') : undefined}
         aria-label={ariaLabel}
         disabled={disabled}
         aria-haspopup="listbox"
@@ -1171,7 +1183,7 @@ export function PMSelect({
             <input
               ref={searchRef}
               className="pm-select-search"
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? t('accounts.ds.searchPayees')}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value)
@@ -1205,7 +1217,7 @@ export function PMSelect({
             </button>
           ))}
           {searchable && shown.filter((o) => o.value !== '').length === 0 && (
-            <div className="pm-select-noresult">{emptyText}</div>
+            <div className="pm-select-noresult">{emptyText ?? t('accounts.ds.noPayeesMatch')}</div>
           )}
         </div>
       )}

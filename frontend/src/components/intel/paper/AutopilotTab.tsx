@@ -18,17 +18,19 @@ import {
   type PaperAutopilot,
   type PaperMandate,
 } from '../../../api/paperTrading'
+import { useT, type MessageKey, type TFunction } from '../../../i18n'
 
-const CADENCE: { value: AutopilotCadence; label: string }[] = [
-  { value: 'daily', label: 'Every weekday at 10:00' },
-  { value: 'weekly', label: 'Every Monday at 10:00' },
+const CADENCE: { value: AutopilotCadence; labelKey: MessageKey }[] = [
+  { value: 'daily', labelKey: 'intel.paper.autopilot.cadenceDaily' },
+  { value: 'weekly', labelKey: 'intel.paper.autopilot.cadenceWeekly' },
 ]
 
-const EFFORT: { value: AutopilotEffort; label: string }[] = [
-  { value: 'low', label: 'Low effort' },
-  { value: 'medium', label: 'Medium effort' },
-  { value: 'high', label: 'High effort' },
-]
+const EFFORT_KEYS: Record<AutopilotEffort, MessageKey> = {
+  low: 'intel.paper.autopilot.effortLow',
+  medium: 'intel.paper.autopilot.effortMedium',
+  high: 'intel.paper.autopilot.effortHigh',
+}
+const EFFORTS: AutopilotEffort[] = ['low', 'medium', 'high']
 
 /** The model choices as Select groups: Default first (naming what it is now), then each
  *  provider's models. A stored model the list no longer offers stays selectable. */
@@ -41,12 +43,20 @@ function modelOptions(
   models: ModelOption[],
   defaultRef: string | undefined,
   current: string,
+  t: TFunction,
 ): SelectOptGroup[] {
   const name = (ref: string) => modelName(models, ref)
   const groups: SelectOptGroup[] = [
     {
-      group: 'Default',
-      options: [{ value: '', label: defaultRef ? `Default (${name(defaultRef)})` : 'Default' }],
+      group: t('intel.paper.autopilot.default'),
+      options: [
+        {
+          value: '',
+          label: defaultRef
+            ? t('intel.paper.autopilot.defaultNamed', { model: name(defaultRef) })
+            : t('intel.paper.autopilot.default'),
+        },
+      ],
     },
     // "Preferred" repeats models listed under their provider: one place each.
     ...groupModels(models)
@@ -58,15 +68,23 @@ function modelOptions(
   ]
   const known = groups.some((g) => g.options.some((o) => o.value === current))
   if (current && !known)
-    groups.push({ group: 'Saved', options: [{ value: current, label: current }] })
+    groups.push({
+      group: t('intel.paper.autopilot.savedGroup'),
+      options: [{ value: current, label: current }],
+    })
   return groups
 }
 
 const at = (iso: string) => fDateTime(iso)
-const effortLabel = (e?: string) =>
-  `${(e || 'medium')[0]!.toUpperCase()}${(e || 'medium').slice(1)} effort`
+const effortLabel = (t: TFunction, e?: string) => {
+  const key = EFFORT_KEYS[(e || 'medium') as AutopilotEffort]
+  return key
+    ? t(key)
+    : t('intel.paper.autopilot.effortOther', { effort: `${e![0]!.toUpperCase()}${e!.slice(1)}` })
+}
 /** "Default", or the model's own name without its provider. */
-const modelLabel = (m?: string) => (m ? (m.split(':').pop() ?? m) : 'Default')
+const modelLabel = (t: TFunction, m?: string) =>
+  m ? (m.split(':').pop() ?? m) : t('intel.paper.autopilot.default')
 
 /** A paper portfolio's autopilot, laid out as an Automation's page is (the same classes): the
  *  on/off switch and Review now, then what it works within and its schedule on the left, and
@@ -86,6 +104,7 @@ export function AutopilotTab({
   onNotice: (text: string) => void
   portfolioId: string
 }) {
+  const t = useT()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -114,19 +133,23 @@ export function AutopilotTab({
               id={`paper-autopilot-${portfolioId}`}
               checked={auto}
               disabled={busy === 'mode' || (!auto && !mandate)}
-              disabledReason={!auto && !mandate ? 'Set a mandate first' : undefined}
+              disabledReason={
+                !auto && !mandate ? t('intel.paper.autopilot.setMandateFirst') : undefined
+              }
               onChange={() =>
                 void act(
                   'mode',
                   () => setPaperAutopilot(portfolioId, { mode: auto ? 'manual' : 'auto' }),
-                  auto ? 'Autopilot off' : 'Autopilot on',
+                  auto ? t('intel.paper.autopilot.off') : t('intel.paper.autopilot.on'),
                 )
               }
-              aria-label={auto ? 'Turn autopilot off' : 'Turn autopilot on'}
+              aria-label={
+                auto ? t('intel.paper.autopilot.turnOff') : t('intel.paper.autopilot.turnOn')
+              }
             />
           )}
           <span className={a.paused_reason ? 'paper-mandate-broken' : undefined}>
-            {stateLine(a)}
+            {stateLine(a, t)}
           </span>
         </div>
         {!archived && (
@@ -134,8 +157,8 @@ export function AutopilotTab({
             <button
               type="button"
               className="a3-iconbtn"
-              aria-label="Edit autopilot"
-              title="Edit autopilot"
+              aria-label={t('intel.paper.autopilot.edit')}
+              title={t('intel.paper.autopilot.edit')}
               onClick={() => setEditing(true)}
             >
               <Pencil size={14} aria-hidden="true" />
@@ -151,11 +174,11 @@ export function AutopilotTab({
                   void act(
                     'run',
                     () => runPaperAutopilot(portfolioId),
-                    'Review starts within a minute',
+                    t('intel.paper.autopilot.reviewStarts'),
                   )
                 }
               >
-                Review now
+                {t('intel.paper.autopilot.reviewNow')}
               </Button>
             )}
           </div>
@@ -165,18 +188,16 @@ export function AutopilotTab({
       <div className="a3-cols">
         <div className="a3-col-setup">
           <section className="a3-block">
-            <div className="a3-block-h">Works within</div>
+            <div className="a3-block-h">{t('intel.paper.autopilot.worksWithin')}</div>
             {mandate ? (
               <Mandate mandate={mandate} onEdit={archived ? undefined : onEditMandate} />
             ) : (
               <>
-                <p className="a3-muted">
-                  Autopilot needs a mandate: the goal and the limits every trade keeps.
-                </p>
+                <p className="a3-muted">{t('intel.paper.autopilot.needsMandate')}</p>
                 {!archived && (
                   <div>
                     <Button size="sm" variant="secondary" onClick={onEditMandate}>
-                      Set a mandate
+                      {t('intel.paper.mandate.set')}
                     </Button>
                   </div>
                 )}
@@ -184,47 +205,55 @@ export function AutopilotTab({
             )}
           </section>
           <section className="a3-block">
-            <div className="a3-block-h">Schedule</div>
+            <div className="a3-block-h">{t('intel.paper.autopilot.schedule')}</div>
             <div className="a3-trigger-detail">
               <Clock3 size={14} aria-hidden="true" />
-              <span>{CADENCE.find((c) => c.value === a.cadence)?.label}</span>
+              <span>
+                {(() => {
+                  const c = CADENCE.find((x) => x.value === a.cadence)
+                  return c ? t(c.labelKey) : undefined
+                })()}
+              </span>
             </div>
           </section>
           <section className="a3-block">
-            <div className="a3-block-h">Model</div>
+            <div className="a3-block-h">{t('intel.paper.autopilot.model')}</div>
             <div className="a3-model-detail">
               <Zap size={14} aria-hidden="true" />
               <b>
                 {a.model
                   ? modelName(models.models, a.model)
                   : models.defaultModel
-                    ? `Default (${modelName(models.models, models.defaultModel)})`
-                    : 'Default'}
+                    ? t('intel.paper.autopilot.defaultNamed', {
+                        model: modelName(models.models, models.defaultModel),
+                      })
+                    : t('intel.paper.autopilot.default')}
               </b>
               <span>•</span>
-              <span>{effortLabel(a.effort)}</span>
+              <span>{effortLabel(t, a.effort)}</span>
             </div>
           </section>
           <section className="a3-block">
-            <div className="a3-block-h">Instructions</div>
+            <div className="a3-block-h">{t('intel.paper.autopilot.instructions')}</div>
             {a.instructions ? (
               <p className="paper-ap-goal">{a.instructions}</p>
             ) : (
-              <p className="a3-muted">None. Lucius follows the mandate.</p>
+              <p className="a3-muted">{t('intel.paper.autopilot.noInstructions')}</p>
             )}
           </section>
           <section className="a3-block">
-            <div className="a3-block-h">How it trades</div>
+            <div className="a3-block-h">{t('intel.paper.autopilot.howItTrades')}</div>
             <p className="a3-muted">
-              {auto
-                ? 'Lucius trades only this paper portfolio, with pretend money, and never breaks its mandate. Two failed reviews in a row pause it.'
-                : 'Off: only you, and Lucius when you ask him in chat, trade this portfolio. On: Lucius reviews it on a schedule, trades within its mandate, and writes down why.'}
+              {auto ? t('intel.paper.autopilot.howOn') : t('intel.paper.autopilot.howOff')}
             </p>
           </section>
         </div>
         <section className="a3-block a3-col-history">
           <div className="a3-block-h">
-            History <span className="count">{reviewCount(a.runs.length)}</span>
+            {t('intel.paper.autopilot.history')}{' '}
+            <span className="count">
+              {t('intel.paper.autopilot.reviewCount', { count: a.runs.length })}
+            </span>
           </div>
           <History runs={a.runs} auto={auto} />
         </section>
@@ -241,7 +270,7 @@ export function AutopilotTab({
                 await setPaperAutopilot(portfolioId, body)
                 setEditing(false)
               },
-              'Saved',
+              t('intel.paper.page.saved'),
             )
           }
         />
@@ -250,23 +279,27 @@ export function AutopilotTab({
   )
 }
 
-function stateLine(a: PaperAutopilot): string {
-  if (a.mode === 'manual') return 'Autopilot off'
+function stateLine(a: PaperAutopilot, t: TFunction): string {
+  if (a.mode === 'manual') return t('intel.paper.autopilot.off')
   if (a.paused_reason) return a.paused_reason
-  if (a.running) return 'Reviewing now'
-  return a.next_run_at ? `Next review: ${fScheduleWhen(a.next_run_at)}` : 'Autopilot on'
+  if (a.running) return t('intel.paper.autopilot.reviewing')
+  return a.next_run_at
+    ? t('intel.paper.autopilot.nextReview', { when: fScheduleWhen(a.next_run_at) })
+    : t('intel.paper.autopilot.on')
 }
 
-const reviewCount = (n: number) => (n === 1 ? '1 review' : `${n} reviews`)
-
 function Mandate({ mandate: m, onEdit }: { mandate: PaperMandate; onEdit?: () => void }) {
+  const t = useT()
   const limits = [
-    m.max_position_pct != null && `At most ${m.max_position_pct}% in one holding`,
-    m.max_sector_pct != null && `At most ${m.max_sector_pct}% in one sector`,
-    m.min_cash_pct != null && `At least ${m.min_cash_pct}% in cash`,
-    m.max_positions != null && `At most ${m.max_positions} holdings`,
-    m.stop_loss_pct != null && `Sell a holding down ${m.stop_loss_pct}% from cost`,
-    !!m.universe?.length && `Buys only ${m.universe.join(', ')}`,
+    m.max_position_pct != null &&
+      t('intel.paper.autopilot.limitPosition', { pct: m.max_position_pct }),
+    m.max_sector_pct != null && t('intel.paper.autopilot.limitSector', { pct: m.max_sector_pct }),
+    m.min_cash_pct != null && t('intel.paper.autopilot.limitCash', { pct: m.min_cash_pct }),
+    m.max_positions != null &&
+      t('intel.paper.autopilot.limitPositions', { count: m.max_positions }),
+    m.stop_loss_pct != null && t('intel.paper.autopilot.limitStop', { pct: m.stop_loss_pct }),
+    !!m.universe?.length &&
+      t('intel.paper.autopilot.limitUniverse', { symbols: m.universe.join(', ') }),
   ].filter(Boolean) as string[]
   return (
     <>
@@ -281,7 +314,7 @@ function Mandate({ mandate: m, onEdit }: { mandate: PaperMandate; onEdit?: () =>
       {onEdit && (
         <div>
           <button type="button" className="a3-linkbtn" onClick={onEdit}>
-            Edit mandate
+            {t('intel.paper.mandate.edit')}
           </button>
         </div>
       )}
@@ -306,6 +339,7 @@ function SettingsDialog({
     effort: AutopilotEffort
   }) => void
 }) {
+  const t = useT()
   const [cadence, setCadence] = useState<AutopilotCadence>(autopilot.cadence)
   const [instructions, setInstructions] = useState(autopilot.instructions)
   const [model, setModel] = useState(autopilot.model)
@@ -320,12 +354,12 @@ function SettingsDialog({
     <Modal
       open
       onClose={onClose}
-      title="Edit autopilot"
+      title={t('intel.paper.autopilot.edit')}
       size="md"
       footer={
         <>
           <Button size="sm" variant="secondary" onClick={onClose}>
-            Cancel
+            {t('intel.paper.cancel')}
           </Button>
           <Button
             size="sm"
@@ -334,44 +368,44 @@ function SettingsDialog({
             loading={saving}
             onClick={() => onSave({ cadence, instructions: instructions.trim(), model, effort })}
           >
-            Save
+            {t('intel.paper.save')}
           </Button>
         </>
       }
     >
       <div className="paper-form">
-        <FormField label="Schedule" htmlFor="pp-ap-cadence">
+        <FormField label={t('intel.paper.autopilot.schedule')} htmlFor="pp-ap-cadence">
           <FieldSelect
             id="pp-ap-cadence"
             value={cadence}
-            options={CADENCE}
+            options={CADENCE.map((c) => ({ value: c.value, label: t(c.labelKey) }))}
             onChange={(e) => setCadence(e.target.value as AutopilotCadence)}
           />
         </FormField>
         <div className="paper-ap-model">
-          <FormField label="Model" htmlFor="pp-ap-model">
+          <FormField label={t('intel.paper.autopilot.model')} htmlFor="pp-ap-model">
             <FieldSelect
               id="pp-ap-model"
               value={model}
-              options={modelOptions(models.models, models.defaultModel, model)}
+              options={modelOptions(models.models, models.defaultModel, model, t)}
               onChange={(e) => setModel(e.target.value)}
             />
           </FormField>
-          <FormField label="Effort" htmlFor="pp-ap-effort">
+          <FormField label={t('intel.paper.autopilot.effort')} htmlFor="pp-ap-effort">
             <FieldSelect
               id="pp-ap-effort"
               value={effort}
-              options={EFFORT}
+              options={EFFORTS.map((e) => ({ value: e, label: t(EFFORT_KEYS[e]) }))}
               onChange={(e) => setEffort(e.target.value as AutopilotEffort)}
             />
           </FormField>
         </div>
-        <FormField label="Instructions (optional)" htmlFor="pp-ap-notes">
+        <FormField label={t('intel.paper.autopilot.instructionsOptional')} htmlFor="pp-ap-notes">
           <TextArea
             id="pp-ap-notes"
             rows={3}
             maxLength={600}
-            placeholder="Anything Lucius should keep in mind, such as: add to winners on pullbacks; leave the fund alone."
+            placeholder={t('intel.paper.autopilot.instructionsPlaceholder')}
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
           />
@@ -381,32 +415,50 @@ function SettingsDialog({
   )
 }
 
-const ACTION: Record<AutopilotProposal['action'], string> = {
-  buy: 'Buy',
-  trim: 'Trim',
-  sell: 'Sell',
+const ACTION: Record<AutopilotProposal['action'], MessageKey> = {
+  buy: 'intel.paper.autopilot.actionBuy',
+  trim: 'intel.paper.autopilot.actionTrim',
+  sell: 'intel.paper.autopilot.actionSell',
 }
+
+/** Server words shown as they are when no translation knows them. */
+const WORD: Record<string, MessageKey> = {
+  low: 'intel.paper.autopilot.wordLow',
+  medium: 'intel.paper.autopilot.wordMedium',
+  high: 'intel.paper.autopilot.wordHigh',
+  placed: 'intel.paper.autopilot.wordPlaced',
+  skipped: 'intel.paper.autopilot.wordSkipped',
+  refused: 'intel.paper.autopilot.wordRefused',
+  dropped: 'intel.paper.autopilot.wordDropped',
+  keep: 'intel.paper.autopilot.wordKeep',
+  shrink: 'intel.paper.autopilot.wordShrink',
+  drop: 'intel.paper.autopilot.wordDrop',
+  approve: 'intel.paper.autopilot.wordApprove',
+  trim: 'intel.paper.autopilot.wordTrim',
+}
+const word = (t: TFunction, w: string) => (WORD[w] ? t(WORD[w]) : w)
 
 /** "Buy ACME (high): placed, to 10% (high conviction). Paper buy filled: 98 ACME at 100.05" */
-export function proposalLine(p: AutopilotProposal): string {
-  const sure = p.conviction ? ` (${p.conviction})` : ''
+export function proposalLine(p: AutopilotProposal, t: TFunction): string {
+  const sure = p.conviction ? ` (${word(t, p.conviction)})` : ''
   const order = p.order ? `. ${p.order}` : ''
-  return `${ACTION[p.action]} ${p.symbol}${sure}: ${p.status}, ${p.detail}${order}`
+  return `${t(ACTION[p.action])} ${p.symbol}${sure}: ${word(t, p.status)}, ${p.detail}${order}`
 }
 
-function outcome(r: AutopilotRun): string {
-  if (r.status === 'failed') return "Didn't finish"
-  if (!r.orders.length) return 'No trades'
-  return r.orders.length === 1 ? '1 trade' : `${r.orders.length} trades`
+function outcome(r: AutopilotRun, t: TFunction): string {
+  if (r.status === 'failed') return t('intel.paper.autopilot.didntFinish')
+  if (!r.orders.length) return t('intel.paper.autopilot.noTrades')
+  return t('intel.paper.autopilot.tradeCount', { count: r.orders.length })
 }
 
 /** Each review as an Automation run row; the open one shows Lucius's memo and its trades. */
 function History({ runs, auto }: { runs: AutopilotRun[]; auto: boolean }) {
+  const t = useT()
   const [open, setOpen] = useState<string | null>(runs[0]?.id ?? null)
   if (!runs.length)
     return (
       <div className="a3-history-empty">
-        {auto ? 'The first review shows here once it runs.' : 'No reviews yet.'}
+        {auto ? t('intel.paper.autopilot.firstReview') : t('intel.paper.autopilot.noReviews')}
       </div>
     )
   return (
@@ -423,7 +475,7 @@ function History({ runs, auto }: { runs: AutopilotRun[]; auto: boolean }) {
             >
               <span className={`rd-dot ${r.status === 'failed' ? 'bad' : 'good'}`} />
               <span className="when">{at(r.finished_at)}</span>
-              <span className="note">{outcome(r)}</span>
+              <span className="note">{outcome(r, t)}</span>
               <ChevronRight
                 size={13}
                 className={`a3-hist-chevron paper-ap-chev${on ? ' on' : ''}`}
@@ -432,38 +484,57 @@ function History({ runs, auto }: { runs: AutopilotRun[]; auto: boolean }) {
             </button>
             {on && (
               <div className="paper-ap-run">
-                <p>{r.status === 'failed' ? (r.error ?? 'Unknown error.') : r.memo}</p>
+                <p>
+                  {r.status === 'failed'
+                    ? (r.error ?? t('intel.paper.autopilot.unknownError'))
+                    : r.memo}
+                </p>
                 {r.watching && r.status !== 'failed' && (
-                  <p className="paper-ap-watching">Watching: {r.watching}</p>
+                  <p className="paper-ap-watching">
+                    {t('intel.paper.autopilot.watching', { what: r.watching })}
+                  </p>
                 )}
                 {(r.looked_up?.length ?? 0) > 0 && (
                   <p className="paper-ap-watching">
-                    Looked up: {(r.looked_up ?? []).map(lookupLabel).join('; ')}
+                    {t('intel.paper.autopilot.lookedUp', {
+                      what: (r.looked_up ?? []).map((l) => lookupLabel(l, t)).join('; '),
+                    })}
                   </p>
                 )}
                 {(r.lessons ?? []).map((l) => (
                   <p key={l.symbol} className="paper-ap-watching">
-                    Lesson on {l.symbol}: {l.lesson}
+                    {t('intel.paper.autopilot.lesson', { symbol: l.symbol, lesson: l.lesson })}
                   </p>
                 ))}
                 <div className="a3-muted">
-                  {r.trigger ? `Started by: ${r.trigger}` : 'Started on schedule'} • Ran on{' '}
-                  {modelLabel(r.model)} • {effortLabel(r.effort)}
+                  {r.trigger
+                    ? t('intel.paper.autopilot.startedBy', { trigger: r.trigger })
+                    : t('intel.paper.autopilot.startedOnSchedule')}{' '}
+                  • {t('intel.paper.autopilot.ranOn', { model: modelLabel(t, r.model) })} •{' '}
+                  {effortLabel(t, r.effort)}
                 </div>
                 {(r.proposals?.length ?? 0) > 0 ? (
                   <ul className="paper-ap-trades">
                     {(r.proposals ?? []).map((p) => (
                       <li key={p.asset}>
-                        {proposalLine(p)}
-                        <span className="paper-ap-why">Why: {p.why}</span>
+                        {proposalLine(p, t)}
+                        <span className="paper-ap-why">
+                          {t('intel.paper.page.why', { note: p.why })}
+                        </span>
                         {p.challenge && (
                           <span className="paper-ap-why">
-                            Against ({p.challenge.verdict}): {p.challenge.against}
+                            {t('intel.paper.autopilot.against', {
+                              verdict: word(t, p.challenge.verdict),
+                              text: p.challenge.against,
+                            })}
                           </span>
                         )}
                         {p.risk && (
                           <span className="paper-ap-why">
-                            Risk ({p.risk.verdict}): {p.risk.reason}
+                            {t('intel.paper.autopilot.risk', {
+                              verdict: word(t, p.risk.verdict),
+                              text: p.risk.reason,
+                            })}
                           </span>
                         )}
                       </li>
@@ -487,13 +558,14 @@ function History({ runs, auto }: { runs: AutopilotRun[]; auto: boolean }) {
   )
 }
 
-const LOOKUP_KIND: Record<string, string> = {
-  web_search: 'searched',
-  x_search: 'searched X for',
-  yahoo_get_price_history: 'price history of',
-  coingecko_get_price_history: 'price history of',
+const LOOKUP_KIND: Record<string, MessageKey> = {
+  web_search: 'intel.paper.autopilot.lookupSearched',
+  x_search: 'intel.paper.autopilot.lookupX',
+  yahoo_get_price_history: 'intel.paper.autopilot.lookupHistory',
+  coingecko_get_price_history: 'intel.paper.autopilot.lookupHistory',
 }
 
-function lookupLabel(l: { tool: string; query: string }): string {
-  return `${LOOKUP_KIND[l.tool] ?? l.tool} “${l.query}”`
+function lookupLabel(l: { tool: string; query: string }, t: TFunction): string {
+  const key = LOOKUP_KIND[l.tool]
+  return key ? t(key, { query: l.query }) : `${l.tool} “${l.query}”`
 }

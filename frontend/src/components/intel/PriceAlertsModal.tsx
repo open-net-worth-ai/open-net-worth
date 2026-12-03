@@ -26,6 +26,7 @@ import {
   patchAlert,
 } from './priceAlerts/alertModel'
 import type { AlertDraft, AlertRecord } from './priceAlerts/alertModel'
+import { t, useT } from '../../i18n'
 import './priceAlerts/priceAlerts.css'
 
 // Only the watchlist-item fields the modal actually reads — keeps the modal usable from any alert
@@ -60,7 +61,7 @@ interface Props {
   onRemove?: () => void
 }
 
-const SAVE_FAILED = 'Could not save — please try again.'
+const saveFailed = () => t('intel.priceAlerts.modal.saveFailed')
 
 export function PriceAlertsModal(props: Props) {
   return props.luciusCtx ? (
@@ -146,6 +147,7 @@ function AlertsModalBody({
   onSaved,
   onRemove,
 }: Props & { ctx: LuciusContext }) {
+  const tr = useT()
   const ticker = item.value
   const [alerts, setAlerts] = useState<AlertRecord[]>(() => item.price_alerts || [])
   const [view, setView] = useState<'manage' | 'form'>('manage')
@@ -183,7 +185,7 @@ function AlertsModalBody({
       await refresh()
       return true
     } catch {
-      if (mounted.current) setError(SAVE_FAILED)
+      if (mounted.current) setError(saveFailed())
       return false
     } finally {
       if (mounted.current) setSaving(false)
@@ -283,8 +285,8 @@ function AlertsModalBody({
       body: JSON.stringify(body),
     })
     if (!res.ok) {
-      const detail = res.status === 422 ? await errorDetail(res, SAVE_FAILED) : SAVE_FAILED
-      throw new Error(watchlistFieldError(detail).field ? detail : SAVE_FAILED)
+      const detail = res.status === 422 ? await errorDetail(res, saveFailed()) : saveFailed()
+      throw new Error(watchlistFieldError(detail).field ? detail : saveFailed())
     }
   }
 
@@ -297,7 +299,7 @@ function AlertsModalBody({
     } catch {
       if (!mounted.current) return
       setMuted(!on)
-      setError(SAVE_FAILED)
+      setError(saveFailed())
     }
   }
 
@@ -307,7 +309,7 @@ function AlertsModalBody({
       await patchItem({ custom_feed_urls: next.map((u) => u.trim()).filter(Boolean) })
       onSaved()
     } catch (e) {
-      if (mounted.current) setError(e instanceof Error && e.message ? e.message : SAVE_FAILED)
+      if (mounted.current) setError(e instanceof Error && e.message ? e.message : saveFailed())
     }
   }
 
@@ -348,7 +350,7 @@ function AlertsModalBody({
       feedLaneActive={feedLaneActive}
       sugg={sugg}
       error={error}
-      backLabel={backLabel ?? 'Back'}
+      backLabel={backLabel ?? tr('intel.priceAlerts.modal.back')}
       canRemove={canRemove}
       onSuggest={() => setSugg(suggestAll())}
       onDismissSuggestion={(k) => setSugg((cur) => (cur ?? []).filter((_, m) => m !== k))}

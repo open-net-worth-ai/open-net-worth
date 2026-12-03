@@ -5,16 +5,17 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
 import { Btn } from '../ds'
+import { useT, type MessageKey } from '../../../../i18n'
 
 type EndReason = 'ended' | 'sign-in-again'
 
-const CLOSE_NOTES: Record<number, string> = {
-  4401: 'Not signed in.',
-  4403: 'The connection was refused.',
-  4404: 'The terminal is not available.',
-  4408: 'Closed after 15 minutes without activity.',
-  4409: 'Another terminal is already open. Close it first.',
-  1009: 'That message was too large.',
+const CLOSE_NOTES: Record<number, MessageKey> = {
+  4401: 'settings.terminal.close.notSignedIn',
+  4403: 'settings.terminal.close.refused',
+  4404: 'settings.terminal.close.unavailable',
+  4408: 'settings.terminal.close.idle',
+  4409: 'settings.terminal.close.another',
+  1009: 'settings.terminal.close.tooLarge',
 }
 
 function socketUrl(): string {
@@ -23,8 +24,10 @@ function socketUrl(): string {
 }
 
 export function TerminalView({ onEnded }: { onEnded: (reason: EndReason) => void }) {
+  const t = useT()
   const host = useRef<HTMLDivElement>(null)
-  const [note, setNote] = useState<string | null>(null)
+  // A message key, translated where it renders.
+  const [note, setNote] = useState<MessageKey | null>(null)
   const [signInAgain, setSignInAgain] = useState(false)
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function TerminalView({ onEnded }: { onEnded: (reason: EndReason) => void
     ws.onmessage = (event) => {
       if (typeof event.data === 'string') {
         const message = JSON.parse(event.data) as { type?: string }
-        if (message.type === 'exit') setNote('The session ended.')
+        if (message.type === 'exit') setNote('settings.terminal.ended')
         return
       }
       term.write(new Uint8Array(event.data as ArrayBuffer))
@@ -63,10 +66,10 @@ export function TerminalView({ onEnded }: { onEnded: (reason: EndReason) => void
     ws.onclose = (event) => {
       if (event.reason === 'fresh_session_required') {
         setSignInAgain(true)
-        setNote('For your security the terminal asks for a recent sign-in.')
+        setNote('settings.terminal.recentSignIn')
         return
       }
-      setNote((current) => current ?? CLOSE_NOTES[event.code] ?? 'The session ended.')
+      setNote((current) => current ?? CLOSE_NOTES[event.code] ?? 'settings.terminal.ended')
     }
     const data = term.onData((input) => send({ type: 'input', data: input }))
     const size = term.onResize(({ cols, rows }) => send({ type: 'resize', cols, rows }))
@@ -89,9 +92,9 @@ export function TerminalView({ onEnded }: { onEnded: (reason: EndReason) => void
       <div className="rd-term-screen" ref={host} data-ctx-secret="" />
       {note && (
         <div className="rd-term-note" role="status">
-          <span className="rd-help">{note}</span>
+          <span className="rd-help">{t(note)}</span>
           <Btn onClick={() => onEnded(signInAgain ? 'sign-in-again' : 'ended')}>
-            {signInAgain ? 'Continue' : 'Start a new session'}
+            {signInAgain ? t('settings.terminal.continue') : t('settings.terminal.newSession')}
           </Btn>
         </div>
       )}

@@ -11,6 +11,7 @@ import { useMaskText } from '../../../utils/amountMask'
 import { Button } from '../../ui'
 import { X } from './icons'
 import { buildRtaLines, buildRtaFlowLines, partitionRtaFlowLines, type RtaLine } from './rtaLines'
+import { useT } from '../../../i18n'
 
 const { fBaseCents } = PD
 
@@ -65,6 +66,7 @@ function RtaSectionHeader({ op, amount }: { op: '+' | '−'; amount: number }) {
 // Shared by the popover (below) and the rail's summary panel (budgetRail.tsx) so the two never
 // drift on rounding, sign, or copy.
 export function RtaTotalRow({ rta }: { rta: number }) {
+  const t = useT()
   const totalNeg = rta < -0.005,
     totalZero = Math.abs(rta) <= 0.005
   return (
@@ -72,7 +74,7 @@ export function RtaTotalRow({ rta }: { rta: number }) {
       <span className="op" aria-hidden="true">
         =
       </span>
-      <span className="lbl">Total Ready to Assign</span>
+      <span className="lbl">{t('plan.budgetRta.total')}</span>
       <span className="val mask">
         {totalNeg ? '−' : ''}
         {fBaseCents(Math.abs(rta))}
@@ -88,16 +90,14 @@ export function RtaTotalRow({ rta }: { rta: number }) {
 // screen for everyone, so its reason has to be too. Card spending is deliberately not mentioned
 // — an unfunded swipe is RTA-neutral whether or not an envelope is linked to it, so it never
 // produces this credit (backend fix, 2026-09-09).
-export const HELD_CREDIT_NOTE =
-  'Envelopes are net overspent this month — that lends Ready to Assign room back until the roll charges the hole to next month.'
+export const HELD_CREDIT_NOTE = 'plan.budgetRta.heldCreditNote'
 
 // ── ...and why "Held outside envelopes" is showing one too ────────────────────────────────
 // Same shape, different holder (ADR 2026-09-10): spending that no envelope saw is held by its
 // own bucket rather than by a row, so this term is ≤ 0 and its glyph is ALWAYS '+'. Without a
 // reason on screen beside it, a credit for money that has plainly left the account reads as a
 // bug. The row hides at zero, so the note appears exactly when the credit does.
-export const HELD_OUTSIDE_NOTE =
-  'Spending with no envelope is held the same way — give it a category, or link its category to an envelope, before month-end or the roll charges it to next month.'
+export const HELD_OUTSIDE_NOTE = 'plan.budgetRta.heldOutsideNote'
 
 // ── RtaHero — the trigger button + its internal breakdown popover ─────────────────────────
 export function RtaHero({
@@ -146,6 +146,7 @@ export function RtaHero({
   underfundedCount: number
   onFundUnderfunded: () => void
 }) {
+  const t = useT()
   const maskText = useMaskText()
   const zero = Math.abs(rta) <= 0.005,
     neg = rta < -0.005
@@ -271,7 +272,7 @@ export function RtaHero({
         className={heroCls + ' as-btn'}
         aria-expanded={open}
         aria-controls="pl-rtapop-panel"
-        aria-label={maskText(`Ready to Assign, ${fBaseCents(rta)} — click for breakdown`)}
+        aria-label={maskText(t('plan.budgetRta.triggerLabel', { amount: fBaseCents(rta) }))}
         onClick={(e) => {
           e.stopPropagation()
           setOpen((o) => !o)
@@ -288,7 +289,7 @@ export function RtaHero({
             ref={popRef}
             className="pl-rtapop"
             role="group"
-            aria-label={`Ready to Assign breakdown, ${monthLabel}`}
+            aria-label={t('plan.budgetRta.popLabel', { month: monthLabel })}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             style={{
@@ -308,8 +309,12 @@ export function RtaHero({
               }}
             />
             <div className="pl-actpop-head">
-              <div className="pl-actpop-title">Ready to Assign Breakdown</div>
-              <button className="pl-actpop-x" onClick={() => setOpen(false)} aria-label="Close">
+              <div className="pl-actpop-title">{t('plan.budgetRta.popTitle')}</div>
+              <button
+                className="pl-actpop-x"
+                onClick={() => setOpen(false)}
+                aria-label={t('plan.budgetRta.close')}
+              >
                 <X />
               </button>
             </div>
@@ -348,10 +353,10 @@ export function RtaHero({
                   <Fragment key={l.key}>
                     <RtaRow line={l} />
                     {l.key === 'held' && heldInEnvelopes < -0.005 && (
-                      <div className="pl-rtapop-note">{HELD_CREDIT_NOTE}</div>
+                      <div className="pl-rtapop-note">{t(HELD_CREDIT_NOTE)}</div>
                     )}
                     {l.key === 'heldoutside' && (
-                      <div className="pl-rtapop-note">{HELD_OUTSIDE_NOTE}</div>
+                      <div className="pl-rtapop-note">{t(HELD_OUTSIDE_NOTE)}</div>
                     )}
                   </Fragment>
                 ))}
@@ -359,19 +364,13 @@ export function RtaHero({
                 <RtaTotalRow rta={rta} />
               </>
             )}
-            {rta > 0.005 && (
-              <div className="pl-rtapop-note">
-                Give these dollars a job by assigning them to one or more envelopes!
-              </div>
-            )}
+            {rta > 0.005 && <div className="pl-rtapop-note">{t('plan.budgetRta.giveJob')}</div>}
             <Div />
             <div className="pl-rtapop-banner">
               <span className="ic" aria-hidden="true">
                 ⓘ
               </span>
-              <span className="txt">
-                Ready to Assign is money that hasn't yet been assigned to an envelope.
-              </span>
+              <span className="txt">{t('plan.budgetRta.banner')}</span>
             </div>
             {!totalNeg && rta > 0.005 && underfundedCount > 0 && (
               <>
@@ -385,7 +384,7 @@ export function RtaHero({
                     onFundUnderfunded()
                   }}
                 >
-                  Fund {underfundedCount} underfunded target{underfundedCount > 1 ? 's' : ''}
+                  {t('plan.budgetRta.fundUnderfunded', { count: underfundedCount })}
                 </Button>
               </>
             )}
@@ -396,7 +395,7 @@ export function RtaHero({
                   <span className="ic" aria-hidden="true">
                     ⓘ
                   </span>
-                  <span className="txt">Ready to Assign can shift as exchange rates move</span>
+                  <span className="txt">{t('plan.budgetRta.fxShift')}</span>
                 </div>
               </>
             )}

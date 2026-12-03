@@ -6,6 +6,7 @@
 // Spec: docs/archive/reviews/page-tabs-and-density.md §3
 
 import { useEffect, useRef } from 'react'
+import { useT } from '../../i18n'
 
 export interface PageTab<T extends string> {
   key: T
@@ -35,9 +36,11 @@ export function PageTabs<T extends string>({
   tabs,
   value,
   onChange,
-  ariaLabel = 'Page sections',
+  ariaLabel: ariaLabelProp,
   className,
 }: PageTabsProps<T>) {
+  const t = useT()
+  const ariaLabel = ariaLabelProp ?? t('ui.pageTabs.label')
   // A set that scrolls (Intel's watchlist tabs on a phone) keeps the active tab in view — along
   // the bar only; the page itself never scrolls for it.
   const barRef = useRef<HTMLDivElement>(null)

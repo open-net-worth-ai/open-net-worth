@@ -3,6 +3,8 @@
 // as they do once filled, because their money arrives from Accounts rather than from here.
 import type { AssetCategory } from '../../../types/assets'
 import { Icons } from './icons'
+import { useT } from '../../../i18n'
+import { inSentence } from './detailsFacts'
 
 interface Slot {
   key: string
@@ -19,45 +21,39 @@ const ACCOUNT_SLOTS = [
   {
     key: 'cash',
     type: 'cash',
-    name: 'Cash & Savings',
-    hint: 'Bank accounts, fixed deposits',
+    nameKey: 'assets.class.cash.name',
+    hintKey: 'assets.empty.cashHint',
     color: 'var(--cat-cash)',
-    label: 'Add bank account',
+    labelKey: 'assets.empty.addBank',
   },
   {
     key: 'investments',
     type: 'investment',
-    name: 'Investments',
-    hint: 'Brokerage, funds, crypto',
+    nameKey: 'assets.class.investments.label',
+    hintKey: 'assets.empty.investHint',
     color: 'var(--cat-invest)',
-    label: 'Add brokerage account',
+    labelKey: 'assets.empty.addBrokerage',
   },
   {
     key: 'retirement',
     type: 'retirement',
-    name: 'Retirement',
-    hint: 'CPF, 401(k), pension',
+    nameKey: 'assets.class.retirement.label',
+    hintKey: 'assets.empty.retirementHint',
     color: 'var(--cat-retirement)',
-    label: 'Add retirement account',
+    labelKey: 'assets.empty.addRetirement',
   },
   {
     key: 'card',
     type: 'credit',
-    name: 'Credit cards',
-    hint: 'What you owe',
+    nameKey: 'assets.empty.cards',
+    hintKey: 'assets.empty.cardsHint',
     color: 'var(--contingent)',
-    label: 'Add credit card',
+    labelKey: 'assets.empty.addCard',
   },
 ]
 
-const ASSET_HINTS: Record<string, string> = {
-  property: 'Home, apartment, land',
-  vehicle: 'Car, motorbike, boat',
-  watch: 'Watches, rings, jewellery',
-  art: 'Paintings, wine, collectibles',
-  metal: 'Gold and silver bars, coins',
-  policy: 'Whole life, endowment, ILP',
-}
+// The built-in kinds a tile is offered for; each one's examples are assets.empty.hint.<key>.
+const ASSET_HINTS = new Set(['property', 'vehicle', 'watch', 'art', 'metal', 'policy'])
 
 // The tour lights the first slot of each kind.
 const TOUR_TARGETS: Record<string, string> = {
@@ -80,21 +76,26 @@ export function EmptyPreview({
   onAddAsset,
   accounts = true,
 }: EmptyPreviewProps) {
+  const t = useT()
   const slots: Slot[] = [
     ...(accounts ? ACCOUNT_SLOTS : []).map((a) => ({
-      ...a,
+      key: a.key,
+      color: a.color,
+      name: t(a.nameKey),
+      hint: t(a.hintKey),
+      label: t(a.labelKey),
       icon: a.key,
       onPick: () => onAddAccount(a.type),
     })),
     ...cats
-      .filter((c) => ASSET_HINTS[c.key])
+      .filter((c) => ASSET_HINTS.has(c.key))
       .map((c) => ({
         key: c.key,
         icon: c.key,
         name: c.label,
-        hint: ASSET_HINTS[c.key]!,
+        hint: t(`assets.empty.hint.${c.key}`),
         color: c.color,
-        label: `Add ${c.label.toLowerCase()}`,
+        label: t('assets.empty.addKind', { kind: inSentence(c.label) }),
         onPick: () => onAddAsset(c.key),
       })),
     // The tiles list the common kinds; this one says the list isn't the limit. It opens the
@@ -102,10 +103,10 @@ export function EmptyPreview({
     {
       key: 'other',
       icon: 'other',
-      name: 'Other',
-      hint: 'Custom',
+      name: t('assets.cat.other.label'),
+      hint: t('assets.empty.custom'),
       color: 'var(--faint)',
-      label: 'Add another kind of asset',
+      label: t('assets.empty.addAnother'),
       onPick: () => onAddAsset(null),
     },
   ]

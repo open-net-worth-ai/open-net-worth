@@ -10,6 +10,7 @@ import { Check } from '../MethodCard'
 import { SAVE_COLOR, fmt } from './propMath'
 import type { GroupFigures } from './propMath'
 import type { PropIncomeCategory } from './propApi'
+import { useT } from '../../../../../i18n'
 
 const Minus = () => (
   <svg
@@ -61,6 +62,7 @@ export function SettingsModal({
   /** Called once, on close, with the edited settings. */
   onClose: (next: SettingsResult) => void
 }) {
+  const tr = useT()
   // As typed — cents included — and parsed once, on close.
   const [inc, setInc] = useState(income ? String(income) : '')
   const [t, setT] = useState<Record<string, number | null>>(() =>
@@ -91,27 +93,25 @@ export function SettingsModal({
     })
   }
   return (
-    <Modal open onClose={close} title="Configure 50/30/20">
+    <Modal open onClose={close} title={tr('plan.lens.table.configureTitle')}>
       <div className="pt-pop pt-set">
         <label className="pt-pop-f">
-          <span>Monthly net income</span>
+          <span>{tr('plan.lens.settings.netIncome')}</span>
           <span className="pt-inc">
             <b>{getCurrencySymbol()}</b>
             <input
               value={inc}
               placeholder="0"
               inputMode="decimal"
-              aria-label="Monthly net income"
+              aria-label={tr('plan.lens.settings.netIncome')}
               onChange={(e) => setInc(e.target.value.replace(/[^0-9.]/g, ''))}
             />
           </span>
-          <small className="pt-shared">
-            Your usual month. Saved to your Profile — also used by Outlook and FIRE
-          </small>
+          <small className="pt-shared">{tr('plan.lens.settings.netIncomeHint')}</small>
         </label>
         {incomeCategories.length > 0 && (
           <>
-            <div className="pt-pop-k">Income categories</div>
+            <div className="pt-pop-k">{tr('plan.lens.settings.incomeCategories')}</div>
             <div className="pt-incl">
               {incomeCategories.map((c) => (
                 <label key={c.id} className="pt-incl-r">
@@ -128,18 +128,17 @@ export function SettingsModal({
                   <i style={{ background: c.color }} />
                   <span className="n">{c.label}</span>
                   <span className="d">
-                    {c.last_month > 0 ? fmt(c.last_month) + ' last month' : 'no transactions yet'}
+                    {c.last_month > 0
+                      ? tr('plan.lens.settings.lastMonth', { amount: fmt(c.last_month) })
+                      : tr('plan.lens.settings.noTransactions')}
                   </span>
                 </label>
               ))}
             </div>
-            <p className="pt-shared">
-              When a month ends, its budget is measured against what arrived in these categories.
-              During the month, your monthly net income is used.
-            </p>
+            <p className="pt-shared">{tr('plan.lens.settings.incomeHint')}</p>
           </>
         )}
-        <div className="pt-pop-k">Each group’s share of income</div>
+        <div className="pt-pop-k">{tr('plan.lens.settings.shareHeading')}</div>
         <div className="pt-steps">
           {groups.map((f) => {
             const id = f.g.id
@@ -149,12 +148,12 @@ export function SettingsModal({
                 <i style={{ background: f.color }} />
                 <span className="n">{f.g.name}</span>
                 {out[id] ? (
-                  <span className="v rest">Excluded</span>
+                  <span className="v rest">{tr('plan.lens.split.excluded')}</span>
                 ) : (
                   <>
                     <button
                       type="button"
-                      aria-label={'Lower ' + f.g.name}
+                      aria-label={tr('plan.lens.split.lower', { name: f.g.name })}
                       onClick={() => step(id, -5)}
                     >
                       <Minus />
@@ -162,7 +161,7 @@ export function SettingsModal({
                     <span className="v">{pct ? pct + '%' : '—'}</span>
                     <button
                       type="button"
-                      aria-label={'Raise ' + f.g.name}
+                      aria-label={tr('plan.lens.split.raise', { name: f.g.name })}
                       onClick={() => step(id, 5)}
                     >
                       <Plus />
@@ -173,8 +172,8 @@ export function SettingsModal({
                   type="button"
                   role="checkbox"
                   aria-checked={!out[id]}
-                  aria-label={'Count ' + f.g.name + ' in the split'}
-                  title={out[id] ? 'Count in the split' : 'Exclude from the split'}
+                  aria-label={tr('plan.lens.split.countName', { name: f.g.name })}
+                  title={out[id] ? tr('plan.lens.split.count') : tr('plan.lens.split.exclude')}
                   className={'bo-check pt-step-in' + (out[id] ? '' : ' on')}
                   onClick={() => setOut((m) => ({ ...m, [id]: !m[id] }))}
                 >
@@ -185,16 +184,13 @@ export function SettingsModal({
           })}
           <div className="pt-step">
             <i style={{ background: SAVE_COLOR }} />
-            <span className="n">Savings</span>
+            <span className="n">{tr('plan.lens.split.savings')}</span>
             <span className="v rest">
               {save}%{monthly > 0 ? ' · ' + fmt((monthly * save) / 100) : ''}
             </span>
           </div>
         </div>
-        <p className="pt-shared">
-          A group with no target is still counted: its spending reduces your savings. Excluded
-          groups sit outside the split entirely (a one-off, a commitment).
-        </p>
+        <p className="pt-shared">{tr('plan.lens.settings.footHint')}</p>
       </div>
     </Modal>
   )

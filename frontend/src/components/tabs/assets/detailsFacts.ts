@@ -2,6 +2,7 @@
 // (CATEGORY_FACTS) is matched to a saved fact by label — case, spacing and apostrophe style
 // aside — and every other fact stays an "other detail". Nothing is ever dropped: a category
 // change only moves facts between the two. Pure; the Details card and its editor share it.
+import { getLocale, t } from '../../../i18n'
 import { guidedFactsFor, sanitizeFacts, type FactPrompt } from './assetCategoryRules'
 
 export type Fact = [label: string, value: string]
@@ -41,9 +42,17 @@ export function joinFacts(guided: GuidedFact[], other: Fact[]): Fact[] {
 /** "plate number, COE expires and 1 more" — at most two labels, each lowered for a sentence
  *  (an acronym kept), then how many more there are. */
 export function labelList(labels: string[], max = 2): string {
-  const names = labels.map((l) =>
-    /^[A-Z]{2}/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1),
-  )
+  const names = labels.map(inSentence)
   if (names.length <= max) return names.join(', ')
-  return `${names.slice(0, max).join(', ')} and ${names.length - max} more`
+  return t('assets.facts.andMore', {
+    list: names.slice(0, max).join(', '),
+    count: names.length - max,
+  })
+}
+
+/** A label as it reads mid-sentence — lowered (an acronym kept), except in German, where a
+ *  noun keeps its capital. */
+export function inSentence(label: string): string {
+  if (getLocale() === 'de' || /^[A-Z]{2}/.test(label)) return label
+  return label.charAt(0).toLowerCase() + label.slice(1)
 }

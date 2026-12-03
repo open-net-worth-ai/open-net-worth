@@ -20,25 +20,39 @@ import {
 } from './useIncomeView'
 import { EntityRow } from '../../../lucius/EntityRow'
 import { LuciusCta } from '../../intro/LuciusCta'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Source legend items — verbatim from prototype's INC_SRC.
 const INC_SRC = {
   declared: {
-    label: 'Declared rate',
+    labelKey: 'investments.incomeTab.src.declared',
     dot: 'var(--primary)',
-    desc: 'The official rate the company has announced.',
+    descKey: 'investments.incomeTab.src.declaredDesc',
   },
   fixedIncome: {
-    label: 'Fixed income rate',
+    labelKey: 'investments.incomeTab.src.fixedIncome',
     dot: 'var(--warn)',
-    desc: "The bond's coupon or T-bill's accretion — contractual, not estimated.",
+    descKey: 'investments.incomeTab.src.fixedIncomeDesc',
   },
   trailing: {
-    label: 'Trailing 12M',
+    labelKey: 'investments.incomeTab.src.trailing',
     dot: 'var(--muted)',
-    desc: 'No rate announced — estimated from the last 12 months paid.',
+    descKey: 'investments.incomeTab.src.trailingDesc',
   },
 } as const
+
+// Kind and delivery labels stay English in the view model (Lucius's fields, comparisons).
+const KIND_KEYS: Record<IncomeHistoryRow['kindLabel'], string> = {
+  Dividend: 'investments.incomeTab.kind.dividend',
+  Interest: 'investments.incomeTab.kind.interest',
+  Distribution: 'investments.incomeTab.kind.distribution',
+}
+const DELIVERY_KEYS: Record<IncomeHistoryRow['deliveryLabel'], string> = {
+  Cash: 'investments.incomeTab.delivery.cash',
+  Reinvested: 'investments.incomeTab.delivery.reinvested',
+}
+const kindText = (t: TFunction, row: IncomeHistoryRow) => t(KIND_KEYS[row.kindLabel])
 
 interface Props {
   /** Bumped after a dividend is recorded so this tab refetches income data. */
@@ -53,6 +67,8 @@ const INCOME_MESSAGE =
 // ── Source list rows ──────────────────────────────────────────────────────────
 
 function SourceRow({ row }: { row: IncomeSourceRow }) {
+  const t = useT()
+  const src = INC_SRC[row.source]
   const dot = INC_SRC[row.source]?.dot ?? 'var(--fg-3)'
   return (
     <div className="inc-src-row">
@@ -61,7 +77,11 @@ function SourceRow({ row }: { row: IncomeSourceRow }) {
         <span className="inc-src-nm">{row.name}</span>
       </div>
       <div className="inc-src-bar">
-        <span className="inc-dot" style={{ background: dot }} title={INC_SRC[row.source]?.label} />
+        <span
+          className="inc-dot"
+          style={{ background: dot }}
+          title={src ? t(src.labelKey) : undefined}
+        />
         <span className="inc-src-track">
           <span className="inc-src-fill" style={{ width: `${row.barPct}%`, background: dot }} />
         </span>
@@ -74,6 +94,7 @@ function SourceRow({ row }: { row: IncomeSourceRow }) {
 // ── Payment table row ─────────────────────────────────────────────────────────
 
 function PaymentRow({ row }: { row: IncomePaymentRow }) {
+  const t = useT()
   return (
     <div className="inc-pay-row">
       <span>
@@ -83,7 +104,9 @@ function PaymentRow({ row }: { row: IncomePaymentRow }) {
       <span className="inc-pay-date">
         {row.exDate}
         {row.exDaysUntil >= 0 && row.exDaysUntil <= 10 && (
-          <span className="inc-soon">in {row.exDaysUntil}d</span>
+          <span className="inc-soon">
+            {t('investments.incomeTab.inDaysShort', { days: row.exDaysUntil })}
+          </span>
         )}
       </span>
       <span className="inc-pay-date">{row.payDate}</span>
@@ -92,8 +115,8 @@ function PaymentRow({ row }: { row: IncomePaymentRow }) {
           className="inc-pay-status"
           title={
             row.status === 'scheduled'
-              ? 'Confirmed — date announced'
-              : 'Estimated — predicted from past payments'
+              ? t('investments.incomeTab.statusConfirmed')
+              : t('investments.incomeTab.statusEstimated')
           }
         >
           {row.status === 'scheduled' ? (
@@ -121,30 +144,34 @@ function RecentIncomePanel({
   expanded: boolean
   onToggle: () => void
 }) {
+  const t = useT()
   return (
     <div className="mk-panel">
       <div className="mk-panel-head">
-        <span className="mk-panel-title">Recent income</span>
+        <span className="mk-panel-title">{t('investments.incomeTab.recentIncome')}</span>
         <span className="mk-panel-spacer" />
         <span className="mk-panel-sub">
-          <span className="money">{total}</span> received
+          <Trans
+            k="investments.incomeTab.receivedCount"
+            values={{ count: <span className="money">{total}</span> }}
+          />
         </span>
       </div>
       <div className="mk-panel-body">
         {total === 0 ? (
           <EmptyState
-            title="No income recorded yet"
-            body="Record a dividend, interest payment, distribution, or DRP to see it here."
+            title={t('investments.incomeTab.noRecordedTitle')}
+            body={t('investments.incomeTab.noRecordedBody')}
           />
         ) : (
           <>
             <div className="inv-event-table inv-event-table--income">
               <div className="inv-event-head" aria-hidden="true">
-                <span>Date received</span>
-                <span>Holding</span>
-                <span>Kind</span>
-                <span>Net</span>
-                <span>Method</span>
+                <span>{t('investments.incomeTab.col.dateReceived')}</span>
+                <span>{t('investments.incomeTab.col.holding')}</span>
+                <span>{t('investments.incomeTab.col.kind')}</span>
+                <span>{t('investments.incomeTab.col.net')}</span>
+                <span>{t('investments.incomeTab.col.method')}</span>
               </div>
               {/* EntityRow renders the host <div> itself and stamps data-entity-id + draggable
                   + data-ctx-*, making an income event @-mentionable, right-clickable
@@ -166,7 +193,7 @@ function RecentIncomePanel({
                     paid_at: it.date,
                   })}
                   search={`${row.symbol} ${row.name ?? ''} ${row.kindLabel}`}
-                  sublabel={`${row.kindLabel} • ${fDate(row.date, 'short', 'always')}`}
+                  sublabel={`${kindText(t, row)} • ${fDate(row.date, 'short', 'always')}`}
                 >
                   <time className="inv-event-date" dateTime={row.date}>
                     {fDate(row.date, 'short', 'always')}
@@ -174,15 +201,15 @@ function RecentIncomePanel({
                   <span className="inv-event-holding" title={row.name || row.symbol}>
                     <strong>{row.symbol}</strong>
                     {row.name && <span className="inv-event-name">{row.name}</span>}
-                    <span className="inv-event-mobile-meta"> • {row.kindLabel}</span>
+                    <span className="inv-event-mobile-meta"> • {kindText(t, row)}</span>
                   </span>
-                  <span className="inv-event-kind">{row.kindLabel}</span>
+                  <span className="inv-event-kind">{kindText(t, row)}</span>
                   <span
                     className="inv-event-amount"
                     title={
                       row.amountBase !== null
                         ? undefined
-                        : 'Base-currency FX unavailable; showing the native net amount'
+                        : t('investments.incomeTab.fxUnavailableTitle')
                     }
                   >
                     <Money>
@@ -191,12 +218,15 @@ function RecentIncomePanel({
                         : fCurrency(row.amountNative, row.amountCurrency)}
                     </Money>
                     {row.amountBase === null && (
-                      <span className="inv-event-detail">native • FX unavailable</span>
+                      <span className="inv-event-detail">
+                        {t('investments.incomeTab.nativeFxUnavailable')}
+                      </span>
                     )}
                   </span>
                   <span className="inv-event-method">
+                    {/* i18n-ignore — compares the view model's value, not shown text */}
                     <Badge tone={row.deliveryLabel === 'Reinvested' ? 'neutral' : 'muted'}>
-                      {row.deliveryLabel}
+                      {t(DELIVERY_KEYS[row.deliveryLabel])}
                     </Badge>
                   </span>
                 </EntityRow>
@@ -204,7 +234,9 @@ function RecentIncomePanel({
             </div>
             {total > 8 && (
               <Button variant="ghost" size="sm" className="inv-event-toggle" onClick={onToggle}>
-                {expanded ? 'Show top 8 only' : `Show all ${total} income events`}
+                {expanded
+                  ? t('investments.incomeTab.showTop8')
+                  : t('investments.incomeTab.showAllEvents', { count: total })}
               </Button>
             )}
           </>
@@ -220,11 +252,12 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
   // Local dividend saves bump `version`; any Lucius write bumps `anyWriteV`.
   const anyWriteV = useDataVersion('*')
   const view = useIncomeView(version + anyWriteV)
+  const t = useT()
 
   if (view.loading) {
     return (
       <div className="mk-subt">
-        <TabSkeleton variant="income" label="Loading income…" header={false} />
+        <TabSkeleton variant="income" label={t('investments.incomeTab.loading')} header={false} />
       </div>
     )
   }
@@ -232,7 +265,7 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
   if (view.error) {
     return (
       <div className="mk-subt">
-        <ErrorState message="Couldn't load income data." onRetry={view.retry} />
+        <ErrorState message={t('investments.incomeTab.loadFailed')} onRetry={view.retry} />
       </div>
     )
   }
@@ -243,12 +276,12 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
         <EmptyState
           fill
           icon={<DollarSign size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title="No income yet"
-          body="Appears once you hold dividend stocks, ETFs, or bonds."
+          title={t('investments.incomeTab.emptyTitle')}
+          body={t('investments.incomeTab.emptyBody')}
           action={
             <Cluster gap="--space-3" justify="center">
               <LuciusCta
-                label="Add with Lucius"
+                label={t('investments.incomeTab.addWithLucius')}
                 message={INCOME_MESSAGE}
                 onAskLucius={onAskLucius}
               />
@@ -272,18 +305,19 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
         <div className="mk-panel">
           <div className="mk-panel-head">
             <span className="inc-titlerow">
-              <span className="mk-panel-title">Where your income comes from</span>
-              <span className="inc-info" tabIndex={0} role="button" aria-label="What is income?">
-                i
-                <span className="inc-info-pop">
-                  Dividends, interest and fund distributions — what you've received, plus a 12-month
-                  forward estimate from your current holdings.
-                </span>
+              <span className="mk-panel-title">{t('investments.incomeTab.whereTitle')}</span>
+              <span
+                className="inc-info"
+                tabIndex={0}
+                role="button"
+                aria-label={t('investments.incomeTab.whatIsIncome')}
+              >
+                i<span className="inc-info-pop">{t('investments.incomeTab.whatIsIncomeBody')}</span>
               </span>
             </span>
             <span className="mk-panel-spacer" />
             <span className="mk-panel-sub">
-              {view.totalSourceCount} holdings • forecast next 12m
+              {t('investments.incomeTab.holdingsForecast', { count: view.totalSourceCount })}
             </span>
           </div>
           <div className="mk-panel-body">
@@ -296,11 +330,15 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
                   type="button"
                   className="inc-src-row inc-src-row--agg"
                   onClick={() => view.setShowAllSrc(true)}
-                  title="Show all holdings"
+                  title={t('investments.incomeTab.showAllHoldingsTitle')}
                 >
                   <div className="inc-src-id">
-                    <span className="inc-src-sym">+{view.restSrcCount} more holdings</span>
-                    <span className="inc-src-nm">smaller contributors • tap to expand</span>
+                    <span className="inc-src-sym">
+                      {t('investments.incomeTab.moreHoldings', { count: view.restSrcCount })}
+                    </span>
+                    <span className="inc-src-nm">
+                      {t('investments.incomeTab.smallerContributors')}
+                    </span>
                   </div>
                   <div className="inc-src-bar">
                     <span className="inc-dot" style={{ background: 'var(--fg-3)' }} />
@@ -321,20 +359,19 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
             </div>
             {view.restSrcCount > 0 && (
               <button className="inc-showall" onClick={() => view.setShowAllSrc((v) => !v)}>
-                {view.showAllSrc ? 'Show top 8 only' : `Show all ${view.totalSourceCount} holdings`}
+                {view.showAllSrc
+                  ? t('investments.incomeTab.showTop8')
+                  : t('investments.incomeTab.showAllHoldings', { count: view.totalSourceCount })}
               </button>
             )}
-            <p className="inc-cap">
-              Ranked by forecast contribution, excluding crypto and non-paying positions. Dot colour
-              = rate source — see "How we estimate".
-            </p>
+            <p className="inc-cap">{t('investments.incomeTab.rankedCaption')}</p>
           </div>
         </div>
 
         {/* ── Right: "Is your income growing?" ── */}
         <div className="mk-panel">
           <div className="mk-panel-head">
-            <span className="mk-panel-title">Is your income growing?</span>
+            <span className="mk-panel-title">{t('investments.incomeTab.growingTitle')}</span>
           </div>
           <div className="mk-panel-body">
             {view.growth ? (
@@ -342,7 +379,9 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
                 <div className="inc-cmp">
                   <div className="inc-cmp-row">
                     <div className="inc-cmp-top">
-                      <span className="inc-cmp-k">Received • last 12m</span>
+                      <span className="inc-cmp-k">
+                        {t('investments.incomeTab.receivedLast12m')}
+                      </span>
                       <span className="inc-cmp-v money">{fBase(view.growth.received)}</span>
                     </div>
                     <div className="inc-bar">
@@ -357,7 +396,9 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
                   </div>
                   <div className="inc-cmp-row">
                     <div className="inc-cmp-top">
-                      <span className="inc-cmp-k">Forecast • next 12m</span>
+                      <span className="inc-cmp-k">
+                        {t('investments.incomeTab.forecastNext12m')}
+                      </span>
                       <span className="inc-cmp-v">
                         <span className="money">{fBase(view.growth.projected)}</span>
                         {view.growth.growthPct != null && (
@@ -381,26 +422,23 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
                     </div>
                   </div>
                 </div>
-                <p className="inc-chart-cap">
-                  Next 12 months vs. last 12 months, assuming today's holdings and rates hold
-                  steady.
-                </p>
+                <p className="inc-chart-cap">{t('investments.incomeTab.growthCaption')}</p>
               </>
             ) : (
               <p className="inc-chart-cap">
                 {view.incomeBaseTotalsAvailable === false
-                  ? 'Growth is unavailable until the missing exchange rate can convert every received payment.'
-                  : 'Add holdings or record income to see year-over-year growth.'}
+                  ? t('investments.incomeTab.growthFxUnavailable')
+                  : t('investments.incomeTab.growthEmpty')}
               </p>
             )}
             <div className="inc-legend">
-              <span className="inc-legend-h">How we estimate</span>
+              <span className="inc-legend-h">{t('investments.incomeTab.howWeEstimate')}</span>
               {(Object.keys(INC_SRC) as Array<keyof typeof INC_SRC>).map((k) => (
                 <div className="inc-legend-item" key={k}>
                   <span className="inc-dot" style={{ background: INC_SRC[k].dot }} />
                   <div>
-                    <div className="inc-legend-k">{INC_SRC[k].label}</div>
-                    <div className="inc-legend-d">{INC_SRC[k].desc}</div>
+                    <div className="inc-legend-k">{t(INC_SRC[k].labelKey)}</div>
+                    <div className="inc-legend-d">{t(INC_SRC[k].descKey)}</div>
                   </div>
                 </div>
               ))}
@@ -413,37 +451,45 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
       {view.hasCalendar && (
         <div className="mk-panel">
           <div className="mk-panel-head">
-            <span className="mk-panel-title">Upcoming payments</span>
+            <span className="mk-panel-title">{t('investments.incomeTab.upcomingPayments')}</span>
             <span className="mk-panel-spacer" />
             <span className="mk-panel-sub">
-              next {view.calendarHorizonDays} days • {view.calendarCount} expected •{' '}
-              <span className="money">{view.calendarTotalFmt}</span>
+              <Trans
+                k="investments.incomeTab.calendarSub"
+                values={{
+                  days: view.calendarHorizonDays,
+                  count: view.calendarCount,
+                  total: <span className="money">{view.calendarTotalFmt}</span>,
+                }}
+              />
             </span>
           </div>
           <div className="mk-panel-body">
             {view.nextPayment && (
               <div className="inc-next">
                 <div className="inc-next-l">
-                  <span className="inc-next-tag">Next ex-dividend</span>
+                  <span className="inc-next-tag">{t('investments.incomeTab.nextExDividend')}</span>
                   <span className="inc-next-main">
                     {view.nextPayment.sym} • {view.nextPayment.exRelDays}
                   </span>
                   <span className="inc-next-sub">
-                    Own it through {view.nextPayment.exLabel} to receive this payout
+                    {t('investments.incomeTab.ownThrough', { date: view.nextPayment.exLabel })}
                   </span>
                 </div>
                 <div className="inc-next-r">
                   <span className="inc-next-amt money">{fBase(view.nextPayment.amountFmt)}</span>
-                  <span className="inc-next-pay">pays {view.nextPayment.payLabel}</span>
+                  <span className="inc-next-pay">
+                    {t('investments.incomeTab.pays', { date: view.nextPayment.payLabel })}
+                  </span>
                 </div>
               </div>
             )}
             <div className="inc-pay">
               <div className="inc-pay-head">
-                <span>Holding</span>
-                <span>Ex-dividend</span>
-                <span>Pay date</span>
-                <span style={{ textAlign: 'right' }}>Amount</span>
+                <span>{t('investments.incomeTab.col.holding')}</span>
+                <span>{t('investments.incomeTab.col.exDividend')}</span>
+                <span>{t('investments.incomeTab.col.payDate')}</span>
+                <span style={{ textAlign: 'right' }}>{t('investments.incomeTab.col.amount')}</span>
               </div>
               {shownPays.map((p) => (
                 <PaymentRow key={p.positionId} row={p} />
@@ -451,15 +497,17 @@ export function IncomeTab({ version = 0, onAskLucius }: Props) {
             </div>
             {view.totalPaymentCount > 8 && (
               <button className="inc-showall" onClick={() => view.setShowAllPay((v) => !v)}>
-                {view.showAllPay ? 'Show fewer' : `Show all ${view.totalPaymentCount} payments`}
+                {view.showAllPay
+                  ? t('investments.incomeTab.showFewer')
+                  : t('investments.incomeTab.showAllPayments', { count: view.totalPaymentCount })}
               </button>
             )}
             <p className="inc-chart-cap">
-              Own the holding before its ex-dividend date to receive the payout.
+              {t('investments.incomeTab.capOwn')}
               <br />
-              Confirmed = date announced by the company.
+              {t('investments.incomeTab.capConfirmed')}
               <br />
-              Estimated = predicted from past payment timing.
+              {t('investments.incomeTab.capEstimated')}
             </p>
           </div>
         </div>

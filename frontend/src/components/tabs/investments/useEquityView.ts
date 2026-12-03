@@ -13,6 +13,7 @@ import type {
 import type { ComputedRow } from '../../../types/portfolio'
 import { fDate, fNum } from '../../../utils/format'
 import { ViewCache } from './viewCache'
+import { t as tCurrent, useT, type TFunction } from '../../../i18n'
 
 interface EquityData {
   grants: Grant[]
@@ -27,12 +28,11 @@ const CACHE_KEY = 'equity'
 const today = (): string => new Date().toISOString().slice(0, 10)
 
 /** Relative-date label matching the prototype's eqRel() function. */
-function relDate(iso: string): string {
+function relDate(iso: string, tr: TFunction): string {
   const d = Math.round((Date.parse(iso) - Date.parse(today())) / 86400000)
-  if (d === 0) return 'today'
-  if (d > 0) return `in ${d} day${d > 1 ? 's' : ''}`
-  const abs = Math.abs(d)
-  return `${abs} day${abs > 1 ? 's' : ''} ago`
+  if (d === 0) return tr('investments.useEquityView.rel.today')
+  if (d > 0) return tr('investments.useEquityView.rel.inDays', { count: d })
+  return tr('investments.useEquityView.rel.daysAgo', { count: Math.abs(d) })
 }
 
 // ── Summary cards ─────────────────────────────────────────────────────────────
@@ -43,7 +43,7 @@ export interface EquitySummaryCard {
   caption?: string
 }
 
-function buildSummaryCards(grants: Grant[]): EquitySummaryCard[] {
+function buildSummaryCards(grants: Grant[], tr: TFunction): EquitySummaryCard[] {
   const active = grants.filter((g) => g.status !== 'cancelled' && g.status !== 'forfeited')
   const totalVested = active.reduce((s, g) => s + g.vested_units, 0)
   const totalUnvested = active.reduce((s, g) => s + g.unvested_units, 0)
@@ -63,13 +63,18 @@ function buildSummaryCards(grants: Grant[]): EquitySummaryCard[] {
   }
 
   return [
-    { label: 'Total grants', value: String(active.length) },
-    { label: 'Vested units', value: fNum(totalVested) },
-    { label: 'Unvested units', value: fNum(totalUnvested) },
+    { label: tr('investments.useEquityView.totalGrants'), value: String(active.length) },
+    { label: tr('investments.useEquityView.vestedUnits'), value: fNum(totalVested) },
+    { label: tr('investments.useEquityView.unvestedUnits'), value: fNum(totalUnvested) },
     {
-      label: 'Next vest',
+      label: tr('investments.useEquityView.nextVest'),
       value: nextDate ? fDate(nextDate, 'short', 'always') : '—',
-      caption: nextDate ? `${nextSymbol} • ${fNum(nextUnits)} units` : undefined,
+      caption: nextDate
+        ? tr('investments.useEquityView.nextVestCaption', {
+            symbol: nextSymbol,
+            units: fNum(nextUnits),
+          })
+        : undefined,
     },
   ]
 }
@@ -92,7 +97,7 @@ export interface TrancheVM {
   overdue: boolean
 }
 
-function buildTranche(t: Grant['tranches'][number], isNext: boolean): TrancheVM {
+function buildTranche(t: Grant['tranches'][number], isNext: boolean, tr: TFunction): TrancheVM {
   const now = today()
   const overdue = !t.vested && t.vest_date <= now
   const cls: TrancheCls = t.vested ? 'is-vested' : isNext ? 'is-next' : 'is-upcoming'
@@ -100,24 +105,24 @@ function buildTranche(t: Grant['tranches'][number], isNext: boolean): TrancheVM 
   let badgeLabel: string
   let badgeTone: TrancheBadgeTone
   if (t.vested) {
-    badgeLabel = 'Vested'
+    badgeLabel = tr('investments.useEquityView.badge.vested')
     badgeTone = 'pos'
   } else if (overdue) {
-    badgeLabel = 'Overdue'
+    badgeLabel = tr('investments.useEquityView.badge.overdue')
     badgeTone = 'neg'
   } else if (t.kind === 'performance') {
-    badgeLabel = 'Performance'
+    badgeLabel = tr('investments.useEquityView.badge.performance')
     badgeTone = 'neutral'
   } else {
-    badgeLabel = 'Upcoming'
+    badgeLabel = tr('investments.useEquityView.badge.upcoming')
     badgeTone = 'neutral'
   }
 
   const sub = t.vested
-    ? 'Vested'
+    ? tr('investments.useEquityView.badge.vested')
     : overdue
-      ? `Overdue • ${relDate(t.vest_date)}`
-      : relDate(t.vest_date)
+      ? tr('investments.useEquityView.overdueRel', { when: relDate(t.vest_date, tr) })
+      : relDate(t.vest_date, tr)
 
   return {
     id: t.id,
@@ -196,12 +201,13 @@ function fmtGrantPrice(n: number, currency: string): string {
 export function buildSinceGrantLine(
   g: Grant,
   priceByInstrument: Record<string, PriceEntry>,
+  tr: TFunction = tCurrent,
 ): string | null {
   const grantPrice = g.grant_price_per_unit
   if (grantPrice == null) return null
 
   const formattedGrant = fmtGrantPrice(grantPrice, g.currency)
-  const staticLine = `Granted at ${formattedGrant}`
+  const staticLine = tr('investments.useEquityView.grantedAt', { price: formattedGrant })
   if (g.unvested_units <= 0 || grantPrice <= 0) return staticLine
 
   const entry = priceByInstrument[g.instrument_id]
@@ -210,10 +216,18 @@ export function buildSinceGrantLine(
 
   const pct = ((entry.price - grantPrice) / grantPrice) * 100
   const sign = pct >= 0 ? '+' : ''
-  return `${staticLine} • now ${fmtGrantPrice(entry.price, entry.currency)} • ${sign}${pct.toFixed(1)}% since grant (unvested units)`
+  return tr('investments.useEquityView.sinceGrant', {
+    line: staticLine,
+    now: fmtGrantPrice(entry.price, entry.currency),
+    pct: `${sign}${pct.toFixed(1)}`,
+  })
 }
 
-function buildGrant(g: Grant, priceByInstrument: Record<string, PriceEntry>): GrantVM {
+function buildGrant(
+  g: Grant,
+  priceByInstrument: Record<string, PriceEntry>,
+  tr: TFunction,
+): GrantVM {
   const sorted = [...g.tranches].sort((a, b) => a.vest_date.localeCompare(b.vest_date))
   const nextT = sorted.find((t) => !t.vested)
   const now = today()
@@ -223,19 +237,19 @@ function buildGrant(g: Grant, priceByInstrument: Record<string, PriceEntry>): Gr
   let badgeLabel: string
   let badgeTone: GrantBadgeTone
   if (g.status === 'fully_vested') {
-    badgeLabel = 'Fully vested'
+    badgeLabel = tr('investments.useEquityView.badge.fullyVested')
     badgeTone = 'muted'
   } else if (g.tax_event === 'deferred') {
-    badgeLabel = 'Deferred tax'
+    badgeLabel = tr('investments.useEquityView.badge.deferredTax')
     badgeTone = 'warn'
   } else {
-    badgeLabel = 'Active'
+    badgeLabel = tr('investments.useEquityView.badge.active')
     badgeTone = 'neutral'
   }
 
-  const tranches = sorted.map((t) => buildTranche(t, !!(nextT && t.id === nextT.id)))
+  const tranches = sorted.map((t) => buildTranche(t, !!(nextT && t.id === nextT.id), tr))
 
-  const sinceGrantLine = buildSinceGrantLine(g, priceByInstrument)
+  const sinceGrantLine = buildSinceGrantLine(g, priceByInstrument, tr)
 
   return {
     id: g.id,
@@ -350,6 +364,7 @@ export interface EquityViewModel {
 }
 
 export function useEquityView(rows: ComputedRow[] = []): EquityViewModel {
+  const t = useT()
   const cached = _cache.get(CACHE_KEY)
   const [grants, setGrants] = useState<Grant[]>(cached?.grants ?? [])
   const [upcoming, setUpcoming] = useState<UpcomingVestItem[]>(cached?.upcoming ?? [])
@@ -411,17 +426,17 @@ export function useEquityView(rows: ComputedRow[] = []): EquityViewModel {
   }, [version, anyWriteV])
 
   const priceByInstrument = buildPriceByInstrument(rows)
-  const grantVMs = sortGrants(grants.map((g) => buildGrant(g, priceByInstrument)))
+  const grantVMs = sortGrants(grants.map((g) => buildGrant(g, priceByInstrument, t)))
   const upcomingVMs = buildUpcoming(upcoming)
   const vestHistoryVMs = buildVestHistory(vestHistory)
   const summaryCards = loading
     ? [
-        { label: 'Total grants', value: '—' },
-        { label: 'Vested units', value: '—' },
-        { label: 'Unvested units', value: '—' },
-        { label: 'Next vest', value: '—' },
+        { label: t('investments.useEquityView.totalGrants'), value: '—' },
+        { label: t('investments.useEquityView.vestedUnits'), value: '—' },
+        { label: t('investments.useEquityView.unvestedUnits'), value: '—' },
+        { label: t('investments.useEquityView.nextVest'), value: '—' },
       ]
-    : buildSummaryCards(grants)
+    : buildSummaryCards(grants, t)
 
   return {
     loading,

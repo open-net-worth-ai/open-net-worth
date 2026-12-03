@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../ui'
 import { Plus } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 interface CreateSkillMenuProps {
   onCreateWithLucius: () => void
@@ -29,6 +30,7 @@ export function CreateSkillMenu({
   onUpload,
   onBrowseStarters,
 }: CreateSkillMenuProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [dropUp, setDropUp] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -67,23 +69,23 @@ export function CreateSkillMenu({
 
   const items: { label: string; sub: string; onClick: () => void }[] = [
     {
-      label: 'Create with Lucius',
-      sub: 'Chat with Lucius to design a new skill',
+      label: t('skills.menu.withLucius'),
+      sub: t('skills.menu.withLuciusSub'),
       onClick: () => pick(onCreateWithLucius),
     },
     {
-      label: 'Write skill instructions',
-      sub: 'Author the name, body, and tools yourself',
+      label: t('skills.menu.write'),
+      sub: t('skills.menu.writeSub'),
       onClick: () => pick(onWriteInstructions),
     },
     {
-      label: 'Upload a skill',
-      sub: 'Install a .zip bundle from disk',
+      label: t('skills.menu.upload'),
+      sub: t('skills.menu.uploadSub'),
       onClick: () => pick(onUpload),
     },
     {
-      label: 'Browse starter skills',
-      sub: 'Add a built-in starter to your library',
+      label: t('skills.menu.starters'),
+      sub: t('skills.menu.startersSub'),
       onClick: () => pick(onBrowseStarters),
     },
   ]
@@ -98,7 +100,7 @@ export function CreateSkillMenu({
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        New skill
+        {t('skills.editor.newTitle')}
       </Button>
 
       {open && (

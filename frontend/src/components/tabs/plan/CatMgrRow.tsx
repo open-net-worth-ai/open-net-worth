@@ -8,6 +8,7 @@
 import { ColorDot, ColorIcon, InlineEdit, Kebab } from './budgetParts'
 import { STRUCTURAL_CATEGORY_KEYS } from '../../../hooks/useCategories'
 import { EntityRow } from '../../../lucius/EntityRow'
+import { useT } from '../../../i18n'
 
 // The raw store row shape (backend/db/category_store.py). `id` is an
 // opaque, immutable id (`cat_<12hex>` — see docs/adr/2026-07-05-category-opaque-ids.md).
@@ -30,11 +31,12 @@ export interface EnvelopeRow {
 // wire value stays "income" (categories.py's `_VALID_KINDS`). `kindPillClass` bridges the real
 // kind to the prototype's own CSS scheme (`.pl-kindpill.inflow/.transfer/.investment` — plain
 // expense gets no colour modifier).
-export const KIND_LABEL: Record<string, string> = {
-  expense: 'Expense',
-  income: 'Inflow',
-  transfer: 'Transfer',
-  investment: 'Investment',
+// Message keys, translated where they render.
+export const KIND_LABEL_KEY: Record<string, string> = {
+  expense: 'plan.catMgrRow.kindExpense',
+  income: 'plan.catMgrRow.kindInflow',
+  transfer: 'plan.catMgrRow.kindTransfer',
+  investment: 'plan.catMgrRow.kindInvestment',
 }
 export function kindPillClass(kind: string): string {
   // Every kind gets its colour (owner, 2026-07-04): expense red, inflow green, transfer blue,
@@ -57,13 +59,14 @@ export function EnvelopeCell({
   envelope: EnvelopeRow | undefined
   labelOf: (key: string) => string
 }) {
+  const t = useT()
   if (!envelope)
     return (
       <span
         className="pl-catmgr-env pl-catmgr-env--none"
-        title="Link it to an envelope on the Budget table to budget for it"
+        title={t('plan.catMgrRow.notBudgetedTitle')}
       >
-        Not budgeted
+        {t('plan.catMgrRow.notBudgeted')}
       </span>
     )
   return (
@@ -110,6 +113,7 @@ export function CatMgrRow({
   onDelete,
   onAddToEnvelope,
 }: CatMgrRowProps) {
+  const t = useT()
   const locked = STRUCTURAL_CATEGORY_KEYS.has(c.id)
   return (
     // Lucius mention source — THIS is the category-identity surface (budget rows emit
@@ -138,7 +142,12 @@ export function CatMgrRow({
             </span>
           </span>
         ) : (
-          <ColorDot color={c.color} onPick={onRecolor} label={'Color for ' + c.label} icon="tag" />
+          <ColorDot
+            color={c.color}
+            onPick={onRecolor}
+            label={t('plan.catMgrRow.colorFor', { label: c.label })}
+            icon="tag"
+          />
         )}
         <span className="pl-cmain">
           {renaming ? (
@@ -146,7 +155,7 @@ export function CatMgrRow({
           ) : (
             <span
               className="pl-clabel"
-              title={locked ? undefined : 'Double-click to rename'}
+              title={locked ? undefined : t('plan.catMgrRow.doubleClickRename')}
               onDoubleClick={() => {
                 if (!locked) onStartRename()
               }}
@@ -165,24 +174,29 @@ export function CatMgrRow({
           </span>
         ) : (
           <Kebab
-            label={c.label + ' options'}
+            label={t('plan.catMgrRow.options', { label: c.label })}
             items={[
-              { label: 'Rename', onClick: onStartRename },
+              { label: t('plan.catMgrRow.rename'), onClick: onStartRename },
               // ENV-RES-06 — a dormant unlinked category (no activity this month) never shows
               // up under Outside envelopes' Unbudgeted section, so the manager needs its OWN
               // re-link path; leads right after Rename, mirroring the empty-envelope row's own
               // "Add categories…" precedence in the Budget table's kebab (budgetEnvelopeOps.tsx).
-              ...(onAddToEnvelope ? [{ label: 'Add to envelope…', onClick: onAddToEnvelope }] : []),
-              { label: c.hidden ? 'Unhide' : 'Hide', onClick: onToggleHide },
+              ...(onAddToEnvelope
+                ? [{ label: t('plan.catMgrRow.addToEnvelope'), onClick: onAddToEnvelope }]
+                : []),
+              {
+                label: c.hidden ? t('plan.catMgrRow.unhide') : t('plan.catMgrRow.hide'),
+                onClick: onToggleHide,
+              },
               { divider: true },
-              { label: 'Delete…', danger: true, onClick: onDelete },
+              { label: t('plan.catMgrRow.delete'), danger: true, onClick: onDelete },
             ]}
           />
         )}
       </span>
       <span>
         <span className={'pl-kindpill ' + kindPillClass(c.kind)}>
-          {KIND_LABEL[c.kind] ?? c.kind}
+          {KIND_LABEL_KEY[c.kind] ? t(KIND_LABEL_KEY[c.kind]!) : c.kind}
         </span>
       </span>
       <span>
@@ -199,10 +213,14 @@ export function CatMgrRow({
           className={'pl-tgt-switch' + (c.hidden ? ' on' : '')}
           title={
             locked
-              ? 'A structural category cannot be hidden'
-              : (c.hidden ? 'Unhide ' : 'Hide ') + c.label
+              ? t('plan.catMgrRow.structuralCannotHide')
+              : t(c.hidden ? 'plan.catMgrRow.unhideLabel' : 'plan.catMgrRow.hideLabel', {
+                  label: c.label,
+                })
           }
-          aria-label={(c.hidden ? 'Unhide ' : 'Hide ') + c.label}
+          aria-label={t(c.hidden ? 'plan.catMgrRow.unhideLabel' : 'plan.catMgrRow.hideLabel', {
+            label: c.label,
+          })}
           onClick={() => {
             if (!locked) onToggleHide()
           }}

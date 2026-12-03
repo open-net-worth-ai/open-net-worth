@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { authFetch } from '../../api/client'
 import { Button, FormField, Stack, Text, TextField } from '../ui'
 import { errorDetail } from './WatchlistsSection'
+import { useT } from '../../i18n'
 
 export const MAX_USER_SOURCES = 20
 
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function AddNewsSourceForm({ userCount, onAdded }: Props) {
+  const t = useT()
   const [label, setLabel] = useState('')
   const [url, setUrl] = useState('')
   const [labelError, setLabelError] = useState<string | null>(null)
@@ -42,7 +44,7 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
       })
       if (!res.ok) {
         if (res.status === 422) {
-          const detail = await errorDetail(res, 'Could not add — try again.')
+          const detail = await errorDetail(res, t('intel.newsSources.add.failed'))
           const { field } = sourceFieldError(detail)
           if (field === 'label') setLabelError(detail)
           else if (field === 'url') setUrlError(detail)
@@ -53,14 +55,14 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
           else setGenericError(detail)
           return
         }
-        setGenericError('Could not add — try again.')
+        setGenericError(t('intel.newsSources.add.failed'))
         return
       }
       setLabel('')
       setUrl('')
       onAdded()
     } catch {
-      setGenericError('Could not add — try again.')
+      setGenericError(t('intel.newsSources.add.failed'))
     } finally {
       setBusy(false)
     }
@@ -69,18 +71,18 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
   if (atCap) {
     return (
       <Text size="sm" tone="muted">
-        You&rsquo;ve reached the limit of 20 feeds — remove one to add another.
+        {t('intel.newsSources.add.atCap', { max: MAX_USER_SOURCES })}
       </Text>
     )
   }
 
   return (
     <Stack gap="--space-4">
-      <FormField label="Feed name" htmlFor="src-add-label" error={labelError}>
+      <FormField label={t('intel.newsSources.add.name')} htmlFor="src-add-label" error={labelError}>
         <TextField
           id="src-add-label"
           value={label}
-          placeholder="e.g. Reuters Markets"
+          placeholder={t('intel.newsSources.add.namePlaceholder')}
           invalid={!!labelError}
           onChange={(e) => {
             setLabel(e.target.value)
@@ -89,14 +91,10 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
         />
       </FormField>
       <FormField
-        label="Feed URL"
+        label={t('intel.newsSources.add.url')}
         htmlFor="src-add-url"
         error={urlError}
-        help={
-          urlError
-            ? undefined
-            : 'Must be a public http(s) RSS/Atom feed — Lucius checks it before saving.'
-        }
+        help={urlError ? undefined : t('intel.newsSources.add.urlHelp')}
       >
         <TextField
           id="src-add-url"
@@ -110,7 +108,7 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
         />
       </FormField>
       <Text size="xs" tone="muted">
-        Lucius checks this feed on its own schedule, alongside your other sources.
+        {t('intel.newsSources.add.schedule')}
       </Text>
       {genericError && <div className="intel-wlc-add-err">{genericError}</div>}
       <Button
@@ -119,7 +117,7 @@ export function AddNewsSourceForm({ userCount, onAdded }: Props) {
         onClick={() => void submit()}
         disabled={!label.trim() || !url.trim() || busy}
       >
-        {busy ? 'Adding…' : 'Add feed'}
+        {busy ? t('intel.newsSources.add.adding') : t('intel.newsSources.add.submit')}
       </Button>
     </Stack>
   )

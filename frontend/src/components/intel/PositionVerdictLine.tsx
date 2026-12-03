@@ -1,6 +1,7 @@
 import type { PositionVerdict, VerdictAction } from '../../types/assetDetail'
 import { useChatComposerOptional } from '../../state/chatComposer'
 import { fPrice, getCurrencySymbol } from '../../utils/format'
+import { useT, type MessageKey, type TFunction } from '../../i18n'
 
 // The take's verdict, under its reasoning: the one call and why, then each thing the user could
 // act on as a suggestion that drops a ready-to-send request into Lucius's composer (the dock on
@@ -8,13 +9,13 @@ import { fPrice, getCurrencySymbol } from '../../utils/format'
 // chat to the stock and carries the take and its call, so the request can stay short. Every
 // button is an action Lucius itself proposed, with its own prices; usually there are none.
 
-const ACTION_LABEL: Record<PositionVerdict['action'], string> = {
-  hold: 'Hold',
-  add: 'Add',
-  trim: 'Trim',
-  sell: 'Sell',
-  buy: 'Buy',
-  wait: 'Wait',
+const ACTION_LABEL: Record<PositionVerdict['action'], MessageKey> = {
+  hold: 'intel.position.verdict.hold',
+  add: 'intel.position.verdict.add',
+  trim: 'intel.position.verdict.trim',
+  sell: 'intel.position.verdict.sell',
+  buy: 'intel.position.verdict.buy',
+  wait: 'intel.position.verdict.wait',
 }
 
 interface Suggestion {
@@ -25,20 +26,43 @@ interface Suggestion {
 const units = (q: number) => q.toLocaleString(undefined, { maximumFractionDigits: 8 })
 
 /** One button per action Lucius proposed — its label, and the request it puts in the chat. */
-function suggestionFor(a: VerdictAction, money: (v: number) => string): Suggestion {
+function suggestionFor(a: VerdictAction, money: (v: number) => string, t: TFunction): Suggestion {
   if (a.type === 'order') {
-    const verb = a.side === 'sell' ? 'Sell' : 'Buy'
-    const at = a.limit ? ` at ${money(a.limit)}` : ' at market'
-    const how = a.limit ? `at a ${money(a.limit)} limit` : 'at market'
+    const sell = a.side === 'sell'
+    const qty = units(a.quantity)
+    if (a.limit) {
+      const price = money(a.limit)
+      return {
+        label: t(sell ? 'intel.position.verdict.sellAt' : 'intel.position.verdict.buyAt', {
+          qty,
+          price,
+        }),
+        prompt: t(
+          sell ? 'intel.position.verdict.sellLimitPrompt' : 'intel.position.verdict.buyLimitPrompt',
+          { qty, price },
+        ),
+      }
+    }
     return {
-      label: `${verb} ${units(a.quantity)}${at}`,
-      prompt: `${verb} ${units(a.quantity)} ${how}, as you suggested.`,
+      label: t(sell ? 'intel.position.verdict.sellMarket' : 'intel.position.verdict.buyMarket', {
+        qty,
+      }),
+      prompt: t(
+        sell ? 'intel.position.verdict.sellMarketPrompt' : 'intel.position.verdict.buyMarketPrompt',
+        { qty },
+      ),
     }
   }
-  const way = a.when === 'below' ? 'falls to' : 'rises to'
+  const below = a.when === 'below'
+  const price = money(a.price)
   return {
-    label: `Alert me ${a.when} ${money(a.price)}`,
-    prompt: `Set a price alert: tell me if it ${way} ${money(a.price)}.`,
+    label: t(below ? 'intel.position.verdict.alertBelow' : 'intel.position.verdict.alertAbove', {
+      price,
+    }),
+    prompt: t(
+      below ? 'intel.position.verdict.alertBelowPrompt' : 'intel.position.verdict.alertAbovePrompt',
+      { price },
+    ),
   }
 }
 
@@ -56,9 +80,10 @@ export function PositionVerdictLine({
   ticker?: string | null
 }) {
   const composer = useChatComposerOptional()
+  const t = useT()
   const sym = verdict.currency ? getCurrencySymbol(verdict.currency) : ''
   const money = (v: number) => `${sym}${fPrice(v, priceMaxFrac)}`
-  const suggestions = composer ? verdict.actions.map((a) => suggestionFor(a, money)) : []
+  const suggestions = composer ? verdict.actions.map((a) => suggestionFor(a, money, t)) : []
   const send = (prompt: string) => {
     composer?.addMention(
       { type: 'instrument', ref: instrumentId, label: ticker || name },
@@ -71,7 +96,7 @@ export function PositionVerdictLine({
     <div className="asd-verdict">
       <p className="asd-verdict-why">
         <span className={`asd-verdict-action asd-verdict-action--${verdict.action}`}>
-          {ACTION_LABEL[verdict.action]}
+          {t(ACTION_LABEL[verdict.action])}
         </span>
         {verdict.why}
       </p>

@@ -15,6 +15,7 @@ import { ThemeProvider } from './ThemeProvider.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { ReportProblemHost } from './components/ReportProblemDialog.tsx'
 import { initTheme } from './theme'
+import { initLocale } from './i18n'
 import { Gallery } from './components/ui/Gallery.tsx'
 import { LazyApprovalCardGallery } from './components/chat/approval/LazyApprovalCardGallery.tsx'
 import { LazyPhoneSetupPage } from './components/phoneSetup/LazyPhoneSetupPage.tsx'
@@ -43,6 +44,7 @@ wireDataSource(onwDataSource)
 // Re-stamp the pre-paint theme attribute (idempotent) and start following OS
 // scheme changes while the preference is 'system'. See src/theme.ts.
 initTheme()
+initLocale()
 
 // Seed the entity descriptor registry (chip icons/labels/tones) from the copy the server
 // embedded in index.html — synchronous, so the first frame is right, and present even before
@@ -75,19 +77,19 @@ createRoot(document.getElementById('root')!).render(
       )
     ) : showOAuthConsent ? (
       <ThemeProvider>
-        <ErrorBoundary label="connect an app">
+        <ErrorBoundary labelKey="shell.errorBoundary.connectApp">
           <LazyConsentPage />
         </ErrorBoundary>
       </ThemeProvider>
     ) : showPhoneSetup ? (
       <ThemeProvider>
-        <ErrorBoundary label="phone setup">
+        <ErrorBoundary labelKey="shell.errorBoundary.phoneSetup">
           <LazyPhoneSetupPage />
         </ErrorBoundary>
       </ThemeProvider>
     ) : (
       <ThemeProvider>
-        <ErrorBoundary label="the app">
+        <ErrorBoundary labelKey="shell.errorBoundary.theApp">
           <App />
         </ErrorBoundary>
         <ReportProblemHost />

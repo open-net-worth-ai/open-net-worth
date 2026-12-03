@@ -1,6 +1,7 @@
 // Shared inline row editor (detail3.jsx's `EditRow`) — used by both the Schedule tab's
 // installment rows and the Funding tab's source rows.
 import { DateField } from '../../ui'
+import { useT } from '../../../i18n'
 
 export interface EditDraft {
   label: string
@@ -33,6 +34,7 @@ export function EditRow({
   descPlaceholder,
   ccy,
 }: EditRowProps) {
+  const t = useT()
   return (
     <div className="c2-edit">
       <div className="c2-edit-row">
@@ -40,7 +42,7 @@ export function EditRow({
           className="c2-input grow"
           type="text"
           value={draft.label}
-          placeholder="Label"
+          placeholder={t('commitments.editor.label')}
           onChange={(e) => setDraft({ ...draft, label: e.target.value })}
         />
         {withDate && (
@@ -55,7 +57,11 @@ export function EditRow({
           className="c2-input amt"
           type="number"
           value={draft.amount}
-          placeholder={ccy ? `Amount (${ccy})` : 'Amount'}
+          placeholder={
+            ccy
+              ? t('commitments.editor.amountCcy', { currency: ccy })
+              : t('commitments.editor.amount')
+          }
           onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
         />
       </div>
@@ -63,21 +69,21 @@ export function EditRow({
         <textarea
           className="c2-input c2-edit-desc"
           value={draft[descKey] || ''}
-          placeholder={descPlaceholder || 'Description (optional)'}
+          placeholder={descPlaceholder || t('commitments.editor.description')}
           onChange={(e) => setDraft({ ...draft, [descKey]: e.target.value })}
         />
       )}
       <div className="c2-edit-btns">
         {onDelete && (
           <button className="c2-mini-btn danger" onClick={onDelete}>
-            Delete
+            {t('commitments.common.delete')}
           </button>
         )}
         <button className="c2-mini-btn" onClick={onCancel}>
-          Cancel
+          {t('commitments.common.cancel')}
         </button>
         <button className="c2-mini-btn pri" onClick={onSave}>
-          Save
+          {t('commitments.common.save')}
         </button>
       </div>
     </div>

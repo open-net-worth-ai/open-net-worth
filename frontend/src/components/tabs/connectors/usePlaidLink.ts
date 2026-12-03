@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import { openBankPageTab } from './bankPage'
 import { emitDataChanged } from '../../../lucius/bus'
+import { t } from '../../../i18n'
 
 // How often, and for how long, to ask the server whether the Hosted Link session finished.
 const LINK_POLL_MS = 3000
@@ -62,7 +63,7 @@ export function usePlaidLink(onLinked: () => void): PlaidLink {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setError(d.detail || 'Could not start the bank link.')
+        setError(d.detail || t('connectors.usePlaidLink.startFailed'))
         return
       }
       const data = (await r.json()) as { link: string }
@@ -88,13 +89,13 @@ export function usePlaidLink(onLinked: () => void): PlaidLink {
       if (r.status === 404 || r.status === 405) {
         // The server predates this page (it was updated while the app ran) — this link can't
         // finish, and polling again won't change that.
-        setError('Open Net Worth was updated while this page was open. Reload, then link again.')
+        setError(t('connectors.usePlaidLink.serverUpdated'))
         setWaiting(false)
         return
       }
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setError(d.detail || 'Could not complete the bank link.')
+        setError(d.detail || t('connectors.usePlaidLink.completeFailed'))
         // Only "no link in progress" is final; anything else may clear on the next check.
         if (r.status === 422) setWaiting(false)
         return
@@ -104,16 +105,18 @@ export function usePlaidLink(onLinked: () => void): PlaidLink {
       if (d.status === 'linked') {
         setWaiting(false)
         setJustLinked(true)
-        setRenewed(d.mode === 'update' ? d.institution_name || 'The bank' : null)
+        setRenewed(
+          d.mode === 'update' ? d.institution_name || t('connectors.usePlaidLink.theBank') : null,
+        )
         setLinkCount((k) => k + 1)
         onLinkedRef.current()
         // Every open screen re-reads — the connector's own "Not connected" badge included.
         emitDataChanged(['config'])
       } else if (manual) {
-        setError('Plaid has not finished yet — complete the sign-in in the Plaid tab first.')
+        setError(t('connectors.usePlaidLink.notFinished'))
       }
     } catch {
-      if (manual) setError('Could not reach the server.')
+      if (manual) setError(t('connectors.usePlaidLink.unreachable'))
     } finally {
       if (manual) setChecking(false)
     }

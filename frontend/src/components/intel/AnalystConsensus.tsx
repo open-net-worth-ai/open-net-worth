@@ -3,6 +3,7 @@ import { Panel, Skeleton } from '../ui'
 import { ArrowRight } from '../../ui/icons'
 import { fDate, getCurrencySymbol } from '../../utils/format'
 import type { AnalystResponse } from '../../hooks/useAnalystConsensus'
+import { useT } from '../../i18n'
 
 interface Props {
   /** Prefetched + cached analyst data (from useAnalystConsensus). */
@@ -45,6 +46,7 @@ function clampPct(n: number): number {
 // Self-hiding: renders nothing for assets with no analyst coverage (crypto / commodities).
 // Data is fetched + cached by useAnalystConsensus (prefetched at the detail-view level).
 export function AnalystConsensus({ data, loading, currency, section = 'all' }: Props) {
+  const t = useT()
   const [showAllRatings, setShowAllRatings] = useState(false)
   const showEstimates = section === 'estimates' || section === 'all'
   const showRatings = section === 'ratings' || section === 'all'
@@ -64,9 +66,9 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
   const total = bullish + neutral + bearish
 
   const bars: { label: string; value: number; mod: 'bull' | 'neutral' | 'bear' }[] = [
-    { label: 'Bullish', value: bullish, mod: 'bull' },
-    { label: 'Neutral', value: neutral, mod: 'neutral' },
-    { label: 'Bearish', value: bearish, mod: 'bear' },
+    { label: t('intel.analyst.bullish'), value: bullish, mod: 'bull' },
+    { label: t('intel.analyst.neutral'), value: neutral, mod: 'neutral' },
+    { label: t('intel.analyst.bearish'), value: bearish, mod: 'bear' },
   ]
 
   const { target_low: lo, target_mean: avg, target_high: hi, current } = analyst
@@ -83,12 +85,14 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
   // Legend ordered by actual value, so Current sits where it truly falls (e.g. right of
   // Average when it's higher). Low/High anchor the ends only when their value is unknown.
   const targetLegend = [
-    { key: 'low', label: 'Low', value: lo, sort: lo ?? -Infinity },
+    { key: 'low', label: t('intel.analyst.low'), value: lo, sort: lo ?? -Infinity },
     ...(current != null
-      ? [{ key: 'current', label: 'Current', value: current, sort: current }]
+      ? [{ key: 'current', label: t('intel.analyst.current'), value: current, sort: current }]
       : []),
-    ...(avg != null ? [{ key: 'mean', label: 'Average', value: avg, sort: avg }] : []),
-    { key: 'high', label: 'High', value: hi, sort: hi ?? Infinity },
+    ...(avg != null
+      ? [{ key: 'mean', label: t('intel.analyst.average'), value: avg, sort: avg }]
+      : []),
+    { key: 'high', label: t('intel.analyst.high'), value: hi, sort: hi ?? Infinity },
   ].sort((a, b) => a.sort - b.sort)
 
   // Per-firm ratings table (Yahoo upgrades_downgrades). Upside is derived per row vs the
@@ -103,15 +107,17 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
       {showEstimates && (
         <Panel>
           <div className="asd-section-head">
-            <span className="asd-section-title">Analyst Estimates</span>
+            <span className="asd-section-title">{t('intel.analyst.estimates')}</span>
             {analyst.analyst_count != null && (
-              <span className="asd-analyst-count">Based on {analyst.analyst_count} analysts</span>
+              <span className="asd-analyst-count">
+                {t('intel.analyst.basedOn', { count: analyst.analyst_count })}
+              </span>
             )}
           </div>
           <div className="asd-analyst-grid">
             {/* Consensus rating + bullish/neutral/bearish distribution */}
             <div className="asd-analyst-card">
-              <span className="asd-analyst-card-title">Analyst Consensus</span>
+              <span className="asd-analyst-card-title">{t('intel.analyst.consensus')}</span>
               {analyst.rating_label && (
                 <span
                   className={`asd-consensus-rating asd-consensus-rating--${ratingTone(analyst.rating_key)}`}
@@ -144,15 +150,17 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
 
             {/* 52-week price targets: low — current — avg — high range */}
             <div className="asd-analyst-card">
-              <span className="asd-analyst-card-title">52W Price Targets</span>
+              <span className="asd-analyst-card-title">{t('intel.analyst.priceTargets')}</span>
               <div className="asd-target-headline">
                 <span className="asd-target-avg">{fMoney(avg, sym)}</span>
-                <span className="asd-target-avg-label">Avg target</span>
+                <span className="asd-target-avg-label">{t('intel.analyst.avgTarget')}</span>
                 {analyst.upside_pct != null && (
                   <span className={`asd-target-upside ${upTone}`}>
                     {analyst.upside_pct >= 0 ? '+' : ''}
                     {analyst.upside_pct.toFixed(1)}%{' '}
-                    {analyst.upside_pct >= 0 ? 'upside' : 'downside'}
+                    {analyst.upside_pct >= 0
+                      ? t('intel.analyst.upsideWord')
+                      : t('intel.analyst.downsideWord')}
                   </span>
                 )}
               </div>
@@ -163,14 +171,14 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
                     <span
                       className="asd-target-marker asd-target-marker--current"
                       style={{ left: `${curPos}%` }}
-                      title={`Current ${fMoney(current, sym)}`}
+                      title={t('intel.analyst.currentTitle', { value: fMoney(current, sym) })}
                     />
                   )}
                   {meanPos != null && (
                     <span
                       className="asd-target-marker asd-target-marker--mean"
                       style={{ left: `${meanPos}%` }}
-                      title={`Average ${fMoney(avg, sym)}`}
+                      title={t('intel.analyst.averageTitle', { value: fMoney(avg, sym) })}
                     />
                   )}
                 </div>
@@ -196,16 +204,16 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
       {showRatings && ratings.length > 0 && (
         <Panel>
           <div className="asd-section-head">
-            <span className="asd-section-title">Analyst Ratings</span>
-            <span className="asd-analyst-count">Firm • rating • target — via Yahoo</span>
+            <span className="asd-section-title">{t('intel.analyst.ratings')}</span>
+            <span className="asd-analyst-count">{t('intel.analyst.ratingsSub')}</span>
           </div>
           <div className="asd-ratings">
             <div className="asd-ratings-row asd-ratings-row--head">
-              <span>Firm</span>
-              <span className="asd-rating-cell">Rating</span>
-              <span className="asd-ratings-num">Price Target</span>
-              <span className="asd-ratings-num">Upside</span>
-              <span className="asd-ratings-num">Date</span>
+              <span>{t('intel.analyst.colFirm')}</span>
+              <span className="asd-rating-cell">{t('intel.analyst.colRating')}</span>
+              <span className="asd-ratings-num">{t('intel.analyst.colTarget')}</span>
+              <span className="asd-ratings-num">{t('intel.analyst.colUpside')}</span>
+              <span className="asd-ratings-num">{t('intel.analyst.colDate')}</span>
             </div>
             {visibleRatings.map((r, i) => {
               const up = rowUpside(r.target)
@@ -245,7 +253,9 @@ export function AnalystConsensus({ data, loading, currency, section = 'all' }: P
               className="asd-view-all-btn asd-ratings-more"
               onClick={() => setShowAllRatings((v) => !v)}
             >
-              {showAllRatings ? 'Show less' : `See ${ratings.length - RATINGS_PREVIEW} more`}
+              {showAllRatings
+                ? t('intel.analyst.showLess')
+                : t('intel.analyst.seeMore', { count: ratings.length - RATINGS_PREVIEW })}
             </button>
           )}
         </Panel>
@@ -266,6 +276,7 @@ interface RailCardProps {
  *  52W price-target range in ONE card, unlike the Analysis tab's two separate panels above
  *  (there's room there for the fuller layout; the rail is narrow). */
 export function AnalystConsensusRailCard({ data, loading, currency, onSeeAll }: RailCardProps) {
+  const t = useT()
   if (loading) return <AnalystConsensusRailSkeleton />
 
   const analyst = data?.analyst
@@ -283,22 +294,24 @@ export function AnalystConsensusRailCard({ data, loading, currency, onSeeAll }: 
   const meanPos = hasTargets && avg != null ? clampPct(((avg - lo) / (hi - lo)) * 100) : null
   const curPos = hasTargets && current != null ? clampPct(((current - lo) / (hi - lo)) * 100) : null
   const targetLegend = [
-    { key: 'low', label: 'Low', value: lo, sort: lo ?? -Infinity },
+    { key: 'low', label: t('intel.analyst.low'), value: lo, sort: lo ?? -Infinity },
     ...(current != null
-      ? [{ key: 'current', label: 'Current', value: current, sort: current }]
+      ? [{ key: 'current', label: t('intel.analyst.current'), value: current, sort: current }]
       : []),
-    ...(avg != null ? [{ key: 'mean', label: 'Average', value: avg, sort: avg }] : []),
-    { key: 'high', label: 'High', value: hi, sort: hi ?? Infinity },
+    ...(avg != null
+      ? [{ key: 'mean', label: t('intel.analyst.average'), value: avg, sort: avg }]
+      : []),
+    { key: 'high', label: t('intel.analyst.high'), value: hi, sort: hi ?? Infinity },
   ].sort((a, b) => a.sort - b.sort)
 
   const seeAllAction = onSeeAll && (
     <button type="button" className="asd-rail-manage" onClick={onSeeAll}>
-      See all <ArrowRight size={12} />
+      {t('intel.analyst.seeAll')} <ArrowRight size={12} />
     </button>
   )
 
   return (
-    <Panel title="Analyst Consensus" actions={seeAllAction} className="asd-rail-panel">
+    <Panel title={t('intel.analyst.consensus')} actions={seeAllAction} className="asd-rail-panel">
       <div className="asd-consensus-rail">
         {analyst.rating_label && (
           <div className="asd-consensus-rail-meta">
@@ -308,7 +321,9 @@ export function AnalystConsensusRailCard({ data, loading, currency, onSeeAll }: 
               {analyst.rating_label}
             </span>
             {analyst.analyst_count != null && (
-              <span className="asd-analyst-count">{analyst.analyst_count} analysts</span>
+              <span className="asd-analyst-count">
+                {t('intel.analyst.count', { count: analyst.analyst_count })}
+              </span>
             )}
           </div>
         )}
@@ -316,13 +331,13 @@ export function AnalystConsensusRailCard({ data, loading, currency, onSeeAll }: 
           <>
             <div className="asd-consensus-rail-counts">
               <span className="asd-consensus-rail-count asd-consensus-rail-count--bear">
-                {bearish} Bearish
+                {t('intel.analyst.nBearish', { count: bearish })}
               </span>
               <span className="asd-consensus-rail-count asd-consensus-rail-count--neutral">
-                {neutral} Neutral
+                {t('intel.analyst.nNeutral', { count: neutral })}
               </span>
               <span className="asd-consensus-rail-count asd-consensus-rail-count--bull">
-                {bullish} Bullish
+                {t('intel.analyst.nBullish', { count: bullish })}
               </span>
             </div>
             <div className="asd-consensus-rail-bar">
@@ -355,14 +370,14 @@ export function AnalystConsensusRailCard({ data, loading, currency, onSeeAll }: 
                 <span
                   className="asd-target-marker asd-target-marker--current"
                   style={{ left: `${curPos}%` }}
-                  title={`Current ${fMoney(current, sym)}`}
+                  title={t('intel.analyst.currentTitle', { value: fMoney(current, sym) })}
                 />
               )}
               {meanPos != null && (
                 <span
                   className="asd-target-marker asd-target-marker--mean"
                   style={{ left: `${meanPos}%` }}
-                  title={`Average ${fMoney(avg, sym)}`}
+                  title={t('intel.analyst.averageTitle', { value: fMoney(avg, sym) })}
                 />
               )}
             </div>

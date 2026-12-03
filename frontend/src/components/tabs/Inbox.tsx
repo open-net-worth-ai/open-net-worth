@@ -21,18 +21,21 @@ import { entityRefProps } from '../../utils/mentionable'
 import { buildCtxFields } from '../../lucius/ctxFields'
 import { filterByDescriptor } from '../../lucius/entityRegistry'
 import { X } from '../../ui/icons'
+import { useT, type MessageKey } from '../../i18n'
+
+type Translate = ReturnType<typeof useT>
 
 // ── Display helpers ───────────────────────────────────────────────────────────
 
-function relative(iso: string | null | undefined): string {
+function relative(t: Translate, iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return iso
   const mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000))
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  if (mins < 1440) return `${Math.round(mins / 60)}h ago`
-  return `${Math.round(mins / 1440)}d ago`
+  if (mins < 1) return t('misc.inbox.ago.now')
+  if (mins < 60) return t('misc.inbox.ago.minutes', { n: mins })
+  if (mins < 1440) return t('misc.inbox.ago.hours', { n: Math.round(mins / 60) })
+  return t('misc.inbox.ago.days', { n: Math.round(mins / 1440) })
 }
 
 type ExtendedKind = InboxItem['kind'] | 'dedup_review'
@@ -40,21 +43,31 @@ type ExtendedKind = InboxItem['kind'] | 'dedup_review'
 // Per-kind visual identity: section title, badge tone, and glyph shown in the header.
 const KIND_META: Record<
   ExtendedKind,
-  { label: string; sectionTitle: string; tone: BadgeTone; icon: string }
+  { labelKey: MessageKey; sectionTitleKey: MessageKey; tone: BadgeTone; icon: string }
 > = {
   dedup_review: {
-    label: 'Duplicate review',
-    sectionTitle: 'Duplicate review',
+    labelKey: 'misc.inbox.kind.dedup',
+    sectionTitleKey: 'misc.inbox.kind.dedup',
     tone: 'warn',
     icon: '⟺',
   },
-  intel: { label: 'Intel', sectionTitle: 'Intel', tone: 'warn', icon: '◎' },
-  signal: { label: 'Signal', sectionTitle: 'Signals', tone: 'neutral', icon: '⬆' },
+  intel: {
+    labelKey: 'misc.inbox.kind.intel',
+    sectionTitleKey: 'misc.inbox.kind.intel',
+    tone: 'warn',
+    icon: '◎',
+  },
+  signal: {
+    labelKey: 'misc.inbox.kind.signal',
+    sectionTitleKey: 'misc.inbox.kind.signals',
+    tone: 'neutral',
+    icon: '⬆',
+  },
 }
 
 /** Human label for the destination tab an item opens. */
-const TAB_LABEL: Record<string, string> = {
-  intel: 'Intel',
+const TAB_LABEL: Record<string, MessageKey> = {
+  intel: 'misc.inbox.kind.intel',
 }
 
 /** Kinds rendered in display order — actionable kinds first. */
@@ -71,10 +84,10 @@ function isActionable(item: InboxItem): boolean {
 
 type Filter = 'unread' | 'all' | 'pending_approvals'
 
-const FILTER_OPTIONS: { value: Filter; label: string }[] = [
-  { value: 'unread', label: 'Unread' },
-  { value: 'all', label: 'All' },
-  { value: 'pending_approvals', label: 'Pending Approvals' },
+const FILTER_OPTIONS: { value: Filter; labelKey: MessageKey }[] = [
+  { value: 'unread', labelKey: 'misc.inbox.filter.unread' },
+  { value: 'all', labelKey: 'misc.inbox.filter.all' },
+  { value: 'pending_approvals', labelKey: 'misc.inbox.filter.pending' },
 ]
 
 /** An item needs approval if it has a proposed_change waiting for a human to apply.
@@ -100,6 +113,7 @@ function KindSection({
   onNavigate: (tab: string) => void
   onDismiss: (item: InboxItem) => void
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   if (items.length === 0) return null
 
@@ -117,7 +131,7 @@ function KindSection({
           <span className="inbox-section__icon" aria-hidden="true">
             {meta.icon}
           </span>
-          {meta.sectionTitle}
+          {t(meta.sectionTitleKey)}
         </span>
       }
       badge={sectionBadge}
@@ -134,7 +148,7 @@ function KindSection({
             onClick={() => setExpanded((e) => !e)}
             className="inbox-section__show-more"
           >
-            {expanded ? 'Show less' : `Show ${overflow} more`}
+            {expanded ? t('misc.inbox.showLess') : t('misc.inbox.showMore', { count: overflow })}
           </Button>
         )}
       </Stack>
@@ -145,6 +159,7 @@ function KindSection({
 // ── Tab ───────────────────────────────────────────────────────────────────────
 
 export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
+  const t = useT()
   const [filter, setFilter] = useState<Filter>('unread')
   const { items, loading, error, reload, dismiss, dismissAll, markAllRead } = useInbox(
     filter === 'all',
@@ -158,7 +173,7 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
   if (loading)
     return (
       <Container size="wide">
-        <TabSkeleton variant="inbox" label="Loading inbox…" />
+        <TabSkeleton variant="inbox" label={t('misc.inbox.loading')} />
       </Container>
     )
   if (error)
@@ -193,8 +208,8 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
     <Container size="wide" data-ctx-region="content" data-ctx-title="Inbox">
       <Stack gap="--space-6">
         <PageHeader
-          title="Inbox"
-          subtitle="Everything that needs your attention, in one place"
+          title={t('misc.inbox.title')}
+          subtitle={t('misc.inbox.subtitle')}
           actions={
             <Cluster gap="--space-3" align="center">
               {unreadCount > 0 && (
@@ -202,9 +217,9 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
                   variant="ghost"
                   size="sm"
                   onClick={() => void markAllRead()}
-                  title="Mark all unread items as read"
+                  title={t('misc.inbox.markAllReadTitle')}
                 >
-                  Mark all read
+                  {t('misc.inbox.markAllRead')}
                 </Button>
               )}
               {dismissableCount > 0 && (
@@ -212,22 +227,18 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    if (
-                      confirm(
-                        `Dismiss all ${dismissableCount} item${dismissableCount === 1 ? '' : 's'}? This removes intel alerts and notifications — not your transactions or portfolio data.`,
-                      )
-                    )
+                    if (confirm(t('misc.inbox.dismissAllConfirm', { count: dismissableCount })))
                       void dismissAll()
                   }}
                 >
-                  Dismiss all ({dismissableCount})
+                  {t('misc.inbox.dismissAll', { count: dismissableCount })}
                 </Button>
               )}
               <SegmentedControl
-                options={FILTER_OPTIONS}
+                options={FILTER_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                 value={filter}
                 onChange={setFilter}
-                ariaLabel="Filter inbox items"
+                ariaLabel={t('misc.inbox.filterAria')}
               />
             </Cluster>
           }
@@ -237,10 +248,7 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
             visible), so this empty state only ever renders under the pending-approvals
             filter — the unread/all filters always render the dedup section instead. */}
         {totalSections === 0 && !dedupVisible ? (
-          <EmptyState
-            title="No pending approvals"
-            body="Nothing is waiting for your approval right now."
-          />
+          <EmptyState title={t('misc.inbox.emptyTitle')} body={t('misc.inbox.emptyBody')} />
         ) : (
           <Stack gap="--space-5">
             {KIND_ORDER.map((kind) => {
@@ -267,9 +275,9 @@ export function Inbox({ onNavigate }: { onNavigate: (tab: string) => void }) {
 // ── Item row ────────────────────────────────────────────────────────────────
 
 // What the × does, per kind — shown as the button's tooltip so the action is honest.
-const DISMISS_TITLE: Record<InboxItem['kind'], string> = {
-  signal: 'Dismiss notification',
-  intel: 'Remove this alert from the inbox',
+const DISMISS_TITLE: Record<InboxItem['kind'], MessageKey> = {
+  signal: 'misc.inbox.dismissSignal',
+  intel: 'misc.inbox.dismissIntel',
 }
 
 function InboxRow({
@@ -281,16 +289,18 @@ function InboxRow({
   onNavigate: (tab: string) => void
   onDismiss: (item: InboxItem) => void
 }) {
+  const t = useT()
   const meta = KIND_META[item.kind]
   const actionable = isActionable(item)
   const destTab = item.ref.tab
-  const destLabel = TAB_LABEL[destTab] ?? destTab
+  const destKey = TAB_LABEL[destTab]
+  const destLabel = destKey ? t(destKey) : destTab
 
   // Every row is clearable from the inbox (signal → read, intel → delete;
   // see useInbox.dismissRequest). A row with a source tab also gets an
   // "Open in …" link to act there; the × just clears it from this list.
   const hasDest = Boolean(destTab)
-  const when = relative(item.created_at)
+  const when = relative(t, item.created_at)
 
   // Only `signal` rows are a registered mention type: they come from NotificationLogStore
   // (GET /api/inbox folds several sources; the dismiss route for this kind is
@@ -305,7 +315,7 @@ function InboxRow({
             item.id,
             item.title,
             `${item.title} ${item.summary ?? ''}`,
-            meta.label,
+            'Signal',
           ),
           'data-ctx': '',
           'data-ctx-type': 'notification',
@@ -329,8 +339,8 @@ function InboxRow({
         <Cluster justify="between" align="start" gap="--space-3">
           <Stack gap="--space-2">
             <Cluster gap="--space-2" align="center">
-              <Badge tone={meta.tone}>{meta.label}</Badge>
-              {actionable && <Badge tone="neg">Needs attention</Badge>}
+              <Badge tone={meta.tone}>{t(meta.labelKey)}</Badge>
+              {actionable && <Badge tone="neg">{t('misc.inbox.needsAttention')}</Badge>}
             </Cluster>
             <Text as="h3" size="md" weight={600} className="inbox-item__title">
               {item.title}
@@ -339,15 +349,15 @@ function InboxRow({
           <Cluster gap="--space-2" align="center">
             {hasDest && (
               <Button variant="secondary" size="sm" onClick={() => onNavigate(destTab)}>
-                Open in {destLabel}
+                {t('misc.inbox.openIn', { tab: destLabel })}
               </Button>
             )}
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onDismiss(item)}
-              aria-label={DISMISS_TITLE[item.kind]}
-              title={DISMISS_TITLE[item.kind]}
+              aria-label={t(DISMISS_TITLE[item.kind])}
+              title={t(DISMISS_TITLE[item.kind])}
             >
               <X size={14} aria-hidden="true" />
             </Button>

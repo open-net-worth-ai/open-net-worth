@@ -39,6 +39,8 @@ import { resolveChipMeta } from '../../../lucius/chipMeta'
 import { ATTACH_ACCEPT, toSendAttachments, useComposerAttachments } from './useComposerAttachments'
 import type { AttachmentItem } from './useComposerAttachments'
 import { DictateButton } from './DictateButton'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -146,17 +148,22 @@ export interface LuciusComposerHandle {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** "a.csv", "a.csv and b.pdf", "a.csv, b.pdf and 2 more" — for a sentence about files. */
-function fileNames(items: AttachmentItem[]): string {
+function fileNames(items: AttachmentItem[], t: TFunction): string {
   const names = items.map((a) => a.name)
-  if (names.length <= 2) return names.join(' and ')
-  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+  if (names.length === 1) return names[0]!
+  if (names.length === 2) return t('chat.lucius.composer.namesTwo', { a: names[0]!, b: names[1]! })
+  return t('chat.lucius.composer.namesMore', {
+    a: names[0]!,
+    b: names[1]!,
+    count: names.length - 2,
+  })
 }
 
 /** The send refusal: the WHY is already on screen under the chips, so this says what to do. */
-function uploadRefusal(failed: AttachmentItem[]): string {
+function uploadRefusal(failed: AttachmentItem[], t: TFunction): string {
   return failed.length > 1
-    ? `Remove the ${failed.length} files that weren't uploaded to send this.`
-    : `Remove ${failed[0]!.name} to send this — it wasn't uploaded.`
+    ? t('chat.lucius.composer.removeFailedMany', { count: failed.length })
+    : t('chat.lucius.composer.removeFailedOne', { name: failed[0]!.name })
 }
 
 function fmtBytes(n: number): string {
@@ -192,6 +199,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
     },
     ref,
   ) {
+    const t = useT()
     const mentionRef = useRef<MentionComposerHandle>(null)
     const acRef = useRef<AutocompleteHandle>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
@@ -290,20 +298,17 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
       if (!mc) return
       // Multi-turn off + busy: useChat.sendMessage no-ops too, so say so here.
       if (sendBlocked) {
-        return refuse(
-          'Lucius is still replying. Stop the reply to send this now, or wait for it.',
-          true,
-        )
+        return refuse(t('chat.lucius.composer.stillReplying'), true)
       }
       // A file that did not upload would be silently left out of the message, which is worse
       // than not sending: the reader believes Lucius has it.
       if (att.failed.length) {
-        return refuse(uploadRefusal(att.failed))
+        return refuse(uploadRefusal(att.failed, t))
       }
       if (att.uploading.length) {
         setSendWhenReady(true)
         setNotice({
-          text: `Sending as soon as ${fileNames(att.uploading)} finishes uploading…`,
+          text: t('chat.lucius.composer.sendWhenUploaded', { names: fileNames(att.uploading, t) }),
           refused: false,
         })
         return
@@ -648,18 +653,12 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
 
         {noVisionModel && attachments.some((a) => a.kind === 'image') && (
           <div className="lx-att-warn" role="status">
-            {imageReader ? (
-              <>
-                {noVisionModel} can’t see images — {imageReader} will read it and pass the text
-                along.
-              </>
-            ) : (
-              <>
-                {noVisionModel} can’t see images, and no model is set to read them — Lucius won’t
-                see this attachment. Pick a vision model above, or set one under Settings → AI Model
-                → Task models → Image reading.
-              </>
-            )}
+            {imageReader
+              ? t('chat.lucius.composer.noVisionReader', {
+                  model: noVisionModel,
+                  reader: imageReader,
+                })
+              : t('chat.lucius.composer.noVisionNoReader', { model: noVisionModel })}
           </div>
         )}
 
@@ -670,7 +669,11 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
                 key={a.id}
                 className={`lx-att${a.uploading ? ' lx-att--uploading' : ''}${a.failed ? ' lx-att--failed' : ''}`}
                 onClick={() => setAttDetail(a)}
-                title={a.failed ? (a.failReason ?? 'This file did not upload') : 'View attachment'}
+                title={
+                  a.failed
+                    ? (a.failReason ?? t('chat.lucius.composer.didNotUpload'))
+                    : t('chat.lucius.composer.viewAttachment')
+                }
               >
                 {a.kind === 'image' && a.url ? (
                   <img className="lx-att-thumb" src={a.url} alt="" />
@@ -699,7 +702,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
                     e.stopPropagation()
                     removeAtt(a.id)
                   }}
-                  aria-label="Remove"
+                  aria-label={t('chat.lucius.composer.remove')}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -722,7 +725,11 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
           <div className="lx-send-note lx-send-note--refused" role="status" data-upload-failures>
             {att.failed.map((f) => (
               <div key={f.id}>
-                <strong>{f.name}</strong> wasn't uploaded. {f.failReason}
+                <Trans
+                  k="chat.lucius.composer.notUploaded"
+                  values={{ name: <strong>{f.name}</strong> }}
+                />{' '}
+                {f.failReason}
               </div>
             ))}
           </div>
@@ -762,11 +769,11 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
               <div className="lx-att-meta">
                 <div className="lx-att-meta-nm">{attDetail.name}</div>
                 <div className="lx-att-meta-sub">
-                  {attDetail.type || 'file'} • {fmtBytes(attDetail.size)}
+                  {attDetail.type || t('chat.lucius.composer.file')} • {fmtBytes(attDetail.size)}
                 </div>
               </div>
               <button className="lx-att-remove" onClick={() => removeAtt(attDetail.id)}>
-                Remove attachment
+                {t('chat.lucius.composer.removeAttachment')}
               </button>
             </div>
           </div>
@@ -803,7 +810,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
         <div className="lx-editrow">
           <MentionComposer
             ref={mentionRef}
-            placeholder={placeholder ?? 'Ask Lucius…'}
+            placeholder={placeholder ?? t('chat.lucius.composer.placeholder')}
             // Editor stays editable while streaming so the user can compose the next message;
             // doSend gates the actual send until `busy` clears.
             disabled={false}
@@ -826,7 +833,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
             <div className="lx-tools-left">
               <button
                 className="lx-tool"
-                title="Attach file or image"
+                title={t('chat.lucius.composer.attach')}
                 data-tour="lucius-attach"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => fileInputRef.current?.click()}
@@ -835,7 +842,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
               </button>
               <button
                 className="lx-tool"
-                title="Mention (@)"
+                title={t('chat.lucius.composer.mention')}
                 data-tour="lucius-mention"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => openPicker('@')}
@@ -844,7 +851,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
               </button>
               <button
                 className="lx-tool"
-                title="Skills (/)"
+                title={t('chat.lucius.composer.skills')}
                 data-tour="lucius-skills"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => openPicker('/')}
@@ -888,8 +895,8 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
                 className="lx-send lx-stop"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={onStop}
-                aria-label="Stop"
-                title="Stop this conversation's turn"
+                aria-label={t('chat.lucius.composer.stop')}
+                title={t('chat.lucius.composer.stopTitle')}
               >
                 <span className="lx-stop-sq" />
               </button>
@@ -902,7 +909,7 @@ export const LuciusComposer = forwardRef<LuciusComposerHandle, LuciusComposerPro
                 aria-busy={sendWhenReady || undefined}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={doSend}
-                aria-label="Send"
+                aria-label={t('chat.lucius.composer.send')}
               >
                 <ArrowUp size={18} strokeWidth={2.2} />
               </button>

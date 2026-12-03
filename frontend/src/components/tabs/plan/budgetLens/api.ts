@@ -7,6 +7,7 @@ import { fetchJson } from '../../../../hooks/serverState'
 import { invalidateQueryCache } from '../../../../state/queryCache'
 import { emitDataChanged } from '../../../../lucius/bus'
 import type { BudgetEnginesResponse, BudgetViewModel, GenericDraftResponse } from './types'
+import { t } from '../../../../i18n'
 
 export const ENGINES_KEY = '/api/planning/engines'
 
@@ -89,7 +90,7 @@ export async function saveMonthlyNetIncome(amount: number): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ monthly_net_income: amount }),
   })
-  if (!res.ok) throw new Error('Could not save your income — try again.')
+  if (!res.ok) throw new Error(t('plan.lens.api.incomeFailed'))
   invalidateQueryCache(PROFILE_KEY)
   emitDataChanged(['profile'])
 }

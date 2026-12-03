@@ -8,6 +8,8 @@ import type { UntrackedExcluded } from '../../../types/aggregates'
 import { UntrackedNote } from './UntrackedHoldings'
 import { Tooltip } from '../../ui/Tooltip'
 import { splitDetail, splitLine, type RiskSplit } from './riskSplit'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 interface RiskRow {
   nm: string
@@ -48,6 +50,7 @@ function Card({
 }
 
 export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSettings }: Props) {
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const [g, setG] = useState(guideline)
   const [dp, setDp] = useState(dropPct)
@@ -61,12 +64,12 @@ export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSett
 
   if (editing) {
     return (
-      <Card title="Risk settings">
+      <Card title={t('investments.risk.settingsTitle')}>
         <div className="mk-tgt-edit">
           <div className="mk-set-row">
             <span className="mk-set-lbl">
-              Single-name guideline
-              <span className="mk-set-sub">Flag any holding above this share</span>
+              {t('investments.risk.guideline')}
+              <span className="mk-set-sub">{t('investments.risk.guidelineSub')}</span>
             </span>
             <span className="mk-set-field">
               <input
@@ -86,8 +89,8 @@ export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSett
           </div>
           <div className="mk-set-row">
             <span className="mk-set-lbl">
-              Stress scenario
-              <span className="mk-set-sub">Hypothetical price drop for the loss estimate</span>
+              {t('investments.risk.stress')}
+              <span className="mk-set-sub">{t('investments.risk.stressSub')}</span>
             </span>
             <span className="mk-set-field">
               <input
@@ -115,10 +118,10 @@ export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSett
               setEditing(false)
             }}
           >
-            Save
+            {t('investments.risk.save')}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-            Cancel
+            {t('investments.risk.cancel')}
           </Button>
         </div>
       </Card>
@@ -127,22 +130,20 @@ export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSett
 
   return (
     <Card
-      title="Concentration & risk"
+      title={t('investments.risk.title')}
       meta={
         <span className="mk-risk-meta">
           {flagged ? (
-            <Badge tone="warn">
-              {flagCount} flag{flagCount > 1 ? 's' : ''}
-            </Badge>
+            <Badge tone="warn">{t('investments.risk.flags', { count: flagCount })}</Badge>
           ) : (
-            <Badge tone="pos">OK</Badge>
+            <Badge tone="pos">{t('investments.risk.ok')}</Badge>
           )}
           <button
             className="mk-card-edit"
             style={{ marginLeft: 0 }}
             onClick={() => setEditing(true)}
           >
-            Adjust
+            {t('investments.risk.adjust')}
           </button>
         </span>
       }
@@ -189,12 +190,18 @@ export function Risk({ risk, guideline = 20, dropPct = 30, untracked, onSaveSett
         <div className="mk-stress">
           <span className="mk-stress-mark">⚠</span>
           <span>
-            Stress test • a {Math.round(dropPct)}% drop in {flagged.nm} ≈{' '}
-            <b className="mask">−{fBase(dropCost)}</b>
+            <Trans
+              k="investments.risk.stressLine"
+              values={{
+                pct: Math.round(dropPct),
+                name: flagged.nm,
+                loss: <b className="mask">−{fBase(dropCost)}</b>,
+              }}
+            />
           </span>
         </div>
       )}
-      {untracked && <UntrackedNote u={untracked} action="measure concentration across" />}
+      {untracked && <UntrackedNote u={untracked} action="concentration" />}
     </Card>
   )
 }

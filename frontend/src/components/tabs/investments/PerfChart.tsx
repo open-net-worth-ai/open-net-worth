@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import type { ReturnSeriesPoint } from '../../../types/portfolio'
 import { fDate } from '../../../utils/format'
 import { fmtGap, fmtReturn, nearestIndex } from './perfChartFormat'
+import { useT } from '../../../i18n'
 
 // SVG line chart of 0-based cumulative return fractions (portfolio + optional benchmark),
 // with a crosshair that snaps to the nearest point and a tooltip reading THAT point's own
@@ -47,6 +48,7 @@ export function PerfChart({
   mainLabel,
   onHover,
 }: PerfChartProps) {
+  const t = useT()
   const [hi, setHiState] = useState<number | null>(null)
   // Announced only when the keyboard moved the crosshair, so a hovering mouse stays quiet.
   const [fromKeys, setFromKeys] = useState(false)
@@ -59,7 +61,7 @@ export function PerfChart({
   const port = series.map((p) => p.portfolio)
   const bench = hasBenchmark ? series.map((p) => p.benchmark ?? 0) : null
   const N = port.length
-  const mainName = mainLabel ?? 'Portfolio'
+  const mainName = mainLabel ?? t('investments.perfChart.portfolio')
 
   // A new series (period or benchmark change) can be shorter than the old one.
   const at = hi != null && hi < N ? hi : null
@@ -139,8 +141,10 @@ export function PerfChart({
       ? [
           dateText,
           `${mainName} ${fmtReturn(pVal!)}`,
-          hasBenchmark ? `${benchLabel} ${bVal != null ? fmtReturn(bVal) : 'no data'}` : null,
-          gap != null ? `difference ${fmtGap(gap)}` : null,
+          hasBenchmark
+            ? `${benchLabel} ${bVal != null ? fmtReturn(bVal) : t('investments.perfChart.noData')}`
+            : null,
+          gap != null ? t('investments.perfChart.differenceSpoken', { gap: fmtGap(gap) }) : null,
         ]
           .filter(Boolean)
           .join(', ')
@@ -153,7 +157,14 @@ export function PerfChart({
       tabIndex={N > 0 ? 0 : -1}
       role="group"
       aria-roledescription="chart"
-      aria-label={`Cumulative return by date${hasBenchmark ? `, ${mainName.toLowerCase()} against ${benchLabel}` : ''}. Use the left and right arrow keys to read each date.`}
+      aria-label={
+        hasBenchmark
+          ? t('investments.perfChart.ariaBench', {
+              main: mainName.toLowerCase(),
+              bench: benchLabel,
+            })
+          : t('investments.perfChart.aria')
+      }
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
@@ -176,7 +187,9 @@ export function PerfChart({
         </defs>
         {/* Area fill under the portfolio line */}
         <path
-          d={portPath + ` L ${W - PAD} ${H - PAD} L ${PAD} ${H - PAD} Z`}
+          d={
+            portPath + ` L ${W - PAD} ${H - PAD} L ${PAD} ${H - PAD} Z` /* i18n-ignore: SVG path */
+          }
           fill="url(#perf-grad)"
         />
         {/* 0% baseline rule */}
@@ -264,7 +277,7 @@ export function PerfChart({
             )}
             {gap != null && (
               <div className="mk-chart-tip-r mk-chart-tip-gap">
-                <span>Difference</span>
+                <span>{t('investments.perfChart.difference')}</span>
                 <b className={gap >= 0 ? 'pos' : 'neg'}>{fmtGap(gap)}</b>
               </div>
             )}

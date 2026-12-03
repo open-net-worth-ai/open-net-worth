@@ -8,6 +8,7 @@
 // never re-read from whatever conversation happens to be on screen by the time an event
 // arrives.
 
+import { t } from '../i18n'
 import { guideFromResult, requestGuide } from './guideRequests'
 import type {
   Attachment,
@@ -821,6 +822,7 @@ export async function consumeEventStream(
         // slice. Real Phase-1 events don't carry `session_id` yet, so this is inert until
         // then; the test suite exercises it directly.
         if (typeof event.session_id === 'string' && event.session_id !== ownerId) {
+          // i18n-ignore
           console.warn('[chatReducer] refused an event addressed to another conversation', {
             ownerId,
             eventSessionId: event.session_id,
@@ -1125,7 +1127,7 @@ export async function consumeEventStream(
           // UI asserting a write that never happened — un-paint it (back to unanswered) so
           // the card tells the truth. Any other error leaves card state alone.
           const refusedId: string | undefined = event.tool_use_id
-          failLoadingSkillBlocks(ownerId, event.message || 'Skill activation failed.')
+          failLoadingSkillBlocks(ownerId, event.message || t('misc.chat.skillActivationFailed'))
           const unpaint = (c: ProposedChange): ProposedChange =>
             c.id === refusedId ? { ...c, status: undefined, refused: true } : c
           updateOpenAssistant(ownerId, (m) => ({

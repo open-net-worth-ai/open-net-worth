@@ -10,6 +10,7 @@ import {
 } from './BankSyncParts'
 import { nextRunLine, outOfReads, useAct, type Act } from './bankSyncHelpers'
 import { bankSyncSend, type BankSyncStatus } from './bankSync'
+import { t as translate, useT } from '../../../../i18n'
 import './bankSync.css'
 
 // A bank's Data Sync page once it is set up (ADR 2026-11-13), laid out as the budget apps' page
@@ -17,6 +18,7 @@ import './bankSync.css'
 // sync is the no-AI path: someone who wants Lucius to sync a bank uses a Lucius Automation.
 
 export function BankSyncHead({ status }: { status: BankSyncStatus }) {
+  const t = useT()
   const { busy, error, act } = useAct()
   const [notice, setNotice] = useState<string | null>(null)
   const p = status.provider
@@ -34,7 +36,9 @@ export function BankSyncHead({ status }: { status: BankSyncStatus }) {
       bankSyncSend<{ skipped_for_limit: number }>(`/${p}/run`, 'POST'),
     )
     setNotice(
-      r?.skipped_for_limit ? `${r.skipped_for_limit} account(s) wait for tomorrow’s reads.` : null,
+      r?.skipped_for_limit
+        ? t('automations.datasync.bank.waitTomorrow', { count: r.skipped_for_limit })
+        : null,
     )
   }
 
@@ -50,7 +54,9 @@ export function BankSyncHead({ status }: { status: BankSyncStatus }) {
               disabled={busy !== null || status.running}
               onChange={() => void toggle()}
               aria-label={
-                on ? `Turn the ${status.label} sync off` : `Turn the ${status.label} sync on`
+                on
+                  ? t('automations.datasync.detail.turnOffAria', { name: status.label })
+                  : t('automations.datasync.detail.turnOnAria', { name: status.label })
               }
             />
             <span>{stateLine(status)}</span>
@@ -66,7 +72,7 @@ export function BankSyncHead({ status }: { status: BankSyncStatus }) {
               }
               onClick={() => void runNow()}
             >
-              Sync now
+              {t('automations.datasync.syncNow')}
             </Button>
           </div>
         </div>
@@ -82,38 +88,40 @@ export function BankSyncHead({ status }: { status: BankSyncStatus }) {
 }
 
 function stateLine(status: BankSyncStatus): string {
-  if (status.mode !== 'data') return 'Off'
-  if (status.running) return 'Syncing now…'
-  if (!status.ready) return `Waiting: ${status.label} isn’t connected`
-  if (outOfReads(status)) return 'Out of bank reads today'
+  if (status.mode !== 'data') return translate('automations.datasync.off')
+  if (status.running) return translate('automations.datasync.syncingNow')
+  if (!status.ready)
+    return translate('automations.datasync.bank.waitingNotConnected', { name: status.label })
+  if (outOfReads(status)) return translate('automations.datasync.bank.outOfReads')
   return nextRunLine(status)
 }
 
 /** The left column: which accounts, and when. */
 export function BankSyncSettings({ status }: { status: BankSyncStatus }) {
+  const t = useT()
   const { busy, error, act } = useAct()
   const failed = status.last_error && status.last_status !== 'ok'
   return (
     <>
       <section className="a3-block" data-od-id="bank-sync-accounts">
-        <div className="a3-block-h">Accounts</div>
+        <div className="a3-block-h">{t('automations.datasync.bank.accounts')}</div>
         <ActionError error={error} />
         <AccountBoxes status={status} busy={busy} act={act} />
         <LinkAccountsButton status={status} />
       </section>
       <section className="a3-block" data-od-id="bank-sync-schedule">
-        <div className="a3-block-h">Schedule</div>
+        <div className="a3-block-h">{t('automations.datasync.schedule')}</div>
         <ScheduleMenu status={status} busy={busy} act={act} />
         {/* The last good run is the History's first row; only a failure earns a line here. */}
         {failed && <div className="a3-last-sync bad">{status.last_error}</div>}
       </section>
       <section className="a3-block" data-od-id="bank-sync-rules">
-        <div className="a3-block-h">How it books</div>
+        <div className="a3-block-h">{t('automations.datasync.bank.howItBooks')}</div>
         <ul className="a3-rules">
-          <li>Each payee’s category, else Uncategorized.</li>
-          <li>Each one waits in Review until you approve it.</li>
-          <li>Pending ones are booked uncleared, then cleared when the bank settles them.</li>
-          <li>A change the bank makes later waits for you.</li>
+          <li>{t('automations.datasync.bank.rule.category')}</li>
+          <li>{t('automations.datasync.bank.rule.review')}</li>
+          <li>{t('automations.datasync.bank.rule.pending')}</li>
+          <li>{t('automations.datasync.bank.rule.later')}</li>
         </ul>
       </section>
     </>
@@ -132,11 +140,12 @@ export function FollowupBox({
   busy: string | null
   act: Act
 }) {
+  const t = useT()
   return (
     <Checkbox
       id={`bs-${status.provider}-followup`}
-      label="Let Lucius categorise what’s left"
-      description="After a sync, Lucius sorts the rows no rule or payee could categorise. It uses your AI model; booking never waits for it."
+      label={t('automations.datasync.bank.followup')}
+      description={t('automations.datasync.bank.followupHelp')}
       checked={status.lucius_followup}
       disabled={busy !== null}
       onChange={() =>

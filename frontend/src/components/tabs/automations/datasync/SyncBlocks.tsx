@@ -5,6 +5,7 @@ import { ActionMenu, SegmentedControl } from '../../../ui'
 import { YnabImport } from '../../imports/YnabImport'
 import { KIND_LABEL, type RunSummary } from '../../imports/runs'
 import type { SyncStatus } from '../../imports/sync'
+import { useT } from '../../../../i18n'
 import type { BudgetAppInfo } from './budgetApps'
 
 // The parts of a data sync's page once it is set up: what it says, its settings, its history.
@@ -31,6 +32,7 @@ export function WorthChecking({
   onOpen: (id: string) => void
   onImported: () => void
 }) {
+  const t = useT()
   const warnings = status.warnings ?? []
   const differs = warnings.find((w) => w.kind === 'budget_differs')
   const offer = status.connector_paused
@@ -42,7 +44,7 @@ export function WorthChecking({
         : null
   return (
     <section className="a3-block a3-attention" data-od-id="ynab-sync-warnings">
-      <div className="a3-block-h">Worth checking</div>
+      <div className="a3-block-h">{t('automations.datasync.worthChecking')}</div>
       <ul className="a3-rules">
         {warnings.map((w) => (
           <li key={w.kind}>
@@ -51,7 +53,7 @@ export function WorthChecking({
               <>
                 {' '}
                 <button type="button" className="a3-linkbtn" onClick={onConnect}>
-                  Open the connection
+                  {t('automations.datasync.openConnection')}
                 </button>
               </>
             )}
@@ -129,6 +131,7 @@ export function SyncHistory({
   runs: RunSummary[]
   onOpen: (id: string) => void
 }) {
+  const t = useT()
   const [filter, setFilter] = useState<HistoryFilter>('all')
   const needsAttention = (r: RunSummary) => r.status === 'failed' || r.status === 'interrupted'
   const listed = app.listsPreviewRuns
@@ -138,26 +141,32 @@ export function SyncHistory({
   return (
     <div className="a3-block a3-col-history" data-od-id="ynab-sync-history">
       <div className="a3-block-h">
-        History
+        {t('automations.datasync.history')}
         <span className="count">
-          {listed.length} {listed.length === 1 ? 'run' : 'runs'}
+          {t('automations.datasync.runCount', { count: listed.length })}
         </span>
       </div>
       <SegmentedControl
-        ariaLabel="Filter the history"
+        ariaLabel={t('automations.datasync.filterHistory')}
         options={[
-          { value: 'all', label: 'All' },
-          { value: 'attention', label: 'Needs attention' },
+          { value: 'all', label: t('automations.datasync.filter.all') },
+          { value: 'attention', label: t('automations.datasync.filter.attention') },
         ]}
         value={filter}
         onChange={setFilter}
       />
       {shown.length === 0 ? (
         <div className="a3-history-empty">
-          {filter === 'all' ? 'No runs yet.' : 'Nothing failed.'}
+          {filter === 'all'
+            ? t('automations.datasync.noRuns')
+            : t('automations.datasync.nothingFailed')}
         </div>
       ) : (
-        <div className="a3-hist" role="list" aria-label={`${app.name} sync history`}>
+        <div
+          className="a3-hist"
+          role="list"
+          aria-label={t('automations.datasync.historyAria', { name: app.name })}
+        >
           {shown.map((run) => (
             <button
               key={run.id}
@@ -173,19 +182,19 @@ export function SyncHistory({
               <span className="when">{fDateTime(run.started_at, 'short', 'always')}</span>
               <span className="note">
                 {KIND_LABEL[run.kind]}
-                {run.trigger === 'scheduled' ? '' : ' · by you'}
+                {run.trigger === 'scheduled' ? '' : t('automations.datasync.byYou')}
                 {' — '}
                 {run.status === 'running' ? run.phase : run.outcome || run.error || ''}
               </span>
-              {run.status === 'running' && <span className="a3-live" title="Running now" />}
+              {run.status === 'running' && (
+                <span className="a3-live" title={t('automations.datasync.runningNow')} />
+              )}
               <ChevronRight size={13} className="a3-hist-chevron" aria-hidden="true" />
             </button>
           ))}
         </div>
       )}
-      <div className="a3-history-note">
-        A scheduled sync that changes nothing is not added here.
-      </div>
+      <div className="a3-history-note">{t('automations.datasync.historyNote')}</div>
     </div>
   )
 }

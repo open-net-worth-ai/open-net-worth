@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback } from 'react'
 import { authFetch } from '../api/client'
 import { setCachedQueryData, useQueryCache } from '../state/queryCache'
@@ -50,7 +51,7 @@ export function useInbox(includeRead: boolean) {
     // ONE read: the aggregator orders the whole feed (actionable first). A failing
     // source degrades to empty server-side, never 500.
     const res = await authFetch(`/api/inbox?include_read=${includeRead}`)
-    if (!res.ok) throw new Error(`Failed to load inbox (${res.status})`)
+    if (!res.ok) throw new Error(t('misc.inbox.loadFailedStatus', { status: res.status }))
     const data = await res.json()
     return (data.items ?? []) as InboxItem[]
   }, [includeRead])
@@ -116,7 +117,7 @@ export function useInbox(includeRead: boolean) {
     query.data === undefined && query.error
       ? query.error instanceof Error
         ? query.error.message
-        : 'Failed to load inbox'
+        : t('misc.inbox.loadFailed')
       : null
   return {
     items,

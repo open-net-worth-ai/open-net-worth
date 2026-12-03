@@ -3,6 +3,7 @@ import { authFetch } from '../../../../api/client'
 import { timeAgo } from '../../../../utils/format'
 import { Button, Cluster, Stack, Text } from '../../../ui'
 import { detailOf } from '../../imports/runs'
+import { useT } from '../../../../i18n'
 import type { BudgetAppInfo } from './budgetApps'
 
 // Undo the last sync here: what it changed in this book's transactions is put back, and the sync
@@ -17,6 +18,7 @@ export function UndoLastSync({
   at?: string | null
   onDone: () => void
 }) {
+  const t = useT()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
@@ -27,22 +29,26 @@ export function UndoLastSync({
     try {
       const r = await authFetch('/api/actual-budget/sync/undo-last', { method: 'POST' })
       if (!r.ok) {
-        setResult(await detailOf(r, 'Could not undo the last sync.'))
+        setResult(await detailOf(r, t('automations.datasync.undo.failed')))
         return
       }
       const body = (await r.json()) as { put_back: number; skipped: string[]; partly?: string[] }
       const left = body.skipped.length
-        ? ` ${body.skipped.length} changed here since stayed as they are: ${body.skipped.slice(0, 3).join(', ')}.`
+        ? t('automations.datasync.undo.skipped', {
+            count: body.skipped.length,
+            names: body.skipped.slice(0, 3).join(', '),
+          })
         : ''
       const partly = body.partly?.length
-        ? ` ${body.partly.length} couldn't be put back in full (a category or account gone since): ${body.partly.slice(0, 3).join(', ')}.`
+        ? t('automations.datasync.undo.partly', {
+            count: body.partly.length,
+            names: body.partly.slice(0, 3).join(', '),
+          })
         : ''
-      setResult(
-        `Put back ${body.put_back} transaction${body.put_back === 1 ? '' : 's'}, and switched the sync off.${left}${partly}`,
-      )
+      setResult(t('automations.datasync.undo.done', { count: body.put_back, left, partly }))
       onDone()
     } catch {
-      setResult('Could not reach the server.')
+      setResult(t('automations.datasync.unreachable'))
     } finally {
       setBusy(false)
       setAsking(false)
@@ -50,8 +56,8 @@ export function UndoLastSync({
   }
 
   return (
-    <section className="a3-block" aria-label="Undo the last sync here">
-      <div className="a3-block-h">Undo the last sync here</div>
+    <section className="a3-block" aria-label={t('automations.datasync.undo.title')}>
+      <div className="a3-block-h">{t('automations.datasync.undo.title')}</div>
       <Stack gap="--space-2">
         {result ? (
           <span role="status">
@@ -60,21 +66,21 @@ export function UndoLastSync({
         ) : asking ? (
           <>
             <Text size="sm">
-              {`Put back what the sync ${timeAgo(at!)} changed in this book's transactions, and switch the sync off. ${app.name} isn't changed now. When you turn the sync on again, what was put back here is sent to ${app.name} too; to undo ${app.name}'s side instead, use a restore point.`}
+              {t('automations.datasync.undo.explain', { ago: timeAgo(at!), app: app.name })}
             </Text>
             <Cluster gap="--space-2">
               <Button size="sm" disabled={busy} loading={busy} onClick={() => void undo()}>
-                Yes, undo it
+                {t('automations.datasync.undo.confirm')}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-                Cancel
+                {t('automations.datasync.cancel')}
               </Button>
             </Cluster>
           </>
         ) : (
           <div>
             <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
-              {`Undo the sync from ${timeAgo(at!)}…`}
+              {t('automations.datasync.undo.button', { ago: timeAgo(at!) })}
             </Button>
           </div>
         )}

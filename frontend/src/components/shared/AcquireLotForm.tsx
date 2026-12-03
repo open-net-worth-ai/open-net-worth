@@ -27,6 +27,7 @@ import { FormError } from './FormError'
 import { LotFundingHint } from './LotFundingHint'
 import { removeLotCashNote, type LotCashRow } from './cashHints'
 import { readCachedFxRates } from '../../utils/fxCache'
+import { useT, type TFunction } from '../../i18n'
 
 // `extends AccountLike` supplies the index signature `useAccounts<T>()`'s constraint demands.
 export interface AccountLite extends AccountLike {
@@ -53,18 +54,19 @@ interface Props {
 }
 
 const KIND_OPTIONS = [
-  { value: 'buy', label: 'Buy' },
-  { value: 'drp', label: 'Dividend reinvest' },
-  { value: 'transfer_in', label: 'Transfer in' },
-  { value: 'grant', label: 'Grant' },
-  { value: 'opening', label: 'Opening balance' },
+  { value: 'buy', labelKey: 'shared.acquire.kind.buy' },
+  { value: 'drp', labelKey: 'shared.acquire.kind.drp' },
+  { value: 'transfer_in', labelKey: 'shared.acquire.kind.transferIn' },
+  { value: 'grant', labelKey: 'shared.acquire.kind.grant' },
+  { value: 'opening', labelKey: 'shared.acquire.kind.opening' },
 ]
 
 const NEW_ACCOUNT = '__new__'
 const EMPTY_ACCOUNTS: AccountLite[] = []
 
-function kindLabel(kind: string): string {
-  return KIND_OPTIONS.find((o) => o.value === kind)?.label || kind.replace(/_/g, ' ')
+function kindLabel(t: TFunction, kind: string): string {
+  const opt = KIND_OPTIONS.find((o) => o.value === kind)
+  return opt ? t(opt.labelKey) : kind.replace(/_/g, ' ')
 }
 
 /** One sale a lot correction touched — returned by PATCH /api/lots/{id}. */
@@ -76,28 +78,32 @@ interface SaleUpdate {
   currency: string
 }
 
-function saleUpdateLine(sale: SaleUpdate): string {
+function saleUpdateLine(t: TFunction, sale: SaleUpdate): string {
   const when = fDate(sale.disposed_at, 'short', 'always')
   const money = (v: number | null) =>
     v == null
-      ? 'unknown'
+      ? t('shared.acquire.gainUnknown')
       : `${v >= 0 ? '+' : ''}${fAmountNative(v, sale.currency)} ${sale.currency}`
   const before = sale.realized_gain_before
   const after = sale.realized_gain_after
   const same = before != null && after != null ? Math.abs(before - after) < 0.005 : before === after
   return same
-    ? `Sale on ${when} re-dated — gain unchanged (${money(after)})`
-    : `Sale on ${when}: gain ${money(before)} → ${money(after)}`
+    ? t('shared.acquire.saleRedated', { date: when, gain: money(after) })
+    : t('shared.acquire.saleGainChanged', {
+        date: when,
+        before: money(before),
+        after: money(after),
+      })
 }
 
 function isPartial(lot: Lot): boolean {
   return lot.remaining_qty + 1e-9 < lot.original_qty
 }
 
-function parseHttpError(data: unknown, status: number): string {
+function parseHttpError(t: TFunction, data: unknown, status: number): string {
   const body = data as { detail?: unknown; error?: string }
   if (typeof body.detail === 'string') return body.detail
-  return body.error || `Could not save the lot (HTTP ${status}).`
+  return body.error || t('shared.acquire.saveErrorStatus', { status })
 }
 
 function isDuplicateConflict(status: number, message: string): boolean {
@@ -139,6 +145,7 @@ export function AcquireLotForm({
   onDone,
   onClose,
 }: Props) {
+  const t = useT()
   const editing = !!lot
   // A lot a sale has used is still correctable (2026-10-13 — it used to be frozen, so a user
   // couldn't date an opening lot they had sold). Its quantity can't go below what was sold.
@@ -355,7 +362,7 @@ export function AcquireLotForm({
     }
     if (!res.ok || !data.resolved || !data.instrument?.id) {
       setResolvedInstrumentId('')
-      setSymbolError(data.message || `Couldn't resolve '${query}' to a tradeable instrument.`)
+      setSymbolError(data.message || t('shared.acquire.unresolved', { query }))
       return null
     }
     setResolvedInstrumentId(data.instrument.id)
@@ -378,7 +385,7 @@ export function AcquireLotForm({
       }),
     })
     const data = (await res.json().catch(() => ({}))) as { id?: string; detail?: unknown }
-    if (!res.ok || !data.id) throw new Error(parseHttpError(data, res.status))
+    if (!res.ok || !data.id) throw new Error(parseHttpError(t, data, res.status))
     invalidateQueryCache(ACCOUNTS_KEY)
     return data.id
   }
@@ -405,7 +412,7 @@ export function AcquireLotForm({
           body: JSON.stringify(body),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(parseHttpError(data, res.status))
+        if (!res.ok) throw new Error(parseHttpError(t, data, res.status))
         setSalesUpdated(Array.isArray(data.sales_updated) ? data.sales_updated : [])
         setResult('updated')
         notifyPortfolioChanged()
@@ -413,10 +420,10 @@ export function AcquireLotForm({
         return
       }
       if (qtyNum <= 0 || !acquiredAt || !accountChosen) {
-        throw new Error('Symbol, account, date, and quantity are required.')
+        throw new Error(t('shared.acquire.required'))
       }
       const instId = resolvedInstrumentId || (await resolveSymbol(symbol))
-      if (!instId) throw new Error(symbolError || 'Choose a symbol.')
+      if (!instId) throw new Error(symbolError || t('shared.acquire.chooseSymbol'))
       const accountId = await ensureAccountId()
       const body: Record<string, unknown> = {
         account_id: accountId,
@@ -438,13 +445,13 @@ export function AcquireLotForm({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const message = parseHttpError(data, res.status)
+        const message = parseHttpError(t, data, res.status)
         if (isDuplicateConflict(res.status, message)) {
           setPendingDuplicate(true)
           setConfirm({
-            title: 'Identical lot already exists',
-            body: 'This looks identical to an open lot already on this holding. Add it anyway?',
-            confirmLabel: 'Add anyway',
+            title: t('shared.acquire.duplicateTitle'),
+            body: t('shared.acquire.duplicateBody'),
+            confirmLabel: t('shared.acquire.addAnyway'),
           })
           return
         }
@@ -454,7 +461,7 @@ export function AcquireLotForm({
       notifyPortfolioChanged()
       onDone()
     } catch (e) {
-      setError((e as Error).message || 'Could not save the lot.')
+      setError((e as Error).message || t('shared.acquire.saveError'))
     } finally {
       setSubmitting(false)
     }
@@ -463,10 +470,16 @@ export function AcquireLotForm({
   function askRemove() {
     if (!lot) return
     setConfirm({
-      title: 'Remove this lot?',
+      title: t('shared.acquire.removeTitle'),
       // Removing a lot also removes its purchase transaction, and frees what it paid (UAT DS-LOT-REMOVE).
-      body: `This will permanently remove ${lot.original_qty} units acquired on ${lot.acquired_at ? fDate(lot.acquired_at, 'short', 'always') : 'an unknown date'}. Unrealized P&L and cost basis will update.${removeLotCashNote(lot.txn_id, cashRow)}`,
-      confirmLabel: 'Remove',
+      body: t('shared.acquire.removeBody', {
+        qty: lot.original_qty,
+        date: lot.acquired_at
+          ? fDate(lot.acquired_at, 'short', 'always')
+          : t('shared.acquire.unknownDate'),
+        cashNote: removeLotCashNote(lot.txn_id, cashRow),
+      }),
+      confirmLabel: t('shared.acquire.remove'),
       danger: true,
       confirmDisabled: removing,
     })
@@ -479,32 +492,45 @@ export function AcquireLotForm({
     try {
       const res = await authFetch(`/api/lots/${lot.id}`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(parseHttpError(data, res.status))
+      if (!res.ok) throw new Error(parseHttpError(t, data, res.status))
       setConfirm(null)
       setResult('removed')
       notifyPortfolioChanged()
       onDone()
     } catch (e) {
       setConfirm(null)
-      setError((e as Error).message || 'Could not remove the lot.')
+      setError((e as Error).message || t('shared.acquire.removeError'))
     } finally {
       setRemoving(false)
     }
   }
 
-  const title = editing ? 'Edit lot' : lockSymbol ? 'Add lot' : 'Add holding'
+  const title = editing
+    ? t('shared.acquire.titleEdit')
+    : lockSymbol
+      ? t('shared.acquire.titleAddLot')
+      : t('shared.acquire.titleAddHolding')
   // After a save the lot prop is the pre-edit row — its old date would read as unchanged.
   const subtitle =
     lot && !result
       ? [
-          kindLabel(lot.kind),
+          kindLabel(t, lot.kind),
           sold
-            ? `${lot.remaining_qty.toLocaleString(undefined)} of ${lot.original_qty.toLocaleString(undefined)} left`
-            : `${lot.original_qty.toLocaleString(undefined)} units`,
-          lot.acquired_at ? fDate(lot.acquired_at, 'short', 'always') : 'date unknown',
+            ? t('shared.acquire.subLeft', {
+                remaining: lot.remaining_qty.toLocaleString(undefined),
+                original: lot.original_qty.toLocaleString(undefined),
+              })
+            : t('shared.acquire.subUnits', { qty: lot.original_qty.toLocaleString(undefined) }),
+          lot.acquired_at
+            ? fDate(lot.acquired_at, 'short', 'always')
+            : t('shared.acquire.subDateUnknown'),
         ].join(' · ')
       : undefined
-  const primaryLabel = editing ? 'Save' : lockSymbol ? 'Add lot' : 'Add holding'
+  const primaryLabel = editing
+    ? t('shared.acquire.save')
+    : lockSymbol
+      ? t('shared.acquire.titleAddLot')
+      : t('shared.acquire.titleAddHolding')
 
   return (
     <>
@@ -519,14 +545,14 @@ export function AcquireLotForm({
             <Cluster justify="between">
               {editing && !sold ? (
                 <Button variant="danger" size="sm" onClick={askRemove} disabled={submitting}>
-                  Remove lot
+                  {t('shared.acquire.removeLot')}
                 </Button>
               ) : (
                 <span />
               )}
               <Cluster>
                 <Button variant="secondary" onClick={onClose}>
-                  Cancel
+                  {t('shared.acquire.cancel')}
                 </Button>
                 <Button
                   variant="primary"
@@ -548,37 +574,42 @@ export function AcquireLotForm({
               <div className="disposal-result-title">
                 {result === 'added'
                   ? lockSymbol
-                    ? 'Lot added'
-                    : 'Holding added'
+                    ? t('shared.acquire.lotAdded')
+                    : t('shared.acquire.holdingAdded')
                   : result === 'removed'
-                    ? 'Lot removed'
-                    : 'Lot updated'}
+                    ? t('shared.acquire.lotRemoved')
+                    : t('shared.acquire.lotUpdated')}
               </div>
               {result === 'updated' && salesUpdated.length > 0 && (
                 <ul className="acquire-lot-sales-updated">
                   {salesUpdated.map((sale) => (
-                    <li key={sale.event_id}>{saleUpdateLine(sale)}</li>
+                    <li key={sale.event_id}>{saleUpdateLine(t, sale)}</li>
                   ))}
                 </ul>
               )}
             </div>
             <button className="btn-primary" onClick={onClose}>
-              Done
+              {t('shared.acquire.done')}
             </button>
           </div>
         ) : (
           <>
             {sold && lot && (
               <div className="lots-frozen-notice">
-                {soldQty.toLocaleString(undefined)} of {lot.original_qty.toLocaleString(undefined)}{' '}
-                {lot.remaining_qty > 0 ? 'have been sold' : 'sold — none left'}. You can still
-                correct it: the sale keeps the shares it took, and a new date, cost or fees updates
-                that sale's holding period and gain. To remove this lot, undo the sale first.
+                {t(
+                  lot.remaining_qty > 0
+                    ? 'shared.acquire.frozenSold'
+                    : 'shared.acquire.frozenNoneLeft',
+                  {
+                    sold: soldQty.toLocaleString(undefined),
+                    original: lot.original_qty.toLocaleString(undefined),
+                  },
+                )}
               </div>
             )}
             <div className="disposal-grid acquire-lot-grid">
               <FormField
-                label="Symbol"
+                label={t('shared.acquire.symbol')}
                 required
                 htmlFor="acq-symbol"
                 error={symbolError ?? undefined}
@@ -587,7 +618,7 @@ export function AcquireLotForm({
                   id="acq-symbol"
                   value={symbol}
                   readOnly={symbolLocked}
-                  placeholder="e.g. AAPL"
+                  placeholder={t('shared.acquire.symbolPlaceholder')}
                   onChange={(e) => {
                     setSymbol(e.target.value.toUpperCase())
                     setResolvedInstrumentId('')
@@ -599,16 +630,16 @@ export function AcquireLotForm({
                   }}
                 />
               </FormField>
-              <FormField label="Account" required htmlFor="acq-account">
+              <FormField label={t('shared.acquire.account')} required htmlFor="acq-account">
                 {accountLocked ? (
                   <div>{lot?.account_name || accountName(lot?.account_id || '') || '—'}</div>
                 ) : (
                   <Select
                     id="acq-account"
-                    placeholder="Choose account…"
+                    placeholder={t('shared.acquire.chooseAccount')}
                     options={[
                       ...holdOpts.map((a) => ({ value: a.id, label: a.name })),
-                      { value: NEW_ACCOUNT, label: '+ New account…' },
+                      { value: NEW_ACCOUNT, label: t('shared.acquire.newAccountOption') },
                     ]}
                     value={holdingAccountId}
                     onChange={(e) => {
@@ -620,23 +651,19 @@ export function AcquireLotForm({
                 {!accountLocked && newAccount && (
                   <TextField
                     id="acq-new-account"
-                    placeholder="Account name (e.g. IBKR)"
+                    placeholder={t('shared.acquire.newAccountPlaceholder')}
                     value={newAccountName}
                     onChange={(e) => setNewAccountName(e.target.value)}
-                    aria-label="New account name"
+                    aria-label={t('shared.acquire.newAccountAria')}
                   />
                 )}
               </FormField>
               <FormField
-                label="Acquired date"
+                label={t('shared.acquire.acquiredDate')}
                 required={!dateUnknown}
                 htmlFor="acq-date"
-                help={
-                  dateUnknown && !acquiredAt
-                    ? 'Unknown — set it if you know when you bought these.'
-                    : undefined
-                }
-                error={futureDate ? "That date hasn't happened yet." : undefined}
+                help={dateUnknown && !acquiredAt ? t('shared.acquire.dateUnknownHelp') : undefined}
+                error={futureDate ? t('shared.acquire.futureDate') : undefined}
               >
                 <DateField
                   id="acq-date"
@@ -648,12 +675,12 @@ export function AcquireLotForm({
                 />
               </FormField>
               <FormField
-                label="Quantity"
+                label={t('shared.acquire.quantity')}
                 required
                 htmlFor="acq-qty"
                 error={
                   belowSold
-                    ? `Can't be less than the ${soldQty.toLocaleString(undefined)} already sold — edit the sale to sell fewer.`
+                    ? t('shared.acquire.belowSold', { sold: soldQty.toLocaleString(undefined) })
                     : undefined
                 }
               >
@@ -666,12 +693,14 @@ export function AcquireLotForm({
                 />
               </FormField>
               <FormField
-                label={`Unit cost${costCcy ? ` (${costCcy})` : ''}`}
+                label={
+                  costCcy
+                    ? t('shared.acquire.unitCostCcy', { currency: costCcy })
+                    : t('shared.acquire.unitCost')
+                }
                 htmlFor="acq-cost"
                 help={
-                  costNum == null && totalNum == null
-                    ? "Leave blank if cost basis is unknown — unrealized P&L won't be shown for this lot."
-                    : undefined
+                  costNum == null && totalNum == null ? t('shared.acquire.unitCostHelp') : undefined
                 }
               >
                 <NumberField
@@ -683,9 +712,13 @@ export function AcquireLotForm({
                 />
               </FormField>
               <FormField
-                label={`Total spent${costCcy ? ` (${costCcy})` : ''}`}
+                label={
+                  costCcy
+                    ? t('shared.acquire.totalSpentCcy', { currency: costCcy })
+                    : t('shared.acquire.totalSpent')
+                }
                 htmlFor="acq-total"
-                help="Gross purchase including fees — fills unit cost from quantity, or quantity from unit cost."
+                help={t('shared.acquire.totalHelp')}
               >
                 <NumberField
                   id="acq-total"
@@ -695,7 +728,14 @@ export function AcquireLotForm({
                   onChange={(e) => applyCostEdit('total', e.target.value)}
                 />
               </FormField>
-              <FormField label={`Fees${costCcy ? ` (${costCcy})` : ''}`} htmlFor="acq-fees">
+              <FormField
+                label={
+                  costCcy
+                    ? t('shared.acquire.feesCcy', { currency: costCcy })
+                    : t('shared.acquire.fees')
+                }
+                htmlFor="acq-fees"
+              >
                 <NumberField
                   id="acq-fees"
                   min={0}
@@ -705,15 +745,15 @@ export function AcquireLotForm({
                   placeholder="0"
                 />
               </FormField>
-              <FormField label="Kind" htmlFor="acq-kind">
+              <FormField label={t('shared.acquire.kind')} htmlFor="acq-kind">
                 <Select
                   id="acq-kind"
-                  options={KIND_OPTIONS}
+                  options={KIND_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                   value={kind}
                   onChange={(e) => setKind(e.target.value)}
                 />
               </FormField>
-              <FormField label="Note" htmlFor="acq-note" span="full">
+              <FormField label={t('shared.acquire.note')} htmlFor="acq-note" span="full">
                 <TextArea
                   id="acq-note"
                   rows={2}
@@ -724,10 +764,10 @@ export function AcquireLotForm({
             </div>
 
             <label className="disposal-deposit acquire-lot-funding">
-              Deduct from
+              {t('shared.acquire.deductFrom')}
               <Select
                 options={[
-                  { value: '', label: "Don't deduct from an account" },
+                  { value: '', label: t('shared.acquire.dontDeduct') },
                   ...fundOpts.map((a) => ({ value: a.id, label: a.name })),
                 ]}
                 value={fundingAccountId}
@@ -738,7 +778,7 @@ export function AcquireLotForm({
               />
               {accountsError && (
                 <span className="disposal-deposit-hint muted">
-                  Could not load accounts. You can still save the lot without linking cash.
+                  {t('shared.acquire.accountsError')}
                 </span>
               )}
               <LotFundingHint

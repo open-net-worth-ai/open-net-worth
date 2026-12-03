@@ -6,6 +6,7 @@ import { isStandalonePwa } from '../utils/pwa'
 import { conversationTitleFromFirstMessage } from '../utils/conversationTitle'
 import { laterIso } from '../utils/isoTime'
 import { refreshAutomationActivity } from './useAutomationActivity'
+import { t } from '../i18n'
 
 export interface ConversationMeta {
   id: string
@@ -795,7 +796,7 @@ export function useConversations() {
         const now = new Date().toISOString()
         const placeholder: ConversationMeta = {
           id,
-          title: 'Automation run',
+          title: t('misc.conversations.automationRun'),
           createdAt: now,
           updatedAt: now,
           messageCount: 0,

@@ -23,10 +23,11 @@
 
 import { useMemo, useState } from 'react'
 import { Button, Modal, TextArea, TextField } from '../../ui'
-import { WIDGET_GROUPS } from './definitions'
+import { WIDGET_GROUPS, WIDGET_GROUP_KEYS } from './definitions'
 import type { WidgetDefinition } from './types'
 import { Spark } from '../../../lucius/identity'
 import { ArrowLeft } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 /** The Add widget picker's "Build with Lucius" card. */
 const BUILD_WITH_LUCIUS = false
@@ -46,10 +47,10 @@ export interface AddWidgetPickerProps {
   onAdded?: (message: string) => void
 }
 
-const BUILD_SUGGESTIONS = [
-  'How much am I spending on coffee?',
-  'My USD exposure over time',
-  'Days of runway if income stopped',
+const BUILD_SUGGESTION_KEYS = [
+  'dashboard.addWidgetPicker.suggestion.coffee',
+  'dashboard.addWidgetPicker.suggestion.usd',
+  'dashboard.addWidgetPicker.suggestion.runway',
 ]
 
 export function AddWidgetPicker({
@@ -61,6 +62,7 @@ export function AddWidgetPicker({
   onAskLucius,
   onAdded,
 }: AddWidgetPickerProps) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [buildMode, setBuildMode] = useState(false)
@@ -84,7 +86,7 @@ export function AddWidgetPicker({
 
   const pick = (d: WidgetDefinition) => {
     onPick(d.defId)
-    onAdded?.(`${d.label} added`)
+    onAdded?.(t('dashboard.addWidgetPicker.added', { label: d.label }))
     resetAndClose()
   }
 
@@ -92,8 +94,8 @@ export function AddWidgetPicker({
     const p = prompt.trim()
     if (!p) return
     onPickWithConfig?.('lux-html', { prompt: p })
-    onAskLucius?.(`Build a widget for my Overview dashboard: ${p}`)
-    onAdded?.('Lucius custom added — Lucius is building it now')
+    onAskLucius?.(t('dashboard.addWidgetPicker.buildPrompt', { prompt: p }))
+    onAdded?.(t('dashboard.addWidgetPicker.customAdded'))
     resetAndClose()
   }
 
@@ -101,7 +103,9 @@ export function AddWidgetPicker({
     <Modal
       open={open}
       onClose={resetAndClose}
-      title={buildMode ? 'Build a widget with Lucius' : 'Add widgets'}
+      title={
+        buildMode ? t('dashboard.addWidgetPicker.buildTitle') : t('dashboard.addWidgetPicker.title')
+      }
       size="lg"
     >
       <div className="ov-picker">
@@ -109,26 +113,27 @@ export function AddWidgetPicker({
           <div className="ov-picker-build">
             <TextArea
               rows={3}
-              placeholder="Describe the widget you want — what data, over what period…"
+              placeholder={t('dashboard.addWidgetPicker.buildPlaceholder')}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               data-autofocus
             />
             <div className="ov-picker-chips">
-              {BUILD_SUGGESTIONS.map((c) => (
+              {BUILD_SUGGESTION_KEYS.map((k) => (
                 <button
-                  key={c}
+                  key={k}
                   type="button"
                   className="ov-picker-chip"
-                  onClick={() => setPrompt(c)}
+                  onClick={() => setPrompt(t(k))}
                 >
-                  {c}
+                  {t(k)}
                 </button>
               ))}
             </div>
             <div className="ov-picker-build-actions ov-picker-build-actions--split">
               <button type="button" className="ov-picker-back" onClick={() => setBuildMode(false)}>
-                <ArrowLeft size={14} aria-hidden="true" /> All widgets
+                <ArrowLeft size={14} aria-hidden="true" />{' '}
+                {t('dashboard.addWidgetPicker.allWidgets')}
               </button>
               <span className="ov-picker-build-actions">
                 <Button
@@ -139,32 +144,33 @@ export function AddWidgetPicker({
                   onClick={submitCustom}
                   disabled={!prompt.trim()}
                 >
-                  Build widget
+                  {t('dashboard.addWidgetPicker.buildWidget')}
                 </Button>
               </span>
             </div>
-            <div className="ov-picker-build-hint">
-              Lucius reads your accounts, holdings, budget, and commitments — the widget stays live
-              and refreshes with your data.
-            </div>
+            <div className="ov-picker-build-hint">{t('dashboard.addWidgetPicker.buildHint')}</div>
           </div>
         ) : (
           <>
             <div className="ov-picker-toolbar">
               <TextField
-                placeholder="Search widgets…"
+                placeholder={t('dashboard.addWidgetPicker.searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search widgets"
+                aria-label={t('dashboard.addWidgetPicker.search')}
                 data-autofocus
               />
-              <div className="ov-picker-tabs" role="tablist" aria-label="Widget group">
+              <div
+                className="ov-picker-tabs"
+                role="tablist"
+                aria-label={t('dashboard.addWidgetPicker.group')}
+              >
                 <button
                   type="button"
                   className={'ov-picker-tab' + (group === null ? ' active' : '')}
                   onClick={() => setGroup(null)}
                 >
-                  All
+                  {t('dashboard.addWidgetPicker.all')}
                 </button>
                 {WIDGET_GROUPS.map((g) => (
                   <button
@@ -173,7 +179,7 @@ export function AddWidgetPicker({
                     className={'ov-picker-tab' + (group === g ? ' active' : '')}
                     onClick={() => setGroup(g)}
                   >
-                    {g}
+                    {t(WIDGET_GROUP_KEYS[g])}
                   </button>
                 ))}
               </div>
@@ -192,9 +198,9 @@ export function AddWidgetPicker({
                     <Spark size={15} />
                   </span>
                   <span>
-                    <strong>Build with Lucius</strong>
+                    <strong>{t('dashboard.addWidgetPicker.buildWithLucius')}</strong>
                     <span className="ov-picker-lucius-desc">
-                      Describe any view of your money — Lucius builds it as a live widget.
+                      {t('dashboard.addWidgetPicker.buildWithLuciusDesc')}
                     </span>
                   </span>
                 </button>
@@ -231,7 +237,9 @@ export function AddWidgetPicker({
                   ))}
                 </div>
               ) : (
-                <div className="ov-picker-empty">No widgets match "{query}".</div>
+                <div className="ov-picker-empty">
+                  {t('dashboard.addWidgetPicker.noMatch', { query })}
+                </div>
               )}
             </div>
           </>

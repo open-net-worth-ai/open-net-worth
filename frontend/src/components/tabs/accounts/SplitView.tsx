@@ -7,6 +7,7 @@
 import type { Category, TxnSplit } from './types'
 import { fCur } from './format'
 import { ChevronUp, ChevronDown } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 /** The line that best answers "what was this for" — the largest; the first on a tie. */
 function splitLead(splits: TxnSplit[]): TxnSplit | undefined {
@@ -27,6 +28,7 @@ export function SplitChip({
   open: boolean
   onToggle: () => void
 }) {
+  const t = useT()
   const lead = splitLead(splits)
   const c = lead ? catMap[lead.category] : undefined
   const more = splits.length - 1
@@ -40,13 +42,17 @@ export function SplitChip({
       className="acct-split-chip"
       style={{ background }}
       aria-expanded={open}
-      title={`Split across ${splits.length} categories — ${open ? 'hide' : 'show'} the lines`}
+      title={t(open ? 'accounts.splitView.chipTitleHide' : 'accounts.splitView.chipTitleShow', {
+        count: splits.length,
+      })}
       onClick={(e) => {
         e.stopPropagation()
         onToggle()
       }}
     >
-      <span className="acct-split-chip-lead">{c?.label || 'Uncategorized'}</span>
+      <span className="acct-split-chip-lead">
+        {c?.label || t('accounts.splitView.uncategorized')}
+      </span>
       {more > 0 && <span className="acct-split-chip-more">+{more}</span>}
       {open ? (
         <ChevronUp size={12} aria-hidden="true" />
@@ -71,6 +77,7 @@ export function SplitLines({
   sign: '+' | '−'
   className: string
 }) {
+  const t = useT()
   return (
     <div className={'acct-splitlines ' + className}>
       {splits.map((s, i) => {
@@ -79,7 +86,9 @@ export function SplitLines({
           <div className="acct-splitline" key={i}>
             <i className="acct-splitline-dot" style={{ background: c?.color || '#7c8595' }} />
             <span className="acct-splitline-text">
-              <span className="acct-splitline-cat">{c?.label || 'Uncategorized'}</span>
+              <span className="acct-splitline-cat">
+                {c?.label || t('accounts.splitView.uncategorized')}
+              </span>
               {s.note && <span className="acct-splitline-note">{s.note}</span>}
             </span>
             <span className="acct-splitline-amt mask">

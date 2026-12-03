@@ -34,7 +34,7 @@ import {
 } from '../cardTypes'
 import { BatchCell } from './BatchBody'
 import { fBase } from '../../../../utils/format'
-import { pluralize } from '../../../../utils/pluralize'
+import { useT, type TFunction } from '../../../../i18n'
 
 type Entry = [string, unknown]
 
@@ -58,19 +58,20 @@ function inlineText(v: unknown): string | null {
   return text.length <= max && !text.includes('\n') ? text : null
 }
 
-function foldSummary(key: string, v: unknown): string {
-  const [n, unit] =
+function foldSummary(key: string, v: unknown, t: TFunction): string {
+  const [count, unit] =
     typeof v === 'string'
-      ? [v.length, 'character']
+      ? [v.length, 'chat.approval.generic.foldCharacters']
       : Array.isArray(v)
-        ? [v.length, 'item']
-        : [Object.keys(v as object).length, 'field']
-  return `${humanizeType(key)} · ${n} ${pluralize(unit, n)}`
+        ? [v.length, 'chat.approval.generic.foldItems']
+        : [Object.keys(v as object).length, 'chat.approval.generic.foldFields']
+  return t(unit, { key: humanizeType(key), count })
 }
 
 function RawArguments({ value }: { value: unknown }) {
+  const t = useT()
   return (
-    <ApprovalDetails summary="Raw arguments">
+    <ApprovalDetails summary={t('chat.approval.generic.rawArguments')}>
       <ApprovalCode>{JSON.stringify(value, null, 2)}</ApprovalCode>
     </ApprovalDetails>
   )
@@ -79,6 +80,7 @@ function RawArguments({ value }: { value: unknown }) {
 /** Each entry on its own row; a value too big for a row folds behind a summary that names
  * its key and size — never one row holding a JSON blob. */
 function ArgumentRows({ entries, format }: { entries: Entry[]; format?: Format }) {
+  const t = useT()
   const facts: Array<[string, string]> = []
   const tables: Array<[string, Record<string, unknown>[]]> = []
   const folds: Entry[] = []
@@ -104,7 +106,7 @@ function ArgumentRows({ entries, format }: { entries: Entry[]; format?: Format }
         <RecordsTable key={key} rows={rows} format={format} />
       ))}
       {folds.map(([key, value]) => (
-        <ApprovalDetails key={key} summary={foldSummary(key, value)}>
+        <ApprovalDetails key={key} summary={foldSummary(key, value, t)}>
           <ApprovalCode>
             {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
           </ApprovalCode>
@@ -181,13 +183,14 @@ function genericEntries(change: ProposedChange): Entry[] {
 // changes — and every gated tool that has no card of its own. The load-bearing safety net:
 // the user always sees what they're confirming.
 export function GenericChangePreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const entries = genericEntries(change)
   if (entries.length === 0) {
     return (
       <ApprovalNote>
         {change.grant_tool && isRecord(change.display?.arguments)
-          ? 'No arguments'
-          : 'No further details'}
+          ? t('chat.approval.generic.noArguments')
+          : t('chat.approval.generic.noFurtherDetails')}
       </ApprovalNote>
     )
   }
@@ -267,6 +270,7 @@ function collapseContext(rows: DiffRow[], size = 3): DiffItem[] {
 
 /** A line diff with its unchanged stretches folded; each expands on a tap. */
 function TextDiff({ before, after }: { before: string; after: string }) {
+  const t = useT()
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
   const items = useMemo(() => collapseContext(diffRows(before, after)), [before, after])
   return (
@@ -300,7 +304,7 @@ function TextDiff({ before, after }: { before: string; after: string }) {
         return (
           <ApprovalDiffLine key={i} kind="context">
             <ApprovalToggle onClick={() => setExpanded((prev) => ({ ...prev, [i]: true }))}>
-              Show {n} unchanged line{n === 1 ? '' : 's'}
+              {t('chat.approval.generic.showUnchanged', { count: n })}
             </ApprovalToggle>
           </ApprovalDiffLine>
         )
@@ -355,10 +359,12 @@ const isShort = (v: unknown) =>
   isScalar(v) && !(typeof v === 'string' && (v.includes('\n') || v.length > INLINE_MAX))
 
 function AutomationChanges({ changes }: { changes: Record<string, AutomationFieldChange> }) {
+  const t = useT()
   const fields = Object.entries(changes)
   const short = fields.filter(([, c]) => isShort(c.old) && isShort(c.new))
   const long = fields.filter(([, c]) => !(isShort(c.old) && isShort(c.new)))
-  if (fields.length === 0) return <ApprovalNote>No changes</ApprovalNote>
+  if (fields.length === 0)
+    return <ApprovalNote>{t('chat.approval.generic.noChanges')}</ApprovalNote>
   return (
     <>
       {short.length > 0 && (
@@ -386,13 +392,14 @@ const budgetAmount: Format = (key, value) =>
   key === 'amount' && typeof value === 'number' ? fBase(value) : value
 
 function NamedArgsPreview({ preview }: { preview: ToolPreview }) {
+  const t = useT()
   const entries = namedEntries(isRecord(preview.data) ? preview.data : {}, budgetAmount)
   return (
     <>
       {entries.length > 0 ? (
         <ArgumentRows entries={entries} format={budgetAmount} />
       ) : (
-        <ApprovalNote tone="muted">No arguments</ApprovalNote>
+        <ApprovalNote tone="muted">{t('chat.approval.generic.noArguments')}</ApprovalNote>
       )}
       {preview.raw_arguments && <RawArguments value={preview.raw_arguments} />}
     </>
@@ -410,6 +417,7 @@ export function ToolPreviewBody({ preview }: { preview: ToolPreview }) {
 }
 
 function FieldDiffPreview({ preview }: { preview: ToolPreview }) {
+  const t = useT()
   const updates = (
     Array.isArray(preview.data?.items) ? preview.data.items : []
   ) as AutomationUpdateDisplay[]
@@ -417,12 +425,12 @@ function FieldDiffPreview({ preview }: { preview: ToolPreview }) {
   return (
     <>
       {previewHasNoChanges(preview) ? (
-        <ApprovalNote>The proposed values match the current automation</ApprovalNote>
+        <ApprovalNote>{t('chat.approval.generic.matchesAutomation')}</ApprovalNote>
       ) : (
         updates.map((update, i) => (
           <ApprovalSection
             key={update.id || i}
-            title={update.name || update.id || `Automation ${i + 1}`}
+            title={update.name || update.id || t('chat.approval.generic.automationN', { n: i + 1 })}
           >
             <AutomationChanges changes={update.changes || {}} />
           </ApprovalSection>
@@ -435,6 +443,7 @@ function FieldDiffPreview({ preview }: { preview: ToolPreview }) {
 
 // A preview kind this card has no renderer for: its data reads like any other arguments.
 function GenericPreviewBody({ preview }: { preview: ToolPreview }) {
+  const t = useT()
   const entries = Object.entries(preview.data ?? {}).filter(
     ([, value]) => value != null && value !== '',
   )
@@ -443,7 +452,7 @@ function GenericPreviewBody({ preview }: { preview: ToolPreview }) {
       {entries.length > 0 ? (
         <ArgumentRows entries={entries} />
       ) : (
-        <ApprovalNote>No preview available</ApprovalNote>
+        <ApprovalNote>{t('chat.approval.generic.noPreview')}</ApprovalNote>
       )}
       {preview.raw_arguments && <RawArguments value={preview.raw_arguments} />}
     </>

@@ -1,3 +1,4 @@
+import { useT, type TFunction } from '../../../i18n'
 import { Badge, Button, Cluster, Grid, Stack, Text } from '../../ui'
 import { YNAB_APP, type BudgetAppInfo } from '../automations/datasync/budgetApps'
 import type { ReviewItem as Item, Version } from './sync'
@@ -10,28 +11,29 @@ const money = (v: number | null | undefined) =>
     ? ''
     : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const FIELDS: { key: keyof Version; label: string }[] = [
-  { key: 'amount', label: 'Amount' },
-  { key: 'date', label: 'Date' },
-  { key: 'account', label: 'Account' },
-  { key: 'payee', label: 'Payee' },
-  { key: 'category', label: 'Category' },
-  { key: 'memo', label: 'Memo' },
-  { key: 'cleared', label: 'Cleared' },
+const FIELDS: { key: keyof Version; labelKey: string }[] = [
+  { key: 'amount', labelKey: 'imports.review.field.amount' },
+  { key: 'date', labelKey: 'imports.review.field.date' },
+  { key: 'account', labelKey: 'imports.review.field.account' },
+  { key: 'payee', labelKey: 'imports.review.field.payee' },
+  { key: 'category', labelKey: 'imports.review.field.category' },
+  { key: 'memo', labelKey: 'imports.review.field.memo' },
+  { key: 'cleared', labelKey: 'imports.review.field.cleared' },
 ]
 
-function shown(key: keyof Version, v: Version | null): string {
-  if (v === null) return 'Deleted'
+function shown(t: TFunction, key: keyof Version, v: Version | null): string {
+  if (v === null) return t('imports.review.deleted')
   const value = v[key]
   if (value == null || value === '') return '—'
   if (key === 'amount') return money(value as number)
-  if (key === 'cleared') return value ? 'Cleared' : 'Uncleared'
+  if (key === 'cleared') return value ? t('imports.review.cleared') : t('imports.review.uncleared')
   return String(value)
 }
 
 /** The fields the two sides disagree on, in reading order; a side that is gone differs on all. */
 function differences(onw: Version | null, ynab: Version | null) {
-  if (onw === null || ynab === null) return [{ key: 'amount' as const, label: 'Transaction' }]
+  if (onw === null || ynab === null)
+    return [{ key: 'amount' as const, labelKey: 'imports.review.field.transaction' }]
   return FIELDS.filter(
     ({ key }) => onw[key] !== ynab[key] && (onw[key] ?? '') !== (ynab[key] ?? ''),
   )
@@ -53,28 +55,38 @@ function Differences({
   onw: Version | null
   ynab: Version | null
 }) {
+  const t = useT()
   const rows = differences(onw, ynab)
   if (rows.length === 0) return null
   const gone = onw === null || ynab === null
   return (
     <Stack gap="--space-2">
-      {rows.map(({ key, label }) => (
-        <div key={label}>
+      {rows.map(({ key, labelKey }) => (
+        <div key={labelKey}>
           <Text size="xs" weight={600}>
-            {label}
+            {t(labelKey)}
           </Text>
           <Grid min={200} gap="--space-3">
             <Text size="sm">
               <Text size="xs" tone="faint">
+                {/* i18n-ignore */}
                 Open Net Worth:{' '}
               </Text>
-              {gone ? (onw === null ? 'Deleted' : context(onw)) : shown(key, onw)}
+              {gone
+                ? onw === null
+                  ? t('imports.review.deleted')
+                  : context(onw)
+                : shown(t, key, onw)}
             </Text>
             <Text size="sm">
               <Text size="xs" tone="faint">
                 {`${name}:`}{' '}
               </Text>
-              {gone ? (ynab === null ? 'Deleted' : context(ynab)) : shown(key, ynab)}
+              {gone
+                ? ynab === null
+                  ? t('imports.review.deleted')
+                  : context(ynab)
+                : shown(t, key, ynab)}
             </Text>
           </Grid>
         </div>
@@ -83,18 +95,18 @@ function Differences({
   )
 }
 
-const badgeOf = (item: Item, name: string) =>
+const badgeOf = (t: TFunction, item: Item, name: string) =>
   item.kind === 'conflict' && item.fresh
-    ? 'Differs'
+    ? t('imports.review.badge.differs')
     : item.kind === 'unsupported'
-      ? `${name} can't take it`
-      : KIND_LABEL[item.kind]
+      ? t('imports.review.badge.unsupported', { name })
+      : t(KIND_LABEL[item.kind])
 
 const KIND_LABEL: Record<Exclude<Item['kind'], 'unsupported'>, string> = {
-  conflict: 'Changed in both',
-  failed: 'Refused',
-  before_start: 'Before the Starting Balance',
-  choose: 'Needs your choice',
+  conflict: 'imports.review.badge.conflict',
+  failed: 'imports.review.badge.failed',
+  before_start: 'imports.review.badge.beforeStart',
+  choose: 'imports.review.badge.choose',
 }
 
 type Keep = (keep: 'onw' | 'ynab', choice?: string) => void
@@ -103,6 +115,7 @@ type Keep = (keep: 'onw' | 'ynab', choice?: string) => void
 // with several things here asks which. Each button says what it does.
 function NameCard(props: { name: string; item: Item; busy: boolean; onKeep: Keep }) {
   const { name, item, busy, onKeep } = props
+  const t = useT()
   const asking = item.kind === 'choose' && item.entity === 'new_category'
   const ours = item.category !== undefined // a category here YNAB would not take
   return (
@@ -111,7 +124,7 @@ function NameCard(props: { name: string; item: Item; busy: boolean; onKeep: Keep
         <Text size="sm" weight={600}>
           {item.title}
         </Text>
-        <Badge tone={item.kind === 'failed' ? 'neg' : 'warn'}>{badgeOf(item, name)}</Badge>
+        <Badge tone={item.kind === 'failed' ? 'neg' : 'warn'}>{badgeOf(t, item, name)}</Badge>
       </Cluster>
       <Text size="sm" tone={item.kind === 'failed' ? 'bad' : 'faint'}>
         {item.reason}
@@ -120,14 +133,13 @@ function NameCard(props: { name: string; item: Item; busy: boolean; onKeep: Keep
         <Grid key={f.label} min={200} gap="--space-3">
           <Text size="sm">
             <Text size="xs" tone="faint">
-              Open Net Worth {f.label.toLowerCase()}:{' '}
+              {t('imports.review.onwField', { field: f.label.toLowerCase() })}{' '}
             </Text>
             {f.onw}
           </Text>
           <Text size="sm">
             <Text size="xs" tone="faint">
-              {`${name} `}
-              {f.label.toLowerCase()}:{' '}
+              {t('imports.review.appField', { name, field: f.label.toLowerCase() })}{' '}
             </Text>
             {f.ynab}
           </Text>
@@ -138,38 +150,40 @@ function NameCard(props: { name: string; item: Item; busy: boolean; onKeep: Keep
           <>
             {(item.options ?? []).map((o) => (
               <Button key={o.ref} size="sm" disabled={busy} onClick={() => onKeep('onw', o.ref)}>
-                {o.ref.startsWith('env:') ? `Add it to ${o.name}` : `Use ${o.name}`}
+                {o.ref.startsWith('env:')
+                  ? t('imports.review.addTo', { name: o.name })
+                  : t('imports.review.use', { name: o.name })}
               </Button>
             ))}
             <Button size="sm" disabled={busy} onClick={() => onKeep('ynab')}>
-              Add as a new category
+              {t('imports.review.addNewCategory')}
             </Button>
           </>
         ) : item.entity === 'budget' ? (
           <>
             <Button size="sm" disabled={busy} onClick={() => onKeep('ynab')}>
-              Give it an envelope
+              {t('imports.review.giveEnvelope')}
             </Button>
             <Button size="sm" disabled={busy} onClick={() => onKeep('onw')}>
-              Leave it without one
+              {t('imports.review.leaveWithout')}
             </Button>
           </>
         ) : item.entity === 'new_category' ? (
           <>
             <Button size="sm" disabled={busy} onClick={() => onKeep(ours ? 'onw' : 'ynab')}>
-              Try again
+              {t('imports.review.tryAgain')}
             </Button>
             <Button size="sm" disabled={busy} onClick={() => onKeep(ours ? 'ynab' : 'onw')}>
-              {ours ? `Leave it out of ${name}` : 'Leave it out'}
+              {ours ? t('imports.review.leaveOutOf', { name }) : t('imports.review.leaveOut')}
             </Button>
           </>
         ) : (
           <>
             <Button size="sm" disabled={busy} onClick={() => onKeep('onw')}>
-              Keep Open Net Worth&apos;s
+              {t('imports.review.keepOnw')}
             </Button>
             <Button size="sm" disabled={busy} onClick={() => onKeep('ynab')}>
-              {`Keep ${name}'s`}
+              {t('imports.review.keepApp', { name })}
             </Button>
           </>
         )}
@@ -182,6 +196,7 @@ function NameCard(props: { name: string; item: Item; busy: boolean; onKeep: Keep
 // names the move it makes.
 function StartCard(props: { item: Item; busy: boolean; onKeep: Keep }) {
   const { item } = props
+  const t = useT()
   const cur = item.currency ? ` ${item.currency}` : ''
   return (
     <Stack gap="--space-2">
@@ -189,7 +204,7 @@ function StartCard(props: { item: Item; busy: boolean; onKeep: Keep }) {
         <Text size="sm" weight={600}>
           {item.title}
         </Text>
-        <Badge tone="warn">{KIND_LABEL.before_start}</Badge>
+        <Badge tone="warn">{t(KIND_LABEL.before_start)}</Badge>
       </Cluster>
       <Text size="sm" tone="faint">
         {item.reason}
@@ -197,13 +212,13 @@ function StartCard(props: { item: Item; busy: boolean; onKeep: Keep }) {
       <Grid min={200} gap="--space-3">
         <Text size="sm">
           <Text size="xs" tone="faint">
-            Starting Balance date:{' '}
+            {t('imports.review.startDate')}{' '}
           </Text>
           {item.start} → {item.earliest}
         </Text>
         <Text size="sm">
           <Text size="xs" tone="faint">
-            Balance:{' '}
+            {t('imports.review.balance')}{' '}
           </Text>
           {money(item.balance_now)}
           {cur} → {money(item.balance_counted)}
@@ -212,10 +227,10 @@ function StartCard(props: { item: Item; busy: boolean; onKeep: Keep }) {
       </Grid>
       <Cluster gap="--space-2">
         <Button size="sm" disabled={props.busy} onClick={() => props.onKeep('ynab')}>
-          Move the Starting Balance to {item.earliest}
+          {t('imports.review.moveStart', { date: item.earliest ?? '' })}
         </Button>
         <Button size="sm" disabled={props.busy} onClick={() => props.onKeep('onw')}>
-          Keep as history
+          {t('imports.review.keepHistory')}
         </Button>
       </Cluster>
     </Stack>
@@ -232,6 +247,7 @@ export function ReviewCard({
   onKeep: Keep
 }) {
   const { item } = props
+  const t = useT()
   const name = app.name
   if (item.entity === 'start') return <StartCard {...props} />
   if (['category', 'group', 'new_category', 'budget'].includes(item.entity ?? ''))
@@ -242,7 +258,7 @@ export function ReviewCard({
         <Text size="sm" weight={600}>
           {item.title}
         </Text>
-        <Badge tone={item.kind === 'conflict' ? 'warn' : 'neg'}>{badgeOf(item, name)}</Badge>
+        <Badge tone={item.kind === 'conflict' ? 'warn' : 'neg'}>{badgeOf(t, item, name)}</Badge>
       </Cluster>
       <Text
         size="sm"
@@ -256,16 +272,16 @@ export function ReviewCard({
         {context(item.onw ?? item.ynab)}
       </Text>
       <Text size="xs" tone="faint">
-        {`Keeping one side changes the other to match: Open Net Worth's is written to ${name}, ${name}'s is written here.`}
+        {t('imports.review.keepingExplainer', { name })}
       </Text>
       <Cluster gap="--space-2">
         {(item.kind !== 'unsupported' || item.ynab === null) && (
           <Button size="sm" disabled={props.busy} onClick={() => props.onKeep('onw')}>
-            Keep Open Net Worth&apos;s
+            {t('imports.review.keepOnw')}
           </Button>
         )}
         <Button size="sm" disabled={props.busy} onClick={() => props.onKeep('ynab')}>
-          {`Keep ${name}'s`}
+          {t('imports.review.keepApp', { name })}
         </Button>
       </Cluster>
     </Stack>

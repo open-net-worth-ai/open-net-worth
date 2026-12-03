@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { authFetch } from './client'
 
 export type BuilderEngineId = 'codex' | 'claude'
@@ -48,7 +49,9 @@ async function readJson<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     const detail =
-      typeof data?.detail === 'string' ? data.detail : `Request failed (${response.status}).`
+      typeof data?.detail === 'string'
+        ? data.detail
+        : t('misc.error.requestFailedDot', { status: response.status })
     throw new Error(detail)
   }
   return data as T

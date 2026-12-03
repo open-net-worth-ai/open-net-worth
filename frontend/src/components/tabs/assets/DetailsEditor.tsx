@@ -7,7 +7,8 @@ import { useId, useState } from 'react'
 import type { OwnedAsset } from '../../../types/assets'
 import { Button, DateField, FormField, Modal, Stack, Switch, Text, TextField } from '../../ui'
 import * as api from './api'
-import { showsInsured } from './assetCategoryRules'
+import { factLabel, factPlaceholder, showsInsured } from './assetCategoryRules'
+import { t, useT } from '../../../i18n'
 import { joinFacts, splitFacts, type Fact, type GuidedFact } from './detailsFacts'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 import { Icons } from './icons'
@@ -24,8 +25,8 @@ type Update<T> = (update: (current: T) => T) => void
 function halfFilled([label, value]: Fact): string | undefined {
   const hasLabel = label.trim() !== ''
   const hasValue = value.trim() !== ''
-  if (hasLabel && !hasValue) return 'Add a value, or remove this detail.'
-  if (!hasLabel && hasValue) return 'Add a label, or remove this detail.'
+  if (hasLabel && !hasValue) return t('assets.details.needValue')
+  if (!hasLabel && hasValue) return t('assets.details.needLabel')
   return undefined
 }
 
@@ -43,6 +44,7 @@ interface OtherDetailRowProps {
 
 function OtherDetailRow({ row, error, focus, onSet, onRemove }: OtherDetailRowProps) {
   const [label, value] = row
+  const tr = useT()
   const errorId = `${useId()}-error`
   const missingLabel = Boolean(error) && label.trim() === ''
   const missingValue = Boolean(error) && !missingLabel
@@ -50,20 +52,20 @@ function OtherDetailRow({ row, error, focus, onSet, onRemove }: OtherDetailRowPr
     <>
       <div>
         <TextField
-          aria-label="Detail label"
+          aria-label={tr('assets.details.labelAria')}
           autoFocus={focus}
           value={label}
           maxLength={api.TEXT_CAPS.fact}
-          placeholder="Label"
+          placeholder={tr('assets.details.labelPlaceholder')}
           invalid={missingLabel}
           aria-describedby={missingLabel ? errorId : undefined}
           onChange={(e) => onSet(0, e.target.value)}
         />
         <TextField
-          aria-label="Detail value"
+          aria-label={tr('assets.details.valueAria')}
           value={value}
           maxLength={api.TEXT_CAPS.fact}
-          placeholder="Value"
+          placeholder={tr('assets.common.value')}
           invalid={missingValue}
           aria-describedby={missingValue ? errorId : undefined}
           onChange={(e) => onSet(1, e.target.value)}
@@ -71,7 +73,7 @@ function OtherDetailRow({ row, error, focus, onSet, onRemove }: OtherDetailRowPr
         <button
           type="button"
           className="as-fact-x"
-          aria-label="Remove this detail"
+          aria-label={tr('assets.details.removeAria')}
           onClick={onRemove}
         >
           <X size={14} aria-hidden="true" />
@@ -99,6 +101,7 @@ interface OtherDetailsProps {
 }
 
 function OtherDetails({ rows, errors, focusRow, onChange, onAdd, onEdited }: OtherDetailsProps) {
+  const tr = useT()
   const set = (i: number, side: 0 | 1, text: string) => {
     onChange((all) =>
       all.map((row, at) => (at === i ? ((side ? [row[0], text] : [text, row[1]]) as Fact) : row)),
@@ -112,7 +115,7 @@ function OtherDetails({ rows, errors, focusRow, onChange, onAdd, onEdited }: Oth
   return (
     <Stack gap="--space-3" className="as-details-other">
       <Text as="h4" size="sm" weight={600}>
-        Other details
+        {tr('assets.details.other')}
       </Text>
       {rows.length > 0 && (
         <div className="as-facts-ed">
@@ -135,7 +138,7 @@ function OtherDetails({ rows, errors, focusRow, onChange, onAdd, onEdited }: Oth
           iconLeft={Icons.plus!({ width: 13, height: 13 })}
           onClick={onAdd}
         >
-          Add a detail
+          {tr('assets.details.add')}
         </Button>
       </div>
     </Stack>
@@ -156,16 +159,17 @@ interface GuidedFieldsProps {
 /** The category's own prompts, then Insured — or, for a policy, when it matures. */
 function GuidedFields(props: GuidedFieldsProps) {
   const { guided, onGuided, policy } = props
+  const tr = useT()
   const id = useId()
   return (
     <div className="as-form">
-      {guided.map(({ prompt: [label, key, placeholder], value }, i) => (
-        <FormField key={key} label={label} htmlFor={`${id}-${key}`}>
+      {guided.map(({ prompt, value }, i) => (
+        <FormField key={prompt[1]} label={factLabel(prompt)} htmlFor={`${id}-${prompt[1]}`}>
           <TextField
-            id={`${id}-${key}`}
+            id={`${id}-${prompt[1]}`}
             value={value}
             maxLength={api.TEXT_CAPS.fact}
-            placeholder={placeholder}
+            placeholder={factPlaceholder(prompt)}
             onChange={(e) => {
               const typed = e.target.value
               onGuided((all) => all.map((g, at) => (at === i ? { ...g, value: typed } : g)))
@@ -174,7 +178,11 @@ function GuidedFields(props: GuidedFieldsProps) {
         </FormField>
       ))}
       {policy ? (
-        <FormField label="Matures on" htmlFor={`${id}-matures`} error={props.maturesError}>
+        <FormField
+          label={tr('assets.sections.maturesOn')}
+          htmlFor={`${id}-matures`}
+          error={props.maturesError}
+        >
           <DateField
             id={`${id}-matures`}
             invalid={!!props.maturesError}
@@ -186,7 +194,7 @@ function GuidedFields(props: GuidedFieldsProps) {
         <div className="full">
           <Switch
             id={`${id}-insured`}
-            label="Insured"
+            label={tr('assets.sections.insured')}
             checked={props.insured}
             onChange={(e) => props.onInsured(e.target.checked)}
           />
@@ -208,6 +216,7 @@ export interface DetailsEditorProps {
 const EMPTY_ROW: Fact = ['', '']
 
 export function DetailsEditor({ a, addDetail = false, onClose, onSaved }: DetailsEditorProps) {
+  const tr = useT()
   const [initial] = useState(() => splitFacts(a.category, a.facts))
   const [guided, setGuided] = useState(initial.guided)
   const [other, setOther] = useState(() =>
@@ -226,7 +235,7 @@ export function DetailsEditor({ a, addDetail = false, onClose, onSaved }: Detail
       insured,
       maturity_date: policy ? matures || null : a.maturity_date,
     }
-    if (await save(() => api.updateAsset(a.id, changes))) onSaved('Details saved.')
+    if (await save(() => api.updateAsset(a.id, changes))) onSaved(tr('assets.details.saved'))
   }
 
   return (
@@ -234,11 +243,16 @@ export function DetailsEditor({ a, addDetail = false, onClose, onSaved }: Detail
       className="as-modal"
       open
       onClose={onClose}
-      title="Details"
+      title={tr('assets.sections.details')}
       subtitle={a.name}
       size="lg"
       footer={
-        <EditorFooter saving={saving} label="Save changes" onCancel={onClose} onSave={onSave} />
+        <EditorFooter
+          saving={saving}
+          label={tr('assets.common.saveChanges')}
+          onCancel={onClose}
+          onSave={onSave}
+        />
       }
     >
       <Stack gap="--space-7">

@@ -14,6 +14,7 @@ import {
 } from '../../ui/icons'
 import { Donut, Funnel, Progress, Sparkline } from './nudgeCharts'
 import type { NudgeCase } from './setupNudges'
+import { useT } from '../../i18n'
 
 function Phone({ side, children }: { side: 'back' | 'front'; children: ReactNode }) {
   return (
@@ -86,37 +87,45 @@ function LockClock({ time, date }: { time: string; date: string }) {
 const lucius = <LuciusMark size={10} />
 
 function TelegramScene({ broken }: { broken?: boolean }) {
+  const t = useT()
   return (
     <>
       <Phone side="back">
         <div className="setup-nudge-list-t">
+          {/* i18n-ignore */}
           <span className="setup-nudge-list-dot">{lucius}</span> Lucius
         </div>
-        <div className="setup-nudge-msg">Your spending this week</div>
+        <div className="setup-nudge-msg">{t('onboarding.nudgePreview.tg.spending')}</div>
         <div
           className={`setup-nudge-msg setup-nudge-msg--chart${broken ? ' setup-nudge-msg--failed' : ''}`}
         >
           <Sparkline points={[12, 18, 15, 26, 22, 30, 27]} height={30} />
         </div>
-        <div className="setup-nudge-msg setup-nudge-msg--me">{broken ? 'Hello?' : 'Thanks!'}</div>
+        <div className="setup-nudge-msg setup-nudge-msg--me">
+          {broken ? t('onboarding.nudgePreview.tg.hello') : t('onboarding.nudgePreview.tg.thanks')}
+        </div>
       </Phone>
       <Phone side="front">
-        <LockClock time="9:41" date="Tuesday" />
+        <LockClock time="9:41" date={t('onboarding.nudgePreview.tuesday')} />
         {broken ? (
           <Banner
             warn
             icon={<AlertTriangle size={10} />}
-            title="Not delivered"
-            text="Your daily briefing didn't arrive."
+            title={t('onboarding.nudgePreview.tg.notDelivered')}
+            text={t('onboarding.nudgePreview.tg.notDeliveredText')}
           />
         ) : (
           <>
             <Banner
               icon={<Send size={10} />}
-              title="Lucius"
-              text="Yesterday you spent $48, mostly groceries."
+              title="Lucius" // i18n-ignore
+              text={t('onboarding.nudgePreview.tg.spent')}
             />
-            <Banner icon={<Send size={10} />} title="Lucius" text="Rent of $1,200 is due Friday." />
+            <Banner
+              icon={<Send size={10} />}
+              title="Lucius" // i18n-ignore
+              text={t('onboarding.nudgePreview.tg.rent')}
+            />
           </>
         )}
       </Phone>
@@ -125,12 +134,18 @@ function TelegramScene({ broken }: { broken?: boolean }) {
 }
 
 function GmailScene({ broken }: { broken?: boolean }) {
+  const t = useT()
   return (
     <>
       <Phone side="back">
         <ListScreen
-          title="Inbox"
-          rows={['Your bank', 'Corner Cafe', 'City Power', 'Gym']}
+          title={t('onboarding.nudgePreview.inbox')}
+          rows={[
+            t('onboarding.nudgePreview.yourBank'),
+            t('onboarding.nudgePreview.cornerCafe'),
+            t('onboarding.nudgePreview.cityPower'),
+            t('onboarding.nudgePreview.gym'),
+          ]}
           icon={<Mail size={8} />}
           unread={broken ? 4 : 2}
         />
@@ -139,30 +154,34 @@ function GmailScene({ broken }: { broken?: boolean }) {
         {broken ? (
           <>
             <div className="setup-nudge-mailcard">
-              <Mail size={10} /> 3 new emails from your bank
+              <Mail size={10} /> {t('onboarding.nudgePreview.mail.newEmails')}
             </div>
             <Banner
               warn
               icon={<AlertTriangle size={10} />}
-              title="Sync paused"
-              text="Lucius can't read your inbox."
+              title={t('onboarding.nudgePreview.mail.paused')}
+              text={t('onboarding.nudgePreview.mail.pausedText')}
             />
           </>
         ) : (
           <>
             <div className="setup-nudge-mailcard">
-              <Mail size={10} /> Card charged $23.40 at Corner Cafe
+              <Mail size={10} /> {t('onboarding.nudgePreview.mail.charged')}
             </div>
             <div className="setup-nudge-flow">{lucius}</div>
             <div className="setup-nudge-row">
-              <span className="setup-nudge-row-l">Corner Cafe</span>
+              <span className="setup-nudge-row-l">{t('onboarding.nudgePreview.cornerCafe')}</span>
               <span className="setup-nudge-row-v">−$23.40</span>
-              <span className="setup-nudge-chip">Dining</span>
+              <span className="setup-nudge-chip">{t('onboarding.nudgePreview.dining')}</span>
               <span className="setup-nudge-ok">
                 <Check size={9} />
               </span>
             </div>
-            <Progress label="Dining this month" value="$180 of $250" pct={72} />
+            <Progress
+              label={t('onboarding.nudgePreview.mail.diningMonth')}
+              value={t('onboarding.nudgePreview.mail.diningValue')}
+              pct={72}
+            />
           </>
         )}
       </Phone>
@@ -171,27 +190,32 @@ function GmailScene({ broken }: { broken?: boolean }) {
 }
 
 function BriefingScene() {
+  const t = useT()
   return (
     <>
       <span className="setup-nudge-sun" aria-hidden="true" />
       <Phone side="back">
-        <LockClock time="9:00" date="Wednesday" />
-        <Banner icon={<Sunrise size={10} />} title="Daily briefing" text="Ready for you" />
+        <LockClock time="9:00" date={t('onboarding.nudgePreview.wednesday')} />
+        <Banner
+          icon={<Sunrise size={10} />}
+          title={t('onboarding.nudgePreview.brief.title')}
+          text={t('onboarding.nudgePreview.brief.ready')}
+        />
       </Phone>
       <Phone side="front">
-        <div className="setup-nudge-card-t">Good morning</div>
+        <div className="setup-nudge-card-t">{t('onboarding.nudgePreview.brief.morning')}</div>
         <div className="setup-nudge-stat setup-nudge-stat--plain">
-          <span>Net worth</span>
+          <span>{t('onboarding.nudgePreview.brief.netWorth')}</span>
           <b className="setup-nudge-up">+0.4%</b>
         </div>
         <Sparkline points={[40, 42, 41, 45, 44, 48, 47, 52, 51, 55]} />
         <div className="setup-nudge-stat">
-          <span>Spent yesterday</span>
+          <span>{t('onboarding.nudgePreview.brief.spentYesterday')}</span>
           <b>$48</b>
         </div>
         <div className="setup-nudge-stat">
-          <span>Rent due</span>
-          <b>Friday</b>
+          <span>{t('onboarding.nudgePreview.brief.rentDue')}</span>
+          <b>{t('onboarding.nudgePreview.friday')}</b>
         </div>
       </Phone>
     </>
@@ -201,19 +225,20 @@ function BriefingScene() {
 const BARS = [38, 62, 44, 80, 52, 30, 58]
 
 function ReportsScene() {
+  const t = useT()
   return (
     <>
       <Phone side="back">
-        <div className="setup-nudge-list-t">Where it went</div>
+        <div className="setup-nudge-list-t">{t('onboarding.nudgePreview.rep.where')}</div>
         <Donut
           parts={[
-            { label: 'Rent', pct: 46 },
-            { label: 'Groceries', pct: 24 },
-            { label: 'Dining', pct: 18 },
-            { label: 'Transport', pct: 12 },
+            { label: t('onboarding.nudgePreview.rent'), pct: 46 },
+            { label: t('onboarding.nudgePreview.groceries'), pct: 24 },
+            { label: t('onboarding.nudgePreview.dining'), pct: 18 },
+            { label: t('onboarding.nudgePreview.transport'), pct: 12 },
           ]}
         />
-        <div className="setup-nudge-list-t">November</div>
+        <div className="setup-nudge-list-t">{t('onboarding.nudgePreview.rep.november')}</div>
         <div className="setup-nudge-cal">
           {Array.from({ length: 14 }, (_, i) => (
             <span key={i} className={i === 0 || i === 7 ? 'setup-nudge-cal-on' : undefined} />
@@ -222,7 +247,7 @@ function ReportsScene() {
       </Phone>
       <Phone side="front">
         <div className="setup-nudge-card-t">
-          <CalendarRange size={10} /> Last week
+          <CalendarRange size={10} /> {t('onboarding.nudgePreview.rep.lastWeek')}
         </div>
         <div className="setup-nudge-bars">
           {BARS.map((h, i) => (
@@ -234,12 +259,12 @@ function ReportsScene() {
           ))}
         </div>
         <div className="setup-nudge-stat">
-          <span>Spent</span>
+          <span>{t('onboarding.nudgePreview.rep.spent')}</span>
           <b>$612</b>
         </div>
         <div className="setup-nudge-stat">
-          <span>vs budget</span>
-          <b className="setup-nudge-up">8% under</b>
+          <span>{t('onboarding.nudgePreview.rep.vsBudget')}</span>
+          <b className="setup-nudge-up">{t('onboarding.nudgePreview.rep.under')}</b>
         </div>
       </Phone>
     </>
@@ -247,33 +272,42 @@ function ReportsScene() {
 }
 
 function DigestScene() {
+  const t = useT()
   return (
     <>
       <Phone side="back">
         <ListScreen
-          title="Inbox · 23 new"
-          rows={['Your bank', 'Broker', 'City Power', 'Gym', 'Card']}
+          title={t('onboarding.nudgePreview.dig.inbox')}
+          rows={[
+            t('onboarding.nudgePreview.yourBank'),
+            t('onboarding.nudgePreview.dig.broker'),
+            t('onboarding.nudgePreview.cityPower'),
+            t('onboarding.nudgePreview.gym'),
+            t('onboarding.nudgePreview.dig.card'),
+          ]}
           icon={<Mail size={8} />}
           unread={5}
         />
       </Phone>
       <Phone side="front">
-        <div className="setup-nudge-card-t">{lucius} Your digest</div>
+        <div className="setup-nudge-card-t">
+          {lucius} {t('onboarding.nudgePreview.dig.title')}
+        </div>
         <Funnel
           steps={[
-            { label: '23 emails', pct: 100 },
-            { label: '8 about money', pct: 55 },
-            { label: '3 need you', pct: 26 },
+            { label: t('onboarding.nudgePreview.dig.emails'), pct: 100 },
+            { label: t('onboarding.nudgePreview.dig.money'), pct: 55 },
+            { label: t('onboarding.nudgePreview.dig.needYou'), pct: 26 },
           ]}
         />
         <div className="setup-nudge-check">
-          <Check size={9} /> 5 receipts logged
+          <Check size={9} /> {t('onboarding.nudgePreview.dig.receipts')}
         </div>
         <div className="setup-nudge-check setup-nudge-check--warn">
-          <AlertTriangle size={9} /> Gym payment failed
+          <AlertTriangle size={9} /> {t('onboarding.nudgePreview.dig.gymFailed')}
         </div>
         <div className="setup-nudge-check">
-          <Check size={9} /> Bill due Thursday
+          <Check size={9} /> {t('onboarding.nudgePreview.dig.billDue')}
         </div>
       </Phone>
     </>

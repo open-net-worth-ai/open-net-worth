@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { t, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { invalidateQueryCache, useQueryCache } from '../../../state/queryCache'
 import {
   Button,
@@ -50,10 +52,10 @@ interface ActualStatus {
 }
 
 type SignIn = 'password' | 'token'
-const SIGN_IN_OPTIONS: { value: SignIn; label: string }[] = [
-  { value: 'password', label: 'Password' },
-  { value: 'token', label: 'Token' },
-]
+const SIGN_IN_LABEL_KEY: Record<SignIn, string> = {
+  password: 'connectors.actualSection.password',
+  token: 'connectors.actualSection.token',
+}
 
 const parsedUrl = (value: string) => {
   try {
@@ -90,31 +92,31 @@ function isPlainHttpRemote(value: string) {
 }
 
 export function ActualSection() {
+  const tr = useT()
   const status = useQueryCache<ActualStatus>(STATUS_KEY, async () => {
     const r = await authFetch(STATUS_KEY)
     if (r.status === 403) return { available: false } as ActualStatus // locked on the public demo
-    if (!r.ok) throw new Error(await detailOf(r, 'Could not load the Actual connector status.'))
+    if (!r.ok) throw new Error(await detailOf(r, t('connectors.actualSection.loadFailed')))
     return (await r.json()) as ActualStatus
   })
   if (status.error && !status.data) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Actual connector status.
+        {tr('connectors.actualSection.loadFailed')}
       </Text>
     )
   }
   if (!status.data) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {tr('connectors.common.loading')}
       </Text>
     )
   }
   if (!status.data.available) {
     return (
       <Text size="sm" tone="muted">
-        Actual isn&apos;t available on a hosted instance. It connects straight to your own server,
-        and a hosted copy of the app can&apos;t safely reach your network.
+        {tr('connectors.actualSection.unavailable')}
       </Text>
     )
   }
@@ -122,6 +124,7 @@ export function ActualSection() {
 }
 
 function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }) {
+  const tr = useT()
   const [url, setUrl] = useState('')
   const [signIn, setSignIn] = useState<SignIn>(
     cfg.has_token && !cfg.has_password ? 'token' : 'password',
@@ -194,7 +197,7 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
         body: JSON.stringify(body),
       })
       if (!r.ok) {
-        setSaveErr(await detailOf(r, 'Could not save.'))
+        setSaveErr(await detailOf(r, tr('connectors.actualSection.saveFailed')))
         return false
       }
       setUrl('')
@@ -208,7 +211,7 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
       invalidateQueryCache('/api/actual-budget/budgets')
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(tr('connectors.actualSection.saveUnreachable'))
       return false
     } finally {
       // Refused or not: the sign-in is saved before the budget pick is checked.
@@ -244,23 +247,26 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
     save,
   })
 
-  const secretWord = signIn === 'password' ? 'password' : 'token'
+  const isPassword = signIn === 'password'
   const secretTouched = signIn === 'password' ? passwordTouched : tokenTouched
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        If you keep your budget in{' '}
-        <a href="https://actualbudget.org" target="_blank" rel="noreferrer">
-          Actual
-        </a>
-        , enter the address of your server and how you sign in to it, then choose a budget. You
-        import it and keep it in step from Automations, under Data Sync.
+        <Trans
+          k="connectors.actualSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://actualbudget.org" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {paused && (
         <Text size="xs" tone="warn">
-          Currently paused, so nothing talks to your Actual server. Saving here won&apos;t resume
-          it. Go back to the connector and use Resume to turn it back on.
+          {tr('connectors.actualSection.paused')}
         </Text>
       )}
       {cfg.last_synced_at && (
@@ -268,32 +274,30 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
       )}
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {tr('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Server address"
+        label={tr('connectors.actualSection.serverAddress')}
         htmlFor="conn-actual-url"
         required
         help={
           plainHttp ? (
             <Text size="sm" tone="warn">
-              This address uses plain http, which isn&apos;t encrypted. Anyone on that network could
-              read your password, token or proxy headers and your budget, and change what this app
-              reads and writes. It still works; use https if you can.
+              {tr('connectors.actualSection.plainHttp')}
             </Text>
           ) : cfg.has_server_url ? (
-            'Saved. Type a new address to replace it.'
+            tr('connectors.actualSection.urlSaved')
           ) : (
-            'The address you open Actual at.'
+            tr('connectors.actualSection.urlHelp')
           )
         }
         error={
           urlTouched.touched && !urlValid
             ? urlTyped
-              ? 'The server address must start with http:// or https:// and name a host.'
-              : 'A server address is required.'
+              ? tr('connectors.actualSection.urlInvalid')
+              : tr('connectors.actualSection.urlRequired')
             : undefined
         }
       >
@@ -310,30 +314,43 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
         />
       </FormField>
 
-      <FormField label="Sign in with">
+      <FormField label={tr('connectors.actualSection.signInWith')}>
         <SegmentedControl
-          ariaLabel="Sign in with"
+          ariaLabel={tr('connectors.actualSection.signInWith')}
           value={signIn}
           onChange={setSignIn}
-          options={SIGN_IN_OPTIONS}
+          options={(['password', 'token'] as const).map((value) => ({
+            value,
+            label: tr(SIGN_IN_LABEL_KEY[value]),
+          }))}
         />
       </FormField>
 
       <FormField
         key={signIn}
-        label={signIn === 'password' ? 'Password' : 'Token'}
+        label={tr(SIGN_IN_LABEL_KEY[signIn])}
         htmlFor={`conn-actual-${signIn}`}
         required
         help={
           moved
-            ? `A new address needs its ${secretWord} again: the saved one isn't sent to another server.`
+            ? isPassword
+              ? tr('connectors.actualSection.movedPassword')
+              : tr('connectors.actualSection.movedToken')
             : secretSaved
-              ? `A ${secretWord} is saved. Leave blank to keep it.`
-              : signIn === 'password'
-                ? 'The password you sign in to your Actual server with.'
-                : "For a server that doesn't take a password."
+              ? isPassword
+                ? tr('connectors.actualSection.savedPassword')
+                : tr('connectors.actualSection.savedToken')
+              : isPassword
+                ? tr('connectors.actualSection.passwordHelp')
+                : tr('connectors.actualSection.tokenHelp')
         }
-        error={secretTouched.touched && !secretValid ? `A ${secretWord} is required.` : undefined}
+        error={
+          secretTouched.touched && !secretValid
+            ? isPassword
+              ? tr('connectors.actualSection.requiredPassword')
+              : tr('connectors.actualSection.requiredToken')
+            : undefined
+        }
       >
         <PasswordField
           id={`conn-actual-${signIn}`}
@@ -346,11 +363,11 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
       </FormField>
 
       {paused ? (
-        <FormField label="Budget">
+        <FormField label={tr('connectors.actualSection.budget')}>
           <Text size="sm" tone="faint">
             {cfg.budget_name
-              ? `${cfg.budget_name}. Resume the connector to choose another.`
-              : 'Resume the connector to choose a budget.'}
+              ? tr('connectors.actualSection.pausedBudgetNamed', { name: cfg.budget_name })
+              : tr('connectors.actualSection.pausedBudget')}
           </Text>
         </FormField>
       ) : cfg.configured ? (
@@ -360,24 +377,24 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
           planId={picked ? budgetId : ''}
           onChange={setPick}
           id="conn-actual-budget"
-          label="Budget"
+          label={tr('connectors.actualSection.budget')}
           framed
           help={
             cfg.budget_id && !list.some((b) => b.id === cfg.budget_id) ? (
               <Text size="sm" tone="warn">
                 {cfg.budget_name
-                  ? `${cfg.budget_name} is no longer on this server. Choose another.`
-                  : 'The budget you chose is no longer on this server. Choose another.'}
+                  ? tr('connectors.actualSection.budgetGoneNamed', { name: cfg.budget_name })
+                  : tr('connectors.actualSection.budgetGone')}
               </Text>
             ) : (
-              `Connected to ${cfg.server_host}.`
+              tr('connectors.actualSection.connectedTo', { host: cfg.server_host ?? '' })
             )
           }
         />
       ) : (
-        <FormField label="Budget">
+        <FormField label={tr('connectors.actualSection.budget')}>
           <Text size="sm" tone="faint">
-            Your budgets appear here once you save an address and sign-in.
+            {tr('connectors.actualSection.budgetsAfterSave')}
           </Text>
         </FormField>
       )}
@@ -393,17 +410,17 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
       )}
 
       <FormField
-        label="Encryption password"
+        label={tr('connectors.actualSection.encryption')}
         htmlFor="conn-actual-encryption"
         required={needsEncryption}
         help={
           cfg.has_encryption_password
-            ? 'An encryption password is saved. Leave blank to keep it.'
-            : 'Only if this budget has end-to-end encryption on in Actual.'
+            ? tr('connectors.actualSection.encryptionSaved')
+            : tr('connectors.actualSection.encryptionHelp')
         }
         error={
           needsEncryption
-            ? `${picked?.name} is encrypted, so it needs its encryption password.`
+            ? tr('connectors.actualSection.encryptionNeeded', { name: picked?.name ?? '' })
             : undefined
         }
       >
@@ -417,37 +434,39 @@ function ActualForm({ cfg, refresh }: { cfg: ActualStatus; refresh: () => void }
       </FormField>
 
       <FormField
-        label="Proxy headers"
+        label={tr('connectors.actualSection.proxyHeaders')}
         htmlFor="conn-actual-headers"
         help={
           moved && cfg.has_proxy_headers ? (
-            "A new address needs its headers again: the saved ones aren't sent to another server."
+            tr('connectors.actualSection.headersMoved')
           ) : clearHeaders ? (
             <>
-              Removed when you save.{' '}
+              {tr('connectors.actualSection.removedOnSave')}{' '}
               <Button size="sm" variant="ghost" onClick={() => setClearHeaders(false)}>
-                Keep them
+                {tr('connectors.actualSection.keepThem')}
               </Button>
             </>
           ) : headersSaved ? (
             <>
-              Saved: {cfg.proxy_header_names.join(', ')}. Type new ones to replace them.{' '}
+              {tr('connectors.actualSection.headersSaved', {
+                names: cfg.proxy_header_names.join(', '),
+              })}{' '}
               <Button size="sm" variant="ghost" onClick={() => setClearHeaders(true)}>
-                Remove
+                {tr('connectors.common.remove')}
               </Button>
             </>
           ) : (
-            'Only if a sign-in proxy sits in front of Actual and accepts a header instead of its login page. One per line, as Name: value. They go with every request to this server.'
+            tr('connectors.actualSection.headersHelp')
           )
         }
-        error={headersValid ? undefined : 'Write each header on its own line, as Name: value.'}
+        error={headersValid ? undefined : tr('connectors.actualSection.headersInvalid')}
       >
         <TextArea
           id="conn-actual-headers"
           mono
           rows={2}
           value={headers}
-          placeholder={headersSaved ? '••••••••' : 'X-Example-Token: …'}
+          placeholder={headersSaved ? '••••••••' : 'X-Example-Token: …'} // i18n-ignore
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="none"

@@ -6,6 +6,7 @@
 // served no-store, so the fetch is always current. Never reloads on its own: a composer draft
 // or a half-filled form must not vanish.
 import { useEffect, useState } from 'react'
+import { useT } from './i18n'
 
 // The build's entry files: its script AND its stylesheet. A style-only change rebuilds the CSS
 // under a new name while the script keeps its old one, so comparing the script alone missed it.
@@ -33,6 +34,7 @@ async function servedEntries(): Promise<string[]> {
 }
 
 export function NewVersionBanner() {
+  const t = useT()
   const [stale, setStale] = useState(false)
   // A reload takes a moment to show (longest on a phone); the button says it's happening.
   const [reloading, setReloading] = useState(false)
@@ -69,11 +71,11 @@ export function NewVersionBanner() {
     // data-portal-layer: tappable over an open modal (a Radix dialog makes everything outside
     // it inert, and would read the tap as "dismiss") — see ui/Modal.tsx's isOutsideExempt.
     <div className="app-update" role="status" data-portal-layer>
-      <span>A new version is ready</span>
+      <span>{t('shell.update.newVersion')}</span>
       <button
         type="button"
         className="app-update-btn"
-        aria-label={reloading ? 'Reloading' : 'Reload'}
+        aria-label={reloading ? t('shell.update.reloading') : t('shell.update.reload')}
         aria-busy={reloading || undefined}
         disabled={reloading}
         onClick={() => {
@@ -82,7 +84,11 @@ export function NewVersionBanner() {
           requestAnimationFrame(() => window.setTimeout(() => window.location.reload(), 0))
         }}
       >
-        {reloading ? <span className="ui-btn__spinner" aria-hidden="true" /> : 'Reload'}
+        {reloading ? (
+          <span className="ui-btn__spinner" aria-hidden="true" />
+        ) : (
+          t('shell.update.reload')
+        )}
       </button>
     </div>
   )

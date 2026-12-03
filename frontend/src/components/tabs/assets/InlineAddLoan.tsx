@@ -8,6 +8,7 @@ import { Button, FormField, MoneyField, Text, TextField } from '../../ui'
 import type { NewLoan } from './api'
 import { newLoanErrors, type NewLoanErrors } from './assetForms'
 import { useSyncedDraft } from './useSyncedDraft'
+import { useT } from '../../../i18n'
 
 /** The open form's say over its dialog's primary (Continue, Add asset, Save changes). */
 export interface LoanFormGate {
@@ -75,6 +76,7 @@ export function InlineAddLoan(props: InlineAddLoanProps) {
     name: (initial?.name ?? '').trim(),
     owed: initial?.owed ?? null,
   }))
+  const t = useT()
   // "Amount owed" holds text it can't read: never stage the figure it had before.
   const owedUnreadable = useRef(false)
   const box = useRef<HTMLDivElement>(null)
@@ -137,7 +139,7 @@ export function InlineAddLoan(props: InlineAddLoanProps) {
       ref={box}
       className="as-loan-add"
       role="group"
-      aria-label="New loan account"
+      aria-label={t('assets.loan.title')}
       aria-describedby={holding ? `${id}-hold` : undefined}
       // Where focus goes when this form holds the dialog's primary.
       tabIndex={-1}
@@ -145,23 +147,27 @@ export function InlineAddLoan(props: InlineAddLoanProps) {
       onKeyDown={onKeyDown}
     >
       <Text as="p" size="sm" weight={600}>
-        New loan account
+        {t('assets.loan.title')}
       </Text>
       <Text as="p" size="xs" tone="muted">
-        Added to Accounts as a loan when you save — what you owe today lowers your net worth.
+        {t('assets.loan.intro')}
       </Text>
       <div className="as-form">
-        <FormField label="Loan name" htmlFor={`${id}-name`} error={shown.name}>
+        <FormField label={t('assets.loan.name')} htmlFor={`${id}-name`} error={shown.name}>
           <TextField
             id={`${id}-name`}
             autoFocus
             invalid={!!shown.name}
             value={draft.name}
-            placeholder="e.g. HDB Mortgage"
+            placeholder={t('assets.loan.namePlaceholder')}
             onChange={(e) => edit({ name: e.target.value })}
           />
         </FormField>
-        <FormField label="Amount owed" htmlFor={`${id}-owed`} error={shown.owed}>
+        <FormField
+          label={t('assets.api.field.initial_balance')}
+          htmlFor={`${id}-owed`}
+          error={shown.owed}
+        >
           <MoneyField
             id={`${id}-owed`}
             allowEmpty
@@ -179,16 +185,16 @@ export function InlineAddLoan(props: InlineAddLoanProps) {
       </div>
       <div className="as-loan-add-row">
         <Button variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
+          {t('assets.common.cancel')}
         </Button>
         {/* Secondary: the dialog's own footer keeps the one primary action. */}
         <Button variant="secondary" size="sm" onClick={add}>
-          Add loan
+          {t('assets.loan.add')}
         </Button>
       </div>
       {holding && (
         <p className="ui-field__error" id={`${id}-hold`} role="alert">
-          Add or cancel this loan first.
+          {t('assets.loan.hold')}
         </p>
       )}
     </div>

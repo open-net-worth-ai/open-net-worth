@@ -26,6 +26,7 @@ import { OwnershipStep } from './OwnershipStep'
 import { PurchaseStep } from './PurchaseStep'
 import { useWizardFlow, useWizardSave, type WizardFlow } from './useAssetWizard'
 import { linkedTo, useStagedLoan } from './useStagedLoan'
+import { useT, type TFunction } from '../../../i18n'
 
 export interface AssetWizardProps {
   /** The book's currency — what every amount here is typed in. */
@@ -41,16 +42,16 @@ export interface AssetWizardProps {
 }
 
 /** Each step leads with its question — step 4's is a policy's own. */
-function questionOf(step: WizardStep, category: string | null): string {
-  if (step === 'cat') return 'What is it?'
-  if (step === 'nameValue') return 'Name and value'
-  if (step === 'ownership') return 'Is it all yours?'
+function questionOf(step: WizardStep, category: string | null, t: TFunction): string {
+  if (step === 'cat') return t('assets.wizard.whatIsIt')
+  if (step === 'nameValue') return t('assets.wizard.nameAndValue')
+  if (step === 'ownership') return t('assets.ownership.question')
   return purchaseCopy(category ?? '').question
 }
 
 /** "Step 1 of 4" — then "{Category} · Step n of 4" once there is a category. */
-function subtitleOf(step: WizardStep, categoryLabel: string | null): string {
-  const position = `Step ${WIZARD_STEPS.indexOf(step) + 1} of 4`
+function subtitleOf(step: WizardStep, categoryLabel: string | null, t: TFunction): string {
+  const position = t('assets.wizard.stepOf', { n: WIZARD_STEPS.indexOf(step) + 1, total: 4 })
   return step === 'cat' || !categoryLabel ? position : `${categoryLabel} · ${position}`
 }
 
@@ -174,6 +175,7 @@ function WizardFooter({
   onPrimary,
   onAskLucius,
 }: WizardFooterProps) {
+  const t = useT()
   if (step === 'cat') return <DescribeToLucius onAsk={onAskLucius} />
   return (
     <>
@@ -184,10 +186,14 @@ function WizardFooter({
         onClick={onBack}
         disabled={saving}
       >
-        Back
+        {t('assets.wizard.back')}
       </Button>
       <Button variant="primary" size="sm" onClick={onPrimary} disabled={saving || blocked}>
-        {step !== 'purchase' ? 'Continue' : saving ? 'Adding…' : 'Add asset'}
+        {step !== 'purchase'
+          ? t('assets.wizard.continue')
+          : saving
+            ? t('assets.docs.adding')
+            : t('assets.page.addAsset')}
       </Button>
     </>
   )
@@ -201,18 +207,19 @@ interface DiscardConfirmProps {
 }
 
 function DiscardConfirm({ open, createdLoan, onConfirm, onCancel }: DiscardConfirmProps) {
+  const t = useT()
   const body = createdLoan
-    ? `You'll lose what you've entered. The loan you added, ${createdLoan.name}, stays in Accounts.`
-    : "You'll lose what you've entered."
+    ? t('assets.wizard.discardBodyLoan', { name: createdLoan.name })
+    : t('assets.wizard.discardBody')
   return (
     <ConfirmDialog
       data={
         open
           ? {
-              title: 'Discard this asset?',
+              title: t('assets.wizard.discardTitle'),
               body,
-              confirmLabel: 'Discard',
-              cancelLabel: 'Keep editing',
+              confirmLabel: t('assets.wizard.discard'),
+              cancelLabel: t('assets.wizard.keepEditing'),
               danger: true,
             }
           : null
@@ -239,6 +246,7 @@ interface WizardDialogProps {
 /** The one fixed frame every step shows in, with its footer. */
 function WizardDialog(props: WizardDialogProps) {
   const { flow, saving, cats, onPrimary } = props
+  const t = useT()
   const { step, draft } = flow
   const category = draft.cat ? catOf(cats, draft.cat) : null
   const blocked =
@@ -256,8 +264,8 @@ function WizardDialog(props: WizardDialogProps) {
       open
       onClose={props.onRequestClose}
       size="md"
-      title={questionOf(step, draft.cat)}
-      subtitle={subtitleOf(step, category?.label ?? null)}
+      title={questionOf(step, draft.cat, t)}
+      subtitle={subtitleOf(step, category?.label ?? null, t)}
       footer={
         <WizardFooter
           step={step}
@@ -335,7 +343,8 @@ export function AssetWizard(props: AssetWizardProps) {
         today={today}
         onRequestClose={() => requestClose()}
         onPrimary={primary}
-        onAskLucius={() => requestClose(() => onAskLucius('Add an asset: '))}
+        // A seed for Lucius's prompt — it stays English like every message written for him.
+        onAskLucius={() => requestClose(() => onAskLucius('Add an asset: '))} // i18n-ignore
         onCreateCategory={createCategory}
       />
       <DiscardConfirm

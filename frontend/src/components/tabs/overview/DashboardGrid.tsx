@@ -49,6 +49,7 @@ import {
   topmostFit,
 } from './grid'
 import type { UseDashboardLayout } from './useDashboardLayout'
+import { useT } from '../../../i18n'
 
 export interface DashboardGridProps {
   layout: UseDashboardLayout
@@ -193,6 +194,7 @@ export function DashboardGrid({
   onShareWithLucius,
   onOpenRegister,
 }: DashboardGridProps) {
+  const t = useT()
   const containerRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [preview, setPreview] = useState<GridItem[] | null>(null)
@@ -683,7 +685,11 @@ export function DashboardGrid({
                         collapsed: !displayItem.collapsed,
                       })
                     }}
-                    aria-label={displayItem.collapsed ? 'Expand section' : 'Collapse section'}
+                    aria-label={
+                      displayItem.collapsed
+                        ? t('dashboard.dashboardGrid.expandSection')
+                        : t('dashboard.dashboardGrid.collapseSection')
+                    }
                   >
                     {chevronIcon}
                   </button>
@@ -696,7 +702,8 @@ export function DashboardGrid({
                       onPointerDown={(e) => e.stopPropagation()}
                       onBlur={(e) => {
                         layout.patchItem(displayItem.instanceId, {
-                          title: e.target.value.trim() || 'Section',
+                          title:
+                            e.target.value.trim() || t('dashboard.dashboardGrid.defaultSection'),
                         })
                         setRenamingSectionId(null)
                       }}
@@ -708,7 +715,7 @@ export function DashboardGrid({
                   ) : (
                     <span
                       className="ov-section-title"
-                      title="Double-click to rename"
+                      title={t('dashboard.dashboardGrid.renameHint')}
                       onClick={(e) => e.stopPropagation()}
                       onPointerDown={(e) => e.stopPropagation()}
                       onDoubleClick={(e) => {
@@ -721,8 +728,9 @@ export function DashboardGrid({
                   )}
                   <span className="ov-section-rule" />
                   <span className="ov-section-meta">
-                    {count} widget{count === 1 ? '' : 's'}
-                    {displayItem.collapsed ? ' hidden' : ''}
+                    {displayItem.collapsed
+                      ? t('dashboard.dashboardGrid.widgetCountHidden', { count })
+                      : t('dashboard.dashboardGrid.widgetCount', { count })}
                   </span>
                 </div>
               </GridCard>
@@ -730,29 +738,44 @@ export function DashboardGrid({
           }
           const def = findDefinition(displayItem.defId)
           const Content = WIDGET_COMPONENTS[displayItem.defId]
-          const label = displayItem.title || def?.title || def?.label || 'Widget'
+          const label =
+            displayItem.title || def?.title || def?.label || t('dashboard.dashboardGrid.widget')
           // The widget header's ⋯ (view mode only — Customize has its own in-card toolbar).
           // WidgetShell lists the editor first, then Full screen / Collapse, then these.
           const primaryMenuItems: KebabItem[] = [
-            { label: 'Edit…', onClick: () => openFullscreen(displayItem.instanceId, 'edit') },
+            {
+              label: t('dashboard.dashboardGrid.edit'),
+              onClick: () => openFullscreen(displayItem.instanceId, 'edit'),
+            },
           ]
           const sourceTab = def?.source && def.source.tab !== 'dashboard' ? def.source : null
           const menuItems: KebabItem[] = [
-            { label: 'Display…', onClick: () => setDisplayFor(displayItem.instanceId) },
+            {
+              label: t('dashboard.dashboardGrid.display'),
+              onClick: () => setDisplayFor(displayItem.instanceId),
+            },
             ...(onShareWithLucius
-              ? [{ label: 'Share with Lucius', onClick: () => onShareWithLucius(label) }]
+              ? [
+                  {
+                    label: t('dashboard.dashboardGrid.shareWithLucius'),
+                    onClick: () => onShareWithLucius(label),
+                  },
+                ]
               : []),
-            { label: 'Duplicate', onClick: () => layout.duplicateItem(displayItem.instanceId) },
+            {
+              label: t('dashboard.dashboardGrid.duplicate'),
+              onClick: () => layout.duplicateItem(displayItem.instanceId),
+            },
             ...(sourceTab
               ? [
                   {
-                    label: `Open in ${sourceTab.label}`,
+                    label: t('dashboard.dashboardGrid.openIn', { tab: sourceTab.label }),
                     onClick: () => onNavigate?.(sourceTab.tab),
                   },
                 ]
               : []),
             {
-              label: 'Remove',
+              label: t('dashboard.dashboardGrid.remove'),
               danger: true,
               onClick: () => layout.removeItem(displayItem.instanceId),
             },
@@ -797,7 +820,7 @@ export function DashboardGrid({
               onRemove={editing ? () => layout.removeItem(displayItem.instanceId) : undefined}
               onDragPointerDown={(e) => beginDrag(displayItem, e)}
               onResizePointerDown={(e, dirX, dirY) => beginResize(displayItem, e, dirX, dirY)}
-              resizeReadout={`${pos.w} / 12 cols`}
+              resizeReadout={t('dashboard.dashboardGrid.resizeReadout', { w: pos.w })}
               onMoveUp={
                 editing && idx > 0 ? () => moveInOrder(displayItem.instanceId, -1) : undefined
               }
@@ -831,8 +854,8 @@ export function DashboardGrid({
                     fallback={
                       <WidgetShell base={label}>
                         <WidgetPlaceholder
-                          title="This widget hit an error."
-                          detail="Remove it, or try again from Customize mode."
+                          title={t('dashboard.dashboardGrid.errorTitle')}
+                          detail={t('dashboard.dashboardGrid.errorDetail')}
                         />
                       </WidgetShell>
                     }
@@ -850,10 +873,10 @@ export function DashboardGrid({
                   </ErrorBoundary>
                 </GridItemContext.Provider>
               ) : (
-                <WidgetShell base={displayItem.title || 'Unknown widget'}>
+                <WidgetShell base={displayItem.title || t('dashboard.dashboardGrid.unknownWidget')}>
                   <WidgetPlaceholder
-                    title="This widget type is no longer available"
-                    detail="Remove it from Customize mode."
+                    title={t('dashboard.dashboardGrid.unavailableTitle')}
+                    detail={t('dashboard.dashboardGrid.unavailableDetail')}
                   />
                 </WidgetShell>
               )}

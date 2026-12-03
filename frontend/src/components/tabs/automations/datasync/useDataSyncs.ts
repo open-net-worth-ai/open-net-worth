@@ -5,6 +5,7 @@ import { useQueryCache } from '../../../../state/queryCache'
 import { detailOf } from '../../imports/runs'
 import { ACTUAL_APP, YNAB_APP, type BudgetAppInfo } from './budgetApps'
 import { useBudgetSync, type BudgetSync } from './ynabSync'
+import { t } from '../../../../i18n'
 
 export interface DataSyncEntry {
   app: BudgetAppInfo
@@ -22,7 +23,7 @@ function useActualAvailable(flagOn: boolean): boolean {
       if (!flagOn) return undefined as unknown as { available?: boolean }
       const r = await authFetch(key)
       if (r.status === 403) return { available: false } // the public demo locks it outright
-      if (!r.ok) throw new Error(await detailOf(r, 'Could not read the Actual connector.'))
+      if (!r.ok) throw new Error(await detailOf(r, t('automations.datasync.api.readActual')))
       return (await r.json()) as { available?: boolean }
     },
     { enabled: flagOn },

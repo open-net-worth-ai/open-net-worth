@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
+import investmentsEn from '../../i18n/locales/en/investments.json'
+import intelEn from '../../i18n/locales/en/intel.json'
 import { describe, expect, it } from 'vitest'
 
 const indexCss = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
@@ -38,7 +40,10 @@ const acquireLotFormSource = readFileSync(
 
 describe('affected mobile views', () => {
   it('uses the concise Intel action label in the portfolio brief', () => {
-    expect(briefSource).toMatch(/>\s*Intel(\{' '\})?\s*<span className="intel-brief-ask-spark">/)
+    expect(briefSource).toMatch(
+      /\{t\('investments\.brief\.intel'\)\}(\{' '\})?\s*<span className="intel-brief-ask-spark">/,
+    )
+    expect(investmentsEn['investments.brief.intel']).toBe('Intel')
     expect(briefSource).not.toContain('See more in Intel')
   })
 
@@ -70,7 +75,11 @@ describe('affected mobile views', () => {
   it('shows an icon + label scan action on phones at the standard button height', () => {
     expect(intelHeaderSource).toContain('aria-label={scanning ?')
     expect(intelHeaderSource).toContain('className="intel-scan-button"')
-    expect(intelHeaderSource).toContain("scanning ? 'Scanning…' : 'Scan'")
+    expect(intelHeaderSource).toContain(
+      "scanning ? t('intel.header.scanning') : t('intel.header.scan')",
+    )
+    expect(intelEn['intel.header.scanning']).toBe('Scanning…')
+    expect(intelEn['intel.header.scan']).toBe('Scan')
     // Compact horizontal padding only — no forced min-height/width, so it shares
     // the standard .ui-btn--sm height every other tab's header actions use.
     expect(indexCss).toMatch(
@@ -88,12 +97,18 @@ describe('affected mobile views', () => {
     expect(investmentsCss).toMatch(
       /@media \(max-width: 640px\)\s*\{[\s\S]*?\.mk-search-wrap\s*\{[^}]*flex:\s*1 1 auto;[^}]*\}/,
     )
-    expect(investmentsSource).toContain('aria-label="Search holdings"')
-    expect(investmentsSource).toMatch(
-      /aria-label=\{\s*groupBy === 'none'\s*\?\s*'Grouping: No grouping'/,
+    expect(investmentsSource).toContain(
+      "aria-label={t('investments.investmentsTab.searchHoldings')}",
     )
-    expect(investmentsSource).toContain('aria-label="Card view"')
-    expect(investmentsSource).toContain('aria-label="Table view"')
+    expect(investmentsSource).toMatch(
+      /aria-label=\{\s*groupBy === 'none'\s*\?\s*t\('investments\.investmentsTab\.groupingNone'\)/,
+    )
+    expect(investmentsSource).toContain("aria-label={t('investments.investmentsTab.cardView')}")
+    expect(investmentsSource).toContain("aria-label={t('investments.investmentsTab.tableView')}")
+    expect(investmentsEn['investments.investmentsTab.searchHoldings']).toBe('Search holdings')
+    expect(investmentsEn['investments.investmentsTab.groupingNone']).toBe('Grouping: No grouping')
+    expect(investmentsEn['investments.investmentsTab.cardView']).toBe('Card view')
+    expect(investmentsEn['investments.investmentsTab.tableView']).toBe('Table view')
   })
 
   // Owner-reported, 2026-07-30: "the spacing here is not even among buttons", "why do the
@@ -115,7 +130,10 @@ describe('affected mobile views', () => {
       /@media \(max-width: 640px\)\s*\{[\s\S]*?\.mk-density\s*\{[^}]*box-sizing:\s*border-box;[^}]*height:\s*34px;[^}]*\}/,
     )
     expect(investmentsSource).toMatch(/variant="primary"\s+size="sm"\s+className="mk-add-holding"/)
-    expect(investmentsSource).toMatch(/className="mk-add-holding"[\s\S]{0,120}>\s*Add\s*</)
+    expect(investmentsSource).toMatch(
+      /className="mk-add-holding"[\s\S]{0,120}>\s*\{t\('investments\.investmentsTab\.add'\)\}\s*</,
+    )
+    expect(investmentsEn['investments.investmentsTab.add']).toBe('Add')
     expect(investmentsCss).toMatch(
       /@media \(max-width: 640px\)\s*\{[\s\S]*?\.mk-toolbar > \.mk-add-holding\s*\{[^}]*box-sizing:\s*border-box;[^}]*height:\s*34px;[^}]*\}/,
     )
@@ -215,8 +233,10 @@ describe('affected mobile views', () => {
       /\.mk-filter-btn\.is-active::after\s*\{[^}]*background:\s*var\(--ink\)/,
     )
     // Both groups live in the one sheet.
-    expect(sheet).toContain("title: 'Type'")
-    expect(sheet).toContain("title: 'Account'")
+    expect(sheet).toContain("title: t('investments.holdingsFilterSheet.type')")
+    expect(sheet).toContain("title: t('investments.holdingsFilterSheet.account')")
+    expect(investmentsEn['investments.holdingsFilterSheet.type']).toBe('Type')
+    expect(investmentsEn['investments.holdingsFilterSheet.account']).toBe('Account')
   })
 
   it('shows YTD-vs-benchmark once on a phone — in the hero, not as an extra line', () => {

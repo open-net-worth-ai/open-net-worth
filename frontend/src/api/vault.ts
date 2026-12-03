@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { emitDataChanged } from '../lucius/bus'
 import { authFetch } from './client'
 import type { ArtifactType } from '../types/chat'
@@ -63,12 +64,12 @@ async function detailOf(r: Response, fallback: string): Promise<string> {
 }
 
 async function jsonOrThrow<T>(r: Response, what: string): Promise<T> {
-  if (!r.ok) throw new Error(await detailOf(r, `${what} failed (${r.status})`))
+  if (!r.ok) throw new Error(await detailOf(r, t('misc.vault.failed', { what, status: r.status })))
   return (await r.json()) as T
 }
 
 export async function fetchVault(): Promise<VaultListing> {
-  return jsonOrThrow<VaultListing>(await authFetch('/api/vault'), 'Loading documents')
+  return jsonOrThrow<VaultListing>(await authFetch('/api/vault'), t('misc.vault.loading'))
 }
 
 export async function addVaultFile(file: File, details: VaultFileDetails = {}): Promise<VaultItem> {
@@ -78,7 +79,8 @@ export async function addVaultFile(file: File, details: VaultFileDetails = {}): 
   if (details.year != null) form.append('year', String(details.year))
   if (details.private) form.append('private', 'true')
   const r = await authFetch('/api/vault/files', { method: 'POST', body: form })
-  return (await jsonOrThrow<{ item: VaultItem }>(r, `Adding ${file.name}`)).item
+  return (await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.adding', { name: file.name })))
+    .item
 }
 
 export async function updateVaultFile(id: string, changes: VaultFileDetails): Promise<VaultItem> {
@@ -87,7 +89,7 @@ export async function updateVaultFile(id: string, changes: VaultFileDetails): Pr
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
   })
-  return (await jsonOrThrow<{ item: VaultItem }>(r, 'Saving the change')).item
+  return (await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.savingChange'))).item
 }
 
 /** One page of one sheet of a CSV/Excel item from `offset`, as the file has it. `sheets` is
@@ -107,7 +109,7 @@ export interface VaultTable {
  *  needs without listing every document. */
 export async function fetchVaultItem(id: string): Promise<VaultItem> {
   const r = await authFetch(`/api/vault/items/${encodeURIComponent(id)}`)
-  return (await jsonOrThrow<{ item: VaultItem }>(r, 'Opening the file')).item
+  return (await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.opening'))).item
 }
 
 export async function fetchVaultTable(id: string, sheet?: string, offset = 0): Promise<VaultTable> {
@@ -116,7 +118,7 @@ export async function fetchVaultTable(id: string, sheet?: string, offset = 0): P
   if (offset) q.set('offset', String(offset))
   const qs = q.toString() ? `?${q}` : ''
   const r = await authFetch(`/api/vault/items/${encodeURIComponent(id)}/table${qs}`)
-  return jsonOrThrow<VaultTable>(r, 'Previewing the file')
+  return jsonOrThrow<VaultTable>(r, t('misc.vault.previewing'))
 }
 
 /** Renames any item. `null` puts a file back to its file name and a statement or receipt
@@ -143,7 +145,7 @@ export async function setVaultNote(id: string, note: string | null): Promise<Vau
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note }),
   })
-  return announceAsset(await jsonOrThrow<{ item: VaultItem }>(r, 'Saving the note')).item
+  return announceAsset(await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.savingNote'))).item
 }
 
 /** Sets the user's tags on any item; `[]` clears them. */
@@ -153,7 +155,7 @@ export async function setVaultTags(id: string, tags: string[]): Promise<VaultIte
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tags }),
   })
-  return announceAsset(await jsonOrThrow<{ item: VaultItem }>(r, 'Saving the tags')).item
+  return announceAsset(await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.savingTags'))).item
 }
 
 /** `deleted` — the file's only home was Documents; `removed` — it stays where it came from.
@@ -166,19 +168,19 @@ export async function removeVaultItem(
   const r = await authFetch(`/api/vault/items/${encodeURIComponent(id)}${query}`, {
     method: 'DELETE',
   })
-  return jsonOrThrow<{ action: 'deleted' | 'removed' }>(r, 'Removing it')
+  return jsonOrThrow<{ action: 'deleted' | 'removed' }>(r, t('misc.vault.removing'))
 }
 
 export async function saveArtifactToVault(artifactId: string): Promise<VaultItem> {
   const r = await authFetch(`/api/vault/artifacts/${encodeURIComponent(artifactId)}`, {
     method: 'PUT',
   })
-  return (await jsonOrThrow<{ item: VaultItem }>(r, 'Saving to Documents')).item
+  return (await jsonOrThrow<{ item: VaultItem }>(r, t('misc.vault.savingToDocuments'))).item
 }
 
 export async function removeArtifactFromVault(artifactId: string): Promise<void> {
   const r = await authFetch(`/api/vault/artifacts/${encodeURIComponent(artifactId)}`, {
     method: 'DELETE',
   })
-  await jsonOrThrow<unknown>(r, 'Removing from Documents')
+  await jsonOrThrow<unknown>(r, t('misc.vault.removingFromDocuments'))
 }

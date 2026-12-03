@@ -17,6 +17,7 @@ import {
 import { PICKER_DEFINITIONS, PRESET_VIEWS, WIDGET_DEFINITIONS, findDefinition } from './definitions'
 import { compact, localInstanceId, normalize, seedConfig, seedWidgets } from './grid'
 import { NEW_ITEM_PULSE_MS } from './layoutConstants'
+import { t } from '../../../i18n'
 import type {
   DashboardState,
   DashboardView,
@@ -112,9 +113,7 @@ export function useDashboardLayout() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError(
-            'Could not load your dashboard layout — changes in this session will not be saved until you reload successfully.',
-          )
+          setError(t('dashboard.useDashboardLayout.loadFailed'))
           setState(buildPresetState())
         }
       })
@@ -142,7 +141,7 @@ export function useDashboardLayout() {
       saveDashboardLayout(state)
         .then(() => invalidateQueryCache(DASHBOARD_LAYOUT_KEY))
         .catch(() => {
-          setError('Could not save your dashboard changes — they may not survive a reload.')
+          setError(t('dashboard.useDashboardLayout.saveFailed'))
         })
     }, SAVE_DEBOUNCE_MS)
     return () => {
@@ -216,7 +215,7 @@ export function useDashboardLayout() {
   const addView = useCallback((name: string) => {
     const view: DashboardView = {
       viewId: localInstanceId('view'),
-      name: name || 'New view',
+      name: name || t('dashboard.useDashboardLayout.newView'),
       widgets: [],
     }
     setState((s) => ({ activeViewId: view.viewId, views: [...s.views, view] }))
@@ -315,7 +314,15 @@ export function useDashboardLayout() {
         const maxY = widgets.reduce((m, w) => Math.max(m, w.y + w.h), 0)
         return [
           ...widgets,
-          { kind: 'section', instanceId, title: title || 'Section', x: 0, y: maxY, w: 12, h: 30 },
+          {
+            kind: 'section',
+            instanceId,
+            title: title || t('dashboard.useDashboardLayout.section'),
+            x: 0,
+            y: maxY,
+            w: 12,
+            h: 30,
+          },
         ]
       })
       announceNew(instanceId)

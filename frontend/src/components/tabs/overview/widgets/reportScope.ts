@@ -7,6 +7,8 @@ import type { ReportScope } from '../../../../hooks/serverState'
 import type { ReportPeriod } from '../../../../types/aggregates'
 import { fMonth } from '../../../../utils/format'
 import type { WidgetDefinition, WidgetInstance, WidgetSettingSchema } from '../types'
+import { t } from '../../../../i18n'
+import { settingOptionLabel } from '../optionLabel'
 
 const PERIOD_BY_LABEL: Record<string, ReportPeriod> = {
   'This month': 'this_month',
@@ -40,7 +42,7 @@ export function periodSetting(
   return {
     key: 'period',
     type: 'segment',
-    label: 'Period',
+    label: 'dashboard.widgets.reportScope.period',
     options,
     default: fallback,
     inline: true,
@@ -51,7 +53,7 @@ export function periodSetting(
 export const TAGS_SETTING: WidgetSettingSchema = {
   key: 'tags',
   type: 'tags',
-  label: 'Tags',
+  label: 'dashboard.widgets.reportScope.tags',
   default: [],
   inline: true,
 }
@@ -59,7 +61,7 @@ export const TAGS_SETTING: WidgetSettingSchema = {
 export const CATEGORIES_SETTING: WidgetSettingSchema = {
   key: 'categories',
   type: 'categoryIds',
-  label: 'Categories',
+  label: 'dashboard.widgets.reportScope.categories',
   default: [],
   inline: true,
 }
@@ -69,7 +71,7 @@ export interface WidgetReportScope {
   scope: ReportScope
   /** The chosen option's label ("3 months", "Custom"), to mark which one is picked. */
   periodLabel: string
-  /** What the period reads as on the widget: the label, or a custom range's months. */
+  /** What the period reads as on the widget: the label (translated), or a custom range's months. */
   periodText: string
   /** A custom range's months, when Custom is picked and both are set. */
   custom: { from: string; to: string } | null
@@ -109,7 +111,7 @@ export function reportScope(instance: WidgetInstance, def: WidgetDefinition): Wi
       : label && (label !== fallback || setting?.sendDefault)
         ? PERIOD_BY_LABEL[label]
         : undefined
-  const periodText = custom ? monthSpan(custom.from, custom.to) : label
+  const periodText = custom ? monthSpan(custom.from, custom.to) : settingOptionLabel(t, label)
   return {
     scope: { period, tags, categories },
     periodLabel: label,

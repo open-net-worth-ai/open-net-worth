@@ -152,6 +152,7 @@ export function usePlanState(): PlanStateResult {
     })
     if (!res.ok) {
       setCachedQueryData(SCENARIOS_URL, { scenarios: snap })
+      // i18n-ignore
       console.error(`PUT /api/plan/scenarios/${id} → HTTP ${res.status}`)
     }
   }, [])
@@ -165,6 +166,7 @@ export function usePlanState(): PlanStateResult {
     const res = await authFetch(`/api/plan/scenarios/${id}`, { method: 'DELETE' })
     if (!res.ok) {
       setCachedQueryData(SCENARIOS_URL, { scenarios: snap })
+      // i18n-ignore
       console.error(`DELETE /api/plan/scenarios/${id} → HTTP ${res.status}`)
     }
   }, [])

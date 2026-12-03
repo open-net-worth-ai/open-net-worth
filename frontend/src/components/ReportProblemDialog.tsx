@@ -28,6 +28,8 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { Text } from './ui/Text'
 import { TextArea } from './ui/TextArea'
 import { TextField } from './ui/TextField'
+import { Trans } from '../i18n/Trans'
+import { useT } from '../i18n'
 
 type Phase = 'loading' | 'editing' | 'sending' | 'sent'
 
@@ -37,7 +39,7 @@ function offlineDraft(error: string | undefined): ProblemReport {
   return {
     description: '',
     contact_email: null,
-    app_version: 'unknown (the server did not answer)',
+    app_version: 'unknown (the server did not answer)', // i18n-ignore — sent in the report
     platform: window.navigator.userAgent.slice(0, 128),
     mode: 'web',
     screen: window.location.pathname.slice(0, REPORT_LIMITS.screen),
@@ -53,6 +55,7 @@ function ReportProblemDialog({
   trigger: ReportRequest
   onClose: () => void
 }) {
+  const t = useT()
   const [phase, setPhase] = useState<Phase>('loading')
   const [base, setBase] = useState<ProblemReport | null>(null)
   const [offline, setOffline] = useState(false)
@@ -134,7 +137,7 @@ function ReportProblemDialog({
       setReference(sent.id)
       setPhase('sent')
     } catch (failed) {
-      setFailure(failed instanceof Error ? failed.message : 'The report could not be sent.')
+      setFailure(failed instanceof Error ? failed.message : t('shell.report.couldNotSend'))
       setPhase('editing')
     }
   }
@@ -143,9 +146,9 @@ function ReportProblemDialog({
     if (!report) return
     try {
       await window.navigator.clipboard.writeText(reportText(report))
-      setNote('Copied. Paste it wherever you like.')
+      setNote(t('shell.report.copied'))
     } catch {
-      setNote('Your browser blocked copying. Open the exact data below and copy it from there.')
+      setNote(t('shell.report.copyBlocked'))
     }
   }
 
@@ -173,11 +176,7 @@ function ReportProblemDialog({
       copied = false
     }
     window.location.href = emailHref(report)
-    setNote(
-      copied
-        ? 'Your mail app should open with the start of the report. The whole report, logs included, is on your clipboard to paste.'
-        : 'Your mail app should open with the start of the report.',
-    )
+    setNote(copied ? t('shell.report.mailCopied') : t('shell.report.mailOpened'))
   }
 
   if (phase === 'sent') {
@@ -185,21 +184,24 @@ function ReportProblemDialog({
       <Modal
         open
         onClose={onClose}
-        title="Thank you. Your feedback was sent."
+        title={t('shell.report.sentTitle')}
         size="sm"
         footer={
           <Button size="sm" variant="primary" data-report-close onClick={onClose}>
-            Close
+            {t('shell.report.close')}
           </Button>
         }
       >
         <Stack gap="--space-4">
           <Text as="p" size="sm">
-            We read every one and will look into it within 48 hours.
+            {t('shell.report.sentBody')}
           </Text>
           {reference && (
             <Text as="p" size="sm" tone="muted">
-              Reference <span className="report-problem__mono">{reference}</span>
+              <Trans
+                k="shell.report.reference"
+                values={{ ref: <span className="report-problem__mono">{reference}</span> }}
+              />
             </Text>
           )}
         </Stack>
@@ -211,8 +213,8 @@ function ReportProblemDialog({
     <Modal
       open
       onClose={onClose}
-      title="Send feedback"
-      subtitle="Report a bug, suggest an idea, or share what’s working well."
+      title={t('shell.report.title')}
+      subtitle={t('shell.report.subtitle')}
       size="lg"
       footer={
         <>
@@ -220,7 +222,7 @@ function ReportProblemDialog({
               Cancel only crowds the two real actions. */}
           {!isMobile && (
             <Button size="sm" variant="ghost" onClick={onClose} disabled={phase === 'sending'}>
-              Cancel
+              {t('shell.report.cancel')}
             </Button>
           )}
           {/* The fallbacks appear only once sending can't work (it failed, or the server is
@@ -228,10 +230,10 @@ function ReportProblemDialog({
           {(failure || offline) && report && (
             <>
               <Button size="sm" onClick={() => void copy()} disabled={!ready}>
-                Copy report
+                {t('shell.report.copyReport')}
               </Button>
               <Button size="sm" onClick={() => void mail()} disabled={!ready}>
-                Email instead
+                {t('shell.report.emailInstead')}
               </Button>
             </>
           )}
@@ -242,7 +244,7 @@ function ReportProblemDialog({
               disabled={!ready}
               onClick={() => void send()}
             >
-              Send
+              {t('shell.report.send')}
             </Button>
           )}
           {report && (
@@ -253,27 +255,36 @@ function ReportProblemDialog({
               onClick={() => void postOnDiscord()}
               disabled={!ready}
             >
-              Post on Discord
+              {t('shell.report.postOnDiscord')}
             </Button>
           )}
         </>
       }
     >
       {phase === 'loading' || !report ? (
-        <Loading label="Preparing your report…" />
+        <Loading label={t('shell.report.preparing')} />
       ) : (
         <Stack gap="--space-5">
           {offline && (
             <Text as="p" size="sm" tone="bad">
-              Can&rsquo;t reach the server, so nothing was masked. Check it, then copy it or email
-              it to <span className="report-problem__address">{SUPPORT_EMAIL}</span>.
+              <Trans
+                k="shell.report.offline"
+                values={{
+                  email: <span className="report-problem__address">{SUPPORT_EMAIL}</span>,
+                }}
+              />
             </Text>
           )}
           <div ref={statusRef} className="report-problem__status" role="status" aria-live="polite">
             {failure && (
               <Text as="p" size="sm" tone="bad">
-                {failure} You can copy the report or email it to{' '}
-                <span className="report-problem__address">{SUPPORT_EMAIL}</span>.
+                {failure}{' '}
+                <Trans
+                  k="shell.report.failure"
+                  values={{
+                    email: <span className="report-problem__address">{SUPPORT_EMAIL}</span>,
+                  }}
+                />
               </Text>
             )}
             {!failure && note && (
@@ -285,9 +296,9 @@ function ReportProblemDialog({
           <FormField htmlFor="report-description">
             <TextArea
               id="report-description"
-              aria-label="Your feedback"
+              aria-label={t('shell.report.feedbackLabel')}
               aria-required="true"
-              placeholder="“My card balance didn’t update after I imported a statement.”"
+              placeholder={t('shell.report.feedbackPlaceholder')}
               rows={4}
               maxLength={REPORT_LIMITS.description}
               value={description}
@@ -296,9 +307,9 @@ function ReportProblemDialog({
             />
           </FormField>
           <FormField
-            label="Email"
+            label={t('shell.report.email')}
             htmlFor="report-email"
-            help="We use it only to reply, or to tell you when your fix or feature ships — never for marketing, and it’s never shared."
+            help={t('shell.report.emailHelp')}
           >
             <TextField
               id="report-email"
@@ -312,7 +323,7 @@ function ReportProblemDialog({
           {/* Only a report opened from an error screen has one; from the sidebar it would be an
               empty, redundant second "what happened". */}
           {base?.error && (
-            <FormField label="Error" htmlFor="report-error">
+            <FormField label={t('shell.report.error')} htmlFor="report-error">
               <TextArea
                 id="report-error"
                 rows={3}
@@ -326,32 +337,34 @@ function ReportProblemDialog({
           {/* Everything beyond what the user writes folds into one line that names it, so the
               dialog reads as two fields; opening it shows (and edits) exactly what is sent. */}
           <details className="report-problem__included">
-            <summary>Also sent: app details{logsSent ? ' and recent logs (masked)' : ''}</summary>
+            <summary>
+              {logsSent ? t('shell.report.alsoSentLogs') : t('shell.report.alsoSent')}
+            </summary>
             <Stack gap="--space-4" className="report-problem__included-body">
-              <dl className="report-problem__meta" aria-label="Sent with the report">
-                <dt>Version</dt>
+              <dl className="report-problem__meta" aria-label={t('shell.report.sentWith')}>
+                <dt>{t('shell.report.version')}</dt>
                 <dd>{report.app_version}</dd>
-                <dt>Platform</dt>
+                <dt>{t('shell.report.platform')}</dt>
                 <dd>{report.platform}</dd>
-                <dt>Mode</dt>
+                <dt>{t('shell.report.mode')}</dt>
                 <dd>{report.mode}</dd>
                 {screen && (
                   <>
-                    <dt>Screen</dt>
+                    <dt>{t('shell.report.screen')}</dt>
                     <dd>{screen}</dd>
                   </>
                 )}
               </dl>
               <Checkbox
                 id="report-include-logs"
-                label="Include recent logs"
-                description={base?.logs ? 'Amounts, names and keys are masked.' : 'No logs yet.'}
+                label={t('shell.report.includeLogs')}
+                description={base?.logs ? t('shell.report.logsMasked') : t('shell.report.noLogs')}
                 checked={includeLogs}
                 disabled={!base?.logs}
                 onChange={(event) => setIncludeLogs(event.target.checked)}
               />
               <TextArea
-                aria-label="Recent logs"
+                aria-label={t('shell.report.recentLogs')}
                 rows={8}
                 className="report-problem__mono"
                 maxLength={REPORT_LIMITS.logs}
@@ -361,7 +374,7 @@ function ReportProblemDialog({
                 onChange={(event) => setLogs(event.target.value)}
               />
               <details className="report-problem__exact">
-                <summary>Show exactly what is sent</summary>
+                <summary>{t('shell.report.showExact')}</summary>
                 <pre>{JSON.stringify(report, null, 2)}</pre>
               </details>
             </Stack>
@@ -369,13 +382,14 @@ function ReportProblemDialog({
           {/* Says what Post on Discord does before the click, and what to do next after it, beside
               the button itself. Discord has no link that fills in a message. */}
           <div className="report-problem__discord" role="status" aria-live="polite">
-            {!discord &&
-              `Post on Discord copies your message for you to paste in ${DISCORD_CHANNEL}.`}
+            {!discord && t('shell.report.discordHint', { channel: DISCORD_CHANNEL })}
             {discord?.copied &&
-              `Copied — ${pasteKey ? `press ${pasteKey}` : 'paste it'} in ${DISCORD_CHANNEL}${pasteKey ? ' to paste it' : ''}.`}
+              (pasteKey
+                ? t('shell.report.discordCopiedKey', { key: pasteKey, channel: DISCORD_CHANNEL })
+                : t('shell.report.discordCopied', { channel: DISCORD_CHANNEL }))}
             {discord && !discord.copied && (
               <>
-                Copy this and paste it in {DISCORD_CHANNEL}:
+                {t('shell.report.discordManual', { channel: DISCORD_CHANNEL })}
                 <pre className="report-problem__discord-text">{discord.text}</pre>
               </>
             )}

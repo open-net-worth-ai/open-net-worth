@@ -20,12 +20,14 @@ import { ACCOUNTS_KEY, fetchJson } from '../../../hooks/serverState'
 import { fetchCachedQuery } from '../../../state/queryCache'
 import { Button, DateField } from '../../ui'
 import { ArrowDown, ArrowUp, ArrowRight, ArrowUpRight } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const STATUS_LABEL: Record<string, string> = {
-  paid: 'Paid',
-  due: 'Due',
-  overdue: 'Overdue',
-  upcoming: 'Upcoming',
+  paid: 'commitments.schedule.statusPaid',
+  due: 'commitments.schedule.statusDue',
+  overdue: 'commitments.common.overdue',
+  upcoming: 'commitments.schedule.statusUpcoming',
 }
 
 function daysUntil(date: string): number {
@@ -57,6 +59,7 @@ function PayBox({
   onPay: (amt: number) => void
   onCancel: () => void
 }) {
+  const t = useT()
   const [amt, setAmt] = useState<number | string>(amount)
   const numAmt = Number(amt)
   const partial = numAmt > 0 && numAmt < amount
@@ -65,7 +68,7 @@ function PayBox({
       <div className="c2-edit">
         <div className="c2-edit-row">
           <label className="c2-field">
-            Amount paid ({ccy})
+            {t('commitments.schedule.amountPaid', { currency: ccy })}
             <input
               className="c2-input amt"
               style={{ width: 130 }}
@@ -77,13 +80,13 @@ function PayBox({
           </label>
           <span className="c2-field-hint">
             {partial
-              ? `Partial — ${fCurrency(amount - numAmt, ccy)} stays due as a "balance" row.`
-              : 'Paying less records a partial and splits off the balance.'}
+              ? t('commitments.schedule.partialHint', { amount: fCurrency(amount - numAmt, ccy) })
+              : t('commitments.schedule.payLessHint')}
           </span>
         </div>
         <div className="c2-edit-btns">
           <button className="c2-mini-btn" onClick={onCancel}>
-            Cancel
+            {t('commitments.common.cancel')}
           </button>
           <button
             className="c2-mini-btn pri"
@@ -91,7 +94,7 @@ function PayBox({
               if (numAmt > 0) onPay(Math.min(numAmt, amount))
             }}
           >
-            {partial ? 'Record partial' : 'Mark paid'}
+            {partial ? t('commitments.schedule.recordPartial') : t('commitments.common.markPaid')}
           </button>
         </div>
       </div>
@@ -119,6 +122,7 @@ function LinkBox({
   onLink: (txnId: string) => void
   onCancel: () => void
 }) {
+  const tr = useT()
   const [cands, setCands] = useState<TxnCandidate[] | null>(null)
 
   useEffect(() => {
@@ -157,7 +161,7 @@ function LinkBox({
           .filter((t) => !linked.has(t.id as string))
           .map((t) => ({
             id: t.id as string,
-            desc: (t.description as string) || (t.memo as string) || '(no description)',
+            desc: (t.description as string) || (t.memo as string) || '',
             date: t.date as string,
             account:
               accountNames.get(
@@ -179,15 +183,19 @@ function LinkBox({
 
   return (
     <div className="c2-addbox" style={{ margin: '6px 0 4px' }}>
-      <div className="c3-linkbox-h">Link a transaction to "{label}"</div>
-      {cands === null && <div className="c2-fund-empty">Looking for nearby transactions…</div>}
+      <div className="c3-linkbox-h">{tr('commitments.schedule.linkTitle', { label })}</div>
+      {cands === null && (
+        <div className="c2-fund-empty">{tr('commitments.schedule.linkLooking')}</div>
+      )}
       {cands !== null && cands.length === 0 && (
-        <div className="c2-fund-empty">No ledger transactions near {fBase(baseAmount)}.</div>
+        <div className="c2-fund-empty">
+          {tr('commitments.schedule.linkNone', { amount: fBase(baseAmount) })}
+        </div>
       )}
       {cands?.map((t) => (
         <div className="c3-txn" key={t.id}>
           <div className="c3-txn-main">
-            <span className="c3-txn-d">{t.desc}</span>
+            <span className="c3-txn-d">{t.desc || tr('commitments.schedule.noDescription')}</span>
             <span className="c3-txn-m">
               {fmtDate(t.date)}
               {t.account ? ` · ${t.account}` : ''}
@@ -195,13 +203,13 @@ function LinkBox({
           </div>
           <span className="c3-txn-a money">{fBase(t.amount_base)}</span>
           <button className="c2-mini-btn pri" onClick={() => onLink(t.id)}>
-            Link
+            {tr('commitments.schedule.link')}
           </button>
         </div>
       ))}
       <div className="c2-edit-btns" style={{ marginTop: 8 }}>
         <button className="c2-mini-btn" onClick={onCancel}>
-          Cancel
+          {tr('commitments.common.cancel')}
         </button>
       </div>
     </div>
@@ -218,13 +226,14 @@ function RescheduleBox({
   onSave: (date: string) => void
   onCancel: () => void
 }) {
+  const t = useT()
   const [date, setDate] = useState(initial)
   return (
     <div className="c2-addbox" style={{ margin: '6px 0 4px' }}>
       <div className="c2-edit">
         <div className="c2-edit-row">
           <label className="c2-field">
-            New due date
+            {t('commitments.schedule.newDueDate')}
             <DateField
               unstyled
               className="c2-input date"
@@ -233,14 +242,14 @@ function RescheduleBox({
               autoFocus
             />
           </label>
-          <span className="c2-field-hint">Keeps a note of the original date.</span>
+          <span className="c2-field-hint">{t('commitments.schedule.keepsNote')}</span>
         </div>
         <div className="c2-edit-btns">
           <button className="c2-mini-btn" onClick={onCancel}>
-            Cancel
+            {t('commitments.common.cancel')}
           </button>
           <button className="c2-mini-btn pri" onClick={() => date && onSave(date)}>
-            Reschedule
+            {t('commitments.schedule.reschedule')}
           </button>
         </div>
       </div>
@@ -257,6 +266,7 @@ interface InstRowProps {
 }
 
 function InstRow({ c, i, fx, m, split }: InstRowProps) {
+  const t = useT()
   const [draft, setDraft] = useState<EditDraft | null>(null)
   const [box, setBox] = useState<'pay' | 'link' | 'resched' | null>(null)
   const s = dispStatus(i)
@@ -280,7 +290,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
             withDate
             ccy={c.currency}
             descKey="description"
-            descPlaceholder="Description · e.g. 50% on handover (optional)"
+            descPlaceholder={t('commitments.schedule.descPlaceholder')}
             onSave={() => {
               void m.updateInstallment(i.id, {
                 label: draft.label,
@@ -329,7 +339,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
           {i.label}
           <button
             className="c2-iconbtn"
-            aria-label={'Edit ' + i.label}
+            aria-label={t('commitments.schedule.editLabel', { label: i.label })}
             onClick={() =>
               setDraft({
                 label: i.label,
@@ -350,7 +360,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
               {' '}
               ·{' '}
               <button className="c2-link" onClick={() => m.onOpenTxn(i.paid_txn_id as string)}>
-                txn <ArrowUpRight size={12} aria-hidden="true" />
+                {t('commitments.schedule.txn')} <ArrowUpRight size={12} aria-hidden="true" />
               </button>
             </>
           )}
@@ -385,7 +395,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
               void m.updateInstallment(i.id, {
                 due_date: date,
                 description:
-                  (i.description ? i.description + ' · ' : '') + 'moved from ' + fmtDay(i.due_date),
+                  (i.description ? i.description + ' · ' : '') + 'moved from ' + fmtDay(i.due_date), // i18n-ignore — stored description
               })
               setBox(null)
             }}
@@ -399,20 +409,22 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
         )}
         <div className="c3-si-metarow">
           {s === 'paid' ? (
-            <span className="c2-si-badge paid">Paid</span>
+            <span className="c2-si-badge paid">{t('commitments.schedule.statusPaid')}</span>
           ) : (
             <>
-              <span className={'c2-si-badge ' + s}>{STATUS_LABEL[s]}</span>
+              <span className={'c2-si-badge ' + s}>{STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s}</span>
               <span className="c3-si-links">
                 <button className="c2-link" onClick={() => setBox(box === 'pay' ? null : 'pay')}>
-                  {isTracker(c) ? 'Mark done' : 'Mark paid'}
+                  {isTracker(c)
+                    ? t('commitments.common.markDone')
+                    : t('commitments.common.markPaid')}
                 </button>
                 {!isTracker(c) && (
                   <button
                     className="c2-link dim2"
                     onClick={() => setBox(box === 'link' ? null : 'link')}
                   >
-                    Link txn
+                    {t('commitments.schedule.linkTxn')}
                   </button>
                 )}
                 {s === 'overdue' && (
@@ -420,7 +432,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
                     className="c2-link dim2"
                     onClick={() => setBox(box === 'resched' ? null : 'resched')}
                   >
-                    Reschedule
+                    {t('commitments.schedule.reschedule')}
                   </button>
                 )}
               </span>
@@ -434,7 +446,10 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
             <span className="c3-fundby-mark">
               <Spark size={12} />
             </span>{' '}
-            Funded by <span className="c3-fundby-cap">auto-split from your funding plan</span>
+            <Trans
+              k="commitments.schedule.fundedBy"
+              values={{ cap: (ch) => <span className="c3-fundby-cap">{ch}</span> }}
+            />
           </div>
           <div className="c3-fundby-chips">
             {split.alloc.map((a) => (
@@ -442,10 +457,9 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
                 key={a.id}
                 className={'c3-fchip' + (a.isEnvelope ? ' env' : '')}
                 title={
-                  a.label +
-                  (a.isEnvelope
-                    ? ' — budget target, capped at what it has saved'
-                    : ' — one-time draw')
+                  a.isEnvelope
+                    ? t('commitments.schedule.chipEnvelope', { label: a.label })
+                    : t('commitments.schedule.chipDraw', { label: a.label })
                 }
               >
                 <i className={'c2-fund-dot ' + a.type} />
@@ -454,16 +468,14 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
               </span>
             ))}
             {split.shortfall > 0.5 && (
-              <span className="c3-fchip short" title="No funding source covers this portion yet">
-                Unfunded <b className="money">{fBase(split.shortfall)}</b>
+              <span className="c3-fchip short" title={t('commitments.schedule.unfundedTitle')}>
+                {t('commitments.schedule.unfunded')}{' '}
+                <b className="money">{fBase(split.shortfall)}</b>
               </span>
             )}
           </div>
           {split.envBase > 0.5 && (
-            <div className="c3-fundby-guard">
-              The set-aside covers only its saved share — the rest comes from one-time draws, so
-              it's never overdrawn.
-            </div>
+            <div className="c3-fundby-guard">{t('commitments.schedule.envGuard')}</div>
           )}
           {split.shortfall > 0.5 && (
             <Button
@@ -477,7 +489,7 @@ function InstRow({ c, i, fx, m, split }: InstRowProps) {
                 )
               }
             >
-              Cover the gap with Lucius
+              {t('commitments.schedule.coverGap')}
               <ArrowRight size={14} aria-hidden="true" />
             </Button>
           )}
@@ -495,6 +507,7 @@ interface ScheduleProps {
 }
 
 export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
+  const t = useT()
   const [showAll, setShowAll] = useState(false)
   const tracker = isTracker(c)
   const many = c.installments.length > 10
@@ -517,10 +530,15 @@ export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
   return (
     <div className="c2-exp-sec">
       <div className="c2-exp-sec-h">
-        <span className="c2-exp-sec-t">{tracker ? 'Contributions' : 'Payment schedule'}</span>
+        <span className="c2-exp-sec-t">
+          {tracker ? t('commitments.detail.tabContributions') : t('commitments.schedule.title')}
+        </span>
         <span className="c2-exp-sec-note">
-          {c.installments.filter((i) => i.status === 'paid').length}/{c.installments.length}{' '}
-          {tracker ? 'made' : 'paid'} •{' '}
+          {t(tracker ? 'commitments.schedule.countMade' : 'commitments.schedule.countPaid', {
+            done: c.installments.filter((i) => i.status === 'paid').length,
+            total: c.installments.length,
+          })}{' '}
+          •{' '}
           <button
             className="c2-link lucius"
             onClick={() =>
@@ -529,7 +547,7 @@ export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
               )
             }
           >
-            Manage with Lucius <ArrowRight size={13} aria-hidden="true" />
+            {t('commitments.common.manageWithLucius')} <ArrowRight size={13} aria-hidden="true" />
           </button>
         </span>
       </div>
@@ -542,11 +560,14 @@ export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
           >
             {hiddenAbove > 0 ? (
               <>
-                <ArrowUp size={12} aria-hidden="true" /> {hiddenAbove} earlier • show all{' '}
-                {c.installments.length}
+                <ArrowUp size={12} aria-hidden="true" />{' '}
+                {t('commitments.schedule.earlierShowAll', {
+                  hidden: hiddenAbove,
+                  total: c.installments.length,
+                })}
               </>
             ) : (
-              `Show all ${c.installments.length} payments…`
+              t('commitments.schedule.showAll', { count: c.installments.length })
             )}
           </button>
         )}
@@ -555,9 +576,7 @@ export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
         ))}
         {many && !showAll && hiddenBelow > 0 && (
           <button className="c3-si-more" onClick={() => setShowAll(true)}>
-            <span>
-              {hiddenBelow} more payment{hiddenBelow > 1 ? 's' : ''}
-            </span>
+            <span>{t('commitments.schedule.morePayments', { count: hiddenBelow })}</span>
             <ArrowDown size={12} aria-hidden="true" />
           </button>
         )}
@@ -567,7 +586,7 @@ export function Schedule({ commitment: c, fx, envelope, m }: ScheduleProps) {
             style={{ marginTop: 6 }}
             onClick={() => setShowAll(false)}
           >
-            Collapse
+            {t('commitments.common.collapse')}
           </button>
         )}
       </div>

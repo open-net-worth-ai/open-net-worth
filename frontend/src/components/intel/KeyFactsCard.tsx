@@ -6,6 +6,7 @@ import { filterByDescriptor } from '../../lucius/entityRegistry'
 import { countryFlag, fCompact, fDate, fMonth, fPrice, safeHref } from '../../utils/format'
 import { displayTicker } from './assetDisplay'
 import type { AssetFacts, AssetInfo, CryptoFacts } from '../../types/assetDetail'
+import { useT, type TFunction } from '../../i18n'
 
 interface Row {
   label: string
@@ -65,58 +66,78 @@ function hostname(url: string): string {
 }
 
 /** Crypto Key Facts from real CoinGecko data (market cap / supply / ATH / launch). */
-function cryptoRows(asset: AssetInfo, cf: CryptoFacts): Row[] {
+function cryptoRows(asset: AssetInfo, cf: CryptoFacts, tr: TFunction): Row[] {
   const sym = asset.symbol || ''
   const link = cf.homepage ? safeHref(cf.homepage) : null
   return [
-    { label: 'Symbol', value: displayTicker(asset) || asset.name },
-    cf.category && { label: 'Category', value: cf.category },
-    cf.network && { label: 'Network', value: prettyNetwork(cf.network) },
-    cf.market_cap != null && { label: 'Market cap', value: `$${fCompact(cf.market_cap)}` },
-    cf.market_cap_rank != null && { label: 'Rank', value: `#${cf.market_cap_rank}` },
+    { label: tr('intel.facts.symbol'), value: displayTicker(asset) || asset.name },
+    cf.category && { label: tr('intel.facts.category'), value: cf.category },
+    cf.network && { label: tr('intel.facts.network'), value: prettyNetwork(cf.network) },
+    cf.market_cap != null && {
+      label: tr('intel.facts.marketCap'),
+      value: `$${fCompact(cf.market_cap)}`,
+    },
+    cf.market_cap_rank != null && {
+      label: tr('intel.facts.rank'),
+      value: `#${cf.market_cap_rank}`,
+    },
     cf.circulating_supply != null && {
-      label: 'Circulating',
+      label: tr('intel.facts.circulating'),
       value: `${fCompact(cf.circulating_supply)}${sym ? ` ${sym}` : ''}`,
     },
     cf.max_supply != null && {
-      label: 'Max supply',
+      label: tr('intel.facts.maxSupply'),
       value: `${fCompact(cf.max_supply)}${sym ? ` ${sym}` : ''}`,
     },
     cf.ath != null && {
-      label: 'All-time high',
+      label: tr('intel.facts.ath'),
       value: `$${fPrice(cf.ath)}${cf.ath_date ? ` (${fMonth(cf.ath_date, 'short', 'always')})` : ''}`,
     },
-    cf.genesis_date && { label: 'Launch', value: fMonth(cf.genesis_date, 'short', 'always') },
-    link && { label: 'Website', value: hostname(cf.homepage as string), href: link },
+    cf.genesis_date && {
+      label: tr('intel.facts.launch'),
+      value: fMonth(cf.genesis_date, 'short', 'always'),
+    },
+    link && {
+      label: tr('intel.facts.website'),
+      value: hostname(cf.homepage as string),
+      href: link,
+    },
   ].filter(Boolean) as Row[]
 }
 
 /** Equity Key Facts from the (AI-synthesized) brief. */
-function equityRows(asset: AssetInfo, facts: AssetFacts): Row[] {
+function equityRows(asset: AssetInfo, facts: AssetFacts, tr: TFunction): Row[] {
   const countryCode = facts.country || asset.country
   return [
-    { label: 'Symbol', value: displayTicker(asset) || asset.name },
-    facts.sector && { label: 'Sector', value: facts.sector },
-    facts.industry && { label: 'Industry', value: facts.industry },
+    { label: tr('intel.facts.symbol'), value: displayTicker(asset) || asset.name },
+    facts.sector && { label: tr('intel.facts.sector'), value: facts.sector },
+    facts.industry && { label: tr('intel.facts.industry'), value: facts.industry },
     (facts.exchange || asset.exchange) && {
-      label: 'Exchange',
+      label: tr('intel.facts.exchange'),
       value: facts.exchange || asset.exchange || '',
     },
-    countryCode && { label: 'Country', value: `${countryFlag(countryCode)} ${countryCode}` },
-    facts.ceo && { label: 'CEO', value: facts.ceo },
-    facts.employees && { label: 'Employees', value: facts.employees.toLocaleString() },
+    countryCode && {
+      label: tr('intel.facts.country'),
+      value: `${countryFlag(countryCode)} ${countryCode}`,
+    },
+    facts.ceo && { label: tr('intel.facts.ceo'), value: facts.ceo },
+    facts.employees && {
+      label: tr('intel.facts.employees'),
+      value: facts.employees.toLocaleString(),
+    },
     facts.ipo_date && {
-      label: 'IPO Date',
+      label: tr('intel.facts.ipoDate'),
       value: fDate(facts.ipo_date, 'short', 'always'),
     },
   ].filter(Boolean) as Row[]
 }
 
 export function KeyFactsCard({ asset, instrumentId, facts, cryptoFacts, generating }: Props) {
+  const tr = useT()
   const [expanded, setExpanded] = useState(false)
 
   const isCrypto = !!cryptoFacts
-  const rows = isCrypto ? cryptoRows(asset, cryptoFacts) : equityRows(asset, facts)
+  const rows = isCrypto ? cryptoRows(asset, cryptoFacts, tr) : equityRows(asset, facts, tr)
 
   const desc = asset.description
   const descPreview = desc && !expanded ? desc.slice(0, 200) + (desc.length > 200 ? '…' : '') : desc
@@ -128,13 +149,17 @@ export function KeyFactsCard({ asset, instrumentId, facts, cryptoFacts, generati
 
   return (
     <Panel
-      title="Key Facts"
+      title={tr('intel.facts.title')}
       className="asd-rail-panel"
       actions={
         showGenerating ? (
-          <span className="asd-pi-updating" role="status" aria-label="Key facts are generating">
+          <span
+            className="asd-pi-updating"
+            role="status"
+            aria-label={tr('intel.facts.generatingAria')}
+          >
             <span className="ui-btn__spinner" aria-hidden="true" />
-            Generating
+            {tr('intel.facts.generating')}
           </span>
         ) : undefined
       }
@@ -165,7 +190,7 @@ export function KeyFactsCard({ asset, instrumentId, facts, cryptoFacts, generati
         ))}
 
         {showGenerating && (
-          <div className="asd-skel-stack" role="status" aria-label="Generating">
+          <div className="asd-skel-stack" role="status" aria-label={tr('intel.facts.generating')}>
             <Skeleton height={13} width="85%" />
             <Skeleton height={13} width="70%" />
             <Skeleton height={13} width="60%" />
@@ -183,7 +208,7 @@ export function KeyFactsCard({ asset, instrumentId, facts, cryptoFacts, generati
                 className="asd-fact-desc-toggle"
                 onClick={() => setExpanded((e) => !e)}
               >
-                {expanded ? 'Show less' : 'View more'}
+                {expanded ? tr('intel.facts.showLess') : tr('intel.facts.viewMore')}
               </button>
             )}
           </div>
@@ -192,12 +217,12 @@ export function KeyFactsCard({ asset, instrumentId, facts, cryptoFacts, generati
         {/* Crypto facts are real CoinGecko data; equity facts are AI-synthesized. */}
         {isCrypto ? (
           <Text size="xs" tone="faint" className="asd-fact-disclaimer">
-            Data via CoinGecko
+            {tr('intel.facts.viaCoinGecko')}
           </Text>
         ) : (
           facts.unverified && (
             <Text size="xs" tone="faint" className="asd-fact-disclaimer">
-              AI-generated facts, may be inaccurate.
+              {tr('intel.facts.aiDisclaimer')}
             </Text>
           )
         )}

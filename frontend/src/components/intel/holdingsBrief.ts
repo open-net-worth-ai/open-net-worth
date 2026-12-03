@@ -8,11 +8,12 @@ import { fPct } from '../../utils/format'
 import { fSignedBase } from './storyMeta'
 import type { IntelDigest, TopMover } from '../../types/intelDigest'
 import type { BriefLevel } from './watchBrief'
+import { t } from '../../i18n'
 
 const EMPTY_TODAY = { pl_base: 0, pl_pct: 0, has_data: false }
 
 function periodLabel(p: string): string {
-  return p === 'ALL' ? 'all-time' : p
+  return p === 'ALL' ? t('intel.brief.holdings.allTime') : p
 }
 
 // Top winner + worst loser by base-currency day change (the figure, not the %).
@@ -28,17 +29,30 @@ const name = (m: { ticker: string | null; label: string }) => m.ticker || m.labe
 function headline(digest: IntelDigest): string {
   const today = digest.today ?? EMPTY_TODAY
   return today.has_data
-    ? `Your book is ${fSignedBase(today.pl_base)} (${fPct(today.pl_pct, { fraction: true, sign: true })}) today`
-    : 'No portfolio movement data yet'
+    ? t('intel.brief.holdings.headline', {
+        amount: fSignedBase(today.pl_base),
+        pct: fPct(today.pl_pct, { fraction: true, sign: true }),
+      })
+    : t('intel.brief.holdings.noData')
 }
 
 function contributors(digest: IntelDigest): string {
   const { best, worst } = bestWorst(digest.top_movers ?? [])
   const segs: string[] = []
   if (best && (best.day_change_base ?? 0) > 0)
-    segs.push(`${name(best)} led (${fSignedBase(best.day_change_base ?? 0)})`)
+    segs.push(
+      t('intel.brief.holdings.led', {
+        name: name(best),
+        amount: fSignedBase(best.day_change_base ?? 0),
+      }),
+    )
   if (worst && worst !== best && (worst.day_change_base ?? 0) < 0)
-    segs.push(`${name(worst)} dragged (${fSignedBase(worst.day_change_base ?? 0)})`)
+    segs.push(
+      t('intel.brief.holdings.dragged', {
+        name: name(worst),
+        amount: fSignedBase(worst.day_change_base ?? 0),
+      }),
+    )
   return segs.length ? ` — ${segs.join(', ')}` : ''
 }
 
@@ -48,7 +62,11 @@ function benchmarkGap(digest: IntelDigest): string | null {
   const benchSym = digest.market_backdrop?.benchmark?.symbol
   if (port == null || benchR == null || !benchSym) return null
   const pts = (port - benchR) * 100
-  return `You're ${Math.abs(pts).toFixed(1)} pts ${pts >= 0 ? 'ahead of' : 'behind'} ${benchSym} ${periodLabel(digest.period)}.`
+  return t(pts >= 0 ? 'intel.brief.holdings.ahead' : 'intel.brief.holdings.behind', {
+    pts: Math.abs(pts).toFixed(1),
+    bench: benchSym,
+    period: periodLabel(digest.period),
+  })
 }
 
 function detail(digest: IntelDigest): string | null {
@@ -58,10 +76,14 @@ function detail(digest: IntelDigest): string | null {
     .map((m) => `${name(m)} ${fPct(m.day_change_pct, { sign: true })}`)
   const driver = (digest.return_drivers ?? []).find((d) => d.contribution_base != null)
   const segs: string[] = []
-  if (movers.length) segs.push(`Top movers: ${movers.join(', ')}.`)
+  if (movers.length) segs.push(t('intel.brief.holdings.topMovers', { movers: movers.join(', ') }))
   if (driver)
     segs.push(
-      `The ${periodLabel(digest.period)} biggest driver: ${name(driver)} (${fSignedBase(driver.contribution_base ?? 0)}).`,
+      t('intel.brief.holdings.driver', {
+        period: periodLabel(digest.period),
+        name: name(driver),
+        amount: fSignedBase(driver.contribution_base ?? 0),
+      }),
     )
   return segs.length ? segs.join(' ') : null
 }

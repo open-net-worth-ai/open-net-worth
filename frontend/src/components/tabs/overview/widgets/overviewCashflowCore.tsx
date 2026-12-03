@@ -25,6 +25,8 @@ import { useAttentionFlags, type AttentionIcon } from '../attentionFlags'
 import { useAnalytics, useCommitments, useNetWorthSeries, useValuedRows } from '../useWidgetData'
 import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { TimelineStrip } from '../Timeline'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 // ── Needs attention ──────────────────────────────────────────────────────────
 
@@ -107,6 +109,7 @@ const Attention: ComponentType<WidgetContentProps> = ({
   onAskLucius,
 }) => {
   const { flags: risks, loading } = useAttentionFlags()
+  const t = useT()
 
   // "All clear" is a claim about data — never made before the data has loaded.
   if (loading) {
@@ -127,10 +130,14 @@ const Attention: ComponentType<WidgetContentProps> = ({
       base={def.title}
       meta={
         risks.length ? (
-          <>
-            <b style={{ color: 'var(--warn)' }}>{risks.length}</b> flag
-            {risks.length === 1 ? '' : 's'}
-          </>
+          <Trans
+            k={
+              risks.length === 1
+                ? 'dashboard.widgets.overviewCashflowCore.flagOne'
+                : 'dashboard.widgets.overviewCashflowCore.flagMany'
+            }
+            values={{ n: <b style={{ color: 'var(--warn)' }}>{risks.length}</b> }}
+          />
         ) : undefined
       }
     >
@@ -168,9 +175,15 @@ const Attention: ComponentType<WidgetContentProps> = ({
                     <button
                       type="button"
                       className="ov-risk-link ov-risk-link--ask"
-                      onClick={() => onAskLucius(`Tell me more about: ${r.title}`)}
-                      aria-label="Ask Lucius"
-                      title="Ask Lucius"
+                      onClick={() =>
+                        onAskLucius(
+                          t('dashboard.widgets.overviewCashflowCore.tellMeMore', {
+                            title: r.title,
+                          }),
+                        )
+                      }
+                      aria-label={t('dashboard.widgets.overviewCashflowCore.askLucius')}
+                      title={t('dashboard.widgets.overviewCashflowCore.askLucius')}
                     >
                       <Spark size={14} />
                     </button>
@@ -180,7 +193,7 @@ const Attention: ComponentType<WidgetContentProps> = ({
             ))}
             {extra > 0 && (
               <div className="ov-more">
-                +{extra} more flag{extra === 1 ? '' : 's'}. Make the widget taller to see them
+                {t('dashboard.widgets.overviewCashflowCore.moreFlags', { count: extra })}
               </div>
             )}
           </>
@@ -189,7 +202,7 @@ const Attention: ComponentType<WidgetContentProps> = ({
             <span className="ov-allclear-ic">
               <AllClearIcon />
             </span>
-            All clear. Nothing needs you today. Next check-in lands with tomorrow's briefing.
+            {t('dashboard.widgets.overviewCashflowCore.allClear')}
           </div>
         )}
       </div>
@@ -219,6 +232,7 @@ const Briefing: ComponentType<WidgetContentProps> = ({ instance, def, onAskLuciu
 )
 
 const LuxAsk: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, onAskLucius }) => {
+  const t = useT()
   const [draft, setDraft] = useState((instance.config?.prompt as string) || '')
   const submit = () => {
     const q = draft.trim()
@@ -240,7 +254,7 @@ const LuxAsk: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, onA
         <TextArea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask Lucius anything about your money…"
+          placeholder={t('dashboard.widgets.overviewCashflowCore.askPlaceholder')}
           rows={3}
         />
         <div className="ov-lux-ask-actions">
@@ -252,15 +266,15 @@ const LuxAsk: ComponentType<WidgetContentProps> = ({ instance, def, onPatch, onA
             onClick={submit}
             disabled={!draft.trim()}
           >
-            Ask Lucius
+            {t('dashboard.widgets.overviewCashflowCore.askLucius')}
           </Button>
         </div>
         <div className="ov-lux-ask-suggestions">
           {[
-            'Give me my morning money briefing',
-            'How much am I spending on coffee?',
-            'How many months of runway do I have?',
-            'Is my NVDA position too big?',
+            t('dashboard.widgets.overviewCashflowCore.suggestBriefing'),
+            t('dashboard.widgets.overviewCashflowCore.suggestCoffee'),
+            t('dashboard.widgets.overviewCashflowCore.suggestRunway'),
+            t('dashboard.widgets.overviewCashflowCore.suggestPosition'),
           ].map((s) => (
             <button key={s} type="button" className="ov-lux-chip" onClick={() => setDraft(s)}>
               {s}
@@ -281,6 +295,7 @@ const Summary: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   // reconciliation gap between those two computations to the month as if it were a real move.
   const { netWorth, loading: portfolioLoading, error: portfolioError } = useAnalytics()
   const { stats: networth } = useNetWorthSeries()
+  const t = useT()
   const subtitle = fMonth(new Date(), 'long')
 
   if (portfolioLoading && netWorth == null) {
@@ -293,7 +308,7 @@ const Summary: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   if (portfolioError && netWorth == null) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Couldn't load your net worth — try reloading." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.overviewCashflowCore.netWorthError')} />
       </WidgetShell>
     )
   }
@@ -308,7 +323,11 @@ const Summary: ComponentType<WidgetContentProps> = ({ instance, def }) => {
         </Text>
         {delta !== null && (
           <Text as="span" size="sm" tone={delta >= 0 ? 'good' : 'bad'}>
-            {delta >= 0 ? '↑' : '↓'} <Money as="span">{fBase(Math.abs(delta))}</Money> this month
+            {delta >= 0 ? '↑' : '↓'}{' '}
+            <Trans
+              k="dashboard.widgets.overviewCashflowCore.thisMonth"
+              values={{ amount: <Money as="span">{fBase(Math.abs(delta))}</Money> }}
+            />
           </Text>
         )}
       </div>
@@ -353,6 +372,7 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
     cardBills,
     goingOutTotal,
   } = useCommitments()
+  const t = useT()
   // The feed carries past-due items too. They are not "the next 30 days": one red line says
   // how many payments are past due and what they add up to (server-side, money going out
   // only), and links to Commitments; the list is what is actually coming up.
@@ -379,21 +399,23 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
       date: e.date,
       kind: 'bill',
       label: e.label,
-      sub: 'Recurring bill',
+      sub: t('dashboard.widgets.overviewCashflowCore.recurringBill'),
       amount: e.amount_base,
     })),
     ...cardBills.map((e) => ({
       date: e.date,
       kind: 'card',
       label: e.label,
-      sub: e.estimated ? 'Card bill (estimated)' : 'Card bill',
+      sub: e.estimated
+        ? t('dashboard.widgets.overviewCashflowCore.cardBillEstimated')
+        : t('dashboard.widgets.overviewCashflowCore.cardBill'),
       amount: e.amount_base,
     })),
     ...expectedIncome.map((e) => ({
       date: e.date,
       kind: 'income',
       label: e.label,
-      sub: 'Recurring income',
+      sub: t('dashboard.widgets.overviewCashflowCore.recurringIncome'),
       amount: e.amount_base,
     })),
   ].sort((a, b) => a.date.localeCompare(b.date))
@@ -411,7 +433,7 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
       onClick={onNavigate ? () => onNavigate('commitments') : undefined}
       disabled={!onNavigate}
     >
-      {overdueCount} overdue
+      {t('dashboard.widgets.overviewCashflowCore.overdue', { count: overdueCount })}
       {overdueTotal > 0 && (
         <>
           {' · '}
@@ -422,7 +444,9 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
   )
   const footer = onNavigate && (
     <button type="button" className="ov-panel-link" onClick={() => onNavigate('commitments')}>
-      {noDatedBills ? 'Add due dates' : 'All commitments'}
+      {noDatedBills
+        ? t('dashboard.widgets.overviewCashflowCore.addDueDates')
+        : t('dashboard.widgets.overviewCashflowCore.allCommitments')}
       <svg
         width="11"
         height="11"
@@ -451,10 +475,10 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
         <WidgetPlaceholder
           detail={
             noDatedBills
-              ? 'No dated bills yet. Add due dates to a bill or installment and what is coming up shows here.'
+              ? t('dashboard.widgets.overviewCashflowCore.noDatedBillsLong')
               : overdueCount
-                ? 'Nothing else due to pay in the next 30 days.'
-                : 'Nothing due to pay in the next 30 days.'
+                ? t('dashboard.widgets.overviewCashflowCore.nothingElseDue')
+                : t('dashboard.widgets.overviewCashflowCore.nothingDue')
           }
         />
       </WidgetShell>
@@ -467,8 +491,8 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
     <TimelineStrip
       axis={[0, 30]}
       ticks={[
-        { pos: 0, label: 'today' },
-        { pos: 30, label: '+30d' },
+        { pos: 0, label: t('dashboard.widgets.overviewCashflowCore.today') },
+        { pos: 30, label: t('dashboard.widgets.overviewCashflowCore.plus30d') },
       ]}
       events={upcoming.map((e) => ({
         pos: daysFromToday(e.date),
@@ -482,7 +506,7 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
     <WidgetShell
       title={instance.title}
       base={def.title}
-      meta={noDatedBills ? 'No dated bills yet' : undefined}
+      meta={noDatedBills ? t('dashboard.widgets.overviewCashflowCore.noDatedBills') : undefined}
       subhead={strip}
       footer={footer}
     >
@@ -491,12 +515,18 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
       <div className="ov-upcoming-totals">
         {!noDatedBills && (
           <p className="ov-upcoming-out">
-            <Money as="span">{fBase(goingOutTotal)}</Money> going out
+            <Trans
+              k="dashboard.widgets.overviewCashflowCore.goingOut"
+              values={{ amount: <Money as="span">{fBase(goingOutTotal)}</Money> }}
+            />
           </p>
         )}
         {expectedIncomeTotal > 0 && (
           <p className="ov-upcoming-income">
-            <Money as="span">{fBase(expectedIncomeTotal)}</Money> coming in
+            <Trans
+              k="dashboard.widgets.overviewCashflowCore.comingIn"
+              values={{ amount: <Money as="span">{fBase(expectedIncomeTotal)}</Money> }}
+            />
           </p>
         )}
         {overdueLine}
@@ -513,13 +543,19 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
               </span>
               <span className="ov-upcoming-amt">
                 {e.amount != null && <Money as="span">{fBase(e.amount)}</Money>}{' '}
-                {days === 0 ? 'today' : `in ${days}d`}
+                {days === 0
+                  ? t('dashboard.widgets.overviewCashflowCore.today')
+                  : t('dashboard.widgets.overviewCashflowCore.inDays', { days })}
               </span>
             </div>
           )
         })}
         {upcoming.length > cap && (
-          <div className="ov-more">+{upcoming.length - cap} more in the next 30 days</div>
+          <div className="ov-more">
+            {t('dashboard.widgets.overviewCashflowCore.moreNext30', {
+              count: upcoming.length - cap,
+            })}
+          </div>
         )}
       </div>
     </WidgetShell>
@@ -535,6 +571,7 @@ const Upcoming: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate
 // gainers+losers count.
 const Movers: ComponentType<WidgetContentProps> = ({ instance, def, onOpenAsset }) => {
   const { analytics: portfolio, loading } = useAnalytics()
+  const t = useT()
   // Already collapsed per instrument, ordered and scaled by the server — positions of one
   // instrument are summed there, not here.
   const { byKey } = useValuedRows()
@@ -569,7 +606,7 @@ const Movers: ComponentType<WidgetContentProps> = ({ instance, def, onOpenAsset 
           variant="row"
         />
       ) : (
-        <WidgetPlaceholder detail={<>No positions moved today.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.overviewCashflowCore.noMovers')}</>} />
       )}
     </WidgetShell>
   )

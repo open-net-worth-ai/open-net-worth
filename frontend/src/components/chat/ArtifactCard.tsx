@@ -7,6 +7,7 @@ import { typeLine } from '../../utils/artifactFormats'
 import { Download } from '../../ui/icons'
 import { ArtifactTypeIcon } from './ArtifactTypeIcon'
 import { SaveToVaultButton } from '../vault/SaveToVaultButton'
+import { useT } from '../../i18n'
 
 // Compact inline chip for a Lucius-generated artifact (chart/report/visual document) — NOT a
 // live-rendered preview (owner, 2026-08-13: matches the Claude.ai reference — icon, title,
@@ -33,6 +34,7 @@ import { SaveToVaultButton } from '../vault/SaveToVaultButton'
 // the user's Vault (components/vault/SaveToVaultButton.tsx) — saving is the user's call.
 
 export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
+  const t = useT()
   const openPanel = useArtifactPanel()
   const [fullscreen, setFullscreen] = useState(false)
   const open = () => (openPanel ? openPanel(artifact) : setFullscreen(true))
@@ -45,7 +47,9 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
             <ArtifactTypeIcon type={artifact.artifactType} />
           </span>
           <span className="artifact-chip-text">
-            <span className="artifact-chip-title">{artifact.title || 'Artifact'}</span>
+            <span className="artifact-chip-title">
+              {artifact.title || t('chat.artifact.untitled')}
+            </span>
             <span className="artifact-chip-meta">{typeLine(artifact)}</span>
           </span>
         </button>
@@ -54,11 +58,11 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
           type="button"
           className="artifact-chip-open"
           onClick={() => void downloadArtifact(artifact)}
-          aria-label="Download"
-          title="Download"
+          aria-label={t('chat.artifact.download')}
+          title={t('chat.artifact.download')}
         >
           <Download size={13} strokeWidth={1.6} />
-          <span className="artifact-chip-label">Download</span>
+          <span className="artifact-chip-label">{t('chat.artifact.download')}</span>
         </button>
       </div>
 

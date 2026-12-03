@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { translatedRecord } from '../utils/translatedRecord'
 import { authFetch } from './client'
 import { fetchCachedQuery, invalidateQueryCache } from '../state/queryCache'
 
@@ -33,11 +35,11 @@ import { fetchCachedQuery, invalidateQueryCache } from '../state/queryCache'
 export type PermissionLevel = 'always_allow' | 'needs_approval' | 'blocked'
 
 /** What each level is called on screen. The stored names are unchanged. */
-export const LEVEL_LABELS: Record<PermissionLevel, string> = {
-  always_allow: 'Always allow',
-  needs_approval: 'Ask',
-  blocked: 'Block',
-}
+export const LEVEL_LABELS: Record<PermissionLevel, string> = translatedRecord({
+  always_allow: 'misc.permissions.level.alwaysAllow',
+  needs_approval: 'misc.permissions.level.ask',
+  blocked: 'misc.permissions.level.block',
+})
 
 /** The levels in menu order. */
 export const LEVEL_ORDER: PermissionLevel[] = ['always_allow', 'needs_approval', 'blocked']
@@ -82,7 +84,7 @@ export async function listToolPermissions(): Promise<ToolPermissionsResponse> {
     TOOL_PERMISSIONS_KEY,
     async () => {
       const res = await authFetch(TOOL_PERMISSIONS_URL)
-      if (!res.ok) throw new Error(`Failed to load permissions (${res.status})`)
+      if (!res.ok) throw new Error(t('misc.permissions.loadFailed', { status: res.status }))
       return res.json()
     },
     { staleTime: 0 },
@@ -161,7 +163,7 @@ export async function resetToolPermission(
     `/api/tool-permissions/${encodeURIComponent(tool)}?connector_id=${encodeURIComponent(connectorId)}`,
     { method: 'DELETE' },
   )
-  if (!res.ok) throw new Error(`Failed to reset ${tool} (${res.status})`)
+  if (!res.ok) throw new Error(t('misc.permissions.resetFailed', { tool, status: res.status }))
   invalidateQueryCache(TOOL_PERMISSIONS_KEY)
   return res.json()
 }
@@ -177,9 +179,10 @@ export function toolTitle(tool: string): string {
  *  `web_search:tavily`), and a bare `plaid_fetch_transactions` with no context is a puzzle. */
 export function ownerLabel(connectorId: string): string {
   const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
-  if (connectorId === CORE_CONNECTOR_ID) return 'Built-in'
+  if (connectorId === CORE_CONNECTOR_ID) return t('misc.permissions.builtIn')
   if (connectorId.startsWith('mcp:')) return `MCP • ${connectorId.slice(4)}`
-  if (connectorId.startsWith('web_search:')) return `Web search • ${cap(connectorId.slice(11))}`
+  if (connectorId.startsWith('web_search:'))
+    return t('misc.permissions.webSearch', { name: cap(connectorId.slice(11)) })
   return cap(connectorId.replace(/_/g, ' '))
 }
 
@@ -225,7 +228,7 @@ export async function grantTool(req: GrantRequest): Promise<void> {
  * The label each scope carries on the card. Kept beside the type so a new scope cannot ship
  * with a button that does not say what it does.
  */
-export const GRANT_SCOPE_LABELS: Record<GrantScope, string> = {
-  once: 'Allow once',
-  always: 'Always allow',
-}
+export const GRANT_SCOPE_LABELS: Record<GrantScope, string> = translatedRecord({
+  once: 'misc.permissions.grant.once',
+  always: 'misc.permissions.grant.always',
+})

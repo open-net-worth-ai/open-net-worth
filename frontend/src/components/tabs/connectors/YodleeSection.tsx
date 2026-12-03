@@ -3,6 +3,8 @@ import { authFetch } from '../../../api/client'
 import { Stack, Text, FormField, TextField, PasswordField, Select, useSecretReveal } from '../../ui'
 import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { revealConnectorSecret } from './secrets'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Yodlee (Envestnet | Yodlee) aggregation connector config over /api/yodlee/*.
 //
@@ -29,21 +31,21 @@ interface YodleeStatus {
   last_error: string | null
 }
 
-function timeAgo(iso: string | null): string {
-  if (!iso) return 'never'
+function timeAgo(iso: string | null, t: TFunction): string {
+  if (!iso) return t('connectors.yodleeSection.never')
   const ms = Date.now() - new Date(iso).getTime()
-  if (Number.isNaN(ms)) return 'never'
+  if (Number.isNaN(ms)) return t('connectors.yodleeSection.never')
   const mins = Math.floor(ms / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 1) return t('connectors.yodleeSection.justNow')
+  if (mins < 60) return t('connectors.yodleeSection.minutesAgo', { n: mins })
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  if (hrs < 24) return t('connectors.yodleeSection.hoursAgo', { n: hrs })
+  return t('connectors.yodleeSection.daysAgo', { n: Math.floor(hrs / 24) })
 }
 
 const ENDPOINT_OPTIONS = [
-  { value: 'sandbox', label: 'Sandbox (developer testing)' },
-  { value: 'production', label: 'Production (live data)' },
+  { value: 'sandbox', labelKey: 'connectors.yodleeSection.endpointSandbox' },
+  { value: 'production', labelKey: 'connectors.yodleeSection.endpointProduction' },
 ]
 
 interface YodleeForm {
@@ -67,6 +69,7 @@ function yodleeFormOf(c: YodleeStatus): YodleeForm {
 }
 
 export function YodleeSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<YodleeStatus | null>(null)
   const [form, setForm] = useState<YodleeForm | null>(null)
   const [error, setError] = useState(false)
@@ -108,14 +111,14 @@ export function YodleeSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the credentials.')
+        setSaveErr(d.detail || t('connectors.yodleeSection.saveCredentialsError'))
         return false
       }
       setForm((f) => f && { ...f, secret: '', password: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.yodleeSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -168,14 +171,14 @@ export function YodleeSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Yodlee connector status.
+        {t('connectors.yodleeSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -186,42 +189,49 @@ export function YodleeSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Enter your{' '}
-        <a href="https://developer.envestnet.com/yodlee" target="_blank" rel="noreferrer">
-          Yodlee
-        </a>{' '}
-        cobrand API credentials and the Yodlee user account that holds the bank logins. Fetching and
-        booking transactions is Lucius's job.
+        <Trans
+          k="connectors.yodleeSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://developer.envestnet.com/yodlee" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.yodleeSection.pausedNote')}
         </Text>
       )}
 
       {cfg.configured && (
         <Text size="xs" tone="faint">
-          Last synced {timeAgo(cfg.last_synced_at)}
+          {t('connectors.yodleeSection.lastSynced', { when: timeAgo(cfg.last_synced_at, t) })}
         </Text>
       )}
       {cfg.configured && cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <Text size="sm" tone="ink" weight={600}>
-        Cobrand API credentials
+        {t('connectors.yodleeSection.cobrandHeading')}
       </Text>
 
       <FormField
-        label="Client ID"
+        label={t('connectors.yodleeSection.clientIdLabel')}
         htmlFor="conn-yodlee-id"
         required
-        help="Your Yodlee cobrand client ID (from the Yodlee developer portal)."
-        error={clientIdTouched.touched && !clientIdValid ? 'A client ID is required.' : undefined}
+        help={t('connectors.yodleeSection.clientIdHelp')}
+        error={
+          clientIdTouched.touched && !clientIdValid
+            ? t('connectors.yodleeSection.clientIdRequired')
+            : undefined
+        }
       >
         <TextField
           id="conn-yodlee-id"
@@ -233,19 +243,23 @@ export function YodleeSection() {
       </FormField>
 
       <FormField
-        label="Client secret (cobrand password)"
+        label={t('connectors.yodleeSection.secretLabel')}
         htmlFor="conn-yodlee-secret"
         required
-        help={secretReveal.caption || 'Your Yodlee cobrand password.'}
+        help={secretReveal.caption || t('connectors.yodleeSection.secretHelp')}
         error={
           secretReveal.error ||
-          (secretTouched.touched && !secretValid ? 'A cobrand secret is required.' : undefined)
+          (secretTouched.touched && !secretValid
+            ? t('connectors.yodleeSection.secretRequired')
+            : undefined)
         }
       >
         <PasswordField
           id="conn-yodlee-secret"
           value={form.secret}
-          placeholder={cfg.has_secret ? '••••••••' : 'cobrand password'}
+          placeholder={
+            cfg.has_secret ? '••••••••' : t('connectors.yodleeSection.secretPlaceholder')
+          }
           onChange={(e) => set('secret', e.target.value)}
           onBlur={secretTouched.onBlur}
           {...secretReveal.fieldProps}
@@ -253,17 +267,17 @@ export function YodleeSection() {
       </FormField>
 
       <Text size="sm" tone="ink" weight={600}>
-        User account credentials
+        {t('connectors.yodleeSection.userHeading')}
       </Text>
 
       <FormField
-        label="Username (loginName)"
+        label={t('connectors.yodleeSection.usernameLabel')}
         htmlFor="conn-yodlee-user"
         required
-        help="The Yodlee loginName for the linked user account (not secret)."
+        help={t('connectors.yodleeSection.usernameHelp')}
         error={
           usernameTouched.touched && !usernameValid
-            ? 'A username (loginName) is required.'
+            ? t('connectors.yodleeSection.usernameRequired')
             : undefined
         }
       >
@@ -277,19 +291,25 @@ export function YodleeSection() {
       </FormField>
 
       <FormField
-        label="Password"
+        label={t('connectors.yodleeSection.passwordLabel')}
         htmlFor="conn-yodlee-pass"
         required
-        help={passwordReveal.caption || 'The password for the Yodlee user account.'}
+        help={passwordReveal.caption || t('connectors.yodleeSection.passwordHelp')}
         error={
           passwordReveal.error ||
-          (passwordTouched.touched && !passwordValid ? 'A password is required.' : undefined)
+          (passwordTouched.touched && !passwordValid
+            ? t('connectors.yodleeSection.passwordRequired')
+            : undefined)
         }
       >
         <PasswordField
           id="conn-yodlee-pass"
           value={form.password}
-          placeholder={cfg.has_user_credentials ? '••••••••' : 'user password'}
+          placeholder={
+            cfg.has_user_credentials
+              ? '••••••••'
+              : t('connectors.yodleeSection.passwordPlaceholder')
+          }
           onChange={(e) => set('password', e.target.value)}
           onBlur={passwordTouched.onBlur}
           {...passwordReveal.fieldProps}
@@ -297,15 +317,15 @@ export function YodleeSection() {
       </FormField>
 
       <FormField
-        label="API endpoint"
+        label={t('connectors.yodleeSection.endpointLabel')}
         htmlFor="conn-yodlee-endpoint"
-        help="Use Sandbox for development/testing; Production for live bank data."
+        help={t('connectors.yodleeSection.endpointHelp')}
       >
         <Select
           id="conn-yodlee-endpoint"
           value={form.api_endpoint}
           onChange={(e) => set('api_endpoint', e.target.value)}
-          options={ENDPOINT_OPTIONS}
+          options={ENDPOINT_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         />
       </FormField>
 

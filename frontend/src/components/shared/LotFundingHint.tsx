@@ -1,5 +1,6 @@
 import { fDate } from '../../utils/format'
 import { amountInAccount, type FundingAccount, type LotCashRow } from './cashHints'
+import { useT } from '../../i18n'
 
 interface LotFundingHintProps {
   /** The chosen "Deduct from" account; undefined while accounts load. */
@@ -21,26 +22,20 @@ interface LotFundingHintProps {
 
 /** The line under the lot form's "Deduct from" select: what saving does to the account's cash. */
 export function LotFundingHint(props: LotFundingHintProps) {
+  const t = useT()
   const { account, gross, acquiredAt, cashRow, removing } = props
   // Corrections leave a transfer the user made of the purchase alone, and so does
   // "Don't deduct": the lot just stops pointing at it (services/lots._release_cash_row).
   if (cashRow?.kind === 'transfer') {
     return (
-      <span className="disposal-deposit-hint muted">
-        This lot's cash is a transfer in your ledger. Saving the lot leaves that transfer as it is.
-      </span>
+      <span className="disposal-deposit-hint muted">{t('shared.lotFunding.cashIsTransfer')}</span>
     )
   }
   if (!props.accountId) {
     return removing ? (
-      <span className="disposal-warn">
-        Saving removes this lot's purchase transaction from the ledger. Anything it paid, such as an
-        installment, goes back to unpaid.
-      </span>
+      <span className="disposal-warn">{t('shared.lotFunding.removesPurchase')}</span>
     ) : (
-      <span className="disposal-deposit-hint muted">
-        Funding not linked — your cash balance won't change when you add this lot.
-      </span>
+      <span className="disposal-deposit-hint muted">{t('shared.lotFunding.notLinked')}</span>
     )
   }
   if (!account || !(gross > 0)) return null
@@ -63,11 +58,17 @@ export function LotFundingHint(props: LotFundingHintProps) {
   if (start && acquiredAt && acquiredAt < start) {
     return (
       <span className="disposal-deposit-hint muted">
-        {`${amount} is recorded against ${account.name}, but this date is before its starting balance (${fDate(start, 'short', 'always')}), so its balance won't change. Move the starting balance earlier to count it.`}
+        {t('shared.lotFunding.beforeStart', {
+          amount,
+          account: account.name,
+          start: fDate(start, 'short', 'always'),
+        })}
       </span>
     )
   }
   return (
-    <span className="disposal-deposit-hint muted">{`${amount} will be deducted from ${account.name}.`}</span>
+    <span className="disposal-deposit-hint muted">
+      {t('shared.lotFunding.willBeDeducted', { amount, account: account.name })}
+    </span>
   )
 }

@@ -7,6 +7,7 @@ import { useState } from 'react'
 import type { ScreenSnapshot } from '../../state/screenSnapshot'
 import { Switch } from '../ui'
 import { Check, Plus } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 interface Props {
   snapshot: ScreenSnapshot | null
@@ -22,6 +23,7 @@ function prettyKey(k: string): string {
 }
 
 export function ScreenContextPanel({ snapshot, enabled, onToggle, pinnedIds, onPin }: Props) {
+  const t = useT()
   const [collapsed, setCollapsed] = useState(false)
 
   // Nothing registered for the current screen and the feature is on → don't show a confusing
@@ -43,7 +45,7 @@ export function ScreenContextPanel({ snapshot, enabled, onToggle, pinnedIds, onP
         </span>
         <div className="screen-ctx__head-text">
           <div className="screen-ctx__title">
-            {enabled ? 'Always send screen context' : 'Always send screen context: off'}
+            {enabled ? t('chat.screenCtx.title') : t('chat.screenCtx.titleOff')}
           </div>
           {enabled && summary && <div className="screen-ctx__sub">{summary}</div>}
         </div>
@@ -53,22 +55,18 @@ export function ScreenContextPanel({ snapshot, enabled, onToggle, pinnedIds, onP
             className="screen-ctx__hide"
             onClick={() => setCollapsed((c) => !c)}
           >
-            {collapsed ? 'Peek' : 'Hide'}
+            {collapsed ? t('chat.screenCtx.peek') : t('chat.screenCtx.hide')}
           </button>
         )}
-        <Switch
-          checked={enabled}
-          onChange={onToggle}
-          aria-label="Toggle always send screen context"
-        />
+        <Switch checked={enabled} onChange={onToggle} aria-label={t('chat.screenCtx.toggle')} />
       </div>
 
       {enabled && snapshot && !collapsed && (
         <div className="screen-ctx__body">
-          <div className="screen-ctx__section">Passed inline now</div>
+          <div className="screen-ctx__section">{t('chat.screenCtx.passedInline')}</div>
           <dl className="screen-ctx__facts">
             <div className="screen-ctx__fact">
-              <dt>Screen</dt>
+              <dt>{t('chat.screenCtx.screen')}</dt>
               <dd>{snapshot.title}</dd>
             </div>
             {Object.entries(facts).map(([k, v]) => (
@@ -78,15 +76,11 @@ export function ScreenContextPanel({ snapshot, enabled, onToggle, pinnedIds, onP
               </div>
             ))}
           </dl>
-          <div className="screen-ctx__note">
-            + the full visible text — labels, % deltas and figures that aren't @-mentionable.
-          </div>
+          <div className="screen-ctx__note">{t('chat.screenCtx.note')}</div>
 
           {handles.length > 0 && (
             <>
-              <div className="screen-ctx__section">
-                Sources — tap to attach, or Lucius fetches as needed
-              </div>
+              <div className="screen-ctx__section">{t('chat.screenCtx.sources')}</div>
               <div className="screen-ctx__handles">
                 {handles.map((h) => {
                   const pinned = pinnedIds.includes(h.id)
@@ -109,11 +103,11 @@ export function ScreenContextPanel({ snapshot, enabled, onToggle, pinnedIds, onP
                       >
                         {pinned ? (
                           <>
-                            <Check size={12} aria-hidden="true" /> attached
+                            <Check size={12} aria-hidden="true" /> {t('chat.screenCtx.attached')}
                           </>
                         ) : (
                           <>
-                            <Plus size={12} aria-hidden="true" /> attach
+                            <Plus size={12} aria-hidden="true" /> {t('chat.screenCtx.attach')}
                           </>
                         )}
                       </button>

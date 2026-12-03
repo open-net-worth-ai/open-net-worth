@@ -13,6 +13,7 @@ import { Button, DateField, FormField, MoneyField } from '../../ui'
 import '../../intro/intro.css'
 import { useSeenIntro } from '../../intro/useSeenIntro'
 import { EMPTY_FIRE_DRAFT, saveFireDraft } from './fireSettings'
+import { useT } from '../../../i18n'
 
 const LUCIUS_ASK =
   'Help me set up my retirement outlook: ask my birth date, how much I save each month now and how much I expect to spend each month in retirement, save them, then walk me through my outlook. Ask me one thing at a time.'
@@ -37,6 +38,7 @@ export function OutlookSetupModal({
   onSaved: () => void
   onAskLucius: (text: string) => void
 }) {
+  const t = useT()
   const id = useId()
   const [birthDate, setBirthDate] = useState('')
   const [spending, setSpending] = useState<number | null>(
@@ -92,7 +94,7 @@ export function OutlookSetupModal({
           body: JSON.stringify({ date_of_birth: birthDate }),
         })
         if (!res.ok) {
-          setError(`Could not save your birth date (HTTP ${res.status}).`)
+          setError(t('plan.outlookSetup.saveBirthDateFailed', { status: res.status }))
           return
         }
         const saved = (await res.json()) as { profile: Record<string, unknown> }
@@ -107,14 +109,14 @@ export function OutlookSetupModal({
           monthlySaving: needsSaving ? (monthlySaving ?? 0) : '',
         })
         if (!ok) {
-          setError('Could not save your answers. Try again.')
+          setError(t('plan.outlookSetup.saveFailed'))
           return
         }
       }
       markIntroSeen()
       onSaved()
     } catch {
-      setError('Could not reach the server. Try again.')
+      setError(t('plan.outlookSetup.unreachable'))
     } finally {
       setSaving(false)
     }
@@ -196,20 +198,17 @@ export function OutlookSetupModal({
           </svg>
           <div className="pl-os-q">
             <span className="pl-os-q-pct">?%</span>
-            <span className="pl-os-q-label">chance your money lasts</span>
+            <span className="pl-os-q-label">{t('plan.outlookSetup.chanceLasts')}</span>
           </div>
         </div>
 
         <div className="pl-os-body">
           <h2 id={`${id}-title`} className="pl-os-title">
-            Will your money last?
+            {t('plan.outlookSetup.title')}
           </h2>
-          <p className="pl-os-sub">
-            {['One answer', 'Two answers', 'Three answers'][answers - 1] ?? 'A few answers'} and
-            you'll see when you could retire.
-          </p>
+          <p className="pl-os-sub">{t('plan.outlookSetup.sub', { count: answers })}</p>
           {needsBirthDate && (
-            <FormField label="Your birth date" htmlFor={`${id}-dob`}>
+            <FormField label={t('plan.outlookSetup.birthDate')} htmlFor={`${id}-dob`}>
               <DateField
                 id={`${id}-dob`}
                 value={birthDate}
@@ -220,9 +219,9 @@ export function OutlookSetupModal({
           )}
           {needsSaving && (
             <FormField
-              label="Monthly saving now"
+              label={t('plan.outlookSetup.savingNow')}
               htmlFor={`${id}-save`}
-              help="What you put aside each month until you retire. 0 is fine."
+              help={t('plan.outlookSetup.savingNowHelp')}
             >
               <MoneyField
                 id={`${id}-save`}
@@ -238,12 +237,12 @@ export function OutlookSetupModal({
           )}
           {needsSpending && (
             <FormField
-              label="Monthly spending in retirement"
+              label={t('plan.outlookSetup.spending')}
               htmlFor={`${id}-spend`}
               help={
                 suggestedSpending > 0
-                  ? 'About what you spend today. Change it if retirement looks different.'
-                  : 'What you expect to spend each month once you stop working.'
+                  ? t('plan.outlookSetup.spendingHelpSuggested')
+                  : t('plan.outlookSetup.spendingHelp')
               }
             >
               <MoneyField
@@ -273,10 +272,10 @@ export function OutlookSetupModal({
             iconLeft={<Spark size={15} ariaHidden />}
             onClick={askLucius}
           >
-            Set up with Lucius
+            {t('plan.outlookSetup.setUpWithLucius')}
           </Button>
           <Button size="sm" variant="primary" disabled={!valid} loading={saving} onClick={save}>
-            Show my outlook
+            {t('plan.outlookSetup.show')}
           </Button>
         </div>
       </div>

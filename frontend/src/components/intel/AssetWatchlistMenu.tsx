@@ -3,6 +3,8 @@ import { Button } from '../ui'
 import { authFetch } from '../../api/client'
 import { Check, ChevronDown, Plus, Star } from '../../ui/icons'
 import type { Watchlist, WatchlistItem } from './WatchlistsSection'
+import { useT } from '../../i18n'
+import { watchlistName } from './watchlistName'
 
 interface Props {
   ticker: string
@@ -28,6 +30,7 @@ interface ListState {
 // (alerts.json) and are never touched by membership changes.
 // Membership snapshot is fetched once on mount for the count badge.
 export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -168,7 +171,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
         ...ls,
         {
           id: wl.id,
-          name: wl.name || 'New watchlist',
+          name: wl.name || tr('intel.watchlistMenu.new'),
           count: 1,
           member: true,
           is_auto_sync: false,
@@ -190,7 +193,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Watchlists"
+        aria-label={tr('intel.watchlistMenu.watchlists')}
         // Filled once the asset is actually saved somewhere — the common star convention
         // (owner ask 2026-08-31: "'save' [Bookmark] is not a proper icon for watch").
         iconLeft={<Star size={14} fill={inCount > 0 ? 'currentColor' : 'none'} />}
@@ -199,7 +202,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
             same treatment as the Refresh button (owner ask 2026-08-31: "let's make
             watchlist become an icon too on mobile" / "on mobile ... let's not show 'n'
             for watchlist, just show the icon"). */}
-        <span className="asd-wl-label">Watchlists</span>
+        <span className="asd-wl-label">{tr('intel.watchlistMenu.watchlists')}</span>
         {inCount > 0 && <span className="asd-wl-badge">{inCount}</span>}
         <ChevronDown size={13} className="asd-wl-caret" />
       </Button>
@@ -207,11 +210,13 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
         <>
           <div className="asd-wl-overlay" onClick={close} />
           <div className="asd-wl-menu" role="menu">
-            <div className="asd-wl-head">Add to watchlists</div>
-            {loading && <div className="asd-wl-msg">Loading…</div>}
-            {error && !loading && <div className="asd-wl-msg">Couldn’t load watchlists.</div>}
+            <div className="asd-wl-head">{tr('intel.watchlistMenu.addTo')}</div>
+            {loading && <div className="asd-wl-msg">{tr('intel.watchlistMenu.loading')}</div>}
+            {error && !loading && (
+              <div className="asd-wl-msg">{tr('intel.watchlistMenu.loadError')}</div>
+            )}
             {!loading && !error && lists.length === 0 && (
-              <div className="asd-wl-msg">No watchlists yet.</div>
+              <div className="asd-wl-msg">{tr('intel.watchlistMenu.empty')}</div>
             )}
             {!loading &&
               !error &&
@@ -223,7 +228,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
                   role="menuitemcheckbox"
                   aria-checked={l.member}
                   disabled={busy || l.is_auto_sync}
-                  title={l.is_auto_sync ? 'Auto-managed — mirrors your holdings' : undefined}
+                  title={l.is_auto_sync ? tr('intel.watchlistMenu.autoManaged') : undefined}
                   onClick={() => {
                     if (!l.is_auto_sync) void toggle(l)
                   }}
@@ -231,7 +236,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
                   <span className={`asd-wl-check${l.member ? ' asd-wl-check--on' : ''}`}>
                     {l.member && <Check size={11} />}
                   </span>
-                  <span className="asd-wl-nm">{l.name}</span>
+                  <span className="asd-wl-nm">{watchlistName(tr, l)}</span>
                   <span className="asd-wl-ct">{l.count}</span>
                 </button>
               ))}
@@ -244,7 +249,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
                   disabled={busy}
                   onClick={() => void createAndAdd()}
                 >
-                  <Plus size={13} /> New watchlist
+                  <Plus size={13} /> {tr('intel.watchlistMenu.new')}
                 </button>
               </>
             )}

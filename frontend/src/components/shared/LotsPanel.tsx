@@ -23,6 +23,7 @@ import { DisposalForm } from './DisposalForm'
 import { DividendForm } from './DividendForm'
 import { WhichAccountModal, type WriteTarget } from './WhichAccountModal'
 import { Plus, ChevronDown, ChevronRight } from '../../ui/icons'
+import { useT, type TFunction } from '../../i18n'
 
 export type { WriteTarget }
 
@@ -62,6 +63,7 @@ export function LotsPanel({
   writeTargets = [],
   onChanged,
 }: Props) {
+  const t = useT()
   const [fetchedLots, setFetchedLots] = useState<Lot[] | null>(null)
   const [lotsError, setLotsError] = useState(false)
   const [fetchedRealized, setFetchedRealized] = useState<RealizedEvent[] | null>(() =>
@@ -169,9 +171,9 @@ export function LotsPanel({
   const lotsTitle =
     lots && openLots
       ? closedCount
-        ? `Acquisition lots (${openLots.length} open · ${closedCount} closed)`
-        : `Acquisition lots (${lots.length})`
-      : 'Acquisition lots'
+        ? t('shared.lots.titleOpenClosed', { open: openLots.length, closed: closedCount })
+        : t('shared.lots.titleCount', { count: lots.length })
+      : t('shared.lots.title')
   const realizedCount = realized ? realized.length : null
   const dividendsCount = dividends ? dividends.length : null
 
@@ -213,7 +215,7 @@ export function LotsPanel({
             iconLeft={<Plus size={13} aria-hidden="true" />}
             onClick={startAddLot}
           >
-            Add lot
+            {t('shared.lots.addLot')}
           </Button>
         }
       >
@@ -232,7 +234,11 @@ export function LotsPanel({
       </Panel>
 
       <Panel
-        title={realizedCount != null ? `Realized history (${realizedCount})` : 'Realized history'}
+        title={
+          realizedCount != null
+            ? t('shared.lots.realizedTitleCount', { count: realizedCount })
+            : t('shared.lots.realizedTitle')
+        }
         actions={
           <Button
             variant="ghost"
@@ -240,7 +246,7 @@ export function LotsPanel({
             iconLeft={<Plus size={13} aria-hidden="true" />}
             onClick={startRecordSale}
           >
-            Record sale
+            {t('shared.lots.recordSale')}
           </Button>
         }
       >
@@ -254,7 +260,13 @@ export function LotsPanel({
         />
       </Panel>
 
-      <Panel title={dividendsCount != null ? `Dividends (${dividendsCount})` : 'Dividends'}>
+      <Panel
+        title={
+          dividendsCount != null
+            ? t('shared.lots.dividendsTitleCount', { count: dividendsCount })
+            : t('shared.lots.dividendsTitle')
+        }
+      >
         <DividendsSection
           events={dividends}
           error={dividendsError}
@@ -359,14 +371,15 @@ function LotsSection({
   onEditLot: (lot: Lot) => void
   onAddLot: () => void
 }) {
-  if (error) return <div className="lots-empty">Could not load lots for this holding.</div>
+  const t = useT()
+  if (error) return <div className="lots-empty">{t('shared.lots.loadError')}</div>
   if (lots === null) return <Loading />
   if (!lots.length || !openLots) {
     return (
       <div className="lots-empty">
-        No lots recorded for this holding yet.{' '}
+        {t('shared.lots.empty')}{' '}
         <Button variant="secondary" size="sm" onClick={onAddLot}>
-          Add lot
+          {t('shared.lots.addLot')}
         </Button>
       </div>
     )
@@ -402,15 +415,19 @@ function LotsSection({
         >
           <thead>
             <tr>
-              <th>Acquired</th>
-              <th>Original</th>
-              <th>Remaining</th>
-              <th>Unit cost{costCcy ? ` (${costCcy})` : ''}</th>
-              <th>Fees</th>
-              <th>Kind</th>
-              <th>Term</th>
-              <th>Unrealized ({base})</th>
-              {showAccount && <th>Account</th>}
+              <th>{t('shared.lots.col.acquired')}</th>
+              <th>{t('shared.lots.col.original')}</th>
+              <th>{t('shared.lots.col.remaining')}</th>
+              <th>
+                {costCcy
+                  ? t('shared.lots.col.unitCostCcy', { currency: costCcy })
+                  : t('shared.lots.col.unitCost')}
+              </th>
+              <th>{t('shared.lots.col.fees')}</th>
+              <th>{t('shared.lots.col.kind')}</th>
+              <th>{t('shared.lots.col.term')}</th>
+              <th>{t('shared.lots.col.unrealized', { currency: base })}</th>
+              {showAccount && <th>{t('shared.lots.col.account')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -426,7 +443,11 @@ function LotsSection({
                   type="lot"
                   id={l.id}
                   label={symbol}
-                  sublabel={`${kindLabel(l.kind)} • ${l.remaining_qty} left • ${fDate(l.acquired_at, 'short', 'always')}`}
+                  sublabel={t('shared.lots.sublabelLot', {
+                    kind: kindLabel(t, l.kind),
+                    qty: l.remaining_qty,
+                    date: fDate(l.acquired_at, 'short', 'always'),
+                  })}
                   item={l}
                   toFields={(it) => ({ symbol, kind: it.kind, acquired_at: it.acquired_at })}
                   className={`lots-row--clickable${closed ? ' lots-row--closed' : ''}`}
@@ -436,26 +457,26 @@ function LotsSection({
                   <td>{l.original_qty.toLocaleString(undefined)}</td>
                   <td>
                     {l.remaining_qty.toLocaleString(undefined)}
-                    {closed && <span className="lots-closed-badge">Sold</span>}
+                    {closed && <span className="lots-closed-badge">{t('shared.lots.sold')}</span>}
                   </td>
                   <td>
                     {eff == null ? (
-                      <span className="lots-unknown">Unknown</span>
+                      <span className="lots-unknown">{t('shared.lots.unknown')}</span>
                     ) : (
                       fUnitCostNative(eff, l.cost_currency || costCcy)
                     )}
                   </td>
                   <td>{l.fees ? fAmountNative(l.fees, l.cost_currency || costCcy) : '—'}</td>
-                  <td className="not-money">{kindLabel(l.kind)}</td>
+                  <td className="not-money">{kindLabel(t, l.kind)}</td>
                   <td className="not-money">
                     {closed ? (
                       '—'
                     ) : (
                       <span
                         className={`term-badge term-${l.term_to_date}`}
-                        title={termTitle(l.term_to_date)}
+                        title={termTitle(t, l.term_to_date)}
                       >
-                        {l.term_to_date}
+                        {termLabel(t, l.term_to_date)}
                       </span>
                     )}
                   </td>
@@ -469,10 +490,7 @@ function LotsSection({
           </tbody>
         </table>
       </div>
-      <div className="lots-note">
-        Unrealized gain = current market value − cost-known basis, in the base currency (recomputed
-        from the native leg).
-      </div>
+      <div className="lots-note">{t('shared.lots.unrealizedNote')}</div>
     </>
   )
 }
@@ -494,6 +512,7 @@ function RealizedSection({
   showAccount: boolean
   onEditSale: (event: RealizedEvent) => void
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -503,11 +522,9 @@ function RealizedSection({
       return next
     })
   }
-  if (error)
-    return <div className="lots-empty">Could not load realized history for this holding.</div>
+  if (error) return <div className="lots-empty">{t('shared.lots.realizedLoadError')}</div>
   if (events === null) return <Loading />
-  if (!events.length)
-    return <div className="lots-empty">No disposals recorded for this holding yet.</div>
+  if (!events.length) return <div className="lots-empty">{t('shared.lots.realizedEmpty')}</div>
 
   const base = baseCurrency || getBaseCurrency()
   const columns = showAccount ? 8 : 7
@@ -523,14 +540,14 @@ function RealizedSection({
         >
           <thead>
             <tr>
-              <th>Disposed</th>
-              <th>Qty</th>
-              <th>Buy price</th>
-              <th>Sell price</th>
-              <th>Method</th>
-              <th>Term</th>
-              <th>Realized ({base})</th>
-              {showAccount && <th>Account</th>}
+              <th>{t('shared.lots.col.disposed')}</th>
+              <th>{t('shared.lots.col.qty')}</th>
+              <th>{t('shared.lots.col.buyPrice')}</th>
+              <th>{t('shared.lots.col.sellPrice')}</th>
+              <th>{t('shared.lots.col.method')}</th>
+              <th>{t('shared.lots.col.term')}</th>
+              <th>{t('shared.lots.col.realized', { currency: base })}</th>
+              {showAccount && <th>{t('shared.lots.col.account')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -547,7 +564,10 @@ function RealizedSection({
                     type="disposal"
                     id={ev.id}
                     label={symbol}
-                    sublabel={`${ev.quantity} units • ${fDate(ev.disposed_at, 'short', 'always')}`}
+                    sublabel={t('shared.lots.sublabelDisposal', {
+                      qty: ev.quantity,
+                      date: fDate(ev.disposed_at, 'short', 'always'),
+                    })}
                     item={ev}
                     toFields={(it) => ({ symbol, method: it.method, disposed_at: it.disposed_at })}
                     className="lots-row--clickable"
@@ -560,7 +580,7 @@ function RealizedSection({
                           className="lots-expand-btn"
                           aria-expanded={isOpen}
                           aria-label={
-                            isOpen ? 'Hide the lots this sale used' : 'Show the lots this sale used'
+                            isOpen ? t('shared.lots.hideConsumed') : t('shared.lots.showConsumed')
                           }
                           onClick={(e) => {
                             e.stopPropagation()
@@ -584,11 +604,13 @@ function RealizedSection({
                     </td>
                     <td>{fUnitCostNative(ev.proceeds_per_unit, ev.proceeds_currency)}</td>
                     <td className="not-money">
-                      {ev.method === 'specific_id' ? 'Specific' : 'FIFO'}
+                      {ev.method === 'specific_id'
+                        ? t('shared.lots.method.specific')
+                        : t('shared.lots.method.fifo')}
                     </td>
                     <td className="not-money">
-                      <span className={`term-badge term-${term}`} title={termTitle(term)}>
-                        {term}
+                      <span className={`term-badge term-${term}`} title={termTitle(t, term)}>
+                        {termLabel(t, term)}
                       </span>
                     </td>
                     <td className={gain == null ? 'muted' : plClass(gain)}>
@@ -614,7 +636,7 @@ function RealizedSection({
        Realized column (colspan math against a seven/eight column header was the same brittle
        shape that was visibly misaligned there). */}
       <div className="lots-total-line">
-        Total realized{hasUnknown ? ' (known)' : ''}:{' '}
+        {t(hasUnknown ? 'shared.lots.totalRealizedKnown' : 'shared.lots.totalRealized')}{' '}
         <span className={plClass(total)}>{(total >= 0 ? '+' : '') + fBase(total)}</span>
       </div>
     </>
@@ -639,11 +661,10 @@ function DividendsSection({
   /** Opens the row's edit form (correct or delete it), like a lot or a sale row. */
   onEditDividend: (event: IncomeEvent) => void
 }) {
-  if (error)
-    return <div className="lots-empty">Could not load dividend history for this holding.</div>
+  const t = useT()
+  if (error) return <div className="lots-empty">{t('shared.lots.dividendsLoadError')}</div>
   if (events === null) return <Loading />
-  if (!events.length)
-    return <div className="lots-empty">No dividends recorded for this holding yet.</div>
+  if (!events.length) return <div className="lots-empty">{t('shared.lots.dividendsEmpty')}</div>
 
   const base = baseCurrency || getBaseCurrency()
   const total = events.reduce((s, e) => s + (e.base_amount ?? 0), 0)
@@ -657,13 +678,13 @@ function DividendsSection({
         >
           <thead>
             <tr>
-              <th>Paid</th>
-              <th>Kind</th>
-              <th>Gross</th>
-              <th>Tax withheld</th>
-              <th>Net ({base})</th>
-              <th>Method</th>
-              {showAccount && <th>Account</th>}
+              <th>{t('shared.lots.col.paid')}</th>
+              <th>{t('shared.lots.col.kind')}</th>
+              <th>{t('shared.lots.col.gross')}</th>
+              <th>{t('shared.lots.col.taxWithheld')}</th>
+              <th>{t('shared.lots.col.net', { currency: base })}</th>
+              <th>{t('shared.lots.col.method')}</th>
+              {showAccount && <th>{t('shared.lots.col.account')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -675,22 +696,29 @@ function DividendsSection({
                 type="income"
                 id={ev.id}
                 label={symbol}
-                sublabel={`${incomeKindLabel(ev.income_kind)} • ${fDate(ev.paid_at, 'short', 'always')}`}
+                sublabel={`${incomeKindLabel(t, ev.income_kind)} • ${fDate(ev.paid_at, 'short', 'always')}`}
                 item={ev}
                 toFields={(it) => ({ symbol, income_kind: it.income_kind, paid_at: it.paid_at })}
                 className="lots-row--clickable"
                 onClick={() => onEditDividend(ev)}
               >
                 <td>{ev.paid_at ? fDate(ev.paid_at, 'short', 'always') : '—'}</td>
-                <td className="not-money">{incomeKindLabel(ev.income_kind)}</td>
+                <td className="not-money">{incomeKindLabel(t, ev.income_kind)}</td>
                 <td>{fAmountNative(ev.gross_amount, ev.currency)}</td>
                 <td>{ev.tax_withheld ? fAmountNative(ev.tax_withheld, ev.currency) : '—'}</td>
                 <td className={ev.base_amount === null ? 'muted' : undefined}>
                   {ev.base_amount === null
-                    ? `${fAmountNative(ev.native_net_amount ?? ev.gross_amount - ev.tax_withheld, ev.currency)} (FX unavailable)`
+                    ? t('shared.lots.fxUnavailable', {
+                        amount: fAmountNative(
+                          ev.native_net_amount ?? ev.gross_amount - ev.tax_withheld,
+                          ev.currency,
+                        ),
+                      })
                     : fBase(ev.base_amount)}
                 </td>
-                <td className="not-money">{ev.is_drp ? 'DRP' : 'Cash'}</td>
+                <td className="not-money">
+                  {ev.is_drp ? t('shared.lots.payout.drp') : t('shared.lots.payout.cash')}
+                </td>
                 {showAccount && <td className="not-money">{ev.account_name || '—'}</td>}
               </EntityRow>
             ))}
@@ -701,38 +729,38 @@ function DividendsSection({
        any column position (a colspan/grid match against six+ header widths is brittle and was
        visibly misaligned in practice). */}
       <div className="lots-total-line">
-        Total received{hasUnknown ? ' (known)' : ''}:{' '}
+        {t(hasUnknown ? 'shared.lots.totalReceivedKnown' : 'shared.lots.totalReceived')}{' '}
         <span className={plClass(total)}>{fBase(total)}</span>
       </div>
     </>
   )
 }
 
-function incomeKindLabel(kind: string): string {
+function incomeKindLabel(t: TFunction, kind: string): string {
   switch (kind) {
     case 'dividend':
-      return 'Dividend'
+      return t('shared.lots.income.dividend')
     case 'interest':
-      return 'Interest'
+      return t('shared.lots.income.interest')
     case 'distribution':
-      return 'Distribution'
+      return t('shared.lots.income.distribution')
     default:
       return kind
   }
 }
 
-function kindLabel(kind: string): string {
+function kindLabel(t: TFunction, kind: string): string {
   switch (kind) {
     case 'buy':
-      return 'Buy'
+      return t('shared.lots.kind.buy')
     case 'drp':
-      return 'Dividend reinvest'
+      return t('shared.lots.kind.drp')
     case 'transfer_in':
-      return 'Transfer in'
+      return t('shared.lots.kind.transferIn')
     case 'grant':
-      return 'Grant'
+      return t('shared.lots.kind.grant')
     case 'opening':
-      return 'Opening'
+      return t('shared.lots.kind.opening')
     default:
       return kind.replace(/_/g, ' ')
   }
@@ -749,16 +777,32 @@ function avgBuyPrice(ev: RealizedEvent): { price: number | null; currency: strin
   return { price: totalQty > 0 ? weighted / totalQty : null, currency: first.cost_currency }
 }
 
-function termTitle(term: string): string {
+function termTitle(t: TFunction, term: string): string {
   switch (term) {
     case 'short':
-      return 'Short-term: held < 1 year. Usually taxed at ordinary income rates.'
+      return t('shared.lots.termTitle.short')
     case 'long':
-      return 'Long-term: held > 1 year. Usually taxed at preferential capital gains rates.'
+      return t('shared.lots.termTitle.long')
     case 'mixed':
-      return 'The lots this sale used have different holding periods — expand the row to see each.'
+      return t('shared.lots.termTitle.mixed')
     default:
-      return 'Holding period unknown — no acquisition date recorded.'
+      return t('shared.lots.termTitle.unknown')
+  }
+}
+
+/** The term badge's words; the raw value stays the CSS modifier. */
+function termLabel(t: TFunction, term: string): string {
+  switch (term) {
+    case 'short':
+      return t('shared.lots.term.short')
+    case 'long':
+      return t('shared.lots.term.long')
+    case 'mixed':
+      return t('shared.lots.term.mixed')
+    case 'unknown':
+      return t('shared.lots.term.unknown')
+    default:
+      return term
   }
 }
 
@@ -773,32 +817,37 @@ function eventTerm(ev: RealizedEvent): 'long' | 'short' | 'unknown' | 'mixed' {
 
 /** The lots one sale consumed, oldest first — what the row's weighted "Buy price" averages. */
 function ConsumptionTable({ event }: { event: RealizedEvent }) {
+  const t = useT()
   return (
     <table className="lots-consumption-table">
       <thead>
         <tr>
-          <th>Lot acquired</th>
-          <th>Qty</th>
-          <th>Unit cost</th>
-          <th>Term</th>
-          <th>Gain ({event.proceeds_currency})</th>
+          <th>{t('shared.lots.col.lotAcquired')}</th>
+          <th>{t('shared.lots.col.qty')}</th>
+          <th>{t('shared.lots.col.unitCost')}</th>
+          <th>{t('shared.lots.col.term')}</th>
+          <th>{t('shared.lots.col.gain', { currency: event.proceeds_currency })}</th>
         </tr>
       </thead>
       <tbody>
         {event.consumptions.map((c, i) => (
           <tr key={`${c.lot_id}-${i}`}>
-            <td>{c.acquired_at ? fDate(c.acquired_at, 'short', 'always') : 'Date unknown'}</td>
+            <td>
+              {c.acquired_at
+                ? fDate(c.acquired_at, 'short', 'always')
+                : t('shared.lots.dateUnknown')}
+            </td>
             <td>{c.qty.toLocaleString(undefined)}</td>
             <td>
               {c.unit_cost == null ? (
-                <span className="lots-unknown">Unknown</span>
+                <span className="lots-unknown">{t('shared.lots.unknown')}</span>
               ) : (
                 fUnitCostNative(c.unit_cost, c.cost_currency || event.proceeds_currency)
               )}
             </td>
             <td className="not-money">
-              <span className={`term-badge term-${c.term}`} title={termTitle(c.term)}>
-                {c.term}
+              <span className={`term-badge term-${c.term}`} title={termTitle(t, c.term)}>
+                {termLabel(t, c.term)}
               </span>
             </td>
             <td className={c.realized_gain == null ? 'muted' : plClass(c.realized_gain)}>

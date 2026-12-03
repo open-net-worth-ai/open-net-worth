@@ -1,4 +1,5 @@
 import type { SeriesTimeframe } from '../../types/assetDetail'
+import { t } from '../../i18n'
 
 /** A price-series point, optionally carrying full OHLCV — the same per-point shape
  *  `AssetPriceSeries.points` sends from the backend (`price` stays the close alias for
@@ -103,7 +104,10 @@ export function buildIntradayTape(
     tape = [{ date: liveAt ?? new Date(ts).toISOString(), price: livePrice }]
   }
   const firstTs = new Date(tape[0]!.date).getTime()
-  return [{ date: seedDate(seedAt, firstTs, now), price: prevClose, label: 'Prev close' }, ...tape]
+  return [
+    { date: seedDate(seedAt, firstTs, now), price: prevClose, label: t('intel.chart.prevClose') },
+    ...tape,
+  ]
 }
 
 function seedDate(seedAt: string | null | undefined, firstTs: number, now: number): string {

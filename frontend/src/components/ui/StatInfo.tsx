@@ -1,4 +1,5 @@
 import { useId, useState, useCallback } from 'react'
+import { useT } from '../../i18n'
 
 export interface StatInfoProps {
   /** Explanatory text shown in the hover/focus popover. */
@@ -20,6 +21,7 @@ export interface StatInfoProps {
  * .stat-info / .stat-pop hover-tooltip in design.css.)
  */
 export function StatInfo({ text, className }: StatInfoProps) {
+  const t = useT()
   const [visible, setVisible] = useState(false)
   const id = useId()
 
@@ -37,7 +39,7 @@ export function StatInfo({ text, className }: StatInfoProps) {
         className="stat-info-btn"
         role="button"
         tabIndex={0}
-        aria-label="More information"
+        aria-label={t('ui.moreInformation')}
         aria-expanded={visible}
         aria-controls={id}
         onMouseEnter={show}

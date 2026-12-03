@@ -113,6 +113,7 @@ function PlainTable({
             <thead>
               <tr>
                 {head.map((h, i) => (
+                  // i18n-ignore
                   <th key={i} className={i === 0 ? 'left nostick' : 'nostick'}>
                     {h}
                   </th>

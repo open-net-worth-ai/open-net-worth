@@ -23,6 +23,8 @@ import {
   routeHelp,
   useAlertRouting,
 } from './alertRouting'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export interface AlertFormProps {
   draft: AlertDraft
@@ -77,6 +79,7 @@ export function AlertForm({
   )
   const [enabled, setEnabled] = useState(draft.enabled)
   const routing = useAlertRouting()
+  const t = useT()
   // A new alert shows Settings' price-alert default until the user picks; after that (or on
   // an existing alert) the alert's own list is the whole story.
   const channels = pickedChannels ?? routing?.defaults ?? []
@@ -90,22 +93,32 @@ export function AlertForm({
 
   const query =
     mode === 'price' ? (
-      <>
-        Explain the factors driving the latest movement of {sym} ({assetName}), including its recent{' '}
-        {op === '>=' ? 'rise to' : 'fall to'}{' '}
-        <Money>
-          {ccy}
-          {v ? fmt(v) : '—'}
-        </Money>
-        . Contextualize this price movement within the last few weeks of price action and investor
-        narrative.
-      </>
+      <Trans
+        k={
+          op === '>=' ? 'intel.priceAlerts.form.queryRiseTo' : 'intel.priceAlerts.form.queryFallTo'
+        }
+        values={{
+          sym,
+          name: assetName,
+          amount: (
+            <Money>
+              {ccy}
+              {v ? fmt(v) : '—'}
+            </Money>
+          ),
+        }}
+      />
     ) : (
-      <>
-        Explain the factors driving a {mv.toFixed(2)}% {moveDir === 'up' ? 'rise' : 'fall'} in {sym}{' '}
-        ({assetName}). Contextualize this price movement within the last few weeks of price action
-        and investor narrative.
-      </>
+      t(
+        moveDir === 'up'
+          ? 'intel.priceAlerts.form.queryMoveRise'
+          : 'intel.priceAlerts.form.queryMoveFall',
+        {
+          pct: mv.toFixed(2),
+          sym,
+          name: assetName,
+        },
+      )
     )
 
   const dirButtons = (dir: Dir, set: (d: Dir) => void, labels: [string, string]) => (
@@ -137,18 +150,20 @@ export function AlertForm({
       onClose={onCancel}
       size="lg"
       className="pa-modal"
-      title={editing ? `Edit alert · ${sym}` : 'New alert'}
+      title={
+        editing ? t('intel.priceAlerts.form.editTitle', { sym }) : t('intel.priceAlerts.newAlert')
+      }
       footer={
         <div className="pa-foot">
           {editing && onDelete && (
             <button type="button" className="pa-del" onClick={onDelete} disabled={saving}>
-              Delete alert
+              {t('intel.priceAlerts.form.delete')}
             </button>
           )}
           {error && <span className="pa-err">{error}</span>}
           <div className="pa-foot-r">
             <Button variant="ghost" size="sm" onClick={onCancel}>
-              Cancel
+              {t('intel.priceAlerts.form.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -170,7 +185,7 @@ export function AlertForm({
                 })
               }
             >
-              {editing ? 'Save alert' : 'Create alert'}
+              {editing ? t('intel.priceAlerts.form.save') : t('intel.priceAlerts.form.create')}
             </Button>
           </div>
         </div>
@@ -180,42 +195,44 @@ export function AlertForm({
         {editing && (
           <div className="pa-formsw">
             <span className="pa-formsw-b">
-              <span className="pa-formsw-t">{enabled ? 'Active' : 'Paused'}</span>
+              <span className="pa-formsw-t">
+                {enabled ? t('intel.priceAlerts.form.active') : t('intel.priceAlerts.form.paused')}
+              </span>
             </span>
             <Switch
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              aria-label="Alert on"
+              aria-label={t('intel.priceAlerts.form.alertOn')}
             />
           </div>
         )}
 
-        <FormField label="Ticker" htmlFor="pa-tk">
+        <FormField label={t('intel.priceAlerts.form.ticker')} htmlFor="pa-tk">
           <SelectWrap>
             <Select id="pa-tk" value={sym} disabled options={[{ value: sym, label: sym }]} />
           </SelectWrap>
         </FormField>
 
-        <FormField label="Name (optional)" htmlFor="pa-name">
+        <FormField label={t('intel.priceAlerts.form.name')} htmlFor="pa-name">
           <TextField
             id="pa-name"
             value={name}
             maxLength={40}
-            placeholder="e.g. Stop-loss zone"
+            placeholder={t('intel.priceAlerts.form.namePlaceholder')}
             onChange={(e) => setName(e.target.value)}
           />
         </FormField>
 
         <div className="pa-row2">
-          <FormField label="Alert criteria">
+          <FormField label={t('intel.priceAlerts.form.criteria')}>
             <SegmentedControl<AlertKind>
-              ariaLabel="Alert criteria"
+              ariaLabel={t('intel.priceAlerts.form.criteria')}
               tone="primary"
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'price', label: 'Target price' },
-                { value: 'move', label: '% move' },
+                { value: 'price', label: t('intel.priceAlerts.form.targetPrice') },
+                { value: 'move', label: t('intel.priceAlerts.form.pctMove') },
               ]}
             />
           </FormField>
@@ -224,26 +241,37 @@ export function AlertForm({
               htmlFor="pa-val"
               label={
                 price != null ? (
-                  <>
-                    Target price (now{' '}
-                    <Money>
-                      {ccy}
-                      {fmt(price)}
-                    </Money>
-                    )
-                  </>
+                  <Trans
+                    k="intel.priceAlerts.form.targetPriceNow"
+                    values={{
+                      price: (
+                        <Money>
+                          {ccy}
+                          {fmt(price)}
+                        </Money>
+                      ),
+                    }}
+                  />
                 ) : (
-                  'Target price'
+                  t('intel.priceAlerts.form.targetPrice')
                 )
               }
               help={
                 gap !== null && gap <= 0
-                  ? `${sym} is already ${priceDir === 'up' ? 'above' : 'below'} this level — it would alert right away`
+                  ? t(
+                      priceDir === 'up'
+                        ? 'intel.priceAlerts.form.alreadyAbove'
+                        : 'intel.priceAlerts.form.alreadyBelow',
+                      { sym },
+                    )
                   : undefined
               }
             >
               <div className="pa-dir">
-                {dirButtons(priceDir, setPriceDir, ['Falls below', 'Rises above'])}
+                {dirButtons(priceDir, setPriceDir, [
+                  t('intel.priceAlerts.form.fallsBelow'),
+                  t('intel.priceAlerts.form.risesAbove'),
+                ])}
                 <NumberField
                   id="pa-val"
                   min={0}
@@ -256,9 +284,12 @@ export function AlertForm({
               </div>
             </FormField>
           ) : (
-            <FormField label="Movement amount (%)" htmlFor="pa-mv">
+            <FormField label={t('intel.priceAlerts.form.moveAmount')} htmlFor="pa-mv">
               <div className="pa-dir">
-                {dirButtons(moveDir, setMoveDir, ['Falls by', 'Rises by'])}
+                {dirButtons(moveDir, setMoveDir, [
+                  t('intel.priceAlerts.form.fallsBy'),
+                  t('intel.priceAlerts.form.risesBy'),
+                ])}
                 <NumberField
                   id="pa-mv"
                   min={0}
@@ -274,17 +305,21 @@ export function AlertForm({
         </div>
 
         <div className="pa-row2">
-          <FormField label="Cooldown" htmlFor="pa-af">
+          <FormField label={t('intel.priceAlerts.form.cooldown')} htmlFor="pa-af">
             <SelectWrap>
               <Select
                 id="pa-af"
                 value={after}
                 onChange={(e) => setAfter(e.target.value as AfterFire)}
-                options={AFTER.map(([v, l]) => ({ value: v, label: l }))}
+                options={AFTER.map(([v, l]) => ({ value: v, label: t(l) }))}
               />
             </SelectWrap>
           </FormField>
-          <FormField label="Notifications" htmlFor="pa-ch" help={routeHelp(channels, routing)}>
+          <FormField
+            label={t('intel.priceAlerts.form.notifications')}
+            htmlFor="pa-ch"
+            help={routeHelp(channels, routing)}
+          >
             <SelectWrap>
               <Select
                 id="pa-ch"
@@ -296,17 +331,17 @@ export function AlertForm({
           </FormField>
         </div>
 
-        <FormField label="Default query">
+        <FormField label={t('intel.priceAlerts.form.defaultQuery')}>
           <span className="pa-quote">{query}</span>
         </FormField>
 
-        <FormField label="Additional instructions (optional)" htmlFor="pa-note">
+        <FormField label={t('intel.priceAlerts.form.instructions')} htmlFor="pa-note">
           <TextArea
             id="pa-note"
             rows={5}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Check news and social media sentiment to assess consensus or controversy"
+            placeholder={t('intel.priceAlerts.form.instructionsPlaceholder')}
           />
         </FormField>
       </div>

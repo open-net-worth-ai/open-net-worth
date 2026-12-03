@@ -5,9 +5,10 @@ import { LuciusMark } from '../../../ui/LuciusMark'
 import { useEffect, useState } from 'react'
 import { Text } from '../../ui'
 import { readBriefingFocus, saveBriefingFocus } from '../../shared/briefingFocus'
+import { useT } from '../../../i18n'
 
 // What the box showed before it was wired to the server; never a real instruction.
-const OLD_PLACEHOLDER_PROMPT = 'Give me my morning money briefing'
+const OLD_PLACEHOLDER_PROMPT = 'Give me my morning money briefing' // i18n-ignore — compared with stored text
 
 export function BriefingFocusControl({
   legacyPrompt,
@@ -17,6 +18,7 @@ export function BriefingFocusControl({
   legacyPrompt?: string
   onSaved: () => void
 }) {
+  const t = useT()
   const [value, setValue] = useState<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
   useEffect(() => {
@@ -47,18 +49,18 @@ export function BriefingFocusControl({
 
   return (
     <div className="ov-fs-ctl" key="prompt">
-      <span className="ov-fs-ctl-l">Briefing instructions</span>
+      <span className="ov-fs-ctl-l">{t('dashboard.briefingFocusControl.label')}</span>
       <textarea
         className="ov-fs-prompt"
         value={value ?? ''}
         disabled={value == null}
-        placeholder="What should Lucius focus on, and how long should it be?"
+        placeholder={t('dashboard.briefingFocusControl.placeholder')}
         onChange={(e) => setValue(e.target.value)}
       />
       <Text as="p" size="xs" tone={status === 'error' ? 'bad' : 'faint'}>
         {status === 'error'
-          ? "Couldn't save — try again."
-          : 'Lucius follows this every time it writes your briefing.'}
+          ? t('dashboard.briefingFocusControl.saveFailed')
+          : t('dashboard.briefingFocusControl.hint')}
       </Text>
       <button
         type="button"
@@ -67,10 +69,11 @@ export function BriefingFocusControl({
         onClick={() => void regenerate()}
       >
         {status === 'saving' ? (
-          'Regenerating…'
+          t('dashboard.briefingFocusControl.regenerating')
         ) : (
           <>
-            <LuciusMark size="1em" aria-hidden="true" /> Regenerate
+            <LuciusMark size="1em" aria-hidden="true" />{' '}
+            {t('dashboard.briefingFocusControl.regenerate')}
           </>
         )}
       </button>

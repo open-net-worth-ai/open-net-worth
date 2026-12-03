@@ -11,6 +11,7 @@ import { ASSET_CLASS_COLOR, paletteColor } from '../../../utils/constants'
 import { EntityRow } from '../../../lucius/EntityRow'
 import { KebabMenu } from '../planning/KebabMenu'
 import { usePointerResize } from '../../../hooks/usePointerResize'
+import { useT } from '../../../i18n'
 
 const WRAP: Record<string, string> = {
   etf: 'ETF',
@@ -96,6 +97,7 @@ export function FeedTable({
   storyIndex,
   onOpenStory,
 }: Props) {
+  const t = useT()
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadWidths)
   const [isDragging, setIsDragging] = useState(false)
   const draggingRef = useRef(false)
@@ -175,7 +177,7 @@ export function FeedTable({
         onClick={() => {
           if (!draggingRef.current) onSort(k)
         }}
-        title="Sort by this column"
+        title={t('investments.feedTable.sortColumn')}
       >
         {label} <span className="ar">{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span>
         <span
@@ -216,17 +218,17 @@ export function FeedTable({
           </colgroup>
           <thead>
             <tr>
-              <Th k="sym" label="Holding" />
-              <Th k="account" label="Account" />
-              <Th k="qty" label="Qty" />
-              <Th k="cost" label="Cost" />
-              <Th k="price" label="Price" />
-              <Th k="ccy" label="Cur" />
-              <Th k="value" label="Value" />
-              <Th k="wt" label="Wt %" />
-              <Th k="pl" label="P&amp;L" />
-              <Th k="plpct" label="P&amp;L %" />
-              <Th k="day" label="Day %" />
+              <Th k="sym" label={t('investments.feedTable.holding')} />
+              <Th k="account" label={t('investments.feedTable.account')} />
+              <Th k="qty" label={t('investments.feedTable.qty')} />
+              <Th k="cost" label={t('investments.feedTable.cost')} />
+              <Th k="price" label={t('investments.feedTable.price')} />
+              <Th k="ccy" label={t('investments.feedTable.currency')} />
+              <Th k="value" label={t('investments.feedTable.value')} />
+              <Th k="wt" label={t('investments.feedTable.weight')} />
+              <Th k="pl" label={t('investments.feedTable.pl')} />
+              <Th k="plpct" label={t('investments.feedTable.plPct')} />
+              <Th k="day" label={t('investments.feedTable.day')} />
               <th className="nostick" aria-hidden="true" />
             </tr>
           </thead>
@@ -283,7 +285,11 @@ export function FeedTable({
                         {r.coupon != null && (
                           <span className="mk-bond-meta">
                             {r.coupon}%{' '}
-                            {r.maturity ? '• mat ' + String(r.maturity).slice(0, 4) : '• fund'}
+                            {r.maturity
+                              ? t('investments.feedTable.maturity', {
+                                  year: String(r.maturity).slice(0, 4),
+                                })
+                              : t('investments.feedTable.fund')}
                           </span>
                         )}
                       </span>
@@ -307,11 +313,17 @@ export function FeedTable({
                     <td className="mk-act-cell not-money" onClick={(e) => e.stopPropagation()}>
                       {!merged && (
                         <KebabMenu
-                          label={`${r.sym || r.name} actions`}
+                          label={t('investments.feedTable.actions', { name: r.sym || r.name })}
                           portal
                           items={[
-                            { label: 'Record sell', onClick: () => onSell?.(r) },
-                            { label: 'Record dividend', onClick: () => onDividend?.(r) },
+                            {
+                              label: t('investments.feedTable.recordSell'),
+                              onClick: () => onSell?.(r),
+                            },
+                            {
+                              label: t('investments.feedTable.recordDividend'),
+                              onClick: () => onDividend?.(r),
+                            },
                           ]}
                         />
                       )}
@@ -397,7 +409,7 @@ export function FeedTable({
           <tfoot>
             <tr>
               <td className="left" colSpan={6} style={{ textAlign: 'right' }}>
-                Total
+                {t('investments.feedTable.total')}
               </td>
               <td className="mask">{fBase(grand)}</td>
               <td>100%</td>

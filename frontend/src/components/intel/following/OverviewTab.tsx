@@ -18,9 +18,9 @@ import { COPY } from './following.copy'
 import { shortDate, signedPct, toneOf } from './following.format'
 import { YouVs } from './YouVs'
 
-const RANGE_OPTIONS = [
+const rangeOptions = (all: string) => [
   ...RANGES.map((r) => ({ value: r.key, label: r.label })),
-  { value: 'ALL', label: 'All' },
+  { value: 'ALL', label: all },
 ]
 const NO_MARKERS = () => []
 const SERVER_WINDOW: Record<string, '1M' | '6M' | '12M'> = { '1M': '1M', '6M': '6M', '1Y': '12M' }
@@ -43,7 +43,7 @@ interface Props {
 export function OverviewTab({ perf, name, kind, sourceRef, onRetry, range, onRange }: Props) {
   // Your side: the whole invested book, or one asset type of it (owner, 2026-11-13).
   const [band, setBand] = useState<Band | null>(null)
-  const yourLabel = band ? COPY.yourBand(COPY.compareBand[band]) : COPY.yourPortfolio
+  const yourLabel = band ? COPY.yourBand(band) : COPY.yourPortfolio
   // What "Compare with" offers: the asset types your whole book holds today.
   const whole = useQueryCache('/api/returns?period=ALL', () => fetchReturns('ALL'))
   const compareOptions = [
@@ -54,11 +54,12 @@ export function OverviewTab({ perf, name, kind, sourceRef, onRetry, range, onRan
       : []),
     ...(whole.data?.bands_held ?? []).map((b) => ({
       value: b,
-      label: COPY.yourBand(COPY.compareBand[b]),
+      label: COPY.yourBand(b),
     })),
   ]
   // The same ranges as Trading Activity, all read from the one whole-history series and
   // started at 0% on the range's first day (as that tab's chart is).
+  const RANGE_OPTIONS = rangeOptions(COPY.filterAllHoldings)
   const period = RANGE_OPTIONS.some((o) => o.value === range) ? range : '1Y'
   const setPeriod = onRange
   // 1M, 6M and 1Y are the server's own windows, the figures the cards show; the other ranges are

@@ -14,22 +14,24 @@
 //      filtered to one family into the full catalog. `actionFamily` is always the family
 //      they are already looking at.
 
+import { t as moduleT, type TFunction } from '../../../i18n'
 import { FAMILY_SECTIONS, type FamilyKey, type FamilyTab, type StatusFilter } from './model'
 
-/** One line on what a family is for — spec §1's lane cards, verbatim in substance. */
-/** What each family is for — one line, shared by the empty state and an empty tab's picks. */
+/** What each family is for — one line, shared by the empty state and an empty tab's picks.
+ *  Message keys: render through `t`. */
 export const FAMILY_BLURB: Record<FamilyKey, string> = {
-  channels: 'Channels are how Lucius reaches you — notifications, questions, and approvals.',
-  data: 'Data sources bring balances, transactions, and positions in.',
-  web: 'Web providers give Lucius live search and page reads.',
-  mcp: 'MCP servers are third-party tools you point Lucius at.',
-  apis: 'REST APIs are services you connect yourself, by address and key, for Lucius to call.',
+  channels: 'connectors.emptyState.blurbChannels',
+  data: 'connectors.emptyState.blurbData',
+  web: 'connectors.emptyState.blurbWeb',
+  mcp: 'connectors.emptyState.blurbMcp',
+  apis: 'connectors.emptyState.blurbApis',
 }
 
 /** The family's human-readable title, or null on the All tab. NEVER the raw key. */
-export function familyTitle(tab: FamilyTab): string | null {
+export function familyTitle(tab: FamilyTab, t: TFunction = moduleT): string | null {
   if (tab === 'all') return null
-  return FAMILY_SECTIONS.find((s) => s.key === tab)?.title ?? null
+  const section = FAMILY_SECTIONS.find((s) => s.key === tab)
+  return section ? t(section.titleKey) : null
 }
 
 export interface EmptyStateCopy {
@@ -50,48 +52,57 @@ export interface EmptyStateInput {
 /**
  * Why the list is empty, and the way out. Total over its inputs: every combination
  * returns copy plus a pre-scoped action, so an empty list is always explained.
+ * `t` is the caller's (a component's `useT()`); the default serves the tests.
  */
-export function emptyStateFor({ query, tab, statusFilter }: EmptyStateInput): EmptyStateCopy {
+export function emptyStateFor(
+  { query, tab, statusFilter }: EmptyStateInput,
+  t: TFunction = moduleT,
+): EmptyStateCopy {
   const q = query.trim()
-  const title = familyTitle(tab)
-  const where = title ? ` in ${title}` : ''
-  const action = { actionLabel: 'Browse & add', actionFamily: tab }
+  const family = familyTitle(tab, t)
+  const action = { actionLabel: t('connectors.emptyState.browseAdd'), actionFamily: tab }
 
   if (q) {
     return {
       ...action,
-      title: `No connectors match “${q}”`,
-      body: 'Try a different search or filter, or browse the directory to add one.',
+      title: t('connectors.emptyState.noMatchTitle', { query: q }),
+      body: t('connectors.emptyState.noMatchBody'),
     }
   }
 
   if (statusFilter === 'attention') {
     return {
       ...action,
-      title: `Nothing needs attention${where}`,
-      body: 'Every connector here is working. A connector appears under Attention as soon as it errors.',
+      title: family
+        ? t('connectors.emptyState.attentionTitleIn', { family })
+        : t('connectors.emptyState.attentionTitle'),
+      body: t('connectors.emptyState.attentionBody'),
     }
   }
 
   if (statusFilter === 'connected') {
     return {
       ...action,
-      title: `Nothing connected${where}`,
-      body: 'No connector here is connected right now. Reconnect one that has an error, or browse the directory to add another.',
+      title: family
+        ? t('connectors.emptyState.connectedTitleIn', { family })
+        : t('connectors.emptyState.connectedTitle'),
+      body: t('connectors.emptyState.connectedBody'),
     }
   }
 
-  if (title) {
+  if (family) {
     return {
       ...action,
-      title: `Nothing in ${title} yet`,
-      body: `${FAMILY_BLURB[tab as FamilyKey]} Browse the directory to add one.`,
+      title: t('connectors.emptyState.familyEmptyTitle', { family }),
+      body: t('connectors.emptyState.familyEmptyBody', {
+        blurb: t(FAMILY_BLURB[tab as FamilyKey]),
+      }),
     }
   }
 
   return {
     ...action,
-    title: 'No connectors',
-    body: 'Browse the directory to connect a channel, a data source, a web provider, an MCP server, or an API.',
+    title: t('connectors.emptyState.noConnectorsTitle'),
+    body: t('connectors.emptyState.noConnectorsBody'),
   }
 }

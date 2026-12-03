@@ -4,12 +4,14 @@
 // it actually took, a tick at its share, "61% / 30%") on the left, what's spending more than usual
 // on the right. The groups are the
 // book's Zero-Based groups (2026-09-26).
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Button } from '../../../../ui'
 import { Spark } from '../MethodCard'
-import { SAVE_COLOR, fmt, ordinal, paceLabel } from './propMath'
+import { SAVE_COLOR, byTheDay, fmt, monthName as monthOf, paceLabel } from './propMath'
 import type { HeroTone, Insight, PropDerived } from './propMath'
 import type { PropMonth } from './propApi'
+import { useT, type TFunction } from '../../../../../i18n'
+import { Trans } from '../../../../../i18n/Trans'
 
 /** The hero's status tint (plan.css) — green on track, yellow warned, red past income. */
 const TONE_CLASS: Record<HeroTone, string> = {
@@ -28,7 +30,7 @@ interface Share {
   bad: boolean
 }
 
-function shares(d: PropDerived): Share[] {
+function shares(d: PropDerived, tr: TFunction): Share[] {
   const base = d.income > 0 ? d.income : d.outflow || 1
   // A group with no envelopes and no share says nothing a bar could show.
   const rows: Share[] = d.counted
@@ -44,7 +46,7 @@ function shares(d: PropDerived): Share[] {
   if (d.income > 0)
     rows.push({
       key: 'savings',
-      name: 'Savings',
+      name: tr('plan.lens.hero.savings'),
       color: SAVE_COLOR,
       pct: (Math.max(0, d.saved) / d.income) * 100,
       target: d.saveTarget,
@@ -57,67 +59,89 @@ function shares(d: PropDerived): Share[] {
  *  Reports' last-month rate or Cash Flow's savings rate. A running month always uses the usual
  *  monthly income from the profile (this month's pay may not have arrived); a closed one the income
  *  that did arrive. */
-function savingsBasis(m: PropMonth): string {
-  const month = new Date(m.month + '-01T00:00:00').toLocaleDateString('en', { month: 'long' })
-  if (m.income.source === 'actual') return `${month}, from the income that arrived`
-  return `${month}, measured against your usual monthly income`
+function savingsBasis(m: PropMonth, tr: TFunction): string {
+  const month = monthOf(m.month)
+  if (m.income.source === 'actual') return tr('plan.lens.hero.basisActual', { month })
+  return tr('plan.lens.hero.basisUsual', { month })
 }
 
-function savingsBasisTitle(m: PropMonth): string {
-  if (m.income.source === 'actual') return 'The income that arrived in the month, less its spending'
+function savingsBasisTitle(m: PropMonth, tr: TFunction): string {
+  if (m.income.source === 'actual') return tr('plan.lens.hero.basisTitleActual')
   const arrived = m.income.actual
-  const usual = `Uses your usual monthly income (${fmt(m.income.amount)})`
+  const amount = fmt(m.income.amount)
   return arrived > 0
-    ? `${usual}; ${fmt(arrived)} has arrived so far this month.`
-    : `${usual}; this month's income has not arrived yet.`
+    ? tr('plan.lens.hero.basisTitleArrived', { amount, arrived: fmt(arrived) })
+    : tr('plan.lens.hero.basisTitleNotYet', { amount })
 }
 
 /** Savings against the goal, in money: "You saved S$5,363 (31%) — S$730 short of your 35% goal";
  *  a running month says where its pace is heading. */
 function SavingsLine({ t, m }: { t: Extract<Insight, { kind: 'save' }>; m: PropMonth }) {
-  const month = new Date(m.month + '-01T00:00:00').toLocaleDateString('en', { month: 'long' })
+  const tr = useT()
+  const month = monthOf(m.month)
   const lead = t.early
     ? t.amount < 0
-      ? `If ${month} goes like recent months, you'd spend ${fmt(-t.amount)} more than you earn`
-      : `If ${month} goes like recent months, you'd save ${fmt(t.amount)}`
+      ? tr('plan.lens.hero.earlyOver', { month, amount: fmt(-t.amount) })
+      : tr('plan.lens.hero.earlySave', { month, amount: fmt(t.amount) })
     : t.amount < 0
-      ? `${t.running ? 'On pace to spend' : 'You spent'} ${fmt(-t.amount)} more than you ${t.running ? 'earn' : 'earned'}`
-      : `${t.running ? 'On pace to save' : 'You saved'} ${fmt(t.amount)}`
+      ? tr(t.running ? 'plan.lens.hero.paceOver' : 'plan.lens.hero.spentOver', {
+          amount: fmt(-t.amount),
+        })
+      : tr(t.running ? 'plan.lens.hero.paceSave' : 'plan.lens.hero.saved', {
+          amount: fmt(t.amount),
+        })
   const goal =
     t.gap === null || t.target === null
       ? ''
       : Math.abs(t.pct - t.target) <= 1
-        ? `, right on your ${t.target}% goal`
-        : `, ${fmt(Math.abs(t.gap))} ${t.gap < 0 ? 'short of' : 'past'} your ${t.target}% goal`
+        ? tr('plan.lens.hero.goalRightOn', { goal: t.target })
+        : tr(t.gap < 0 ? 'plan.lens.hero.goalShort' : 'plan.lens.hero.goalPast', {
+            amount: fmt(Math.abs(t.gap)),
+            goal: t.target,
+          })
   return (
-    <span className="pt-ins-t" title={savingsBasisTitle(m)}>
+    <span className="pt-ins-t" title={savingsBasisTitle(m, tr)}>
       <b>{lead}</b>
       {t.amount >= 0 && ` (${t.pct}%)`}
       {goal}
-      <span className="pt-ins-basis">{savingsBasis(m)}</span>
+      <span className="pt-ins-basis">{savingsBasis(m, tr)}</span>
     </span>
   )
 }
 
 /** "Wants is S$2,300 above usual, led by Travel (+S$1,950)" — "was", once the month has closed;
  *  its title says what usual was. */
+const bold = (c: ReactNode) => <b>{c}</b>
+
 function InsightLine({ t, m, byDay }: { t: Insight; m: PropMonth; byDay: boolean }) {
+  const tr = useT()
   const past = m.status === 'past'
   if (t.kind === 'save') return <SavingsLine t={t} m={m} />
   if (t.kind === 'caps')
     return (
       <span className="pt-ins-t">
-        {t.name} caps add{past ? 'ed' : ''} up to <b>{fmt(t.amount)}</b> more than {t.target}%
+        <Trans
+          k={past ? 'plan.lens.hero.capsAddedUp' : 'plan.lens.hero.capsAddUp'}
+          values={{ name: t.name, amount: fmt(t.amount), pct: t.target, b: bold }}
+        />
       </span>
     )
-  const when = byDay ? ' by the ' + ordinal(m.day) : ''
+  const when = byDay ? byTheDay(m.day) : ''
   return (
     <span
       className="pt-ins-t"
-      title={`Usual: ${fmt(t.usual)}, your 3-month average${when}. ${paceLabel(m, byDay)}: ${fmt(t.last)}.`}
+      title={tr('plan.lens.hero.usualTitle', {
+        usual: fmt(t.usual),
+        when,
+        pace: paceLabel(m, byDay),
+        last: fmt(t.last),
+      })}
     >
-      <b>{t.name}</b> {past ? 'was' : 'is'} <b>{fmt(t.amount)}</b> above usual
-      {t.lead && `, led by ${t.lead.name} (+${fmt(t.lead.amount)})`}
+      <Trans
+        k={past ? 'plan.lens.hero.wasAboveUsual' : 'plan.lens.hero.isAboveUsual'}
+        values={{ name: t.name, amount: fmt(t.amount), b: bold }}
+      />
+      {t.lead && tr('plan.lens.hero.ledBy', { name: t.lead.name, amount: fmt(t.lead.amount) })}
     </span>
   )
 }
@@ -137,8 +161,9 @@ export function PropHero({
   /** Offered while nothing has a cap yet — every envelope's 3-month average, rounded up. */
   onCapsFromAverage?: () => void
 }) {
+  const t = useT()
   const { income } = d
-  const monthName = new Date(m.month + '-01T00:00:00').toLocaleDateString('en', { month: 'long' })
+  const monthName = monthOf(m.month)
 
   if (!d.hasSpend) {
     const planned = d.counted.filter((f) => f.g.target !== null)
@@ -149,19 +174,25 @@ export function PropHero({
       <div className="pt-hero pt-plan">
         <div className="pt-plan-top">
           <span className="pt-verdict">
-            {d.isFuture ? `${monthName} hasn’t started` : 'Nothing spent yet'}
+            {d.isFuture
+              ? t('plan.lens.hero.notStarted', { month: monthName })
+              : t('plan.lens.hero.nothingSpent')}
           </span>
-          {income > 0 && <span className="pt-plan-inc">Your {fmt(income)} monthly income</span>}
+          {income > 0 && (
+            <span className="pt-plan-inc">
+              {t('plan.lens.hero.yourIncome', { amount: fmt(income) })}
+            </span>
+          )}
           <span className="bo-spacer" />
           {!d.hasTargets ? (
             <Button variant="secondary" size="dense" onClick={onConfigure}>
-              Give each group a share
+              {t('plan.lens.hero.giveShare')}
             </Button>
           ) : (
             onCapsFromAverage &&
             noCaps && (
               <Button variant="secondary" size="dense" onClick={onCapsFromAverage}>
-                Set caps from my average spending
+                {t('plan.lens.hero.capsFromAverage')}
               </Button>
             )
           )}
@@ -179,7 +210,7 @@ export function PropHero({
                 )
               }
             >
-              {d.hasTargets ? 'Let Lucius suggest caps' : 'Let Lucius suggest shares'}
+              {d.hasTargets ? t('plan.lens.hero.luciusCaps') : t('plan.lens.hero.luciusShares')}
             </Button>
           )}
         </div>
@@ -190,7 +221,7 @@ export function PropHero({
               style={
                 {
                   gridTemplateColumns: [...planned.map((f) => f.g.target), d.saveTarget ?? 0]
-                    .map((t) => `${t}fr`)
+                    .map((n) => `${n}fr`)
                     .join(' '),
                 } as CSSProperties
               }
@@ -203,7 +234,12 @@ export function PropHero({
             <div className="pt-plan-cols pt-plan-cols--wrap">
               {[
                 ...planned.map((f) => ({ k: f.g.id, n: f.g.name, c: f.color, t: f.g.target! })),
-                { k: 'savings', n: 'Savings', c: SAVE_COLOR, t: d.saveTarget ?? 0 },
+                {
+                  k: 'savings',
+                  n: t('plan.lens.hero.savings'),
+                  c: SAVE_COLOR,
+                  t: d.saveTarget ?? 0,
+                },
               ].map((p) => (
                 <div key={p.k} className="pt-plan-col">
                   <span className="k">
@@ -214,7 +250,7 @@ export function PropHero({
                   </span>
                   <span className="v">
                     <b>{fmt(Math.round((income * p.t) / 100))}</b>{' '}
-                    {p.k === 'savings' ? 'to save' : 'to spend'}
+                    {p.k === 'savings' ? t('plan.lens.hero.toSave') : t('plan.lens.hero.toSpend')}
                   </span>
                 </div>
               ))}
@@ -227,7 +263,7 @@ export function PropHero({
 
   const closed = d.isPast && m.income.source === 'actual'
   // Balanced rows: five tiles beside the insights sit 3 + 2, never 4 + 1.
-  const tiles = shares(d)
+  const tiles = shares(d, t)
   const cols = Math.ceil(tiles.length / Math.ceil(tiles.length / (d.insights.length ? 3 : 5)))
   const vs = paceLabel(m, d.pace.byDay)
   return (
@@ -240,19 +276,19 @@ export function PropHero({
         {income > 0 && (
           <span
             className="pt-plan-inc"
-            title={closed ? 'Against the income that actually arrived' : 'Against your usual month'}
+            title={closed ? t('plan.lens.hero.againstArrived') : t('plan.lens.hero.againstUsual')}
           >
-            {fmt(d.outflow)} spent of {fmt(income)}
+            {t('plan.lens.hero.spentOf', { spent: fmt(d.outflow), income: fmt(income) })}
           </span>
         )}
         {d.hasCmp && Math.abs(d.paceDiff) >= 1 && (
           <span
             className={'pt-plan-pace ' + (d.paceDiff > 0 ? 'up' : 'down')}
-            title={`Spending so far, compared with ${vs}`}
+            title={t('plan.lens.hero.paceTitle', { vs })}
           >
-            <b>{(d.paceDiff > 0 ? '+' : '−') + fmt(Math.abs(d.paceDiff))}</b> spending vs{' '}
-            {vs.split(' ')[0]!.slice(0, 3)}
-            {d.pace.byDay ? ` by the ${ordinal(m.day)}` : ''}
+            <b>{(d.paceDiff > 0 ? '+' : '−') + fmt(Math.abs(d.paceDiff))}</b>{' '}
+            {t('plan.lens.hero.spendingVs', { month: vs.split(' ')[0]!.slice(0, 3) })}
+            {d.pace.byDay ? byTheDay(m.day) : ''}
           </span>
         )}
       </div>
@@ -275,8 +311,16 @@ export function PropHero({
                   style={{ '--c': s.color } as CSSProperties}
                   role="img"
                   aria-label={
-                    `${s.name}: ${Math.round(s.pct)}% of ${income > 0 ? 'income' : 'spending'}` +
-                    (s.target !== null ? `, target ${s.target}%` : '')
+                    t(
+                      income > 0
+                        ? 'plan.lens.hero.shareOfIncome'
+                        : 'plan.lens.hero.shareOfSpending',
+                      {
+                        name: s.name,
+                        pct: Math.round(s.pct),
+                      },
+                    ) +
+                    (s.target !== null ? t('plan.lens.hero.shareTarget', { pct: s.target }) : '')
                   }
                 >
                   {shown > within && <i className="over" style={{ width: shown + '%' }} />}
@@ -296,10 +340,10 @@ export function PropHero({
         </div>
         {d.insights.length > 0 && (
           <ul className="pt-ins">
-            {d.insights.map((t) => (
-              <li key={t.key}>
-                <i style={{ background: t.color }} />
-                <InsightLine t={t} m={m} byDay={d.pace.byDay} />
+            {d.insights.map((ins) => (
+              <li key={ins.key}>
+                <i style={{ background: ins.color }} />
+                <InsightLine t={ins} m={m} byDay={d.pace.byDay} />
               </li>
             ))}
           </ul>

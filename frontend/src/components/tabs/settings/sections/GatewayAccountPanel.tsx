@@ -2,36 +2,44 @@
 // two ways to sign out.
 import { useState } from 'react'
 import { useGatewayIdentity } from '../../../../hooks/useGatewayIdentity'
-import {
-  SIGN_OUT_COPY,
-  signOutOfGateway,
-  type SignOutScope,
-} from '../../../../utils/gatewaySignOut'
+import { signOutOfGateway, type SignOutScope } from '../../../../utils/gatewaySignOut'
+import { useT } from '../../../../i18n'
 import { Btn, Panel, row } from '../ds'
 import { ConfirmDialog } from '../../../ui/ConfirmDialog'
 
+// The same words as utils/gatewaySignOut's SIGN_OUT_COPY, held as keys so they translate.
+const SIGN_OUT_KEYS: Record<SignOutScope, { labelKey: string; titleKey: string; bodyKey: string }> =
+  {
+    app: {
+      labelKey: 'settings.gateway.signOutApp.label',
+      titleKey: 'settings.gateway.signOutApp.title',
+      bodyKey: 'settings.gateway.signOutApp.body',
+    },
+    everywhere: {
+      labelKey: 'settings.gateway.signOutEverywhere.label',
+      titleKey: 'settings.gateway.signOutEverywhere.title',
+      bodyKey: 'settings.gateway.signOutEverywhere.body',
+    },
+  }
+
 export function GatewayAccountPanel() {
+  const t = useT()
   const identity = useGatewayIdentity(true)
   const [confirming, setConfirming] = useState<SignOutScope | null>(null)
-  const copy = confirming ? SIGN_OUT_COPY[confirming] : null
+  const copy = confirming ? SIGN_OUT_KEYS[confirming] : null
 
   return (
-    <Panel
-      title="Private Cloud account"
-      sub="You sign in to this app through your Private Cloud account"
-    >
+    <Panel title={t('settings.gateway.title')} sub={t('settings.gateway.sub')}>
       {row(
-        'Signed in as',
-        identity?.portal_url
-          ? 'Billing, version and account settings live in the portal.'
-          : undefined,
+        t('settings.gateway.signedInAs'),
+        identity?.portal_url ? t('settings.gateway.portalHelp') : undefined,
         <span className="rd-gw-identity">
           {identity?.email ?? '…'}
           {identity?.portal_url && (
             <>
               {' · '}
               <a href={identity.portal_url} target="_blank" rel="noopener noreferrer">
-                Private Cloud portal
+                {t('settings.gateway.portal')}
               </a>
             </>
           )}
@@ -39,15 +47,20 @@ export function GatewayAccountPanel() {
         { className: 'rd-gw-identity-row' },
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Btn onClick={() => setConfirming('app')}>{SIGN_OUT_COPY.app.label}</Btn>
+        <Btn onClick={() => setConfirming('app')}>{t(SIGN_OUT_KEYS.app.labelKey)}</Btn>
         <Btn variant="danger" onClick={() => setConfirming('everywhere')}>
-          {SIGN_OUT_COPY.everywhere.label}
+          {t(SIGN_OUT_KEYS.everywhere.labelKey)}
         </Btn>
       </div>
       <ConfirmDialog
         data={
           copy && confirming
-            ? { title: copy.title, body: copy.body, confirmLabel: 'Sign out', danger: true }
+            ? {
+                title: t(copy.titleKey),
+                body: t(copy.bodyKey),
+                confirmLabel: t('settings.gateway.signOut'),
+                danger: true,
+              }
             : null
         }
         onConfirm={() => confirming && signOutOfGateway(confirming)}

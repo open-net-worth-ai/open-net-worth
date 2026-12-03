@@ -1,10 +1,9 @@
 // Wording and rules that only apply when the app runs on a Private Cloud server (gateway mode).
+// The wording lives in the `shared` catalog: render `t(TERMINAL_NOTICE_KEY)` /
+// `t(NO_LOCAL_MODELS_NOTE_KEY)`.
 
-export const TERMINAL_NOTICE =
-  'This is your server. Tools you sign in to here are used under your own agreement with their provider.'
-
-export const NO_LOCAL_MODELS_NOTE =
-  "Local models (Ollama, LM Studio) aren't offered here: this app runs on your Private Cloud server, which can't reach a model running on your own computer."
+export const TERMINAL_NOTICE_KEY = 'shared.privateCloud.terminalNotice'
+export const NO_LOCAL_MODELS_NOTE_KEY = 'shared.privateCloud.noLocalModels'
 
 /** A provider whose default address only exists on the machine running the app. */
 export function isLocalOnlyProvider(entry: { key: string; base_url?: string }): boolean {

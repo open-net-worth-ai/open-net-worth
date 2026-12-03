@@ -11,6 +11,7 @@
 // place that translates, so no component has to know both.
 
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import type { McpConnectionForm } from './mcpConfig'
 import type { McpTrust } from './model'
 
@@ -233,11 +234,11 @@ export async function beginOAuth(body: OAuthBeginBody): Promise<OAuthBeginResult
       body: JSON.stringify(body),
     })
     if (!res.ok) {
-      return { ok: false, error: await errorDetail(res, 'Could not start the sign-in') }
+      return { ok: false, error: await errorDetail(res, t('connectors.mcpApi.startSignIn')) }
     }
     return (await res.json()) as OAuthBeginResult
   } catch {
-    return { ok: false, error: 'Could not start the sign-in — the request failed.' }
+    return { ok: false, error: t('connectors.mcpApi.startSignInRequest') }
   }
 }
 
@@ -252,10 +253,10 @@ export async function pollOAuth(flowId: string): Promise<OAuthPollResult> {
     const res = await authFetch(`/api/mcp-clients/oauth/${encodeURIComponent(flowId)}`, {
       cache: 'no-store',
     })
-    if (!res.ok) return { status: 'error', error: 'Could not check the sign-in status.' }
+    if (!res.ok) return { status: 'error', error: t('connectors.mcpApi.checkSignIn') }
     return (await res.json()) as OAuthPollResult
   } catch {
-    return { status: 'error', error: 'Could not check the sign-in status — the request failed.' }
+    return { status: 'error', error: t('connectors.mcpApi.checkSignInRequest') }
   }
 }
 
@@ -326,10 +327,10 @@ export async function probeMcpServer(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(probeId ? { ...config, probe_id: probeId } : config),
     })
-    if (!res.ok) return probeFailure(await errorDetail(res, 'Could not reach the server'))
+    if (!res.ok) return probeFailure(await errorDetail(res, t('connectors.mcpApi.reach')))
     return (await res.json()) as McpProbeResult
   } catch {
-    return probeFailure('Could not reach the server — the request failed.')
+    return probeFailure(t('connectors.mcpApi.reachRequest'))
   }
 }
 
@@ -467,7 +468,7 @@ export async function createMcpServer(input: {
         enabled: input.enabled ?? true,
       }),
     })
-    if (!res.ok) return { ok: false, error: await errorDetail(res, 'Could not add the server') }
+    if (!res.ok) return { ok: false, error: await errorDetail(res, t('connectors.mcpApi.add')) }
 
     const connectorId = mcpConnectorId(input.id)
     let failed = 0
@@ -478,15 +479,14 @@ export async function createMcpServer(input: {
     if (failed > 0) return { ok: false, error: permissionWriteError(failed) }
     return { ok: true }
   } catch {
-    return { ok: false, error: 'Could not add the server — the request failed.' }
+    return { ok: false, error: t('connectors.mcpApi.addRequest') }
   }
 }
 
 /** Said the same way on both commit paths: the connection landed, the levels did not, and
  *  the levels are what matters for what Lucius may fire. */
 function permissionWriteError(failed: number): string {
-  const changes = `${failed} permission ${failed === 1 ? 'level' : 'levels'}`
-  return `The server was saved, but ${changes} could not be written — those tools are still at Needs approval. Try again.`
+  return t('connectors.mcpApi.permissionWrite', { count: failed })
 }
 
 /**
@@ -548,7 +548,7 @@ export async function updateMcpServer(input: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    if (!res.ok) return { ok: false, error: await errorDetail(res, 'Could not save the server') }
+    if (!res.ok) return { ok: false, error: await errorDetail(res, t('connectors.mcpApi.save')) }
 
     const connectorId = mcpConnectorId(input.id)
     let failed = 0
@@ -558,7 +558,7 @@ export async function updateMcpServer(input: {
     if (failed > 0) return { ok: false, error: permissionWriteError(failed) }
     return { ok: true }
   } catch {
-    return { ok: false, error: 'Could not save the server — the request failed.' }
+    return { ok: false, error: t('connectors.mcpApi.saveRequest') }
   }
 }
 
@@ -573,9 +573,9 @@ export async function deleteMcpServer(
     const res = await authFetch(`/api/mcp-clients/${encodeURIComponent(serverId)}`, {
       method: 'DELETE',
     })
-    if (!res.ok) return { ok: false, error: await errorDetail(res, 'Could not remove the server') }
+    if (!res.ok) return { ok: false, error: await errorDetail(res, t('connectors.mcpApi.remove')) }
     return { ok: true }
   } catch {
-    return { ok: false, error: 'Could not remove the server — the request failed.' }
+    return { ok: false, error: t('connectors.mcpApi.removeRequest') }
   }
 }

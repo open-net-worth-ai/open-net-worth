@@ -2,6 +2,7 @@
 // page share ONE upload, so its progress and its refusal show in the tab whichever started it.
 import { useRef, useState, type DragEvent } from 'react'
 import type { OwnedAsset } from '../../../types/assets'
+import { t } from '../../../i18n'
 import * as api from './api'
 
 export interface DocUpload {
@@ -29,14 +30,20 @@ export function useDocUpload(a: OwnedAsset, onToast: (message: string) => void):
         await api.uploadDoc(a.id, file)
         added += 1
       } catch (e) {
-        refused.push(`${file.name} wasn't added — ${e instanceof Error ? e.message : 'try again.'}`)
+        refused.push(
+          t('assets.docs.notAdded', {
+            name: file.name,
+            reason: e instanceof Error ? e.message : t('assets.docs.tryAgain'),
+          }),
+        )
       }
     }
     running.current = false
     setSaving(false)
-    if (refused.length > 1) setError(`${refused[0]} (and ${refused.length - 1} more)`)
+    if (refused.length > 1)
+      setError(t('assets.docs.andMore', { first: refused[0]!, count: refused.length - 1 }))
     else if (refused.length === 1) setError(refused[0]!)
-    if (added) onToast(added === 1 ? 'File added.' : `${added} files added.`)
+    if (added) onToast(t('assets.docs.added', { count: added }))
   }
 
   return { saving, error, addFiles }

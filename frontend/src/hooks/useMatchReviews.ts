@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { fetchCachedQuery } from '../state/queryCache'
 import { ACCOUNTS_KEY, fetchJson } from './serverState'
@@ -60,7 +61,7 @@ export function useMatchReviews() {
       setState((s) => ({
         ...s,
         loading: false,
-        error: e instanceof Error ? e.message : 'Failed to load duplicate reviews',
+        error: e instanceof Error ? e.message : t('misc.error.loadDuplicateReviews'),
       }))
     }
   }, [])
@@ -85,7 +86,7 @@ export function useMatchReviews() {
       } catch (e) {
         await load()
         return {
-          error: e instanceof Error ? e.message : 'Could not reach the server.',
+          error: e instanceof Error ? e.message : t('misc.error.unreachable'),
           canonicalDescription: null,
         }
       }
@@ -106,7 +107,7 @@ export function useMatchReviews() {
         return null
       } catch (e) {
         await load()
-        return e instanceof Error ? e.message : 'Could not reach the server.'
+        return e instanceof Error ? e.message : t('misc.error.unreachable')
       }
     },
     [load],
@@ -121,7 +122,7 @@ export function useMatchReviews() {
         return null
       } catch (e) {
         await load()
-        return e instanceof Error ? e.message : 'Could not reach the server.'
+        return e instanceof Error ? e.message : t('misc.error.unreachable')
       }
     },
     [load],

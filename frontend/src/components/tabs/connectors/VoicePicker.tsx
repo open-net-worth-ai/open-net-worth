@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { FormField, Select, type SelectProps, TextField } from '../../ui'
 import { OTHER_VOICE, speakerChoice, speakerOptions, voiceLibrary } from './voiceOptions'
 import { ChevronDown } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 /** A select with the model picker's own chevron beside it, so every field here reads as one kind
  *  of dropdown — the browser's chevron next to the picker's looked like two (owner, 2026-11-03). */
@@ -26,6 +28,7 @@ export function VoicePicker({
   onChange: (voiceId: string) => void
 }) {
   // Choosing "another voice" clears the id, which alone would read as the default again.
+  const t = useT()
   const [typing, setTyping] = useState(false)
   const choice = speakerChoice(model, voiceId, typing)
   const library = voiceLibrary(model)
@@ -37,29 +40,33 @@ export function VoicePicker({
 
   return (
     <>
-      <FormField label="Voice" htmlFor="conn-voice-voice">
+      <FormField label={t('connectors.voicePicker.voice')} htmlFor="conn-voice-voice">
         <FieldSelect
           id="conn-voice-voice"
           value={choice}
-          options={speakerOptions(model)}
+          options={speakerOptions(model, t)}
           onChange={(e) => pick(e.target.value)}
         />
       </FormField>
       {choice === OTHER_VOICE && (
         <FormField
-          label="Voice id"
+          label={t('connectors.voicePicker.voiceId')}
           htmlFor="conn-voice-voice-id"
           help={
             library ? (
-              <>
-                From{' '}
-                <a href={library.url} target="_blank" rel="noreferrer">
-                  {library.name}'s voices
-                </a>
-                . Blank uses the default voice.
-              </>
+              <Trans
+                k="connectors.voicePicker.libraryHelp"
+                values={{
+                  name: library.name,
+                  link: (c) => (
+                    <a href={library.url} target="_blank" rel="noreferrer">
+                      {c}
+                    </a>
+                  ),
+                }}
+              />
             ) : (
-              'A voice id from the provider. Blank uses the default voice.'
+              t('connectors.voicePicker.providerHelp')
             )
           }
         >

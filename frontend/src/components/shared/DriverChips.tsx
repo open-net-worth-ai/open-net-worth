@@ -7,6 +7,7 @@ import { useMaskText } from '../../utils/amountMask'
 import { fBase, fPct } from '../../utils/format'
 import { StatInfo } from '../ui/StatInfo'
 import type { DriverChip } from '../../types/portfolioDrivers'
+import { useT } from '../../i18n'
 
 interface Props {
   gainers: DriverChip[]
@@ -37,17 +38,15 @@ function uniqueDrivers(chips: DriverChip[]): DriverChip[] {
 
 export function DriverChips({ gainers, losers, onOpenAsset }: Props) {
   const maskText = useMaskText()
+  const t = useT()
   const uniqueGainers = uniqueDrivers(gainers)
   const uniqueLosers = uniqueDrivers(losers)
   if (uniqueGainers.length + uniqueLosers.length === 0) return null
   return (
     <div className="intel-brief-movers">
       <span className="mvr-label">
-        today's drivers{' '}
-        <StatInfo
-          text="Ranked by dollar impact on your portfolio today, not % move"
-          className="stat-info-wrap--sm"
-        />
+        {t('shared.drivers.label')}{' '}
+        <StatInfo text={t('shared.drivers.info')} className="stat-info-wrap--sm" />
       </span>
       <div className="mvr-list">
         {uniqueGainers.map((chip) => (
@@ -56,7 +55,10 @@ export function DriverChips({ gainers, losers, onOpenAsset }: Props) {
             className="mvr-chip"
             key={'g' + chip.instrument_id}
             title={maskText(
-              `Open ${chip.ticker || chip.label} — ${sgn(chip.day_change_base)} today`,
+              t('shared.drivers.open', {
+                name: chip.ticker || chip.label,
+                change: sgn(chip.day_change_base),
+              }),
             )}
             onClick={() => onOpenAsset(chip)}
           >
@@ -71,7 +73,10 @@ export function DriverChips({ gainers, losers, onOpenAsset }: Props) {
             className="mvr-chip"
             key={'l' + chip.instrument_id}
             title={maskText(
-              `Open ${chip.ticker || chip.label} — ${sgn(chip.day_change_base)} today`,
+              t('shared.drivers.open', {
+                name: chip.ticker || chip.label,
+                change: sgn(chip.day_change_base),
+              }),
             )}
             onClick={() => onOpenAsset(chip)}
           >

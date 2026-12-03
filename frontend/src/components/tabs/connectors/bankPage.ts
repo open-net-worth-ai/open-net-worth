@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import { authFetch } from '../../../api/client'
 import { desktopBridge, openExternal } from '../../../platform/desktop'
+import { t } from '../../../i18n'
 
 export interface BankPageTab {
   /** Send the pre-opened tab to the bank (or open it, on desktop). True if a tab was steered. */
@@ -136,18 +137,19 @@ export function enableBankingReturnOf(search: Record<string, unknown>): EnableBa
 export async function completeEnableBankingReturn(
   ret: EnableBankingReturn,
 ): Promise<{ ok: boolean; message: string }> {
-  if (!ret.code) return { ok: false, message: `The bank link didn't finish: ${ret.error}` }
+  if (!ret.code)
+    return { ok: false, message: t('connectors.bankPage.didntFinish', { error: ret.error }) }
   try {
     const r = await authFetch('/api/enable-banking/complete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: ret.code, state: ret.state }),
     })
-    if (r.ok) return { ok: true, message: 'Bank linked. Add its accounts from the Accounts list.' }
+    if (r.ok) return { ok: true, message: t('connectors.bankPage.linked') }
     const d = await r.json().catch(() => ({}))
-    return { ok: false, message: d.detail || 'Could not complete the bank link.' }
+    return { ok: false, message: d.detail || t('connectors.bankPage.completeFailed') }
   } catch {
-    return { ok: false, message: 'Could not complete the bank link.' }
+    return { ok: false, message: t('connectors.bankPage.completeFailed') }
   }
 }
 

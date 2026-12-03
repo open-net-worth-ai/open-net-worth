@@ -23,6 +23,7 @@ export function restSlugOf(connectorId: string): string | null {
 }
 
 import { authFetch } from '../../../api/client'
+import { t, type TFunction } from '../../../i18n'
 import { DEFAULT_PERMISSION, type PermissionLevel } from './model'
 
 const MAX_SLUG = 20
@@ -213,25 +214,30 @@ export function applySpec(draft: RestApiDraft, spec: RestSpecDraft): RestApiDraf
   }
 }
 
-/** Why the draft cannot be saved yet, or null when it can. */
-export function draftProblem(draft: RestApiDraft): string | null {
-  if (!draft.name.trim()) return 'Give the API a name.'
+/** Why the draft cannot be saved yet, or null when it can. `tr` is the caller's translator
+ *  (a component passes its `useT()`); without one it reads in the current language. */
+export function draftProblem(draft: RestApiDraft, tr: TFunction = t): string | null {
+  if (!draft.name.trim()) return tr('connectors.restApi.needName')
   if (!draft.id && !restIdOf(draft)) {
-    return draft.custom_id === null ? 'Use letters or numbers in the name.' : 'Enter an ID.'
+    return draft.custom_id === null
+      ? tr('connectors.restApi.nameNoLetters')
+      : tr('connectors.restApi.enterId')
   }
   if (!/^https?:\/\/[^/\s]+/i.test(draft.base_url.trim())) {
-    return 'Enter the base URL, starting with http:// or https://.'
+    return tr('connectors.restApi.enterBaseUrl')
   }
-  const t = draft.auth_type
-  if (t !== 'none' && !draft.auth_value.trim() && !draft.auth_saved) {
-    return 'Enter the key, token or password.'
+  const type = draft.auth_type
+  if (type !== 'none' && !draft.auth_value.trim() && !draft.auth_saved) {
+    return tr('connectors.restApi.enterSecret')
   }
-  if ((t === 'header' || t === 'query') && !draft.auth_name.trim()) {
-    return t === 'header' ? 'Enter the header name.' : 'Enter the parameter name.'
+  if ((type === 'header' || type === 'query') && !draft.auth_name.trim()) {
+    return type === 'header'
+      ? tr('connectors.restApi.enterHeaderName')
+      : tr('connectors.restApi.enterParamName')
   }
-  if (t === 'basic' && !draft.auth_username.trim()) return 'Enter the username.'
+  if (type === 'basic' && !draft.auth_username.trim()) return tr('connectors.restApi.enterUsername')
   if (draft.headers.some((h) => h.name.trim() && !h.value.trim() && !h.saved)) {
-    return 'Every header needs a value.'
+    return tr('connectors.restApi.headerNeedsValue')
   }
   return null
 }
@@ -268,12 +274,14 @@ function bodyOf(draft: RestApiDraft): Record<string, unknown> {
  *  read (a proxy in front of the app replaces some error pages with its own). */
 async function detailOf(r: Response, fallback: string): Promise<string> {
   const d = await r.json().catch(() => ({}))
-  return typeof d.detail === 'string' && d.detail ? d.detail : `${fallback} (error ${r.status})`
+  return typeof d.detail === 'string' && d.detail
+    ? d.detail
+    : t('connectors.restApi.withStatus', { message: fallback, status: r.status })
 }
 
 async function fetchRestApi(slug: string): Promise<RestApi> {
   const r = await authFetch(`/api/rest-connector/apis/${encodeURIComponent(slug)}`)
-  if (!r.ok) throw new Error('Could not load this API.')
+  if (!r.ok) throw new Error(t('connectors.restApi.loadFailed'))
   return r.json()
 }
 
@@ -318,7 +326,7 @@ export async function saveRestApi(draft: RestApiDraft): Promise<RestApi> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(bodyOf(draft)),
   })
-  if (!r.ok) throw new Error(await detailOf(r, 'Could not save the API.'))
+  if (!r.ok) throw new Error(await detailOf(r, t('connectors.restApi.saveFailed')))
   const saved: RestApi = await r.json()
   loaded.set(saved.id, saved)
   return saved
@@ -333,6 +341,6 @@ export async function readRestSpec(source: string): Promise<RestSpecDraft> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(isUrl ? { url: text } : { text }),
   })
-  if (!r.ok) throw new Error(await detailOf(r, 'Could not import that document.'))
+  if (!r.ok) throw new Error(await detailOf(r, t('connectors.restApi.importFailed')))
   return r.json()
 }

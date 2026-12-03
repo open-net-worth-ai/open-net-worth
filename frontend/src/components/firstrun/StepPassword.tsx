@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { authFetch } from '../../api/client'
 import { Button, PasswordField, Stack, Text } from '../ui'
+import { useT } from '../../i18n'
 
 export interface StepPasswordProps {
   onDone: () => void
@@ -55,14 +56,15 @@ export function StepPassword({ onDone, onAuthChanged }: StepPasswordProps) {
 }
 
 function PasswordAlreadySet({ onDone }: { onDone: () => void }) {
+  const t = useT()
   return (
     <Stack gap="--space-7">
       <Text as="p" tone="muted" className="firstrun-lead">
-        This book already has a password. You can change it any time in Settings &rsaquo; Security.
+        {t('onboarding.password.alreadySet')}
       </Text>
       <div className="firstrun-actions">
         <Button variant="primary" onClick={onDone} autoFocus>
-          Finish
+          {t('onboarding.password.finish')}
         </Button>
       </div>
     </Stack>
@@ -70,6 +72,7 @@ function PasswordAlreadySet({ onDone }: { onDone: () => void }) {
 }
 
 function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
+  const t = useT()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -83,7 +86,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
   // live on every keystroke rather than gated behind blur or a submit click. Once it disagrees,
   // Set & finish is unusable until it agrees again.
   const mismatch = confirm.length > 0 && password !== confirm
-  const mismatchError = mismatch ? 'Those two passwords do not match.' : null
+  const mismatchError = mismatch ? t('onboarding.password.mismatch') : null
   // An untyped confirm field is not a match — password !== '' is true, same as any other
   // disagreement. Typed-and-equal is the only state that may submit.
   const readyToSubmit = password.length > 0 && confirm.length > 0 && password === confirm
@@ -92,7 +95,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
     setError(null)
     // Kept exactly as typed, spaces included — but a password of only spaces is no password.
     if (!password.trim()) {
-      setError('A password can’t be only spaces.')
+      setError(t('onboarding.password.onlySpaces'))
       return
     }
     if (password.length < MIN_LENGTH) {
@@ -109,7 +112,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
       })
       if (!res.ok) {
         const data = await res.json().catch(() => null)
-        setError(data?.detail || `Could not set password (${res.status}). Try again.`)
+        setError(data?.detail || t('onboarding.password.setFailed', { status: res.status }))
         return
       }
       onAuthChanged?.()
@@ -117,7 +120,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
       setConfirm('')
       onDone()
     } catch {
-      setError('Could not reach the server. Check it is running and try again.')
+      setError(t('onboarding.serverUnreachable'))
     } finally {
       setBusy(false)
     }
@@ -133,14 +136,13 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
   return (
     <Stack gap="--space-7">
       <Text as="p" tone="muted" className="firstrun-lead">
-        Only needed if you expose this instance beyond this machine — a public URL, a reverse proxy,
-        another device on your network. Set one any time in Settings &rsaquo; Security.
+        {t('onboarding.password.lead')}
       </Text>
 
       <div className="firstrun-rows firstrun-rows--password">
         <div className="firstrun-row">
           <label className="firstrun-row__label" htmlFor="fr-pw">
-            Password
+            {t('onboarding.password.label')}
           </label>
           <span className="firstrun-row__value">
             <PasswordField
@@ -155,7 +157,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
               }}
               onBlur={() => setTouchedPassword(true)}
               onKeyDown={onKeyDown}
-              placeholder="Leave blank to skip"
+              placeholder={t('onboarding.password.placeholder')}
             />
             <Text
               as="span"
@@ -164,14 +166,17 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
               className="firstrun-row__note"
             >
               {tooShort
-                ? `At least ${MIN_LENGTH} characters — ${MIN_LENGTH - password.length} more to go.`
-                : `${MIN_LENGTH} characters minimum`}
+                ? t('onboarding.password.tooShort', {
+                    min: MIN_LENGTH,
+                    left: MIN_LENGTH - password.length,
+                  })
+                : t('onboarding.password.minimum', { min: MIN_LENGTH })}
             </Text>
           </span>
         </div>
         <div className="firstrun-row">
           <label className="firstrun-row__label" htmlFor="fr-pw2">
-            Confirm
+            {t('onboarding.password.confirm')}
           </label>
           <span className="firstrun-row__value">
             <PasswordField
@@ -184,7 +189,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
                 setError(null)
               }}
               onKeyDown={onKeyDown}
-              placeholder="Repeat the password above"
+              placeholder={t('onboarding.password.confirmPlaceholder')}
             />
           </span>
         </div>
@@ -195,7 +200,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
           <span className="firstrun-actions__error">{error || mismatchError}</span>
         )}
         <Button variant="ghost" onClick={onDone} disabled={busy}>
-          Skip
+          {t('onboarding.skip')}
         </Button>
         {/* Disabled until both fields are typed and agree — empty (Skip is the way past with
             nothing typed), a mismatch, and an as-yet-unconfirmed password (typed, confirm still
@@ -207,7 +212,7 @@ function SetPasswordForm({ onDone, onAuthChanged }: StepPasswordProps) {
           disabled={!readyToSubmit}
           onClick={() => void submit()}
         >
-          Set &amp; finish
+          {t('onboarding.password.submit')}
         </Button>
       </div>
     </Stack>

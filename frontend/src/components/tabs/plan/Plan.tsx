@@ -33,6 +33,7 @@ import { usePlanSubTab } from './usePlanSubTab'
 import { OutlookSetupModal } from './OutlookSetupModal'
 import { PlanEmptyBook } from './PlanEmptyBook'
 import { onScreenCommand } from '../../../lucius/bus'
+import { useT } from '../../../i18n'
 import { useDataVersion } from '../../../hooks/useDataVersion'
 import { useQueryCache } from '../../../state/queryCache'
 import { stickyTopbarOffset } from '../../../utils/stickyTopbarOffset'
@@ -81,6 +82,7 @@ function FireSettingsModal({
   onClose: () => void
   onSaved: () => void
 }) {
+  const t = useT()
   const [s, setS] = useState<FireDraft>(EMPTY_FIRE_DRAFT)
   const [saving, setSaving] = useState(false)
   const profileQuery = useQueryCache(PROFILE_KEY, () => fetchJson<FireProfile>(PROFILE_KEY), {
@@ -122,74 +124,74 @@ function FireSettingsModal({
   }> = [
     {
       k: 'monthlyRetirementSpending',
-      label: 'Monthly retirement spending',
+      label: t('plan.tab.fire.field.monthlySpending.label'),
       step: 100,
-      ph: `${getCurrencySymbol()} / month`,
-      tip: "What you expect to spend per month once retired, in today's dollars. It is annualized only when calculating your FIRE number.",
+      ph: t('plan.tab.fire.field.monthlySpending.ph', { symbol: getCurrencySymbol() }),
+      tip: t('plan.tab.fire.field.monthlySpending.tip'),
     },
     {
       k: 'withdrawalRate',
-      label: 'Safe withdrawal rate %',
+      label: t('plan.tab.fire.field.withdrawalRate.label'),
       step: 0.1,
       ph: '4',
-      tip: 'The % of savings withdrawn each year in retirement. The classic 4% rule assumes ~30 years — retiring early stretches it longer, so a lower rate is safer.',
+      tip: t('plan.tab.fire.field.withdrawalRate.tip'),
     },
     {
       k: 'expectedReturn',
-      label: 'Expected return %',
+      label: t('plan.tab.fire.field.expectedReturn.label'),
       step: 0.5,
-      ph: '7, before inflation',
-      tip: "Roughly how much your investments grow each year, before inflation. That means future balances look bigger than what they'll actually buy. For a \"today's money\" view, subtract your country's expected long-run inflation.",
+      ph: t('plan.tab.fire.field.expectedReturn.ph'),
+      tip: t('plan.tab.fire.field.expectedReturn.tip'),
     },
     {
       k: 'volatility',
-      label: 'Return volatility %',
+      label: t('plan.tab.fire.field.volatility.label'),
       step: 1,
-      ph: '14–15 for diversified portfolio',
-      tip: 'How much returns swing year to year (standard deviation). ~14–15% is typical for a diversified global portfolio; a higher number widens the range of outcomes in the simulations.',
+      ph: t('plan.tab.fire.field.volatility.ph'),
+      tip: t('plan.tab.fire.field.volatility.tip'),
     },
     {
       k: 'targetAge',
-      label: 'Target retirement age',
+      label: t('plan.tab.fire.field.targetAge.label'),
       step: 1,
-      ph: 'when you want to stop working',
-      tip: "The age you want to stop working. Projections check whether you'll reach your FIRE number by then.",
+      ph: t('plan.tab.fire.field.targetAge.ph'),
+      tip: t('plan.tab.fire.field.targetAge.tip'),
     },
     {
       k: 'lifeExpectancy',
-      label: 'Life expectancy',
+      label: t('plan.tab.fire.field.lifeExpectancy.label'),
       step: 1,
       ph: '90',
-      tip: 'How long your money needs to last. A longer horizon lowers the safe withdrawal rate, since savings must stretch further.',
+      tip: t('plan.tab.fire.field.lifeExpectancy.tip'),
     },
     {
       k: 'monthlySaving',
-      label: 'Monthly saving until retire',
+      label: t('plan.tab.fire.field.monthlySaving.label'),
       step: 50,
-      ph: 'net savings per month',
-      tip: 'Net amount you add to investments each month until you retire. Drives how fast you reach your FIRE number.',
+      ph: t('plan.tab.fire.field.monthlySaving.ph'),
+      tip: t('plan.tab.fire.field.monthlySaving.tip'),
     },
   ]
   return (
     <PlanningModal
       onClose={onClose}
-      label="FIRE Settings"
+      label={t('plan.tab.fire.title')}
       className="fire-modal"
       style={{ width: 560, maxWidth: '100%' }}
     >
       <div className="pl-modal-head">
-        <h3>FIRE Settings</h3>
-        <button className="pl-modal-x" onClick={onClose} aria-label="Close">
+        <h3>{t('plan.tab.fire.title')}</h3>
+        <button className="pl-modal-x" onClick={onClose} aria-label={t('plan.tab.close')}>
           <X />
         </button>
       </div>
       <div className="pl-modal-body" style={{ overflowY: 'auto', maxHeight: 'calc(85vh - 130px)' }}>
         <p style={{ margin: '0 0 16px', fontSize: 12.5, color: 'var(--faint)', lineHeight: 1.5 }}>
-          These settings affect both the Cash Flow and Outlook tabs.
+          {t('plan.tab.fire.affectsBoth')}
         </p>
         {fireNum !== null && (
           <div className="fire-formula">
-            <span className="fire-formula-k">FIRE number</span>
+            <span className="fire-formula-k">{t('plan.tab.fire.fireNumber')}</span>
             <span className="fire-formula-calc">
               {getCurrencySymbol()}
               {Number(s.monthlyRetirementSpending).toLocaleString()} × 12 ÷ {s.withdrawalRate}%
@@ -220,7 +222,7 @@ function FireSettingsModal({
                     className="stat-info"
                     tabIndex={0}
                     role="button"
-                    aria-label="More info"
+                    aria-label={t('plan.tab.moreInfo')}
                     style={{ flexShrink: 0 }}
                   >
                     i
@@ -256,7 +258,7 @@ function FireSettingsModal({
                     >
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    <span>Matches a {horizon}-yr retirement</span>
+                    <span>{t('plan.tab.fire.swrMatches', { horizon: horizon ?? '' })}</span>
                   </div>
                 ) : (
                   <>
@@ -267,7 +269,7 @@ function FireSettingsModal({
                       className="fire-suggest-use"
                       onClick={() => set('withdrawalRate', String(swrSuggest))}
                     >
-                      Use {swrSuggest}%
+                      {t('plan.tab.fire.useRate', { rate: swrSuggest })}
                     </Button>
                   </>
                 ))}
@@ -277,10 +279,10 @@ function FireSettingsModal({
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onClose}>
-          Cancel
+          {t('plan.tab.cancel')}
         </Button>
         <Button variant="primary" size="dense" disabled={saving} onClick={save}>
-          {saving ? 'Saving…' : 'Save settings'}
+          {saving ? t('plan.tab.saving') : t('plan.tab.fire.save')}
         </Button>
       </div>
     </PlanningModal>
@@ -299,6 +301,7 @@ export function Plan({
   /** Deep-link request (?sub=outlook — e.g. a parked screen-command chip). */
   subTabRequest?: string
 }) {
+  const t = useT()
   const navigate = useNavigate()
   const openAccounts = () =>
     navigate({
@@ -638,19 +641,19 @@ export function Plan({
   const methodItems: ActionMenuItem[] = onBudget
     ? [
         ...METHODS.filter((m) => m.id !== lens.homeId).map((m) => ({
-          label: `Switch to ${m.name}`,
+          label: t('plan.tab.switchTo', { name: t(m.nameKey) }),
           onSelect: () => lens.requestSwitch(m.id),
         })),
-        { label: 'Compare methods…', onSelect: lens.openCompare },
+        { label: t('plan.tab.compareMethods'), onSelect: lens.openCompare },
       ]
     : []
   const manageCategories: ActionMenuItem = {
-    label: 'Manage categories',
+    label: t('plan.tab.manageCategories'),
     onSelect: () => setCatMgrOpen(true),
   }
   const planOverflowItems: ActionMenuItem[] = [
     manageCategories,
-    { label: 'FIRE Settings', onSelect: () => setFireOpen(true) },
+    { label: t('plan.tab.fire.title'), onSelect: () => setFireOpen(true) },
     ...methodItems,
     ...budgetOverflowItems,
   ]
@@ -684,14 +687,15 @@ export function Plan({
         {/* Screen-awareness title for the Lucius snapshot (reuses the existing dock). */}
         <span
           data-ctx-title={
+            // i18n-ignore — Lucius's screen context stays English
             'Plan — ' + (tab === 'budget' ? 'Budget' : tab === 'cashflow' ? 'Cash Flow' : 'Outlook')
           }
           style={{ display: 'none' }}
           aria-hidden="true"
         />
         <PageHeader
-          title="Plan"
-          subtitle="Budget your month, project your wealth, and chart your path to financial independence"
+          title={t('plan.tab.title')}
+          subtitle={t('plan.tab.subtitle')}
           actions={
             isMobile ? (
               // Separate controls each wrapped the masthead onto its own row on phones and one
@@ -699,13 +703,13 @@ export function Plan({
               // each shipping its own responsive collapse — the budgeting-method choices
               // included (methodItems).
               <ActionMenu
-                label="Plan settings"
+                label={t('plan.tab.settingsMenu')}
                 trigger={<MoreHorizontal size={18} aria-hidden="true" />}
                 items={planOverflowItems}
               />
             ) : (
               <Button variant="secondary" size="dense" onClick={() => setFireOpen(true)}>
-                FIRE Settings
+                {t('plan.tab.fire.title')}
               </Button>
             )
           }
@@ -721,20 +725,20 @@ export function Plan({
               buttons (which are the two that stay put on every sub-tab). */}
           <div className="pl-mast-row">
             <PageTabs
-              ariaLabel="Plan sections"
+              ariaLabel={t('plan.tab.sections')}
               value={tab}
               onChange={setTab}
               tabs={[
-                { key: 'budget', label: 'Budget' },
-                { key: 'cashflow', label: 'Cash Flow' },
-                { key: 'outlook', label: 'Outlook' },
+                { key: 'budget', label: t('plan.tab.budget') },
+                { key: 'cashflow', label: t('plan.tab.cashflow') },
+                { key: 'outlook', label: t('plan.tab.outlook') },
               ]}
             />
             {onBudget && !isMobile && (
               <div className="pl-mast-tools">
                 <MethodMenu lens={lens} />
                 <ActionMenu
-                  label="Budget options"
+                  label={t('plan.tab.budgetOptions')}
                   trigger={<MoreHorizontal size={18} aria-hidden="true" />}
                   items={[manageCategories, ...budgetOverflowItems]}
                 />
@@ -752,7 +756,7 @@ export function Plan({
             {lens.loading ? (
               <TabSkeleton
                 variant={budgetSkeletonVariant()}
-                label="Loading your budget…"
+                label={t('plan.tab.loadingBudget')}
                 header={false}
               />
             ) : (
@@ -769,17 +773,21 @@ export function Plan({
           </div>
           <div style={tab === 'cashflow' ? undefined : { display: 'none' }}>
             {accountsQuery.initialLoading ? (
-              <TabSkeleton variant="cashflow" label="Loading cash flow…" header={false} />
+              <TabSkeleton
+                variant="cashflow"
+                label={t('plan.tab.loadingCashflow')}
+                header={false}
+              />
             ) : accountsQuery.data === undefined ? (
               <ErrorState
-                message="Could not load accounts for cash flow."
+                message={t('plan.tab.cashflowLoadError')}
                 onRetry={() => void accountsQuery.refresh()}
               />
             ) : emptyBook ? (
               <PlanEmptyBook
                 icon={<ChartArea size={28} strokeWidth={1.5} aria-hidden="true" />}
-                title="Add an account to see cash flow"
-                body="Cash flow needs a cash balance before it can show a projection."
+                title={t('plan.tab.cashflowEmptyTitle')}
+                body={t('plan.tab.cashflowEmptyBody')}
                 onAddAccount={openAccounts}
                 onAskLucius={onAskLucius}
               />
@@ -793,10 +801,10 @@ export function Plan({
           </div>
           <div style={tab === 'outlook' ? undefined : { display: 'none' }}>
             {accountsQuery.initialLoading || profileQuery.initialLoading ? (
-              <TabSkeleton variant="cashflow" label="Loading outlook…" header={false} />
+              <TabSkeleton variant="cashflow" label={t('plan.tab.loadingOutlook')} header={false} />
             ) : accountsQuery.data === undefined || profileQuery.data === undefined ? (
               <ErrorState
-                message="Could not load the inputs for your outlook."
+                message={t('plan.tab.outlookLoadError')}
                 onRetry={() => {
                   void accountsQuery.refresh()
                   void profileQuery.refresh()
@@ -805,8 +813,8 @@ export function Plan({
             ) : emptyBook ? (
               <PlanEmptyBook
                 icon={<Sunrise size={28} strokeWidth={1.5} aria-hidden="true" />}
-                title="Add your finances to see an outlook"
-                body="Your retirement outlook starts with an account balance. No forecast is available yet."
+                title={t('plan.tab.outlookEmptyTitle')}
+                body={t('plan.tab.outlookEmptyBody')}
                 onAddAccount={openAccounts}
                 onAskLucius={onAskLucius}
               />

@@ -344,7 +344,9 @@ describe('holdings toolbar on a phone', () => {
 
   it('compacts grouping to the library Grid2X2 icon in a narrow pane without removing its native choices', () => {
     expect(tabSource).toContain('<Grid2X2 size={17}')
-    expect(tabSource).toContain('<option value="account">Group: Account</option>')
+    expect(tabSource).toContain(
+      `<option value="account">{t('investments.investmentsTab.groupAccount')}</option>`,
+    )
     expect(designSource).toMatch(
       /@container holdings-feed \(max-width: 860px\)[\s\S]*\.mk-group-wrap \{[\s\S]*width: 34px;[\s\S]*\.mk-group-wrap > \.mk-toolsel \{[^}]*opacity: 0;/,
     )
@@ -501,7 +503,9 @@ describe('Analysis sub-tab', () => {
   })
 
   it('exists on a phone or narrow desktop pane and holds the cockpit cards', () => {
-    expect(tabSource).toMatch(/\{ value: 'analysis', label: 'Analysis' \}/)
+    expect(tabSource).toMatch(
+      /\{ value: 'analysis', labelKey: 'investments\.investmentsTab\.sub\.analysis' \}/,
+    )
     // Filtered out only when the cockpit has enough room to remain a true side column.
     expect(tabSource).toMatch(
       /const segments = cockpitInSubtab \? SEGMENTS : SEGMENTS\.filter\(\(s\) => s\.value !== 'analysis'\)/,
@@ -544,7 +548,7 @@ describe('holdings card price column', () => {
   const css = readFileSync(resolve(__dirname, 'design.css'), 'utf8')
 
   it('gives price its own labelled column rather than a line under TODAY', () => {
-    expect(cardsSource).toMatch(/\{ k: 'price', label: 'Price' \}/)
+    expect(cardsSource).toMatch(/\{ k: 'price', labelKey: 'investments\.feedCards\.price' \}/)
     expect(cardsSource).toContain('mk-price-col')
     // Six headers, six grid tracks — a mismatch silently shears the whole row.
     const start = cardsSource.indexOf('const HEAD_COLS')

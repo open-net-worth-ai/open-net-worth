@@ -14,6 +14,7 @@
 
 import type { ReactNode } from 'react'
 import { useAssetNav } from '../../state/assetNav'
+import { useT } from '../../i18n'
 
 interface Props {
   instrumentId?: string
@@ -26,13 +27,14 @@ interface Props {
 
 export function AssetLink({ instrumentId, ticker, label, className = '', children }: Props) {
   const { openAsset } = useAssetNav()
+  const tr = useT()
   const isNavigable = !!(instrumentId || ticker)
 
   if (!isNavigable) {
     return <span className={className || undefined}>{children}</span>
   }
 
-  const title = `Open ${ticker || label || instrumentId}`
+  const title = tr('intel.assetLink.open', { name: ticker || label || instrumentId || '' })
 
   return (
     <button

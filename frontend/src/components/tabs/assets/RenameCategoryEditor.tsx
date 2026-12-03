@@ -5,7 +5,9 @@ import { useId, useState } from 'react'
 import type { AssetCategory, OwnedAsset } from '../../../types/assets'
 import { FormField, Modal, Select, Stack, TextField } from '../../ui'
 import * as api from './api'
-import { BUILTIN_CATS, catOf } from './assetsData'
+import { BUILTIN_CATS, catOf, localizeCats } from './assetsData'
+import { Trans } from '../../../i18n/Trans'
+import { useT } from '../../../i18n'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 import { Icons } from './icons'
 
@@ -23,8 +25,7 @@ function MoveHint({ label }: { label: string }) {
     <div className="as-hint">
       {Icons.clock!({ width: 14, height: 14 })}
       <span>
-        Moving this to <b>{label}</b> changes the suggested details. Its values and documents stay
-        with it.
+        <Trans k="assets.rename.moveHint" values={{ b: (c) => <b>{c}</b>, label }} />
       </span>
     </div>
   )
@@ -38,17 +39,18 @@ export interface RenameCategoryEditorProps {
 }
 
 export function RenameCategoryEditor({ a, cats, onClose, onSaved }: RenameCategoryEditorProps) {
+  const t = useT()
   const id = useId()
   const [name, setName] = useState(a.name)
   const [description, setDescription] = useState(a.description)
   const [category, setCategory] = useState(a.category)
   const { saving, save, check, errorFor, edited, dialogError } = useEditorSave()
-  const list = cats.length ? cats : BUILTIN_CATS
+  const list = cats.length ? cats : localizeCats(BUILTIN_CATS)
 
   async function onSave() {
-    if (!check({ name: name.trim() ? undefined : 'Enter a name.' })) return
+    if (!check({ name: name.trim() ? undefined : t('assets.forms.enterName') })) return
     const changes = { name: name.trim(), description: description.trim(), category }
-    if (await save(() => api.updateAsset(a.id, changes))) onSaved('Name and category saved.')
+    if (await save(() => api.updateAsset(a.id, changes))) onSaved(t('assets.rename.saved'))
   }
 
   return (
@@ -56,15 +58,25 @@ export function RenameCategoryEditor({ a, cats, onClose, onSaved }: RenameCatego
       className="as-modal"
       open
       onClose={onClose}
-      title="Rename or change category"
+      title={t('assets.detail.renameOrCategory')}
       subtitle={a.name}
       size="md"
       footer={
-        <EditorFooter saving={saving} label="Save changes" onCancel={onClose} onSave={onSave} />
+        <EditorFooter
+          saving={saving}
+          label={t('assets.common.saveChanges')}
+          onCancel={onClose}
+          onSave={onSave}
+        />
       }
     >
       <Stack gap="--space-6">
-        <FormField label="Name" htmlFor={`${id}-name`} required error={errorFor('name')}>
+        <FormField
+          label={t('assets.common.name')}
+          htmlFor={`${id}-name`}
+          required
+          error={errorFor('name')}
+        >
           <TextField
             id={`${id}-name`}
             autoFocus
@@ -78,7 +90,7 @@ export function RenameCategoryEditor({ a, cats, onClose, onSaved }: RenameCatego
           />
         </FormField>
         <FormField
-          label="Short description"
+          label={t('assets.rename.description')}
           htmlFor={`${id}-description`}
           error={errorFor('description')}
         >
@@ -93,7 +105,11 @@ export function RenameCategoryEditor({ a, cats, onClose, onSaved }: RenameCatego
             }}
           />
         </FormField>
-        <FormField label="Category" htmlFor={`${id}-category`} error={errorFor('category')}>
+        <FormField
+          label={t('assets.rename.category')}
+          htmlFor={`${id}-category`}
+          error={errorFor('category')}
+        >
           <Select
             id={`${id}-category`}
             invalid={!!errorFor('category')}

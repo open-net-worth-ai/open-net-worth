@@ -5,6 +5,7 @@ import { ConversationStatusBadge, conversationStatusLabel } from './Conversation
 import type { ConversationMeta } from '../../hooks/useConversations'
 import type { ConvRowStatus } from '../../types/chat'
 import { fDateTime } from '../../utils/format'
+import { t, useT } from '../../i18n'
 
 export type ConversationKind = 'chat' | 'automation' | 'capture'
 
@@ -102,7 +103,8 @@ export function shortWhen(conv: ConversationMeta): string {
   if (at.toDateString() === now.toDateString()) return time
   const yesterday = new Date(now)
   yesterday.setDate(yesterday.getDate() - 1)
-  if (at.toDateString() === yesterday.toDateString()) return `Yesterday ${time}`
+  if (at.toDateString() === yesterday.toDateString())
+    return t('chat.convMenu.yesterdayAt', { time })
   return fDateTime(at)
 }
 
@@ -133,6 +135,7 @@ export function ConversationMenu({
   onStop: (id: string) => void
   formatWhen: (conv: ConversationMeta) => string
 }) {
+  const t = useT()
   const [editingId, setEditingId] = useState<string | null>(null)
   // Esc goes back to the conversation. A surface that takes over the whole panel has to
   // be dismissable from the keyboard, not only by finding the one button that closes it.
@@ -171,18 +174,23 @@ export function ConversationMenu({
   )
 
   return (
-    <div className="conv-menu" role="dialog" aria-label="Conversations">
+    <div className="conv-menu" role="dialog" aria-label={t('chat.panel.conversations')}>
       <div className="conv-menu-sticky">
         <div className="conv-menu-head">
-          <button type="button" className="conv-menu-x" onClick={onClose} aria-label="Close menu">
+          <button
+            type="button"
+            className="conv-menu-x"
+            onClick={onClose}
+            aria-label={t('chat.convMenu.closeMenu')}
+          >
             <X size={16} />
-            <span className="conv-menu-x-t">Back to chat</span>
+            <span className="conv-menu-x-t">{t('chat.convMenu.backToChat')}</span>
           </button>
         </div>
 
         <button type="button" className="conv-menu-action" onClick={onNewChat}>
           <SquarePen size={15} />
-          New chat
+          {t('chat.convMenu.newChat')}
         </button>
       </div>
 
@@ -191,7 +199,7 @@ export function ConversationMenu({
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
               <ListChecks size={14} />
-              <span>Automation runs</span>
+              <span>{t('chat.groups.automationRuns')}</span>
             </div>
             {visibleRuns.map(row)}
             <button
@@ -199,7 +207,7 @@ export function ConversationMenu({
               className="conv-menu-more"
               onClick={() => onViewAll('automation')}
             >
-              View all runs
+              {t('chat.convMenu.viewAllRuns')}
             </button>
           </div>
         )}
@@ -208,11 +216,11 @@ export function ConversationMenu({
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
               <Zap size={14} />
-              <span>Captures</span>
+              <span>{t('chat.groups.captures')}</span>
             </div>
             {visibleCaptures.map(row)}
             <button type="button" className="conv-menu-more" onClick={() => onViewAll('capture')}>
-              View all captures
+              {t('chat.convMenu.viewAllCaptures')}
             </button>
           </div>
         )}
@@ -220,18 +228,18 @@ export function ConversationMenu({
         <div className="conv-menu-sec conv-menu-sec--fill">
           <div className="conv-menu-sec-h">
             <MessageSquare size={14} />
-            <span>Chats</span>
+            <span>{t('chat.groups.chats')}</span>
             <button
               type="button"
               className="conv-menu-plus"
               onClick={onNewChat}
-              aria-label="New chat"
+              aria-label={t('chat.convMenu.newChat')}
             >
               <Plus size={14} />
             </button>
           </div>
           {chats.length === 0 ? (
-            <div className="conv-menu-empty">No chats yet.</div>
+            <div className="conv-menu-empty">{t('chat.convMenu.noChats')}</div>
           ) : (
             // Grouped by age rather than listed flat: six identically-shaped rows with a
             // timestamp each is a table nobody reads, and "yesterday" is how people actually
@@ -244,7 +252,7 @@ export function ConversationMenu({
             ))
           )}
           <button type="button" className="conv-menu-more" onClick={() => onViewAll('chat')}>
-            View all conversations
+            {t('chat.convMenu.viewAllConversations')}
           </button>
         </div>
       </div>
@@ -331,10 +339,10 @@ export function groupByAge(conversations: ConversationMeta[]) {
   const now = Date.now()
   const day = 86_400_000
   const buckets: { label: string; items: ConversationMeta[] }[] = [
-    { label: 'Today', items: [] },
-    { label: 'Yesterday', items: [] },
-    { label: 'This past week', items: [] },
-    { label: 'Older', items: [] },
+    { label: t('chat.convMenu.today'), items: [] },
+    { label: t('chat.convMenu.yesterday'), items: [] },
+    { label: t('chat.convMenu.pastWeek'), items: [] },
+    { label: t('chat.convMenu.older'), items: [] },
   ]
   for (const conv of conversations) {
     const at = Date.parse(conv.updatedAt || conv.createdAt || '')

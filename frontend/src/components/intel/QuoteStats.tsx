@@ -4,6 +4,7 @@ import { authFetch } from '../../api/client'
 import { quoteStatsCache, type LoadedQuoteStats, type QuoteStatsKind } from './quoteStatsCache'
 import type { Stats } from './quoteStatsTypes'
 import { fDate, getCurrencySymbol } from '../../utils/format'
+import { useT } from '../../i18n'
 
 const DASH = '—'
 
@@ -31,33 +32,34 @@ interface Props {
 }
 
 const EQUITY_LABELS = [
-  'Prev Close',
-  'Open',
-  'Day Range',
-  '52W Range',
-  'Market Cap',
-  'P/E Ratio',
-  'EPS',
-  'Dividend Yield',
-  'Volume',
+  'intel.quoteStats.prevClose',
+  'intel.quoteStats.open',
+  'intel.quoteStats.dayRange',
+  'intel.quoteStats.range52w',
+  'intel.quoteStats.marketCap',
+  'intel.quoteStats.peRatio',
+  'intel.quoteStats.eps',
+  'intel.quoteStats.dividendYield',
+  'intel.quoteStats.volume',
 ]
 const CRYPTO_LABELS = [
-  'Market Cap',
-  'Fully Diluted Val.',
-  'Volume (24h)',
-  'Vol/Market Cap (24h)',
-  '24h Range',
-  'All-time High',
-  'All-time Low',
-  'Circulating Supply',
-  'Total Supply',
-  'Max Supply',
-  'Start Date',
+  'intel.quoteStats.marketCap',
+  'intel.quoteStats.fdv',
+  'intel.quoteStats.volume24h',
+  'intel.quoteStats.volMcap24h',
+  'intel.quoteStats.range24h',
+  'intel.quoteStats.ath',
+  'intel.quoteStats.atl',
+  'intel.quoteStats.circulating',
+  'intel.quoteStats.totalSupply',
+  'intel.quoteStats.maxSupply',
+  'intel.quoteStats.startDate',
 ]
 
 // Real per-quote stats shown below the chart, like Perplexity's quote bar — Yahoo shape
 // for equities, CoinGecko shape for crypto (kind-discriminated by the backend).
 export function QuoteStats({ instrumentId, currency, kind: kindHint = 'equity' }: Props) {
+  const tr = useT()
   // The section is on the page from the FIRST paint — a skeleton grid with the real labels
   // until the stats land (owner-reproduced 2026-09-21: "the stats grid below the chart is not
   // shown initially, only after the data is loaded" — it popped in late and everything under
@@ -102,7 +104,7 @@ export function QuoteStats({ instrumentId, currency, kind: kindHint = 'equity' }
         <div className="asd-stats-grid">
           {labels.map((label) => (
             <div key={label} className="asd-stat">
-              <span className="asd-stat-label">{label}</span>
+              <span className="asd-stat-label">{tr(label)}</span>
               <span className="asd-stat-value">
                 <Skeleton height={12} width="60%" />
               </span>
@@ -130,34 +132,46 @@ export function QuoteStats({ instrumentId, currency, kind: kindHint = 'equity' }
   const rows: [string, string][] =
     kind === 'crypto'
       ? [
-          ['Market Cap', moneyCompact(stats.market_cap)],
-          ['Fully Diluted Val.', moneyCompact(stats.fdv)],
-          ['Volume (24h)', moneyCompact(stats.volume_24h)],
+          ['intel.quoteStats.marketCap', moneyCompact(stats.market_cap)],
+          ['intel.quoteStats.fdv', moneyCompact(stats.fdv)],
+          ['intel.quoteStats.volume24h', moneyCompact(stats.volume_24h)],
           [
-            'Vol/Market Cap (24h)',
+            'intel.quoteStats.volMcap24h',
             stats.vol_to_mcap != null ? `${(stats.vol_to_mcap * 100).toFixed(2)}%` : DASH,
           ],
-          ['24h Range', range(stats.day_low, stats.day_high)],
-          ['All-time High', money(stats.ath)],
-          ['All-time Low', money(stats.atl)],
+          ['intel.quoteStats.range24h', range(stats.day_low, stats.day_high)],
+          ['intel.quoteStats.ath', money(stats.ath)],
+          ['intel.quoteStats.atl', money(stats.atl)],
           [
-            'Circulating Supply',
+            'intel.quoteStats.circulating',
             stats.circulating_supply != null ? fCompact(stats.circulating_supply) : DASH,
           ],
-          ['Total Supply', stats.total_supply != null ? fCompact(stats.total_supply) : DASH],
-          ['Max Supply', stats.max_supply != null ? fCompact(stats.max_supply) : DASH],
-          ['Start Date', stats.genesis_date ? fDate(stats.genesis_date, 'short', 'always') : DASH],
+          [
+            'intel.quoteStats.totalSupply',
+            stats.total_supply != null ? fCompact(stats.total_supply) : DASH,
+          ],
+          [
+            'intel.quoteStats.maxSupply',
+            stats.max_supply != null ? fCompact(stats.max_supply) : DASH,
+          ],
+          [
+            'intel.quoteStats.startDate',
+            stats.genesis_date ? fDate(stats.genesis_date, 'short', 'always') : DASH,
+          ],
         ]
       : [
-          ['Prev Close', money(stats.prev_close)],
-          ['Open', money(stats.open)],
-          ['Day Range', range(stats.day_low, stats.day_high)],
-          ['52W Range', range(stats.week52_low, stats.week52_high)],
-          ['Market Cap', stats.market_cap != null ? `${sym}${fCompact(stats.market_cap)}` : DASH],
-          ['P/E Ratio', stats.pe_ratio != null ? fNum(stats.pe_ratio) : DASH],
-          ['EPS', money(stats.eps)],
-          ['Dividend Yield', divYield],
-          ['Volume', stats.volume != null ? fCompact(stats.volume) : DASH],
+          ['intel.quoteStats.prevClose', money(stats.prev_close)],
+          ['intel.quoteStats.open', money(stats.open)],
+          ['intel.quoteStats.dayRange', range(stats.day_low, stats.day_high)],
+          ['intel.quoteStats.range52w', range(stats.week52_low, stats.week52_high)],
+          [
+            'intel.quoteStats.marketCap',
+            stats.market_cap != null ? `${sym}${fCompact(stats.market_cap)}` : DASH,
+          ],
+          ['intel.quoteStats.peRatio', stats.pe_ratio != null ? fNum(stats.pe_ratio) : DASH],
+          ['intel.quoteStats.eps', money(stats.eps)],
+          ['intel.quoteStats.dividendYield', divYield],
+          ['intel.quoteStats.volume', stats.volume != null ? fCompact(stats.volume) : DASH],
         ]
 
   return (
@@ -165,7 +179,7 @@ export function QuoteStats({ instrumentId, currency, kind: kindHint = 'equity' }
       <div className="asd-stats-grid">
         {rows.map(([label, value]) => (
           <div key={label} className="asd-stat">
-            <span className="asd-stat-label">{label}</span>
+            <span className="asd-stat-label">{tr(label)}</span>
             <span className="asd-stat-value">{value}</span>
           </div>
         ))}

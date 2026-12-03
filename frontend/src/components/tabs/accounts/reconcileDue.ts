@@ -6,6 +6,7 @@
 import { daysSinceReconcile, isReconcileOverdue, RECONCILE_EVERY_DAYS } from './reconcileCadence'
 import type { Account } from './types'
 import { isSyncing } from './valuation'
+import { t } from '../../../i18n'
 
 /** The last reconcile is over a month old, or there has been none and the account has been open
  *  over a month — a newly added account (or a new book) gets that month's grace instead of
@@ -29,5 +30,5 @@ export function countNeedsReconciling(accounts: Account[], now: Date = new Date(
 }
 
 export function needReconcilingLabel(n: number): string {
-  return `${n} ${n === 1 ? 'needs' : 'need'} reconciling`
+  return t('accounts.reconcileDue.label', { count: n })
 }

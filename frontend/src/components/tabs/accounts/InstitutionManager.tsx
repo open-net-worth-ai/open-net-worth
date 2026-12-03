@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, ConfirmDialog, Modal, TextField } from '../../ui'
 import { Pencil, Trash2 } from '../../../ui/icons'
 import type { InstitutionOption } from './ds'
+import { useT, type TFunction } from '../../../i18n'
 
 export interface InstitutionDeleteResult {
   id: string
@@ -21,10 +22,10 @@ interface InstitutionManagerProps {
 
 // "Checking, Savings" — WHICH accounts a rename or delete touches; the count alone when the
 // names aren't known (an older server) or there are none.
-function accountsLine(institution: InstitutionOption): string {
+function accountsLine(institution: InstitutionOption, t: TFunction): string {
   const names = institution.accountNames
   if (names && names.length > 0) return names.join(', ')
-  return institution.accountCount === 1 ? '1 account' : `${institution.accountCount} accounts`
+  return t('accounts.institutions.accountCount', { count: institution.accountCount })
 }
 
 export function InstitutionManager({
@@ -36,6 +37,7 @@ export function InstitutionManager({
   onRenamed,
   onDeleted,
 }: InstitutionManagerProps) {
+  const t = useT()
   const [editing, setEditing] = useState<InstitutionOption | null>(null)
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<InstitutionOption | null>(null)
@@ -56,7 +58,7 @@ export function InstitutionManager({
       onRenamed?.(editing, renamed)
       setEditing(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not rename institution')
+      setError(reason instanceof Error ? reason.message : t('accounts.institutions.renameFailed'))
     } finally {
       setBusy(false)
     }
@@ -70,7 +72,7 @@ export function InstitutionManager({
       onDeleted?.(result)
       setDeleting(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not delete institution')
+      setError(reason instanceof Error ? reason.message : t('accounts.institutions.deleteFailed'))
       setDeleting(null)
     } finally {
       setBusy(false)
@@ -79,19 +81,16 @@ export function InstitutionManager({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title="Manage institutions" size="md">
+      <Modal open={open} onClose={onClose} title={t('accounts.institutions.title')} size="md">
         <div className="acct-inst-manager">
-          <p className="acct-inst-manager-copy">
-            Rename a shared institution, or remove it from the saved list. Deleting only unlinks
-            accounts; it never deletes account data.
-          </p>
+          <p className="acct-inst-manager-copy">{t('accounts.institutions.intro')}</p>
           {error && (
             <p className="acct-inst-manager-error" role="alert">
               {error}
             </p>
           )}
           {institutions.length === 0 ? (
-            <p className="acct-inst-manager-empty">No saved institutions yet.</p>
+            <p className="acct-inst-manager-empty">{t('accounts.institutions.empty')}</p>
           ) : (
             <div className="acct-inst-manager-list">
               {institutions.map((institution) => (
@@ -99,14 +98,14 @@ export function InstitutionManager({
                   {editing?.id === institution.id ? (
                     <div className="acct-inst-manager-edit">
                       <TextField
-                        aria-label={`Institution name for ${institution.name}`}
+                        aria-label={t('accounts.institutions.nameFor', { name: institution.name })}
                         value={name}
                         onChange={(event) => setName(event.target.value)}
                         autoFocus
                       />
                       <div className="acct-inst-manager-actions">
                         <Button size="sm" onClick={() => void saveRename()} disabled={busy}>
-                          Save
+                          {t('accounts.institutions.save')}
                         </Button>
                         <Button
                           size="sm"
@@ -114,7 +113,7 @@ export function InstitutionManager({
                           onClick={() => setEditing(null)}
                           disabled={busy}
                         >
-                          Cancel
+                          {t('accounts.institutions.cancel')}
                         </Button>
                       </div>
                     </div>
@@ -126,7 +125,7 @@ export function InstitutionManager({
                           className="acct-inst-manager-count"
                           title={institution.accountNames?.join(', ') || undefined}
                         >
-                          {accountsLine(institution)}
+                          {accountsLine(institution, t)}
                         </div>
                       </div>
                       <div className="acct-inst-manager-actions">
@@ -134,8 +133,10 @@ export function InstitutionManager({
                           size="sm"
                           variant="ghost"
                           className="acct-inst-manager-icon"
-                          aria-label={`Rename ${institution.name}`}
-                          title="Rename"
+                          aria-label={t('accounts.institutions.renameNamed', {
+                            name: institution.name,
+                          })}
+                          title={t('accounts.institutions.rename')}
                           onClick={() => startRename(institution)}
                         >
                           <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -144,8 +145,10 @@ export function InstitutionManager({
                           size="sm"
                           variant="ghost"
                           className="acct-inst-manager-icon acct-inst-manager-delete"
-                          aria-label={`Delete ${institution.name}`}
-                          title="Delete"
+                          aria-label={t('accounts.institutions.deleteNamed', {
+                            name: institution.name,
+                          })}
+                          title={t('accounts.institutions.delete')}
                           onClick={() => setDeleting(institution)}
                         >
                           <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -163,9 +166,9 @@ export function InstitutionManager({
         data={
           deleting
             ? {
-                title: `Delete ${deleting.name}?`,
-                body: `This removes it from ${deleting.accountCount === 1 ? '1 account' : `${deleting.accountCount} accounts`}. The accounts, balances, and transactions stay intact.`,
-                confirmLabel: 'Unlink and delete',
+                title: t('accounts.institutions.confirmTitle', { name: deleting.name }),
+                body: t('accounts.institutions.confirmBody', { count: deleting.accountCount }),
+                confirmLabel: t('accounts.institutions.confirmLabel'),
                 danger: true,
                 confirmDisabled: busy,
               }

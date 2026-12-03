@@ -19,6 +19,7 @@ import { entityRefProps } from '../../../utils/mentionable'
 import { buildCtxFields } from '../../../lucius/ctxFields'
 import { filterByDescriptor } from '../../../lucius/entityRegistry'
 import { ArrowRight } from '../../../ui/icons'
+import { useT, type TFunction } from '../../../i18n'
 
 // ── a synthetic checklist item derived from a not-yet-promoted funding draw (a loan draw-
 //    down, an asset sale, a windfall receipt) — never persisted on its own; checking it off or
@@ -26,6 +27,8 @@ import { ArrowRight } from '../../../ui/icons'
 interface DerivedAction {
   id: string
   label: string
+  /** `label` in the interface language; `label` itself stays English (it is stored on promote). */
+  shownLabel: string
   category: string
   due_date: string
   start_by: null
@@ -43,20 +46,36 @@ interface DerivedAction {
 // two dates are making genuinely different claims and both deserve to be visible.
 const DEDUP_DAY_WINDOW = 31
 
+// The derived rows' category — compared in the filters, shown translated.
+const FUNDING_PLAN = 'Funding plan' // i18n-ignore — a filter value, shown via catLabel
+
 const daysApart = (a: string, b: string): number =>
   Math.abs(new Date(a + 'T00:00:00').getTime() - new Date(b + 'T00:00:00').getTime()) / 86400000
 
-function derivedActions(c: Commitment, fx: Record<string, number>): DerivedAction[] {
+function derivedActions(c: Commitment, fx: Record<string, number>, t: TFunction): DerivedAction[] {
   return (c.funding_plan || []).flatMap((f) => {
     if (f.disabled || !f.available_date) return []
+    // `label` is stored when the row is promoted, so it stays English (data); `shownLabel` is
+    // the same words in the interface language.
     let label: string | null = null
-    if (f.type === 'loan') label = `Draw down ${f.label}`
-    else if (f.type === 'asset_sale') {
+    let shownLabel = ''
+    if (f.type === 'loan') {
+      label = `Draw down ${f.label}` // i18n-ignore — stored action label
+      shownLabel = t('commitments.actions.drawDown', { label: f.label })
+    } else if (f.type === 'asset_sale') {
+      const rest = f.label.replace(/^Sell \d+ /, '')
       label =
         f.sell_quantity != null
-          ? `Sell ${f.sell_quantity} units — ${f.label.replace(/^Sell \d+ /, '')}`
-          : `Sell ${f.label}`
-    } else if (f.type === 'windfall') label = `Receive ${f.label}`
+          ? `Sell ${f.sell_quantity} units — ${rest}` // i18n-ignore — stored action label
+          : `Sell ${f.label}` // i18n-ignore — stored action label
+      shownLabel =
+        f.sell_quantity != null
+          ? t('commitments.actions.sellUnits', { quantity: f.sell_quantity, label: rest })
+          : t('commitments.actions.sell', { label: f.label })
+    } else if (f.type === 'windfall') {
+      label = `Receive ${f.label}` // i18n-ignore — stored action label
+      shownLabel = t('commitments.actions.receive', { label: f.label })
+    }
     if (!label) return []
     // Skip if a real action already describes this event. `funding_id` is the DESIGNED link
     // and is authoritative on its own — a plan date and the date you actually expect the money
@@ -81,7 +100,8 @@ function derivedActions(c: Commitment, fx: Record<string, number>): DerivedActio
       {
         id: `derived-${f.id}`,
         label,
-        category: 'Funding plan',
+        shownLabel,
+        category: FUNDING_PLAN,
         due_date: f.available_date,
         start_by: null,
         // f.amount/f.currency are the funding source's own frozen, real native pair — for
@@ -121,6 +141,8 @@ interface ActionsProps {
 }
 
 export function Actions({ commitment: c, fx, m }: ActionsProps) {
+  const t = useT()
+  const catLabel = (k: string) => (k === FUNDING_PLAN ? t('commitments.actions.fundingPlan') : k)
   const maskText = useMaskText()
   const narrow = useNarrow()
   const [showAllActs, setShowAllActs] = useState(false)
@@ -128,18 +150,25 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
   const [fCat, setFCat] = useState('all')
   const [filterOpen, setFilterOpen] = useState(false)
 
-  const acts: ActionLike[] = [...(c.actions || []), ...derivedActions(c, fx)]
+  const acts: ActionLike[] = [...(c.actions || []), ...derivedActions(c, fx, t)]
   const cats = [
-    ...new Set(acts.map((a) => (isDerived(a) ? 'Funding plan' : a.category)).filter(Boolean)),
+    ...new Set(acts.map((a) => (isDerived(a) ? FUNDING_PLAN : a.category)).filter(Boolean)),
   ].sort()
   const nOf = (s: string) => acts.filter((a) => aStatus(a) === s).length
   const sorted = [...acts]
     .filter((a) => fStatus === 'all' || aStatus(a) === fStatus)
-    .filter((a) => fCat === 'all' || (isDerived(a) ? 'Funding plan' : a.category) === fCat)
+    .filter((a) => fCat === 'all' || (isDerived(a) ? FUNDING_PLAN : a.category) === fCat)
     .sort((a, b) => {
       if (resolved(a) !== resolved(b)) return resolved(a) ? 1 : -1
       return (a.due_date || '').localeCompare(b.due_date || '')
     })
+  const statusOpts = [
+    { v: 'all', label: t('commitments.actions.optAll', { count: acts.length }) },
+    { v: 'overdue', label: t('commitments.actions.optOverdue', { count: nOf('overdue') }) },
+    { v: 'pending', label: t('commitments.actions.optPending', { count: nOf('pending') }) },
+    { v: 'done', label: t('commitments.actions.optDone', { count: nOf('done') }) },
+    { v: 'missed', label: t('commitments.actions.optMissed', { count: nOf('missed') }) },
+  ]
   const pending = acts.filter((a) => !resolved(a)).length
   const many = sorted.length > 8
   const visible = many && !showAllActs ? sorted.slice(0, 6) : sorted
@@ -180,7 +209,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
   return (
     <div className="c2-exp-sec">
       <div className="c2-exp-sec-h">
-        <span className="c2-exp-sec-t">Actions &amp; events</span>
+        <span className="c2-exp-sec-t">{t('commitments.detail.tabActions')}</span>
         {narrow ? (
           <span className="c2-exp-sec-note c3-act-tools">
             <button
@@ -191,13 +220,13 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 )
               }
             >
-              Manage with Lucius <ArrowRight size={13} aria-hidden="true" />
+              {t('commitments.common.manageWithLucius')} <ArrowRight size={13} aria-hidden="true" />
             </button>
             <button
               className={
                 'c2-fund-typefilter-btn' + (fStatus !== 'all' || fCat !== 'all' ? ' active' : '')
               }
-              aria-label="Filter actions"
+              aria-label={t('commitments.actions.filter')}
               onClick={() => setFilterOpen(true)}
             >
               <FilterIcon />
@@ -212,13 +241,13 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 setFStatus(e.target.value)
                 setShowAllActs(true)
               }}
-              aria-label="Filter by status"
+              aria-label={t('commitments.actions.filterStatus')}
             >
-              <option value="all">All statuses ({acts.length})</option>
-              <option value="overdue">Overdue ({nOf('overdue')})</option>
-              <option value="pending">Pending ({nOf('pending')})</option>
-              <option value="done">Done ({nOf('done')})</option>
-              <option value="missed">Not happening ({nOf('missed')})</option>
+              {statusOpts.map((o) => (
+                <option key={o.v} value={o.v}>
+                  {o.label}
+                </option>
+              ))}
             </select>
             <select
               className="c2-select"
@@ -227,12 +256,12 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 setFCat(e.target.value)
                 setShowAllActs(true)
               }}
-              aria-label="Filter by category"
+              aria-label={t('commitments.actions.filterCategory')}
             >
-              <option value="all">All categories</option>
+              <option value="all">{t('commitments.actions.allCategories')}</option>
               {cats.map((k) => (
                 <option key={k} value={k}>
-                  {k}
+                  {catLabel(k)}
                 </option>
               ))}
             </select>
@@ -244,23 +273,17 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 )
               }
             >
-              Manage with Lucius <ArrowRight size={13} aria-hidden="true" />
+              {t('commitments.common.manageWithLucius')} <ArrowRight size={13} aria-hidden="true" />
             </button>
           </span>
         )}
       </div>
 
       {narrow && filterOpen && (
-        <Modal open onClose={() => setFilterOpen(false)} title="Filter actions">
+        <Modal open onClose={() => setFilterOpen(false)} title={t('commitments.actions.filter')}>
           <div className="c3-menu-sheet" role="menu">
-            <div className="c3-menu-label">Status</div>
-            {[
-              { v: 'all', label: `All statuses (${acts.length})` },
-              { v: 'overdue', label: `Overdue (${nOf('overdue')})` },
-              { v: 'pending', label: `Pending (${nOf('pending')})` },
-              { v: 'done', label: `Done (${nOf('done')})` },
-              { v: 'missed', label: `Not happening (${nOf('missed')})` },
-            ].map((o) => (
+            <div className="c3-menu-label">{t('commitments.actions.status')}</div>
+            {statusOpts.map((o) => (
               <button
                 key={o.v}
                 className={'c3-menu-it' + (fStatus === o.v ? ' on' : '')}
@@ -277,7 +300,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
               </button>
             ))}
             <div className="c3-menu-divider" />
-            <div className="c3-menu-label">Category</div>
+            <div className="c3-menu-label">{t('commitments.actions.category')}</div>
             <button
               className={'c3-menu-it' + (fCat === 'all' ? ' on' : '')}
               role="menuitemradio"
@@ -288,7 +311,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 setFilterOpen(false)
               }}
             >
-              All categories
+              {t('commitments.actions.allCategories')}
               {fCat === 'all' && <CheckIcon />}
             </button>
             {cats.map((k) => (
@@ -303,7 +326,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                   setFilterOpen(false)
                 }}
               >
-                {k}
+                {catLabel(k)}
                 {fCat === k && <CheckIcon />}
               </button>
             ))}
@@ -312,13 +335,9 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
       )}
 
       {sorted.length === 0 && acts.length > 0 && (
-        <div className="c2-fund-empty">Nothing matches these filters.</div>
+        <div className="c2-fund-empty">{t('commitments.actions.noMatch')}</div>
       )}
-      {!acts.length && (
-        <div className="c2-fund-empty">
-          No actions yet — paperwork, signatures, and reminders tied to this commitment land here.
-        </div>
-      )}
+      {!acts.length && <div className="c2-fund-empty">{t('commitments.actions.empty')}</div>}
       <div>
         {visible.map((a) => {
           const st = aStatus(a)
@@ -328,7 +347,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
           const fid = a.funding_id || null
           const fund = fid ? (c.funding_plan || []).find((f) => f.id === fid) : null
           const fundBase = fund?.value_base ?? null
-          const category = isDerived(a) ? 'Funding plan' : a.category
+          const category = isDerived(a) ? FUNDING_PLAN : a.category
 
           return (
             <div
@@ -365,23 +384,20 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
             >
               <div className="c2-act-main">
                 <div className="c2-act-t">
-                  {a.label}
+                  {isDerived(a) ? a.shownLabel : a.label}
                   {fund && !isMissedRow && !isDone && (
                     <span
                       className="c3-act-load"
-                      title="This step unlocks a funding source — mark it not happening and that funding drops from the projection"
+                      title={t('commitments.actions.unlocksFundingTitle')}
                     >
-                      unlocks funding
+                      {t('commitments.needs.unlocksFunding')}
                     </span>
                   )}
                 </div>
                 <div className="c2-act-meta">
                   {isDerived(a) ? (
-                    <span
-                      className="c2-act-cat"
-                      title="Generated from the funding plan — edit the funding source to change it"
-                    >
-                      {category}
+                    <span className="c2-act-cat" title={t('commitments.actions.generatedTitle')}>
+                      {catLabel(category)}
                     </span>
                   ) : (
                     <span className="c2-act-cat">{category}</span>
@@ -395,19 +411,21 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                       className="c3-missbadge"
                       title={
                         fund
-                          ? 'Marked not happening — the funding source it unlocked has dropped from the projection'
-                          : 'Marked not happening — excluded from this commitment’s schedule'
+                          ? t('commitments.actions.missedFundingTitle')
+                          : t('commitments.actions.missedTitle')
                       }
                     >
-                      Not happening
+                      {t('commitments.common.notHappening')}
                     </span>
                   ) : (
                     <>
                       {a.start_by && !isDone && (
-                        <span className="c3-startby">start by {fmtDay(a.start_by)}</span>
+                        <span className="c3-startby">
+                          {t('commitments.actions.startBy', { date: fmtDay(a.start_by) })}
+                        </span>
                       )}
                       <span className={'c2-act-due' + (overdue ? ' od' : '')}>
-                        {overdue ? 'Overdue • ' : ''}
+                        {overdue ? `${t('commitments.common.overdue')} • ` : ''}
                         {a.due_date ? fmtDate(a.due_date) : '—'}
                       </span>
                     </>
@@ -419,6 +437,7 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                   <div className="c3-act-impact">
                     <div className="c3-impact-line">
                       {buildImpactLine({
+                        t,
                         commitmentName: c.name,
                         action: a as CommitmentAction,
                         fundingAmountBase: fundBase,
@@ -432,11 +451,11 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                         iconLeft={<Spark size={15} />}
                         onClick={() => m.onAskLucius(missPrompt(a, fundBase))}
                       >
-                        Plan the fix with Lucius
+                        {t('commitments.actions.planFix')}
                         <ArrowRight size={14} aria-hidden="true" />
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setMissed(a, false)}>
-                        Undo
+                        {t('commitments.common.undo')}
                       </Button>
                     </div>
                   </div>
@@ -446,8 +465,16 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                 {!isDerived(a) && a.due_date ? (
                   <button
                     className={'c2-act-bell' + (a.reminder_automation_id ? ' on' : '')}
-                    aria-label={a.reminder_automation_id ? 'Cancel reminder' : 'Remind me'}
-                    title={a.reminder_automation_id ? 'Cancel reminder' : 'Remind me'}
+                    aria-label={
+                      a.reminder_automation_id
+                        ? t('commitments.actions.cancelReminder')
+                        : t('commitments.actions.remindMe')
+                    }
+                    title={
+                      a.reminder_automation_id
+                        ? t('commitments.actions.cancelReminder')
+                        : t('commitments.actions.remindMe')
+                    }
                     onClick={() => void m.setActionReminder(a, !a.reminder_automation_id)}
                   >
                     <BellIcon on={!!a.reminder_automation_id} />
@@ -462,8 +489,16 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                   <span className="c2-act-icon-acts">
                     <button
                       className={'c2-need-icon-btn pay' + (isDone ? ' on' : '')}
-                      aria-label={isDone ? 'Undo done' : 'Mark done'}
-                      title={isDone ? 'Undo done' : 'Mark done'}
+                      aria-label={
+                        isDone
+                          ? t('commitments.actions.undoDone')
+                          : t('commitments.common.markDone')
+                      }
+                      title={
+                        isDone
+                          ? t('commitments.actions.undoDone')
+                          : t('commitments.common.markDone')
+                      }
                       onClick={() => toggleDone(a)}
                     >
                       <CheckIcon />
@@ -471,8 +506,8 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
                     {!isDone && (
                       <button
                         className="c2-need-icon-btn miss"
-                        aria-label="Not happening"
-                        title={maskText(buildDidntHint(a as CommitmentAction, fundBase))}
+                        aria-label={t('commitments.common.notHappening')}
+                        title={maskText(buildDidntHint(a as CommitmentAction, fundBase, t))}
                         onClick={() => setMissed(a, true)}
                       >
                         <XIcon />
@@ -490,13 +525,15 @@ export function Actions({ commitment: c, fx, m }: ActionsProps) {
             style={{ marginTop: 8 }}
             onClick={() => setShowAllActs(!showAllActs)}
           >
-            {showAllActs ? 'Collapse' : `Show all ${sorted.length} actions…`}
+            {showAllActs
+              ? t('commitments.common.collapse')
+              : t('commitments.actions.showAll', { count: sorted.length })}
           </button>
         )}
       </div>
       {pending === 0 && acts.length > 0 && (
         <div className="c2-fund-empty" style={{ marginTop: 8 }}>
-          Nothing pending — every action is done or marked not happening.
+          {t('commitments.actions.nothingPending')}
         </div>
       )}
     </div>

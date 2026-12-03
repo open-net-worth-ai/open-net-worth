@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authFetch } from '../../../api/client'
+import { t, useT } from '../../../i18n'
 import { useDataVersion } from '../../../hooks/useDataVersion'
 import { fetchCachedQuery } from '../../../state/queryCache'
 import { getBaseCurrency } from '../../../utils/format'
@@ -174,6 +175,7 @@ export function TransactionSurfacesProvider({
    *  Omitted while the `transaction_rules` flag is off, which hides the drawer's button. */
   onCreateRule?: (txn: Txn) => void
 }) {
+  const tr = useT()
   const [reviewScope, setReviewScope] = useState<ReviewScope | null>(null)
   const [reviewAccountId, setReviewAccountId] = useState<string | null>(null)
   // `txn: null` while a row opened by id is still on its way; `hint` is what the caller
@@ -247,11 +249,13 @@ export function TransactionSurfacesProvider({
       void authFetch(`/api/transactions/${encodeURIComponent(id)}`)
         .then((res) => (res.ok ? (res.json() as Promise<ApiTxn>) : null))
         .then((row) => {
-          if (!row) throw new Error('This transaction could not be loaded.')
+          if (!row) throw new Error(t('accounts.transactionSurfaces.loadFailed'))
           const txn = fromApiTxn(row)
           setDetail((d) => (d && d.id === id ? { ...d, txn } : d))
         })
-        .catch((e: unknown) => noteDetailFailure(id, e, 'This transaction could not be loaded.'))
+        .catch((e: unknown) =>
+          noteDetailFailure(id, e, t('accounts.transactionSurfaces.loadFailed')),
+        )
     },
     [noteDetailFailure],
   )
@@ -381,7 +385,9 @@ export function TransactionSurfacesProvider({
                 setDetail((d) => (d && d.id === txn.id ? { ...d, txn: updated } : d))
                 noteRowChange(updated)
               })
-              .catch((e) => noteDetailFailure(txn.id, e, 'Update failed'))
+              .catch((e) =>
+                noteDetailFailure(txn.id, e, t('accounts.transactionSurfaces.updateFailed')),
+              )
           }}
           onToggleCleared={(txn, cleared) => {
             clearDetailFailure()
@@ -390,7 +396,9 @@ export function TransactionSurfacesProvider({
                 setDetail((d) => (d && d.id === txn.id ? { ...d, txn: updated } : d))
                 noteRowChange(updated)
               })
-              .catch((e) => noteDetailFailure(txn.id, e, 'Update failed'))
+              .catch((e) =>
+                noteDetailFailure(txn.id, e, t('accounts.transactionSurfaces.updateFailed')),
+              )
           }}
           onToggleHidden={(txn, hidden) => {
             clearDetailFailure()
@@ -399,7 +407,9 @@ export function TransactionSurfacesProvider({
                 setDetail((d) => (d && d.id === txn.id ? { ...d, txn: updated } : d))
                 noteRowChange(updated)
               })
-              .catch((e) => noteDetailFailure(txn.id, e, 'Update failed'))
+              .catch((e) =>
+                noteDetailFailure(txn.id, e, t('accounts.transactionSurfaces.updateFailed')),
+              )
           }}
           onCreateRule={
             onCreateRule &&
@@ -427,12 +437,17 @@ export function TransactionSurfacesProvider({
       {confirm && (
         <ConfirmModal
           open
-          title="Delete transaction"
+          title={tr('accounts.transactionSurfaces.deleteTitle')}
           body={[
-            `“${payeeNames[confirm.txn.payeeId ?? ''] || confirm.txn.description || 'This transaction'}” will be removed.`,
+            tr('accounts.transactionSurfaces.deleteBody', {
+              name:
+                payeeNames[confirm.txn.payeeId ?? ''] ||
+                confirm.txn.description ||
+                tr('accounts.transactionSurfaces.thisTransaction'),
+            }),
             ...(confirm.effects ?? []),
           ].join(' ')}
-          confirmLabel="Delete"
+          confirmLabel={tr('accounts.transactionSurfaces.delete')}
           danger
           onConfirm={() => {
             const txn = confirm.txn
@@ -445,7 +460,9 @@ export function TransactionSurfacesProvider({
                 setDetail((d) => (d && d.id === txn.id ? null : d))
                 noteRowChange({ ...txn, deleted: true })
               })
-              .catch((e) => noteDetailFailure(txn.id, e, 'Delete failed'))
+              .catch((e) =>
+                noteDetailFailure(txn.id, e, t('accounts.transactionSurfaces.deleteFailed')),
+              )
           }}
           onClose={() => setConfirm(null)}
         />
@@ -462,7 +479,9 @@ export function TransactionSurfacesProvider({
             clearDetailFailure()
             void createCategory(data.name, data.kind, categories.length)
               .then((c) => done(c.id))
-              .catch((e) => noteDetailFailure(null, e, 'Failed to add category'))
+              .catch((e) =>
+                noteDetailFailure(null, e, t('accounts.transactionSurfaces.addCategoryFailed')),
+              )
           }}
         />
       )}

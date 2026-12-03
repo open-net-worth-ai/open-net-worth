@@ -1,11 +1,14 @@
+import { useT } from '../i18n'
+
 export function DesktopStartupSplash() {
+  const t = useT()
   const path = window.location.pathname
   const label =
     path === '/setup/restore'
-      ? 'Preparing to restore your book…'
+      ? t('shell.splash.restore')
       : path.startsWith('/setup')
-        ? 'Getting your setup ready…'
-        : 'Opening your book…'
+        ? t('shell.splash.setup')
+        : t('shell.splash.opening')
 
   return (
     <div className="desktop-startup-splash" role="status" aria-label={label}>

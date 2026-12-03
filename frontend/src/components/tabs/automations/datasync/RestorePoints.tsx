@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { authFetch } from '../../../../api/client'
 import { timeAgo } from '../../../../utils/format'
 import { Button, Stack, Text } from '../../../ui'
+import { t as translate, useT } from '../../../../i18n'
 import type { BudgetAppInfo } from './budgetApps'
 
 // Actual's budget as it was before a sync wrote to it: the last few, kept only for runs that
@@ -18,7 +19,7 @@ async function download(point: RestorePoint): Promise<string | null> {
   try {
     // Actual only: YNAB keeps no copy of a plan, so there is no such route for it.
     const r = await authFetch(`/api/actual-budget/restore-points/${encodeURIComponent(point.id)}`)
-    if (!r.ok) return 'That restore point couldn’t be downloaded.'
+    if (!r.ok) return translate('automations.datasync.restore.downloadFailed')
     const url = URL.createObjectURL(await r.blob())
     const link = document.createElement('a')
     link.href = url
@@ -27,7 +28,7 @@ async function download(point: RestorePoint): Promise<string | null> {
     URL.revokeObjectURL(url)
     return null
   } catch {
-    return 'Could not reach the server.'
+    return translate('automations.datasync.unreachable')
   }
 }
 
@@ -40,28 +41,32 @@ export function RestorePoints({
   points: RestorePoint[]
   unavailable?: boolean
 }) {
+  const t = useT()
   const [error, setError] = useState<string | null>(null)
   if (unavailable)
     return (
-      <section className="a3-block" aria-label="Restore points">
-        <div className="a3-block-h">No undo kept for this budget</div>
+      <section className="a3-block" aria-label={t('automations.datasync.restore.aria')}>
+        <div className="a3-block-h">{t('automations.datasync.restore.noUndo')}</div>
         <div className="a3-block-note">
-          {`Your ${app.name} budget is encrypted, so this app keeps no copy of it from before a sync: its copy here is decrypted. Before a sync writes to ${app.name}, export the budget there (Settings, then Export data).`}
+          {t('automations.datasync.restore.encrypted', { app: app.name })}
         </div>
       </section>
     )
   if (points.length === 0) return null
   return (
-    <section className="a3-block" aria-label="Restore points">
-      <div className="a3-block-h">Before each sync that wrote</div>
+    <section className="a3-block" aria-label={t('automations.datasync.restore.aria')}>
+      <div className="a3-block-h">{t('automations.datasync.restore.title')}</div>
       <div className="a3-block-note">
-        {`${app.name}'s budget as it was just before a sync changed it. The last five are kept, and the first of each of the last seven days. To undo a sync, download one and, in ${app.name}, import it (Import file, then Actual). It comes back as a separate budget, so nothing is overwritten.`}
+        {t('automations.datasync.restore.note', { app: app.name })}
       </div>
       <Stack gap="--space-1">
         {points.map((p) => (
           <div key={p.id}>
             <Button size="sm" variant="ghost" onClick={() => void download(p).then(setError)}>
-              {`Before the sync ${timeAgo(p.created_at)} · ${Math.max(1, Math.round(p.bytes / 1024))} KB`}
+              {t('automations.datasync.restore.point', {
+                ago: timeAgo(p.created_at),
+                kb: Math.max(1, Math.round(p.bytes / 1024)),
+              })}
             </Button>
           </div>
         ))}

@@ -8,6 +8,8 @@ import { authFetch } from '../../../../api/client'
 import { tooManyAttemptsMessage } from '../../../../api/rateLimit'
 import { PasswordField } from '../../../ui/PasswordField'
 import { Btn, Field, Panel } from '../ds'
+import { Trans } from '../../../../i18n/Trans'
+import { useT } from '../../../../i18n'
 
 export interface PasswordState {
   password_set: boolean
@@ -29,6 +31,7 @@ export function PasswordPanel({
   refresh: () => Promise<unknown> | void
   toast: (message: string) => void
 }) {
+  const t = useT()
   const [oldPw, setOldPw] = useState('')
   const [newPw, setNewPw] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
@@ -43,7 +46,16 @@ export function PasswordPanel({
   // password: an unconfigured instance opens loopback, which would override that choice.
   const removalBlocked = needsCurrent && state?.trust_loopback === false
   const verb = !isSet ? 'set' : needsCurrent ? 'change' : 'reset'
-  const primaryLabel = `${verb[0]!.toUpperCase()}${verb.slice(1)} password`
+  const primaryLabel = {
+    set: t('settings.password.set'),
+    change: t('settings.password.change'),
+    reset: t('settings.password.reset'),
+  }[verb]
+  const verbFailed = {
+    set: t('settings.password.setFailed'),
+    change: t('settings.password.changeFailed'),
+    reset: t('settings.password.resetFailed'),
+  }[verb]
 
   function clearFields() {
     setOldPw('')
@@ -71,17 +83,21 @@ export function PasswordPanel({
         const detail = (await res.json().catch(() => null))?.detail
         // 403, not 401: a 401 would be read by authFetch as an expired session (sign-in screen).
         if (res.status === 403 && detail === WRONG_CURRENT_DETAIL) {
-          toast('Current password is wrong')
+          toast(t('settings.password.wrongCurrent'))
           return false
         }
-        toast(typeof detail === 'string' ? detail : `${failure} (HTTP ${res.status})`)
+        toast(
+          typeof detail === 'string'
+            ? detail
+            : t('settings.password.failedHttp', { failure, status: res.status }),
+        )
         return false
       }
       clearFields()
       void refresh()
       return true
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.password.unreachable'))
       return false
     } finally {
       setBusy(false)
@@ -91,40 +107,36 @@ export function PasswordPanel({
   async function savePassword() {
     // Passwords are kept exactly as typed, spaces included — but all spaces is no password.
     if (!newPw.trim()) {
-      toast('Enter a new password')
+      toast(t('settings.password.enterNew'))
       return
     }
     if (newPw.length < MIN_PASSWORD_LENGTH) {
-      toast(`New password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+      toast(t('settings.password.tooShort', { count: MIN_PASSWORD_LENGTH }))
       return
     }
     if (newPw !== confirmPw) {
-      toast("New password and confirmation don't match")
+      toast(t('settings.password.mismatch'))
       return
     }
-    const ok = await submit(
-      '/api/auth/change-password',
-      { new_password: newPw },
-      `Could not ${verb} the password`,
-    )
-    if (ok) toast(isSet ? 'Password changed' : 'Password set')
+    const ok = await submit('/api/auth/change-password', { new_password: newPw }, verbFailed)
+    if (ok) toast(isSet ? t('settings.password.changed') : t('settings.password.setDone'))
   }
 
   async function removePassword() {
     if (needsCurrent && !oldPw) {
-      toast('Enter your current password to remove it')
+      toast(t('settings.password.enterCurrentToRemove'))
       return
     }
-    const ok = await submit('/api/auth/remove-password', {}, 'Could not remove the password')
+    const ok = await submit('/api/auth/remove-password', {}, t('settings.password.removeFailed'))
     if (!ok) return
     setConfirmingRemove(false)
-    toast('Password removed')
+    toast(t('settings.password.removed'))
   }
 
   return (
     <Panel
-      title={isSet ? 'Password' : 'Set a password'}
-      sub="Signs you in to this instance — it is the only account, and it is stored on your own server"
+      title={isSet ? t('settings.password.title') : t('settings.password.titleUnset')}
+      sub={t('settings.password.sub')}
     >
       <div className="rd-formgrid">
         <input
@@ -138,7 +150,7 @@ export function PasswordPanel({
           className="sr-only"
         />
         {needsCurrent && (
-          <Field label="Current password">
+          <Field label={t('settings.password.current')}>
             <PasswordField
               className="rd-input"
               autoComplete="current-password"
@@ -151,18 +163,18 @@ export function PasswordPanel({
         {!confirmingRemove && (
           <>
             <Field
-              label="New password"
+              label={t('settings.password.new')}
               help={
                 <>
-                  At least {MIN_PASSWORD_LENGTH} characters.
-                  {isSet && !needsCurrent && (
-                    <> You're on this computer's own book, so the current password isn't needed.</>
-                  )}
+                  {t('settings.password.minHelp', { count: MIN_PASSWORD_LENGTH })}
+                  {isSet && !needsCurrent && <> {t('settings.password.ownBookHelp')}</>}
                   {isSet && needsCurrent && (
                     <>
                       {' '}
-                      Forgot it? In the desktop app, set a new one here. On a server, run{' '}
-                      <code>onw reset-password</code> on that machine.
+                      <Trans
+                        k="settings.password.forgotHelp"
+                        values={{ code: (c) => <code>{c}</code> }}
+                      />
                     </>
                   )}
                 </>
@@ -175,7 +187,7 @@ export function PasswordPanel({
                 onChange={(e) => setNewPw(e.target.value)}
               />
             </Field>
-            <Field label="Confirm password">
+            <Field label={t('settings.password.confirm')}>
               <PasswordField
                 className="rd-input"
                 autoComplete="new-password"
@@ -188,17 +200,9 @@ export function PasswordPanel({
       </div>
       {confirmingRemove && (
         <div className="rd-help">
-          {removalBlocked ? (
-            <>
-              Turn on "Don't ask for the password on this computer" first, or keep a password:
-              removing it would open this book to every local request.
-            </>
-          ) : (
-            <>
-              Remove the password? Other devices will be signed out and can't open this book until
-              you set a password again. This computer will open it without one.
-            </>
-          )}
+          {removalBlocked
+            ? t('settings.password.removalBlocked')
+            : t('settings.password.removeConfirm')}
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -209,10 +213,10 @@ export function PasswordPanel({
               disabled={busy || removalBlocked}
               onClick={() => void removePassword()}
             >
-              Remove password
+              {t('settings.password.remove')}
             </Btn>
             <Btn disabled={busy} onClick={() => setConfirmingRemove(false)}>
-              Cancel
+              {t('settings.password.cancel')}
             </Btn>
           </>
         ) : (
@@ -222,7 +226,7 @@ export function PasswordPanel({
             </Btn>
             {isSet && (
               <Btn disabled={busy} onClick={() => setConfirmingRemove(true)}>
-                Remove password
+                {t('settings.password.remove')}
               </Btn>
             )}
           </>

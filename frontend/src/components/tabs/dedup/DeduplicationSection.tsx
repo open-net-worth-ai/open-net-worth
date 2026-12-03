@@ -16,6 +16,7 @@ import { listRecentMerges } from '../../../api/matches'
 import { DeduplicationPairRow } from './DeduplicationPairRow'
 import type { MatchReview, RecentMerge } from '../../../api/matches'
 import { fCurrency, fDate } from '../../../utils/format'
+import { useT, type TFunction } from '../../../i18n'
 
 type InboxFilter = 'unread' | 'all' | 'pending_approvals'
 
@@ -118,12 +119,12 @@ interface JudgeResultNoticeProps {
 }
 
 export function JudgeResultNotice({ result, onDismiss }: JudgeResultNoticeProps) {
+  const t = useT()
   const n = result.auto_merged
   const m = result.kept_for_review
+  const kept = t('dedup.judge.kept', { count: m })
   const mergedText =
-    n === 0
-      ? `No pairs were auto-merged. ${m} match${m === 1 ? '' : 'es'} kept for your review.`
-      : `Merged ${n} transfer pair${n === 1 ? '' : 's'}. ${m} match${m === 1 ? '' : 'es'} kept for your review.`
+    n === 0 ? t('dedup.judge.noneMerged', { kept }) : t('dedup.judge.merged', { count: n, kept })
 
   return (
     <Panel className="dedup-judge-notice">
@@ -132,12 +133,12 @@ export function JudgeResultNotice({ result, onDismiss }: JudgeResultNoticeProps)
           <Text size="sm">{mergedText}</Text>
           {result.cost_capped && (
             <Text size="xs" tone="warn">
-              AI cap reached — some pairs need manual review.
+              {t('dedup.judge.capReached')}
             </Text>
           )}
         </Stack>
         <Button variant="ghost" size="sm" onClick={onDismiss}>
-          Dismiss
+          {t('dedup.judge.dismiss')}
         </Button>
       </Cluster>
     </Panel>
@@ -152,6 +153,7 @@ interface RecentMergesSectionProps {
 }
 
 function RecentMergesSection({ undoMerge, onReload }: RecentMergesSectionProps) {
+  const t = useT()
   const [merges, setMerges] = useState<RecentMerge[]>([])
   const [loaded, setLoaded] = useState(false)
 
@@ -169,7 +171,7 @@ function RecentMergesSection({ undoMerge, onReload }: RecentMergesSectionProps) 
   if (!loaded || merges.length === 0) return null
 
   return (
-    <CollapsibleSection title="Recently auto-merged (last 7 days)" defaultOpen={false}>
+    <CollapsibleSection title={t('dedup.recent.title')} defaultOpen={false}>
       <Stack gap="--space-2">
         {merges.map((merge) => (
           <RecentMergeRow
@@ -193,13 +195,14 @@ interface RecentMergeRowProps {
   onSuccess: () => void
 }
 
-function sourceLabel(source: RecentMerge['source']): string {
-  if (source === 'user') return 'You'
-  if (source === 'ai') return 'AI'
-  return 'Rule'
+function sourceLabel(source: RecentMerge['source'], t: TFunction): string {
+  if (source === 'user') return t('dedup.recent.sourceYou')
+  if (source === 'ai') return t('dedup.recent.sourceAi')
+  return t('dedup.recent.sourceRule')
 }
 
 function RecentMergeRow({ merge, undoMerge, onSuccess }: RecentMergeRowProps) {
+  const t = useT()
   const [undoing, setUndoing] = useState(false)
   const [undoError, setUndoError] = useState<string | null>(null)
 
@@ -231,11 +234,11 @@ function RecentMergeRow({ merge, undoMerge, onSuccess }: RecentMergeRowProps) {
               <Text size="xs" tone="faint">
                 {fDate(merge.merged_at, 'short', 'always')} • {formatMergeAmount(merge)}
               </Text>
-              <Badge tone="muted">{sourceLabel(merge.source)}</Badge>
+              <Badge tone="muted">{sourceLabel(merge.source, t)}</Badge>
             </Cluster>
           </Stack>
           <Button variant="ghost" size="sm" loading={undoing} onClick={() => void handleUndo()}>
-            Undo
+            {t('dedup.recent.undo')}
           </Button>
         </Cluster>
       </Panel>
@@ -263,6 +266,7 @@ function DeduplicationSectionContent({
   undoMerge,
   judgeAll,
 }: ContentProps) {
+  const t = useT()
   const [judging, setJudging] = useState(false)
   const [judgeResult, setJudgeResult] = useState<JudgeResult | null>(null)
 
@@ -298,16 +302,16 @@ function DeduplicationSectionContent({
   const bulkActions = (
     <Cluster gap="--space-2" align="center">
       <Button variant="primary" size="sm" loading={judging} onClick={() => void handleJudgeAll()}>
-        Auto-resolve
+        {t('dedup.section.autoResolve')}
       </Button>
       <Button variant="secondary" size="sm" onClick={() => void handleAcceptAllTransferPairs()}>
-        Accept all transfer pairs
+        {t('dedup.section.acceptTransferPairs')}
       </Button>
       <Button variant="secondary" size="sm" onClick={() => void handleAcceptAllMerges()}>
-        Accept all merges
+        {t('dedup.section.acceptMerges')}
       </Button>
       <Button variant="ghost" size="sm" onClick={() => void handleKeepAll()}>
-        Keep all
+        {t('dedup.section.keepAll')}
       </Button>
     </Cluster>
   )
@@ -316,9 +320,9 @@ function DeduplicationSectionContent({
   const batchKeys = Object.keys(batched)
 
   return (
-    <Panel title="Duplicate review" badge={sectionBadge} actions={bulkActions}>
+    <Panel title={t('dedup.section.title')} badge={sectionBadge} actions={bulkActions}>
       {loading ? (
-        <Loading label="Checking for duplicates…" />
+        <Loading label={t('dedup.section.loading')} />
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : (
@@ -328,20 +332,16 @@ function DeduplicationSectionContent({
           )}
           {reviews.length === 0 ? (
             <EmptyState
-              title={judgeResult ? 'Queue cleared' : 'No duplicates to review'}
+              title={judgeResult ? t('dedup.section.queueCleared') : t('dedup.section.emptyTitle')}
               body={
-                judgeResult
-                  ? 'The auto-resolve pass processed all pending pairs. New duplicates will appear here when detected.'
-                  : 'All imports are clean. Reviews appear here automatically when the engine detects a possible duplicate or transfer pair.'
+                judgeResult ? t('dedup.section.queueClearedBody') : t('dedup.section.emptyBody')
               }
             />
           ) : (
             <>
               {supersededCount > 0 && (
                 <Text as="p" size="xs" tone="faint">
-                  {supersededCount} review{supersededCount === 1 ? ' was' : 's were'} resolved — the
-                  underlying transaction
-                  {supersededCount === 1 ? ' no longer exists' : 's no longer exist'}.
+                  {t('dedup.section.superseded', { count: supersededCount })}
                 </Text>
               )}
               {batchKeys.map((batchKey) => {
@@ -395,15 +395,16 @@ function DeduplicationBatchGroup({
   onReload,
   onAcceptAll,
 }: BatchGroupProps) {
+  const t = useT()
   const firstReview = reviews[0]
   const description = firstReview?.batch_description
     ? firstReview.batch_description
     : firstReview?.batch_created_at
-      ? `Import on ${fDate(firstReview.batch_created_at, 'short', 'always')}`
+      ? t('dedup.batch.importOn', { date: fDate(firstReview.batch_created_at, 'short', 'always') })
       : batchKey === '_ungrouped'
-        ? 'Ungrouped'
+        ? t('dedup.batch.ungrouped')
         : batchKey
-  const headerText = `${description} — ${reviews.length} pair${reviews.length === 1 ? '' : 's'}`
+  const headerText = t('dedup.batch.header', { description, count: reviews.length })
 
   return (
     <Stack gap="--space-3">
@@ -412,7 +413,7 @@ function DeduplicationBatchGroup({
           {headerText}
         </Text>
         <Button variant="ghost" size="sm" onClick={() => void onAcceptAll()}>
-          Accept all in batch
+          {t('dedup.batch.acceptAll')}
         </Button>
       </Cluster>
       <Stack gap="--space-3">

@@ -35,6 +35,7 @@ export const PLAN_STAGE_WHATIF_SPEC: ScreenCommandSpec = {
   name: 'plan.stage_whatif',
   // Keep under the 160-char server-side prose cap — array item shapes ride the
   // per-param `items` hints below, never this description.
+  // i18n-ignore — model-facing command description sent to the server, not interface text
   description:
     "Stage an ephemeral what-if (UI only, nothing saved). Levers reset to baseline; events/streams stack on what's staged — remove or plan.reset to clear.",
   route: 'plan-outlook',
@@ -68,6 +69,7 @@ export const PLAN_STAGE_WHATIF_SPEC: ScreenCommandSpec = {
 
 export const PLAN_RESET_SPEC: ScreenCommandSpec = {
   name: 'plan.reset',
+  // i18n-ignore — model-facing command description sent to the server, not interface text
   description:
     'Clears the ENTIRE staged what-if — every lever, event and stream — back to the saved FIRE plan. To drop just one staged item, use plan.stage_whatif removeEvents/removeStreams instead.',
   route: 'plan-outlook',
@@ -76,6 +78,7 @@ export const PLAN_RESET_SPEC: ScreenCommandSpec = {
 
 export const AUTOMATIONS_REVIEW_DRAFT_SPEC: ScreenCommandSpec = {
   name: 'automations.review_draft',
+  // i18n-ignore — model-facing command description sent to the server, not interface text
   description:
     'Open a validated, unsaved Lucius Automation draft in the review editor. Nothing is created until the user confirms it there.',
   route: 'automations',
@@ -91,6 +94,7 @@ export const AUTOMATIONS_REVIEW_DRAFT_SPEC: ScreenCommandSpec = {
 
 export const CONNECTORS_OPEN_SETUP_SPEC: ScreenCommandSpec = {
   name: 'connectors.open_setup',
+  // i18n-ignore — model-facing command description sent to the server, not interface text
   description:
     'Show the card for a connector (UI only): a directory id to set one up, an installed id from get_connector_status (e.g. "mcp:<server>") to reconnect or open one the user already has, or "custom" for the Add MCP server form. The user signs in or enters credentials and clicks the button; nothing changes until then.',
   route: 'connectors',

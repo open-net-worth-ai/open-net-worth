@@ -1,4 +1,5 @@
 import { Modal, Button, Text } from '../ui'
+import { useT } from '../../i18n'
 
 export interface ConfirmSpec {
   title: string
@@ -8,6 +9,7 @@ export interface ConfirmSpec {
 }
 
 export function ConfirmDialog({ spec, onCancel }: { spec: ConfirmSpec; onCancel: () => void }) {
+  const t = useT()
   return (
     <Modal
       open
@@ -17,10 +19,10 @@ export function ConfirmDialog({ spec, onCancel }: { spec: ConfirmSpec; onCancel:
       footer={
         <div className="intel-pa-footer-right">
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('intel.confirm.cancel')}
           </Button>
           <Button variant="danger" onClick={spec.onConfirm}>
-            {spec.confirmLabel ?? 'Delete'}
+            {spec.confirmLabel ?? t('intel.confirm.delete')}
           </Button>
         </div>
       }

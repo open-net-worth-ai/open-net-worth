@@ -17,6 +17,7 @@ import { WidgetShell } from '../WidgetShell'
 import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { resolveCategoryIds } from '../categoryRefs'
 import { rowCap } from '../widgetDisplayShared'
+import { useT, type TFunction } from '../../../../i18n'
 
 // Which way the money moved, from the legs — never the kind: an investment buy draws from
 // its funding account (out) and sale proceeds land in one (in), but neither is an "expense".
@@ -52,27 +53,35 @@ interface RowView {
  *  its two accounts, never red or green, never signed. An investment cash leg is a buy or a
  *  sell, not spending or income — "Buy 2.1 VOO", its amount in the investment purple for both
  *  signs, the same as the register (accounts.css `.acct-td-amt.invest`). */
-function rowView(t: Txn): RowView {
+function rowView(t: Txn, tr: TFunction): RowView {
   const flow = flowOf(t)
   const named = t.payeeName || t.description
   if (t.kind === 'transfer' || flow === 'move') {
     const from = t.fromAccountName
     const to = t.toAccountName
     return {
-      label: from && to ? `${from} → ${to}` : named || 'Transfer',
+      label:
+        from && to ? `${from} → ${to}` : named || tr('dashboard.widgets.transactions.transfer'),
       amount: Math.abs(t.baseAmount ?? 0),
       color: 'var(--muted)',
     }
   }
   if (t.kind === 'investment') {
-    const verb = flow === 'out' ? 'Buy' : 'Sell'
+    const verb =
+      flow === 'out'
+        ? tr('dashboard.widgets.transactions.buy')
+        : tr('dashboard.widgets.transactions.sell')
     const traded = t.ticker ? [t.quantity ? fmtQty(Math.abs(t.quantity)) : '', t.ticker] : []
     const label = traded.length
       ? [verb, ...traded].filter(Boolean).join(' ')
-      : `${verb} · ${named || 'investment'}`
+      : `${verb} · ${named || tr('dashboard.widgets.transactions.investment')}`
     return { label, amount: signedAmount(t, flow), color: 'var(--violet)' }
   }
-  return { label: named || 'Unlabeled', amount: signedAmount(t, flow), color: FLOW_COLOR[flow] }
+  return {
+    label: named || tr('dashboard.widgets.transactions.unlabeled'),
+    amount: signedAmount(t, flow),
+    color: FLOW_COLOR[flow],
+  }
 }
 
 async function fetchTxnPage(path: string): Promise<{ transactions: ApiTxn[] }> {
@@ -108,11 +117,12 @@ function TxnListBody({
    *  on another day (an import of last month's purchases), says when it was added. */
   dateLabel: 'date' | 'created'
 }) {
+  const tr = useT()
   return (
     <div className="ov-upcoming">
       {txns.map((t) => {
         // The row carries its payee's name; the bank description is only for payee-less rows.
-        const row = rowView(t)
+        const row = rowView(t, tr)
         const added =
           dateLabel === 'created' && t.createdAt.slice(0, 10) !== t.date.slice(0, 10)
             ? fDate(t.createdAt)
@@ -122,7 +132,11 @@ function TxnListBody({
             <span className="ov-upcoming-date">{fDate(t.date)}</span>
             <span className="ov-upcoming-label">
               {row.label}
-              {added && <span className="ov-t-meta"> · added {added}</span>}
+              {added && (
+                <span className="ov-t-meta">
+                  {tr('dashboard.widgets.transactions.added', { date: added })}
+                </span>
+              )}
             </span>
             <span className="ov-upcoming-amt" style={{ color: row.color }}>
               <Money as="span">{fBase(row.amount)}</Money>
@@ -135,6 +149,7 @@ function TxnListBody({
 }
 
 const RecentlyAdded: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate }) => {
+  const t = useT()
   const version = useDataVersion(['ledger'])
   // All rows: limit=0 asks the server for every one.
   const cap = rowCap(instance, def)
@@ -145,7 +160,10 @@ const RecentlyAdded: ComponentType<WidgetContentProps> = ({ instance, def, onNav
   })
   const txns = (data?.transactions ?? []).map(fromApiTxn)
   const footer = onNavigate && (
-    <NavFooter label="Open register" onClick={() => onNavigate('accounts')} />
+    <NavFooter
+      label={t('dashboard.widgets.transactions.openRegister')}
+      onClick={() => onNavigate('accounts')}
+    />
   )
   if (initialLoading) {
     return (
@@ -158,7 +176,7 @@ const RecentlyAdded: ComponentType<WidgetContentProps> = ({ instance, def, onNav
     return (
       <WidgetShell title={instance.title} base={def.title} footer={footer}>
         <Text as="p" size="sm" tone="faint">
-          No transactions yet.
+          {t('dashboard.widgets.transactions.noTransactions')}
         </Text>
       </WidgetShell>
     )
@@ -171,6 +189,7 @@ const RecentlyAdded: ComponentType<WidgetContentProps> = ({ instance, def, onNav
 }
 
 const RecentTransactions: ComponentType<WidgetContentProps> = ({ instance, def, onNavigate }) => {
+  const t = useT()
   const version = useDataVersion(['ledger'])
   // All rows: no limit at all.
   const cap = rowCap(instance, def)
@@ -181,7 +200,10 @@ const RecentTransactions: ComponentType<WidgetContentProps> = ({ instance, def, 
   })
   const txns = (data?.transactions ?? []).map(fromApiTxn)
   const footer = onNavigate && (
-    <NavFooter label="Open register" onClick={() => onNavigate('accounts')} />
+    <NavFooter
+      label={t('dashboard.widgets.transactions.openRegister')}
+      onClick={() => onNavigate('accounts')}
+    />
   )
   if (initialLoading) {
     return (
@@ -194,7 +216,7 @@ const RecentTransactions: ComponentType<WidgetContentProps> = ({ instance, def, 
     return (
       <WidgetShell title={instance.title} base={def.title} footer={footer}>
         <Text as="p" size="sm" tone="faint">
-          No transactions yet.
+          {t('dashboard.widgets.transactions.noTransactions')}
         </Text>
       </WidgetShell>
     )
@@ -218,6 +240,7 @@ const CategoryTransactions: ComponentType<WidgetContentProps> = ({
   onNavigate,
   onOpenRegister,
 }) => {
+  const t = useT()
   const version = useDataVersion(['ledger'])
   const { data: categories } = useCategories()
   const fallbackLabel = def.settings?.find((s) => s.key === 'categories')?.fallbackLabel
@@ -243,7 +266,9 @@ const CategoryTransactions: ComponentType<WidgetContentProps> = ({
     onOpenRegister && categoryIds.length
       ? () => onOpenRegister({ category: categoryIds })
       : onNavigate && (() => onNavigate('accounts'))
-  const footer = openRegister && <NavFooter label="Open register" onClick={openRegister} />
+  const footer = openRegister && (
+    <NavFooter label={t('dashboard.widgets.transactions.openRegister')} onClick={openRegister} />
+  )
   if (!Array.isArray(categories)) {
     return (
       <WidgetShell title={instance.title} base={def.title} footer={footer}>
@@ -254,14 +279,14 @@ const CategoryTransactions: ComponentType<WidgetContentProps> = ({
   if (!categoryIds.length) {
     return (
       <WidgetShell title={instance.title} base={def.title} footer={footer}>
-        <WidgetPlaceholder detail={<>Pick the categories to list in this widget's settings.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.transactions.pickCategories')}</>} />
       </WidgetShell>
     )
   }
   if (!txns.length) {
     return (
       <WidgetShell title={instance.title} base={def.title} footer={footer}>
-        <WidgetPlaceholder detail={<>No transactions in these categories yet.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.transactions.noneInCategories')}</>} />
       </WidgetShell>
     )
   }

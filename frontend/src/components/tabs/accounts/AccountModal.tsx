@@ -43,6 +43,7 @@ import {
 } from './categories'
 import type { AccountType } from './categories'
 import { ChevronRight, Link2 } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export interface AccountModalProps {
   open: boolean
@@ -140,6 +141,7 @@ export default function AccountModal({
   onEditOpening,
   prefill,
 }: AccountModalProps) {
+  const t = useT()
   const [step, setStep] = useState<'quick' | 'type' | 'details'>(
     mode === 'edit' ? 'details' : 'quick',
   )
@@ -288,7 +290,7 @@ export default function AccountModal({
       if (!res.ok) throw new Error()
       setExternalIds(next)
     } catch {
-      setUnlinkErr('Could not unlink — try again.')
+      setUnlinkErr(t('accounts.accountModal.unlinkFailed'))
     } finally {
       setUnlinkingIdx(null)
     }
@@ -310,12 +312,12 @@ export default function AccountModal({
     }
     const parsedOpening = Number(form.initial)
     if (!Number.isFinite(parsedOpening)) {
-      setSaveErr('Enter a valid current balance.')
+      setSaveErr(t('accounts.accountModal.invalidBalance'))
       return
     }
     const switching = mode === 'edit' && !!valuation && valueSource !== valuation.source
     if (switching && switchPreview?.needs_choice && keepAsCash === null) {
-      setSaveErr('Say whether the money already in this account is cash or holdings.')
+      setSaveErr(t('accounts.accountModal.needsChoice'))
       return
     }
     setSaving(true)
@@ -332,7 +334,7 @@ export default function AccountModal({
       try {
         await onSave(payload)
       } catch (err) {
-        setSaveErr(serverReason(err) ?? 'We couldn’t add this account. Try again.')
+        setSaveErr(serverReason(err) ?? t('accounts.accountModal.addFailed'))
       } finally {
         setSaving(false)
       }
@@ -376,7 +378,7 @@ export default function AccountModal({
       try {
         await onSave(update, account.id)
       } catch (err) {
-        setSaveErr(serverReason(err) ?? 'We couldn’t save these details. Try again.')
+        setSaveErr(serverReason(err) ?? t('accounts.accountModal.saveFailed'))
       } finally {
         setSaving(false)
       }
@@ -395,12 +397,15 @@ export default function AccountModal({
     if (!isYield || !bal || !rate) return ''
     const yearly = (bal * rate) / 100,
       fmt = (n: number) => form.currency + ' ' + Math.round(n).toLocaleString('en-US')
-    return '≈ ' + fmt(yearly / 12) + '/mo • ' + fmt(yearly) + '/yr at this balance'
+    return t('accounts.accountModal.apyProjection', {
+      monthly: fmt(yearly / 12),
+      yearly: fmt(yearly),
+    })
   })()
   const nameInvalid = nameTouched && !form.name.trim()
   const titleEl =
     mode === 'edit' ? (
-      'Edit account'
+      t('accounts.accountModal.editTitle')
     ) : step === 'type' ? (
       <button
         type="button"
@@ -421,16 +426,16 @@ export default function AccountModal({
             <path d="M15 6l-6 6 6 6" />
           </svg>
         </span>
-        What kind of account?
+        {t('accounts.accountModal.typeTitle')}
       </button>
     ) : (
-      'Add account'
+      t('accounts.accountModal.addTitle')
     )
   const footer =
     step === 'quick' ? (
       <>
         <Button size="sm" variant="ghost" onClick={() => onClose()} disabled={saving}>
-          Cancel
+          {t('accounts.accountModal.cancel')}
         </Button>
         <Button
           size="sm"
@@ -438,7 +443,7 @@ export default function AccountModal({
           onClick={() => void submit()}
           disabled={!form.name.trim() || saving}
         >
-          {saving ? 'Adding…' : 'Add account'}
+          {saving ? t('accounts.accountModal.adding') : t('accounts.accountModal.addTitle')}
         </Button>
       </>
     ) : step === 'details' ? (
@@ -450,7 +455,7 @@ export default function AccountModal({
           onClick={() => void submit()}
           disabled={!form.name.trim() || saving}
         >
-          {saving ? 'Saving…' : 'Save changes'}
+          {saving ? t('accounts.accountModal.saving') : t('accounts.accountModal.saveChanges')}
         </Button>
       </>
     ) : undefined
@@ -478,22 +483,26 @@ export default function AccountModal({
           {step === 'quick' && (
             <div className="acct-quick">
               <FormField
-                label="Name"
+                label={t('accounts.accountModal.name')}
                 htmlFor="f-name"
                 required
-                error={nameInvalid ? 'Name is required' : undefined}
+                error={nameInvalid ? t('accounts.accountModal.nameRequired') : undefined}
                 reserveMessageSpace
               >
                 <TextField
                   id="f-name"
                   autoFocus
                   value={form.name}
-                  placeholder="e.g. Everyday account"
+                  placeholder={t('accounts.accountModal.namePlaceholderQuick')}
                   onChange={(e) => set('name', e.target.value)}
                   onBlur={() => setNameTouched(true)}
                 />
               </FormField>
-              <FormField label="Account type" required reserveMessageSpace>
+              <FormField
+                label={t('accounts.accountModal.accountType')}
+                required
+                reserveMessageSpace
+              >
                 <button
                   type="button"
                   className="acct-type-chosen"
@@ -501,7 +510,9 @@ export default function AccountModal({
                     setTypeQ('')
                     setStep('type')
                   }}
-                  aria-label={`Account type: ${TYPE_LABELS[form.type]}. Change`}
+                  aria-label={t('accounts.accountModal.typeChangeAria', {
+                    type: TYPE_LABELS[form.type],
+                  })}
                 >
                   <span className="ti">
                     <AccIcon name={ICON[form.type]} size={18} />
@@ -515,23 +526,28 @@ export default function AccountModal({
                   </span>
                 </button>
               </FormField>
-              <FormField label="Currency" htmlFor="f-ccy" required reserveMessageSpace>
+              <FormField
+                label={t('accounts.accountModal.currency')}
+                htmlFor="f-ccy"
+                required
+                reserveMessageSpace
+              >
                 <CurrencyPicker value={form.currency} onChange={(c) => set('currency', c)} />
               </FormField>
               <FormField
                 label={
                   isInvestment
-                    ? 'Total value'
+                    ? t('accounts.accountModal.totalValue')
                     : isAsset
-                      ? 'Current balance'
-                      : 'Amount currently owed'
+                      ? t('accounts.accountModal.currentBalance')
+                      : t('accounts.accountModal.amountOwed')
                 }
                 htmlFor="f-balance"
                 required
                 help={
                   isInvestment
-                    ? 'Holdings and cash together, as your brokerage shows it. You can add holdings later.'
-                    : 'We’ll record this as today’s Starting Balance transaction. You can edit it later.'
+                    ? t('accounts.accountModal.totalValueHelp')
+                    : t('accounts.accountModal.balanceHelp')
                 }
               >
                 <div className="acct-balance-inline">
@@ -576,7 +592,7 @@ export default function AccountModal({
                   <input
                     className="acct-typesearch-in"
                     autoFocus
-                    placeholder="Search — e.g. 401k, CPF, mortgage, fixed deposit…"
+                    placeholder={t('accounts.accountModal.typeSearchPlaceholder')}
                     value={typeQ}
                     onChange={(e) => setTypeQ(e.target.value)}
                   />
@@ -594,7 +610,7 @@ export default function AccountModal({
                     if (!rows.length)
                       return (
                         <div className="acct-typesearch-empty">
-                          No account type matches "{typeQ}". Try a simpler word.
+                          {t('accounts.accountModal.typeNoMatch', { query: typeQ })}
                         </div>
                       )
                     return rows.map(({ t, ic, lbl, meaning }) => (
@@ -635,7 +651,10 @@ export default function AccountModal({
                     </div>
                     <div
                       className="acct-identity-meta"
-                      aria-label={`Account type: ${TYPE_LABELS[form.type]}. Currency: ${form.currency}. Both are set when this account is created.`}
+                      aria-label={t('accounts.accountModal.identityAria', {
+                        type: TYPE_LABELS[form.type],
+                        currency: form.currency,
+                      })}
                     >
                       <span>{TYPE_LABELS[form.type]}</span>
                       <span>{form.currency}</span>
@@ -643,17 +662,17 @@ export default function AccountModal({
                   </div>
                   <div className="acct-identity-fields">
                     <FormField
-                      label="Name"
+                      label={t('accounts.accountModal.name')}
                       htmlFor="f-name"
                       required
-                      error={nameInvalid ? 'Name is required' : undefined}
+                      error={nameInvalid ? t('accounts.accountModal.nameRequired') : undefined}
                       reserveMessageSpace
                     >
                       <TextField
                         id="f-name"
                         autoFocus={mode !== 'edit'}
                         value={form.name}
-                        placeholder="e.g. Meridian Bank Multiplier"
+                        placeholder={t('accounts.accountModal.namePlaceholder')}
                         onChange={(e) => set('name', e.target.value)}
                         onBlur={() => setNameTouched(true)}
                       />
@@ -672,8 +691,8 @@ export default function AccountModal({
                   <section>
                     <div className="acct-grid">
                       <FormField
-                        label="Institution"
-                        help="Groups accounts by bank or broker."
+                        label={t('accounts.accountModal.institution')}
+                        help={t('accounts.accountModal.institutionHelp')}
                         htmlFor="f-inst"
                       >
                         <InstitutionPicker
@@ -692,25 +711,27 @@ export default function AccountModal({
                   </section>
                   <section>
                     <FormField
-                      label="Note"
+                      label={t('accounts.accountModal.note')}
                       htmlFor="f-note"
-                      help="Anything else about this account for you and AI to know."
+                      help={t('accounts.accountModal.noteHelp')}
                     >
                       <textarea
                         id="f-note"
                         className="ui-textarea acct-note-area"
                         rows={3}
                         value={form.note}
-                        placeholder="e.g. Joint account with Alex • used mainly for rent and bills"
+                        placeholder={t('accounts.accountModal.notePlaceholder')}
                         onChange={(e) => set('note', e.target.value)}
                       />
                     </FormField>
                   </section>
                   <section>
-                    <div className="acct-section-label">Account details</div>
+                    <div className="acct-section-label">
+                      {t('accounts.accountModal.accountDetails')}
+                    </div>
                     <FormField
-                      label="Last 4 digits"
-                      help="Helps AI identify the right account in chat, automations, or transaction imports"
+                      label={t('accounts.accountModal.lastFour')}
+                      help={t('accounts.accountModal.lastFourHelp')}
                       htmlFor="f-l4"
                     >
                       <TextField
@@ -727,9 +748,11 @@ export default function AccountModal({
                   it on its own step instead. */}
                   {isCredit && (
                     <section>
-                      <div className="acct-section-label">Credit details</div>
+                      <div className="acct-section-label">
+                        {t('accounts.accountModal.creditDetails')}
+                      </div>
                       <div className="acct-grid acct-grid--2">
-                        <FormField label="Interest rate (APR, %)" htmlFor="f-apr">
+                        <FormField label={t('accounts.accountModal.apr')} htmlFor="f-apr">
                           <TextField
                             id="f-apr"
                             inputMode="decimal"
@@ -739,9 +762,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Credit limit"
+                          label={t('accounts.accountModal.creditLimit')}
                           htmlFor="f-limit"
-                          help="Total available credit"
+                          help={t('accounts.accountModal.creditLimitHelp')}
                         >
                           <TextField
                             id="f-limit"
@@ -752,9 +775,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Statement closes (day)"
+                          label={t('accounts.accountModal.closeDay')}
                           htmlFor="f-close"
-                          help="Day of month the cycle closes"
+                          help={t('accounts.accountModal.closeDayHelp')}
                         >
                           <NumberField
                             id="f-close"
@@ -766,9 +789,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Payment due (day)"
+                          label={t('accounts.accountModal.dueDay')}
                           htmlFor="f-due"
-                          help="Day of month payment is due"
+                          help={t('accounts.accountModal.dueDayHelp')}
                         >
                           <NumberField
                             id="f-due"
@@ -785,9 +808,11 @@ export default function AccountModal({
 
                   {isLoan && (
                     <section>
-                      <div className="acct-section-label">Loan details</div>
+                      <div className="acct-section-label">
+                        {t('accounts.accountModal.loanDetails')}
+                      </div>
                       <div className="acct-grid acct-grid--2">
-                        <FormField label="Interest rate (APR, %)" htmlFor="f-apr">
+                        <FormField label={t('accounts.accountModal.apr')} htmlFor="f-apr">
                           <TextField
                             id="f-apr"
                             inputMode="decimal"
@@ -797,9 +822,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Original principal"
+                          label={t('accounts.accountModal.principal')}
                           htmlFor="f-principal"
-                          help="Amount originally borrowed"
+                          help={t('accounts.accountModal.principalHelp')}
                         >
                           <TextField
                             id="f-principal"
@@ -810,9 +835,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Payoff date"
+                          label={t('accounts.accountModal.payoffDate')}
                           htmlFor="f-payoff"
-                          help="When the balance reaches zero"
+                          help={t('accounts.accountModal.payoffDateHelp')}
                         >
                           <DateField
                             id="f-payoff"
@@ -822,9 +847,9 @@ export default function AccountModal({
                           />
                         </FormField>
                         <FormField
-                          label="Minimum payment"
+                          label={t('accounts.accountModal.minPayment')}
                           htmlFor="f-minpay"
-                          help="Required payment each period"
+                          help={t('accounts.accountModal.minPaymentHelp')}
                         >
                           <TextField
                             id="f-minpay"
@@ -841,7 +866,7 @@ export default function AccountModal({
                   {isYield && (
                     <section>
                       <div className="acct-grid acct-grid--2">
-                        <FormField label="Interest rate (APY, %)" htmlFor="f-apy">
+                        <FormField label={t('accounts.accountModal.apy')} htmlFor="f-apy">
                           <TextField
                             id="f-apy"
                             inputMode="decimal"
@@ -859,7 +884,9 @@ export default function AccountModal({
 
                   {mode === 'edit' && account && (
                     <section>
-                      <div className="acct-section-label">Linked to</div>
+                      <div className="acct-section-label">
+                        {t('accounts.accountModal.linkedTo')}
+                      </div>
                       <Stack gap="--space-2">
                         {externalIds.map((entry, i) => (
                           <div key={`${entry.source}:${entry.ref}`} className="acct-link-row">
@@ -871,16 +898,20 @@ export default function AccountModal({
                               </div>
                               <div className="acct-link-sub">
                                 {confirmUnlink === i
-                                  ? `Unlink from ${entry.providerLabel}? ${
+                                  ? t(
                                       valuation?.source === 'total'
-                                        ? 'The balance stops updating and keeps its current value.'
-                                        : 'Nothing booked so far is removed.'
-                                    }`
-                                  : `Through ${entry.providerLabel}${
-                                      entry.linkedAt
-                                        ? ` · linked ${fDate(new Date(entry.linkedAt))}`
-                                        : ''
-                                    }`}
+                                        ? 'accounts.accountModal.unlinkConfirmTotal'
+                                        : 'accounts.accountModal.unlinkConfirm',
+                                      { provider: entry.providerLabel ?? '' },
+                                    )
+                                  : entry.linkedAt
+                                    ? t('accounts.accountModal.throughLinked', {
+                                        provider: entry.providerLabel ?? '',
+                                        date: fDate(new Date(entry.linkedAt)),
+                                      })
+                                    : t('accounts.accountModal.through', {
+                                        provider: entry.providerLabel ?? '',
+                                      })}
                               </div>
                             </div>
                             {confirmUnlink === i ? (
@@ -890,7 +921,7 @@ export default function AccountModal({
                                   variant="ghost"
                                   onClick={() => setConfirmUnlink(null)}
                                 >
-                                  Cancel
+                                  {t('accounts.accountModal.cancel')}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -901,7 +932,7 @@ export default function AccountModal({
                                     void unlink(i)
                                   }}
                                 >
-                                  Unlink
+                                  {t('accounts.accountModal.unlink')}
                                 </Button>
                               </>
                             ) : (
@@ -910,7 +941,7 @@ export default function AccountModal({
                                 variant="secondary"
                                 onClick={() => setConfirmUnlink(i)}
                               >
-                                Unlink
+                                {t('accounts.accountModal.unlink')}
                               </Button>
                             )}
                           </div>
@@ -927,8 +958,8 @@ export default function AccountModal({
                             onClick={() => setLinkingBank(true)}
                           >
                             {externalIds.length
-                              ? 'Link another bank account'
-                              : 'Link a bank account'}
+                              ? t('accounts.accountModal.linkAnother')
+                              : t('accounts.accountModal.linkFirst')}
                           </Button>
                         </div>
                       </Stack>
@@ -966,28 +997,32 @@ export default function AccountModal({
                   )}
                   {mode === 'edit' && (
                     <div className="acct-opening-compact">
-                      <span className="acct-opening-label">Starting balance</span>
+                      <span className="acct-opening-label">
+                        {t('accounts.accountModal.startingBalance')}
+                      </span>
                       <span className="acct-opening-amt">
                         {form.currency}{' '}
                         {Math.abs(account?.initialBalance ?? 0).toLocaleString('en-US', {
                           maximumFractionDigits: 2,
                         })}
-                        {!isAsset && (account?.initialBalance ?? 0) !== 0 ? ' owed' : ''}
+                        {!isAsset && (account?.initialBalance ?? 0) !== 0
+                          ? ` ${t('accounts.accountModal.owed')}`
+                          : ''}
                       </span>
                       <span className="acct-opening-meta">
                         {form.asOf
-                          ? `as of ${fDate(form.asOf, 'short', 'always')}`
-                          : 'tracked from the first transaction'}
+                          ? t('accounts.accountModal.asOf', {
+                              date: fDate(form.asOf, 'short', 'always'),
+                            })
+                          : t('accounts.accountModal.trackedFromFirst')}
                       </span>
                       {onEditOpening && (
                         <button type="button" className="acct-opening-link" onClick={onEditOpening}>
-                          Open
+                          {t('accounts.accountModal.open')}
                         </button>
                       )}
                       <span className="acct-opening-explanation">
-                        Starting balance is what this account held when you began tracking it.
-                        Transactions before this date are excluded, so your ledger starts from this
-                        balance.
+                        {t('accounts.accountModal.startingExplanation')}
                       </span>
                     </div>
                   )}
@@ -1064,77 +1099,88 @@ function ValueSourceSection({
   money,
   onChange,
 }: ValueSourceSectionProps) {
+  const t = useT()
   const syncing = !!valuation.sync && valuation.linkStatus === 'connected'
   const waiting = isWaiting(valuation)
   const siblings = valuation.siblings
   return (
     <section>
-      <div className="acct-section-label">Value this account by</div>
+      <div className="acct-section-label">{t('accounts.accountModal.valueBy')}</div>
       <Stack gap="--space-2">
         <RadioGroup
           name={`acct-src-${account.id}`}
-          ariaLabel="Value this account by"
+          ariaLabel={t('accounts.accountModal.valueBy')}
           value={value}
           onChange={(next) => onChange(next as ValueSource)}
           disabled={waiting}
           options={[
             {
               value: 'total',
-              label: 'Brokerage total',
+              label: t('accounts.accountModal.brokerageTotal'),
               description: syncing
-                ? `The total your brokerage shows, synced via ${valuation.provider}. Holdings you add are part of it.`
-                : 'The total on your brokerage statement. Holdings you add are part of it.',
+                ? t('accounts.accountModal.brokerageTotalSynced', { provider: valuation.provider })
+                : t('accounts.accountModal.brokerageTotalHelp'),
             },
             {
               value: 'holdings',
-              label: 'Live holdings',
-              description:
-                'Each holding at live market prices, plus cash. Needs every holding added.',
+              label: t('accounts.accountModal.liveHoldings'),
+              description: t('accounts.accountModal.liveHoldingsHelp'),
             },
           ]}
         />
         {valuation.sync && siblings.length > 0 && value === 'total' && (
           <Text size="xs" tone="bad">
-            Counted twice: this total already includes{' '}
-            {siblings.length === 1 ? siblings[0] : `${siblings.length} of your other accounts`}.
+            {t('accounts.accountModal.countedTwice', {
+              what:
+                siblings.length === 1
+                  ? (siblings[0] ?? '')
+                  : t('accounts.accountModal.otherAccounts', { count: siblings.length }),
+            })}
           </Text>
         )}
         {waiting && (
           <Text size="xs" tone="faint">
-            You can choose once the first total arrives.
+            {t('accounts.accountModal.chooseLater')}
           </Text>
         )}
         {value !== valuation.source && preview && !preview.needs_choice && (
           <Text size="xs" tone="faint">
             {value === 'total'
-              ? `The value stays ${money(preview.total)}. Your holdings become a breakdown of that total${
-                  syncing ? `, and ${valuation.provider}’s next total replaces it` : ''
-                }.`
+              ? syncing
+                ? t('accounts.accountModal.switchToTotalSynced', {
+                    amount: money(preview.total),
+                    provider: valuation.provider,
+                  })
+                : t('accounts.accountModal.switchToTotal', { amount: money(preview.total) })
               : preview.untracked !== 0
-                ? `The ${money(preview.untracked)} that’s untracked will count as cash in this account.`
-                : `The value stays ${money(preview.total)}.`}
+                ? t('accounts.accountModal.untrackedAsCash', { amount: money(preview.untracked) })
+                : t('accounts.accountModal.valueStays', { amount: money(preview.total) })}
           </Text>
         )}
         {value === 'holdings' && value !== valuation.source && preview?.needs_choice && (
           <Stack gap="--space-1">
             <Text size="xs">
-              {`This account has ${money(preview.untracked)} that isn’t in a holding. What is it?`}
+              {t('accounts.accountModal.untrackedQuestion', { amount: money(preview.untracked) })}
             </Text>
             <RadioGroup
               name={`acct-keep-${account.id}`}
-              ariaLabel="What the money already in this account is"
+              ariaLabel={t('accounts.accountModal.untrackedAria')}
               value={keepAsCash === null ? '' : keepAsCash ? 'cash' : 'clear'}
               onChange={(next) => onKeepAsCash(next === 'cash')}
               options={[
                 {
                   value: 'cash',
-                  label: 'Cash',
-                  description: `It stays as this account’s cash. The value stays ${money(preview.total)}.`,
+                  label: t('accounts.accountModal.cash'),
+                  description: t('accounts.accountModal.cashHelp', {
+                    amount: money(preview.total),
+                  }),
                 },
                 {
                   value: 'clear',
-                  label: 'Holdings I haven’t added yet',
-                  description: `It’s removed, so the account is worth ${money(preview.value_after)}: only the holdings you’ve added. Add the rest afterwards.`,
+                  label: t('accounts.accountModal.notAddedYet'),
+                  description: t('accounts.accountModal.notAddedYetHelp', {
+                    amount: money(preview.value_after),
+                  }),
                 },
               ]}
             />

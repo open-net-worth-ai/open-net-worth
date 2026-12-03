@@ -26,12 +26,14 @@ import {
   permissionTextEdits,
   previewFromDisplay,
 } from './cardTypes'
+import { useT } from '../../../i18n'
 
 /** Everything between a card's header and its buttons, per change type — ONE dispatch shared
  * by the live card (ChangePreview) and the read-only diff (ProposedChangeDiff), which used to
  * keep two copies of every body. A type without a bespoke body falls to the generic one, so a
  * card is never a blind header + buttons. */
 export function CardBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const preview = previewFromDisplay(change.display)
   const isExternalMcp = change.type === 'external_mcp_call'
@@ -76,7 +78,7 @@ export function CardBody({ change }: { change: ProposedChange }) {
           card itself already says; any other reason (why a lot is being deleted) is real
           context, and goes last so the lead stays the card's first line. */}
       {change.reason && !isExternalMcp && change.type !== 'tool_permission' && (
-        <ApprovalNote>Reason: {change.reason}</ApprovalNote>
+        <ApprovalNote>{t('chat.approval.reason', { reason: change.reason })}</ApprovalNote>
       )}
     </>
   )

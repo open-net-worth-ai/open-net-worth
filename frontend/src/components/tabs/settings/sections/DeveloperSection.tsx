@@ -10,6 +10,7 @@ import { ExperimentalPanel } from '../ExperimentalPanel'
 import { SqlAccessPanel } from '../SqlAccessPanel'
 import { Btn, Panel, Select, Toggle, row, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
+import { useT } from '../../../../i18n'
 
 interface ExtensionRow {
   id: string
@@ -29,6 +30,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function LogViewer({ toast }: SectionProps) {
+  const t = useT()
   const [level, setLevel] = useState('INFO')
   const [q, setQ] = useState('')
   const key = `/api/logs?lines=500&level=${level}&q=${encodeURIComponent(q)}`
@@ -39,24 +41,24 @@ export function LogViewer({ toast }: SectionProps) {
   )
 
   return (
-    <Panel title="Application logs" sub="Tail of the server log — filter and search live">
+    <Panel title={t('settings.developer.logs.title')} sub={t('settings.developer.logs.sub')}>
       <div style={{ display: 'flex', gap: 8 }}>
         <Select
           value={level}
           style={{ width: 110 }}
-          aria-label="Log level"
+          aria-label={t('settings.developer.logs.level')}
           onChange={(e) => setLevel(e.target.value)}
         >
-          <option value="DEBUG">debug</option>
-          <option value="INFO">info</option>
-          <option value="WARNING">warn</option>
-          <option value="ERROR">error</option>
+          <option value="DEBUG">{t('settings.developer.logs.debug')}</option>
+          <option value="INFO">{t('settings.developer.logs.info')}</option>
+          <option value="WARNING">{t('settings.developer.logs.warn')}</option>
+          <option value="ERROR">{t('settings.developer.logs.error')}</option>
         </Select>
         <input
           className="rd-input"
-          placeholder="Search log lines…"
+          placeholder={t('settings.developer.logs.search')}
           style={{ maxWidth: 240 }}
-          aria-label="Search logs"
+          aria-label={t('settings.developer.logs.searchLabel')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -64,22 +66,23 @@ export function LogViewer({ toast }: SectionProps) {
           size="xs"
           onClick={() => {
             void refresh()
-            toast('Refreshed')
+            toast(t('settings.developer.refreshed'))
           }}
         >
-          Refresh
+          {t('settings.developer.refresh')}
         </Btn>
       </div>
       {/* Server logs carry email addresses, account names and other PII (see
           backend/api/logs.py) — never into the screen snapshot. */}
       <div className="rd-code" style={{ height: 340, overflowY: 'auto' }} data-ctx-secret="">
-        {(data?.lines ?? []).join('\n') || 'No matching log lines.'}
+        {(data?.lines ?? []).join('\n') || t('settings.developer.logs.empty')}
       </div>
     </Panel>
   )
 }
 
 function CodeExecution({ toast }: SectionProps) {
+  const t = useT()
   const { data, initialLoading, refresh } = useCachedFetchState<{
     enabled: boolean
     auto_run: boolean
@@ -102,30 +105,24 @@ function CodeExecution({ toast }: SectionProps) {
         body: JSON.stringify(next),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.developer.saveFailed', { status: r.status }))
         return
       }
       void refresh()
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.developer.unreachable'))
     }
   }
 
   return (
-    <Panel title="Code execution" sub="Lucius can write & run short Python on this server">
+    <Panel title={t('settings.developer.code.title')} sub={t('settings.developer.code.sub')}>
       <span className="rd-help" style={{ display: 'block', lineHeight: 1.55 }}>
-        When on, Lucius can write a small script during a chat and run it in an isolated subprocess
-        to do a calculation. The sandbox scrubs secrets from the environment, enforces
-        CPU/memory/file limits, and the script sees only the JSON data Lucius passes it — it cannot
-        read or write your ledger or accounts, and has no network. Ad-hoc code runs only in
-        interactive chat, never from a scheduled task or an MCP client.
+        {t('settings.developer.code.intro')}
       </span>
       {row(
-        'Code execution',
-        codeExec
-          ? "You'll be asked for permission the first time Lucius runs code in each conversation."
-          : "Lucius's run_code is blocked. This is the safe default.",
+        t('settings.developer.code.title'),
+        codeExec ? t('settings.developer.code.onHelp') : t('settings.developer.code.offHelp'),
         <Toggle
           on={codeExec}
           disabled={!data}
@@ -134,24 +131,29 @@ function CodeExecution({ toast }: SectionProps) {
             // would silently re-arm "always allow" the moment it is switched back on.
             void patch(
               v ? { enabled: true } : { enabled: false, auto_run: false },
-              v ? 'Code execution enabled' : 'Code execution blocked',
+              v ? t('settings.developer.code.enabled') : t('settings.developer.code.blocked'),
             )
           }
-          label="Code execution"
+          label={t('settings.developer.code.title')}
         />,
       )}
       {codeExec
         ? row(
-            'Always allow (skip the per-run prompt)',
+            t('settings.developer.code.always'),
             autoRun
-              ? 'Lucius runs code without asking, in every conversation. Turn this off to be prompted — and shown the code — each conversation.'
-              : "You'll be asked for permission and shown the code the first time Lucius runs it in a conversation.",
+              ? t('settings.developer.code.alwaysOn')
+              : t('settings.developer.code.alwaysOff'),
             <Toggle
               on={autoRun}
               onChange={(v) =>
-                void patch({ auto_run: v }, v ? 'Always allowing' : 'Prompting per conversation')
+                void patch(
+                  { auto_run: v },
+                  v
+                    ? t('settings.developer.code.allowing')
+                    : t('settings.developer.code.prompting'),
+                )
               }
-              label="Always allow"
+              label={t('settings.developer.code.alwaysLabel')}
             />,
           )
         : null}
@@ -160,6 +162,7 @@ function CodeExecution({ toast }: SectionProps) {
 }
 
 export function Extensions({ toast }: SectionProps) {
+  const t = useT()
   const { data, initialLoading, refresh } = useCachedFetchState<ExtensionRow[]>(
     '/api/extensions',
     () => getJson<ExtensionRow[]>('/api/extensions'),
@@ -179,13 +182,13 @@ export function Extensions({ toast }: SectionProps) {
         },
       )
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.developer.saveFailed', { status: r.status }))
         return
       }
       void refresh()
-      toast(enabled ? 'Enabled' : 'Disabled — it is no longer consulted')
+      toast(enabled ? t('settings.developer.ext.enabled') : t('settings.developer.ext.disabled'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.developer.unreachable'))
     }
   }
 
@@ -199,22 +202,18 @@ export function Extensions({ toast }: SectionProps) {
       )
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { detail?: string } | null
-        toast(body?.detail || `Could not uninstall (HTTP ${r.status})`)
+        toast(body?.detail || t('settings.developer.ext.uninstallFailed', { status: r.status }))
         return
       }
       void refresh()
-      toast('Uninstalled')
+      toast(t('settings.developer.ext.uninstalled'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.developer.unreachable'))
     }
   }
 
   return (
-    <Panel
-      title="Extensions"
-      sub="Installed instance extensions — each declares its permissions up front"
-      flush
-    >
+    <Panel title={t('settings.developer.ext.title')} sub={t('settings.developer.ext.sub')} flush>
       {rows.length ? (
         rows.map((x) => (
           <div className="rd-row" key={x.type + '/' + x.id}>
@@ -225,23 +224,23 @@ export function Extensions({ toast }: SectionProps) {
               <div className="rd-row-title">
                 {x.name}{' '}
                 <span className="rd-faint" style={{ fontWeight: 500, fontSize: 11 }}>
-                  v{x.version}
+                  {t('settings.developer.ext.version', { version: x.version })}
                 </span>
               </div>
               <div className="rd-row-meta">
                 <span>{x.description || x.type}</span>
-                {x.source === 'shipped' ? <span>Bundled</span> : null}
+                {x.source === 'shipped' ? <span>{t('settings.developer.ext.bundled')}</span> : null}
               </div>
             </div>
             <div className="rd-row-actions" style={{ opacity: 1, pointerEvents: 'auto' }}>
               <Toggle
                 on={x.enabled}
                 onChange={(v) => void toggle(x, v)}
-                label={'Enable ' + x.name}
+                label={t('settings.developer.ext.enable', { name: x.name })}
               />
               {x.source === 'shipped' ? null : (
                 <Btn size="xs" variant="ghost" onClick={() => void uninstall(x)}>
-                  Uninstall
+                  {t('settings.developer.ext.uninstall')}
                 </Btn>
               )}
             </div>
@@ -249,9 +248,7 @@ export function Extensions({ toast }: SectionProps) {
         ))
       ) : (
         <div style={{ padding: '14px 18px' }}>
-          <span className="rd-help">
-            Nothing installed — extension packs you install will be listed here.
-          </span>
+          <span className="rd-help">{t('settings.developer.ext.empty')}</span>
         </div>
       )}
     </Panel>
@@ -259,6 +256,7 @@ export function Extensions({ toast }: SectionProps) {
 }
 
 function ScriptSkills({ toast }: SectionProps) {
+  const t = useT()
   const kill = useCachedFetchState<{ enabled: boolean }>(
     '/api/config/script-skills',
     () => getJson<{ enabled: boolean }>('/api/config/script-skills'),
@@ -285,13 +283,10 @@ function ScriptSkills({ toast }: SectionProps) {
   }
 
   return (
-    <Panel
-      title="Bundled script skills"
-      sub="Two independent switches — permissions sit on the caller, not the skill"
-    >
+    <Panel title={t('settings.developer.scripts.title')} sub={t('settings.developer.scripts.sub')}>
       {row(
-        'Bundled script skills',
-        'The instance kill switch. When off, no script-bearing skill can run its Python, whatever else is set. Interactive chat turns only need this switch.',
+        t('settings.developer.scripts.title'),
+        t('settings.developer.scripts.killHelp'),
         <Toggle
           on={scripts}
           disabled={!kill.data}
@@ -304,20 +299,24 @@ function ScriptSkills({ toast }: SectionProps) {
                 if (!v && unattendedOn) await put('/api/config/script-skills-unattended', false)
                 void kill.refresh()
                 void unattended.refresh()
-                toast(v ? 'Script skills enabled' : 'Script skills blocked')
+                toast(
+                  v
+                    ? t('settings.developer.scripts.enabled')
+                    : t('settings.developer.scripts.blocked'),
+                )
               } catch {
-                toast('Could not save — try again')
+                toast(t('settings.developer.saveRetry'))
               }
             })()
           }}
-          label="Bundled script skills"
+          label={t('settings.developer.scripts.title')}
         />,
       )}
       {row(
-        'Unattended script runs',
+        t('settings.developer.scripts.unattended'),
         scripts
-          ? 'Lets scheduled, headless runs execute script-bearing skills. Off by default — interactive chat turns are unaffected either way.'
-          : 'Enable the kill switch above first.',
+          ? t('settings.developer.scripts.unattendedHelp')
+          : t('settings.developer.scripts.enableFirst'),
         <Toggle
           on={unattendedOn}
           disabled={!scripts}
@@ -326,13 +325,17 @@ function ScriptSkills({ toast }: SectionProps) {
               try {
                 await put('/api/config/script-skills-unattended', v)
                 void unattended.refresh()
-                toast(v ? 'Unattended runs allowed' : 'Unattended runs blocked')
+                toast(
+                  v
+                    ? t('settings.developer.scripts.unattendedOn')
+                    : t('settings.developer.scripts.unattendedOff'),
+                )
               } catch {
-                toast('Could not save — try again')
+                toast(t('settings.developer.saveRetry'))
               }
             })()
           }}
-          label="Unattended script runs"
+          label={t('settings.developer.scripts.unattended')}
         />,
       )}
     </Panel>

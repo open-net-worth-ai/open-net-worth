@@ -7,6 +7,7 @@ import { useResolveTicker } from '../../hooks/useResolveTicker'
 import { AssetDetailView } from './AssetDetailView'
 import { AssetDetailSkeleton } from './AssetDetailSkeleton'
 import { ErrorState } from '../ui'
+import { useT } from '../../i18n'
 
 interface Props {
   ticker: string
@@ -14,15 +15,13 @@ interface Props {
 }
 
 export function QuoteDetailView({ ticker, seedName }: Props) {
+  const tr = useT()
   const { instrumentId, resolving, error, retry } = useResolveTicker(ticker)
 
   if (error) {
     return (
       <div className="asd-error">
-        <ErrorState
-          message={`Could not find a market instrument for "${ticker}".`}
-          onRetry={retry}
-        />
+        <ErrorState message={tr('intel.quote.notFound', { ticker })} onRetry={retry} />
       </div>
     )
   }

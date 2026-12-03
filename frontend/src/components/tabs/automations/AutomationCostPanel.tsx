@@ -1,5 +1,7 @@
 import type { Automation, AutomationRun } from '../../../api/automations'
 import { fDate } from '../../../utils/format'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export function AutomationCostPanel({
   automation,
@@ -8,6 +10,7 @@ export function AutomationCostPanel({
   automation: Automation
   runs: AutomationRun[]
 }) {
+  const t = useT()
   const recordedRuns = runs.filter((run) => run.cost_usd != null)
   const stats = automation.stats
   const perRun = numeric(stats.cost_per_run) ?? average(recordedRuns.map((run) => run.cost_usd!))
@@ -25,31 +28,41 @@ export function AutomationCostPanel({
       : 0
   const expectedRuns = runsPerMonth(automation.trigger)
   return (
-    <section className="a3-cost-card" aria-label="Cost and usage">
+    <section className="a3-cost-card" aria-label={t('automations.cost.aria')}>
       {!hasData ? (
-        <p className="a3-muted">No cost data yet.</p>
+        <p className="a3-muted">{t('automations.cost.noData')}</p>
       ) : (
         <>
           <div className="a3-cost-nums">
             <CostMetric
-              label="Per run"
+              label={t('automations.cost.perRun')}
               value={money(perRun)}
-              detail={recordedRuns.length ? `average of ${recordedRuns.length}` : undefined}
-            />
-            <CostMetric
-              label="This month"
-              value={money(month)}
               detail={
-                typeof stats.runs_this_month === 'number'
-                  ? `${stats.runs_this_month} runs so far`
-                  : `${monthRuns.length} runs so far`
+                recordedRuns.length
+                  ? t('automations.cost.averageOf', { count: recordedRuns.length })
+                  : undefined
               }
             />
             <CostMetric
-              label="Last run"
+              label={t('automations.cost.thisMonth')}
+              value={money(month)}
+              detail={t('automations.cost.runsSoFar', {
+                count:
+                  typeof stats.runs_this_month === 'number'
+                    ? stats.runs_this_month
+                    : monthRuns.length,
+              })}
+            />
+            <CostMetric
+              label={t('automations.cost.lastRun')}
               value={money(last)}
               detail={
-                trend === 0 ? 'flat' : `${trend > 0 ? '↑' : '↓'} ${money(Math.abs(trend))} vs first`
+                trend === 0
+                  ? t('automations.cost.flat')
+                  : t('automations.cost.vsFirst', {
+                      arrow: trend > 0 ? '↑' : '↓',
+                      amount: money(Math.abs(trend)),
+                    })
               }
             />
           </div>
@@ -70,15 +83,26 @@ export function AutomationCostPanel({
                 <span>{fDate(chronological.at(-1)!.started_at)}</span>
               </div>
               <div className="a3-bars-note">
-                Each bar is one run
+                {t('automations.cost.eachBar')}
                 {automation.status === 'active' && expectedRuns != null && perRun != null
-                  ? ` • about ${expectedRuns} expected this month, ~${money(perRun * expectedRuns)}`
+                  ? t('automations.cost.expected', {
+                      count: expectedRuns,
+                      amount: money(perRun * expectedRuns),
+                    })
                   : ''}
               </div>
             </div>
           )}
           <div className="a3-tokens">
-            Avg tokens <b>{tokenCount(averageInput)} in</b> • <b>{tokenCount(averageOutput)} out</b>
+            <Trans
+              k="automations.cost.avgTokens"
+              values={{
+                input: tokenCount(averageInput),
+                output: tokenCount(averageOutput),
+                in: (c) => <b>{c}</b>,
+                out: (c) => <b>{c}</b>,
+              }}
+            />
           </div>
         </>
       )}

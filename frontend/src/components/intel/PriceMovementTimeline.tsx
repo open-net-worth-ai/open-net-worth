@@ -5,6 +5,7 @@ import { fDate, fPct, fUnitPrice, safeHref } from '../../utils/format'
 import { Skeleton } from '../ui/Skeleton'
 import { Favicon } from './Favicon'
 import { clockIn, generatedLabel, notableTitle } from './movementFormat'
+import { useT, type TFunction } from '../../i18n'
 
 // "Notable Price Movement" — Perplexity Finance's per-session timeline, under the chart: the
 // venue's state on top (a live row while it trades, a "Market closed" notice while it's shut),
@@ -26,20 +27,20 @@ interface Props {
   maxFrac?: number
 }
 
-function marketLabel(m: MovementTimeline['market']): string {
+function marketLabel(m: MovementTimeline['market'], tr: TFunction): string {
   if (!m) return ''
   if (m.always_open) return '24/7'
   switch (m.state) {
     case 'REGULAR':
-      return 'Open'
+      return tr('intel.movement.open')
     case 'PRE':
-      return 'Pre-Market'
+      return tr('intel.movement.preMarket')
     case 'POST':
-      return 'After Hours'
+      return tr('intel.movement.afterHours')
     case 'PREPRE':
     case 'POSTPOST':
     case 'CLOSED':
-      return 'Market Closed'
+      return tr('intel.movement.marketClosed')
     default:
       return ''
   }
@@ -57,10 +58,10 @@ function Change({ pct }: { pct: number | null }) {
   )
 }
 
-function noticeText(row: MovementRow): string {
-  if (row.phase === 'pre') return 'Pre-market. No trades yet — check back at the open.'
-  if (row.phase === 'post') return 'Regular session over. After-hours prints arrive here.'
-  return 'Market closed. Check back when trading resumes.'
+function noticeText(row: MovementRow, tr: TFunction): string {
+  if (row.phase === 'pre') return tr('intel.movement.noticePre')
+  if (row.phase === 'post') return tr('intel.movement.noticePost')
+  return tr('intel.movement.noticeClosed')
 }
 
 function PriceLine({
@@ -72,14 +73,17 @@ function PriceLine({
   currency: string
   maxFrac?: number
 }) {
+  const tr = useT()
   const notableCls = row.notable ? 'asd-pm-price asd-pm-price--notable' : 'asd-pm-price'
-  const title = row.notable ? notableTitle(row.change_pct, row.usual_move_pct) : undefined
+  const title = row.notable ? notableTitle(row.change_pct, row.usual_move_pct, tr) : undefined
   if (row.kind === 'live') {
     return (
       <div className={notableCls} title={title}>
         <span className="asd-pm-px">{fUnitPrice(row.price, currency, maxFrac)}</span>{' '}
         <Change pct={row.change_pct} />
-        {row.phase === 'pre' && <span className="asd-pm-tag">Pre-Market</span>}
+        {row.phase === 'pre' && (
+          <span className="asd-pm-tag">{tr('intel.movement.preMarket')}</span>
+        )}
       </div>
     )
   }
@@ -87,7 +91,7 @@ function PriceLine({
     <div className={notableCls} title={title}>
       <span className="asd-pm-px">{fUnitPrice(row.price, currency, maxFrac)}</span>{' '}
       <Change pct={row.change_pct} />
-      <span className="asd-pm-tag">at Close</span>
+      <span className="asd-pm-tag">{tr('intel.movement.atClose')}</span>
       {row.after_hours && (
         <>
           <span className="asd-pm-sep" aria-hidden="true">
@@ -100,7 +104,7 @@ function PriceLine({
               {fUnitPrice(row.after_hours.price, currency, maxFrac)}
             </span>{' '}
             <Change pct={row.after_hours.change_pct} />
-            <span className="asd-pm-tag">After Hours</span>
+            <span className="asd-pm-tag">{tr('intel.movement.afterHours')}</span>
           </span>
         </>
       )}
@@ -117,9 +121,10 @@ function Sources({
   generated: string
   rewriting: boolean
 }) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   if (!sources.length && !generated && !rewriting) return null
-  const label = sources.length === 1 ? '1 source' : `${sources.length} sources`
+  const label = tr('intel.movement.sources', { count: sources.length })
   return (
     <div className="asd-pm-sources">
       {/* One line: the pill, then the paragraph's own timestamp after a dot (owner ask
@@ -160,7 +165,7 @@ function Sources({
               </span>
             )}
             <span className="ui-btn__spinner" aria-hidden="true" />
-            Updating…
+            {tr('intel.movement.updating')}
           </span>
         )}
       </div>
@@ -201,6 +206,7 @@ function Sources({
 }
 
 function Body({ row, generated }: { row: MovementRow; generated: string }) {
+  const tr = useT()
   if (row.narration === 'ready' && row.summary) {
     return (
       <>
@@ -211,17 +217,17 @@ function Body({ row, generated }: { row: MovementRow; generated: string }) {
   }
   if (row.narration === 'pending') {
     return (
-      <div className="asd-pm-skeleton" aria-label="Explanation generating">
+      <div className="asd-pm-skeleton" aria-label={tr('intel.movement.explanationGenerating')}>
         <Skeleton height={12} width="92%" />
         <Skeleton height={12} width="78%" />
       </div>
     )
   }
   if (row.narration === 'failed') {
-    return <p className="asd-pm-empty">Couldn't generate an explanation yet — will retry.</p>
+    return <p className="asd-pm-empty">{tr('intel.movement.failed')}</p>
   }
   // 'none': looked, and the day was quiet in our news cache.
-  return <p className="asd-pm-empty">No notable coverage found for this session.</p>
+  return <p className="asd-pm-empty">{tr('intel.movement.none')}</p>
 }
 
 function Row({
@@ -233,6 +239,7 @@ function Row({
   data: MovementTimeline
   maxFrac?: number
 }) {
+  const tr = useT()
   const tz = data.market?.timezone ?? null
   const tzShort = data.market?.tz_short ?? null
   const showTime = row.kind !== 'session'
@@ -254,13 +261,20 @@ function Row({
       </div>
       <div className="asd-pm-body">
         {row.kind === 'market_closed' ? (
-          <p className="asd-pm-notice">{noticeText(row)}</p>
+          <p className="asd-pm-notice">{noticeText(row, tr)}</p>
         ) : (
           <>
             <PriceLine row={row} currency={data.currency} maxFrac={maxFrac} />
             <Body
               row={row}
-              generated={generatedLabel(row.narrated_at, row.session_date, tz, tzShort)}
+              generated={generatedLabel(
+                row.narrated_at,
+                row.session_date,
+                tz,
+                tzShort,
+                undefined,
+                tr,
+              )}
             />
           </>
         )}
@@ -270,6 +284,7 @@ function Row({
 }
 
 export function PriceMovementTimeline({ instrumentId, hasTicker, maxFrac }: Props) {
+  const tr = useT()
   const [limit, setLimit] = useState(PAGE_SIZE)
   const { data, loading, loadingMore } = useMovementTimeline(instrumentId, limit)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -303,7 +318,7 @@ export function PriceMovementTimeline({ instrumentId, hasTicker, maxFrac }: Prop
     return (
       <div className="asd-pm">
         <div className="asd-section-head">
-          <span className="asd-section-title">Notable Price Movement</span>
+          <span className="asd-section-title">{tr('intel.movement.title')}</span>
         </div>
         <div className="asd-pm-card asd-pm-skeleton">
           <Skeleton height={14} width="60%" />
@@ -314,18 +329,18 @@ export function PriceMovementTimeline({ instrumentId, hasTicker, maxFrac }: Prop
     )
   }
   if (!data || data.rows.length === 0) return null
-  const state = marketLabel(data.market)
+  const state = marketLabel(data.market, tr)
   return (
     <div className="asd-pm">
       <div className="asd-section-head">
-        <span className="asd-section-title">Notable Price Movement</span>
+        <span className="asd-section-title">{tr('intel.movement.title')}</span>
         {state && <span className="asd-pm-market">{state}</span>}
       </div>
       <div
         ref={cardRef}
         className={scrolled ? 'asd-pm-card asd-pm-card--scrolled' : 'asd-pm-card'}
         role="region"
-        aria-label="Notable price movement timeline"
+        aria-label={tr('intel.movement.timelineAria')}
         tabIndex={0}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
       >
@@ -336,7 +351,10 @@ export function PriceMovementTimeline({ instrumentId, hasTicker, maxFrac }: Prop
           {/* The next page appends below the rows already on screen — the card never blanks
               to a skeleton and never changes height while it loads. */}
           {loadingMore && (
-            <li className="asd-pm-row asd-pm-row--loading" aria-label="Loading more sessions">
+            <li
+              className="asd-pm-row asd-pm-row--loading"
+              aria-label={tr('intel.movement.loadingMore')}
+            >
               <div className="asd-pm-when">
                 <Skeleton height={12} width={44} />
               </div>

@@ -6,6 +6,7 @@ import type { ActivityRow, ChartTrade } from './activityRows'
 import { usePriceHistory } from './useFollowing'
 import { evenSpacing } from './evenSpacing'
 import { shortDate } from './following.format'
+import { useT } from '../../../i18n'
 
 interface Props {
   row: ActivityRow
@@ -19,6 +20,7 @@ interface Props {
 /** One stock over the past year: every move they made in it, and the price on the day this one
  *  became public (the dashed line). */
 export function TradeChart({ row, trades, bars, from }: Props) {
+  const tr = useT()
   const hist = usePriceHistory(row.symbol)
   const all = hist.data?.points
   const pts = useMemo(
@@ -31,13 +33,23 @@ export function TradeChart({ row, trades, bars, from }: Props) {
     [pts, row.filedAt],
   )
   const refLine = useMemo(
-    () => (filed ? { value: filed.price, title: 'Filed' } : undefined),
-    [filed],
+    () => (filed ? { value: filed.price, title: tr('intel.following.chart.filed') } : undefined),
+    [filed, tr],
   )
   const markers = useCallback(
     (c: ChartColors) =>
-      tradeMarkers(row, pts ?? [], trades, { buy: c.good, sell: c.bad, filed: c.accent }),
-    [row, pts, trades],
+      tradeMarkers(
+        row,
+        pts ?? [],
+        trades,
+        { buy: c.good, sell: c.bad, filed: c.accent },
+        {
+          buy: tr('intel.following.chart.markerBuy'),
+          sell: tr('intel.following.chart.markerSell'),
+          filed: tr('intel.following.chart.filed'),
+        },
+      ),
+    [row, pts, trades, tr],
   )
   // Each move lands on the last price point on or before its day, the same spot as its marker.
   const tip = useCallback(
@@ -56,18 +68,23 @@ export function TradeChart({ row, trades, bars, from }: Props) {
           )}
           {here.map((t, i) => (
             <div key={i} className="fol-tip-move">
-              <span className={t.up ? 'up' : 'down'}>{t.up ? 'Bought' : 'Sold'}</span>
+              <span className={t.up ? 'up' : 'down'}>
+                {tr(t.up ? 'intel.following.chart.boughtShort' : 'intel.following.chart.soldShort')}
+              </span>
               <span className="fol-tip-why">
                 {t.during
-                  ? `${t.during}, disclosed ${shortDate(t.date)}`
-                  : `traded ${shortDate(t.date)}`}
+                  ? tr('intel.following.chart.duringDisclosed', {
+                      during: t.during,
+                      day: shortDate(t.date),
+                    })
+                  : tr('intel.following.chart.traded', { day: shortDate(t.date) })}
               </span>
             </div>
           ))}
         </>
       )
     },
-    [pts, trades, row.symbol],
+    [pts, trades, row.symbol, tr],
   )
   if (hist.initialLoading) return <Skeleton height={CHART_BOX} />
   return (
@@ -77,7 +94,7 @@ export function TradeChart({ row, trades, bars, from }: Props) {
       refLine={refLine}
       bars={bars}
       tip={tip}
-      label={`${row.symbol} price over the past year`}
+      label={tr('intel.following.chart.priceLabel', { symbol: row.symbol })}
     />
   )
 }

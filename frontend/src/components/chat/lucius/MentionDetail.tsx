@@ -26,7 +26,7 @@ import type { IdentityItem } from '../../../lucius/identity'
 import { colorFor, C } from '../../../lucius/mentionColors'
 import { byId, metaFor, chipFallbackRecord } from '../../../lucius/objectFields'
 import type { CtxFieldRecord } from '../../../lucius/objectFields'
-import { labelFor } from '../../../lucius/entityRegistry'
+import { entityTypeLabel } from '../../../lucius/entityRegistry'
 import { getDataSource } from '../../../lucius/adapters'
 import type { ResolvedEntity } from '../../../lucius/adapters'
 import { sanitizeUntrusted } from '../../../lucius/security/fence'
@@ -249,7 +249,7 @@ export function MentionDetail({ detail, onClose }: MentionDetailProps) {
     id: entityId,
   }
 
-  const typeLabel = labelFor(detail.type)
+  const typeLabel = entityTypeLabel(detail.type)
   const iconColor = colorFor({ type: detail.type, dot: directionDot })
 
   // Portaled to document.body. The popover is position:fixed, but rendered inline it sits

@@ -15,6 +15,7 @@ import { useState, useRef, useEffect } from 'react'
 import { REG_COLS, type RegCol } from './Register'
 import { AdvCheck } from './pickers'
 import { SlidersHorizontal } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export const REG_VIS_KEY = 'acctColVis_v1'
 export const REG_SHOW_KEY = 'acctColShow_v1'
@@ -116,6 +117,7 @@ export function ColumnsPicker({
   showHidden = false,
   onToggleShowHidden,
 }: ColumnsPickerProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -154,37 +156,41 @@ export function ColumnsPicker({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Display options"
+        title={t('accounts.columns.displayOptions')}
       >
         <SlidersHorizontal size={14} aria-hidden="true" />
-        <span className="acct-viewlbl">Display</span>
+        <span className="acct-viewlbl">{t('accounts.columns.display')}</span>
       </button>
       {open && (
-        <div className="acct-advpop acct-colpop" role="dialog" aria-label="Display options">
+        <div
+          className="acct-advpop acct-colpop"
+          role="dialog"
+          aria-label={t('accounts.columns.displayOptions')}
+        >
           <div className="acct-advbody">
             <div className="acct-advgroup">
-              <div className="acct-advsec">Columns</div>
+              <div className="acct-advsec">{t('accounts.columns.columns')}</div>
               {cols.map((c) => (
                 <AdvCheck key={c.key} checked={!hidden.has(c.key)} onChange={() => onToggle(c.key)}>
-                  {c.label || c.key}
+                  {c.labelKey ? t(c.labelKey) : c.key}
                 </AdvCheck>
               ))}
             </div>
             {onToggleShowHidden && (
               <div className="acct-advgroup">
-                <div className="acct-advsec">Rows</div>
+                <div className="acct-advsec">{t('accounts.columns.rows')}</div>
                 <AdvCheck checked={showHidden} onChange={onToggleShowHidden}>
-                  Show hidden transactions
+                  {t('accounts.columns.showHidden')}
                 </AdvCheck>
               </div>
             )}
           </div>
           <div className="acct-advfoot">
             <button className="acct-advclear" onClick={reset} disabled={isDefault}>
-              Reset
+              {t('accounts.columns.reset')}
             </button>
             <button className="acct-advdone" onClick={() => setOpen(false)}>
-              Done
+              {t('accounts.columns.done')}
             </button>
           </div>
         </div>

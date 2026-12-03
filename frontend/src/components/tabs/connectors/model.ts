@@ -23,11 +23,30 @@ export const DEFAULT_PERMISSION: PermissionLevel = 'needs_approval'
 
 /** Tool level → [menu label, Icons key, the `.cn-permbtn.on` tone class]. Insertion order
  *  IS the menu order in the group control. */
-export const LEVELS: Record<GroupPermissionLevel, { label: string; icon: string; tone: string }> = {
-  always_allow: { label: 'Always allow', icon: 'checkcircle', tone: 'good' },
-  needs_approval: { label: 'Needs approval', icon: 'hand', tone: 'warn' },
-  blocked: { label: 'Blocked', icon: 'blocked', tone: 'bad' },
-  custom: { label: 'Custom', icon: 'dots', tone: '' },
+/** `label` is the English source (kept for logic and tests); render `labelKey` through `t`. */
+export const LEVELS: Record<
+  GroupPermissionLevel,
+  { label: string; labelKey: string; icon: string; tone: string }
+> = {
+  always_allow: {
+    label: 'Always allow', // i18n-ignore
+    labelKey: 'connectors.model.levelAlwaysAllow',
+    icon: 'checkcircle',
+    tone: 'good',
+  },
+  needs_approval: {
+    label: 'Needs approval', // i18n-ignore
+    labelKey: 'connectors.model.levelNeedsApproval',
+    icon: 'hand',
+    tone: 'warn',
+  },
+  blocked: {
+    label: 'Blocked', // i18n-ignore
+    labelKey: 'connectors.model.levelBlocked',
+    icon: 'blocked',
+    tone: 'bad',
+  },
+  custom: { label: 'Custom', labelKey: 'connectors.model.levelCustom', icon: 'dots', tone: '' }, // i18n-ignore
 }
 
 /** The three real tool levels, in ladder order — for the per-tool segmented control. */
@@ -73,12 +92,14 @@ export type FamilyTab = FamilyKey | 'all'
 export interface FamilySection {
   key: FamilyKey
   family: ConnectorFamily
-  /** List section heading AND the family tab label. */
+  /** List section heading AND the family tab label — the English source; render `titleKey`. */
   title: string
-  /** The directory chip label. */
+  titleKey: string
+  /** The directory chip label (an English value, translated at render by `chipLabel`). */
   chipLabel: string
-  /** The section's trailing add link (spec §2). */
+  /** The section's trailing add link (spec §2) — the English source; render `addKey`. */
   add: string
+  addKey: string
 }
 
 /** Section order is the list order. */
@@ -86,33 +107,49 @@ export const FAMILY_SECTIONS: FamilySection[] = [
   {
     key: 'channels',
     family: 'Channel',
-    title: 'Channels',
+    title: 'Channels', // i18n-ignore
+    titleKey: 'connectors.model.familyChannels',
     chipLabel: 'Channels',
     add: 'Add a channel',
+    addKey: 'connectors.model.addChannel',
   },
   {
     key: 'data',
     family: 'Data source',
-    title: 'Data sources',
+    title: 'Data sources', // i18n-ignore
+    titleKey: 'connectors.model.familyData',
     chipLabel: 'Data sources',
     add: 'Add a data source',
+    addKey: 'connectors.model.addData',
   },
-  { key: 'web', family: 'Web', title: 'Web', chipLabel: 'Web', add: 'Add a web provider' },
+  {
+    key: 'web',
+    family: 'Web',
+    title: 'Web', // i18n-ignore
+    titleKey: 'connectors.model.familyWeb',
+    chipLabel: 'Web',
+    add: 'Add a web provider',
+    addKey: 'connectors.model.addWeb',
+  },
   // Named as the things they hold, like Channels and Data sources, and as their add links
   // name them: "MCP" beside "APIs" named a protocol on one tab and things on the next.
   {
     key: 'mcp',
     family: 'MCP',
-    title: 'MCP servers',
+    title: 'MCP servers', // i18n-ignore
+    titleKey: 'connectors.model.familyMcp',
     chipLabel: 'MCP servers',
     add: 'Add an MCP server',
+    addKey: 'connectors.model.addMcp',
   },
   {
     key: 'apis',
     family: 'API',
-    title: 'REST APIs',
+    title: 'REST APIs', // i18n-ignore
+    titleKey: 'connectors.model.familyApis',
     chipLabel: 'REST APIs',
     add: 'Add a REST API',
+    addKey: 'connectors.model.addApi',
   },
 ]
 
@@ -200,10 +237,11 @@ export type StatusTone = 'good' | 'warn' | 'bad' | ''
 
 export type StatusFilter = 'all' | 'connected' | 'attention'
 
+/** Filter → its label's message key. */
 export const STATUS_FILTERS: [StatusFilter, string][] = [
-  ['all', 'All'],
-  ['connected', 'Connected'],
-  ['attention', 'Attention'],
+  ['all', 'connectors.model.statusAll'],
+  ['connected', 'connectors.model.statusConnected'],
+  ['attention', 'connectors.model.statusAttention'],
 ]
 
 // ── tools ───────────────────────────────────────────────────────────────────
@@ -211,6 +249,13 @@ export const STATUS_FILTERS: [StatusFilter, string][] = [
 /** The fixed two-way taxonomy — never per-connector custom group names (spec §4). */
 export const READ_GROUP = 'Read-only tools'
 export const WRITE_GROUP = 'Write & delete tools'
+
+/** A tool group's heading, by group name — `READ_GROUP`/`WRITE_GROUP` are ids and the
+ *  English source; render this key through `t`. */
+export const TOOL_GROUP_LABEL_KEYS: Record<string, string> = {
+  [READ_GROUP]: 'connectors.model.groupRead',
+  [WRITE_GROUP]: 'connectors.model.groupWrite',
+}
 
 export interface ToolGroup {
   name: typeof READ_GROUP | typeof WRITE_GROUP
@@ -452,6 +497,11 @@ export interface ConnectorDetailEntry extends ConnectorEntry {
   prompts: string[]
   /** Current per-tool levels, as read from the server. */
   perms: PermissionMap
+  /** The catalog entry an MCP server's `sub` / `desc` were inherited from (matched by
+   *  endpoint), so that text translates at render (`catalogText`). Absent otherwise. */
+  catalogId?: string
+  subFromCatalog?: boolean
+  descFromCatalog?: boolean
 }
 
 /**

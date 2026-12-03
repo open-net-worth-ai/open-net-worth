@@ -24,6 +24,7 @@ import type { LoanFormGate } from './InlineAddLoan'
 import { OwnershipStep } from './OwnershipStep'
 import { LoanRefused, linkedTo, useStagedLoan } from './useStagedLoan'
 import { useSyncedDraft } from './useSyncedDraft'
+import { useT } from '../../../i18n'
 
 const FIELDS = ['share_pct', 'loan_account_id', 'loan_name', 'loan_owed'] as const
 
@@ -43,6 +44,7 @@ export interface OwnershipEditorProps {
 
 export function OwnershipEditor({ a, loans, onClose, onSaved }: OwnershipEditorProps) {
   // Every change merges into the newest value (`latest`), never a copy from the last render.
+  const t = useT()
   const [value, update, latest] = useSyncedDraft<OwnershipValue>(() => ownershipFromAsset(a))
   const staged = useStagedLoan((loan) => update(linkedTo(latest.current, loan)))
   const { saving, save, check, errorFor, edited, unreadable, dialogError } = useEditorSave()
@@ -67,7 +69,7 @@ export function OwnershipEditor({ a, loans, onClose, onSaved }: OwnershipEditorP
         loan_account_id: loanId,
       })
     })
-    if (saved) onSaved('Ownership updated.')
+    if (saved) onSaved(t('assets.ownership.updated'))
   }
 
   const errors: OwnershipErrors = {
@@ -82,11 +84,16 @@ export function OwnershipEditor({ a, loans, onClose, onSaved }: OwnershipEditorP
       className="as-modal"
       open
       onClose={onClose}
-      title="Ownership"
+      title={t('assets.sections.ownership')}
       subtitle={a.name}
       size="md"
       footer={
-        <EditorFooter saving={saving} label="Save changes" onCancel={onClose} onSave={onSave} />
+        <EditorFooter
+          saving={saving}
+          label={t('assets.common.saveChanges')}
+          onCancel={onClose}
+          onSave={onSave}
+        />
       }
     >
       <Stack gap="--space-6">

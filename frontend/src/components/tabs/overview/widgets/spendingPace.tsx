@@ -6,11 +6,14 @@ import { WidgetShell } from '../WidgetShell'
 import type { WidgetContentProps } from '../types'
 import { usePlanningSummary } from '../../../../hooks/serverState'
 import type { EnvelopeRow, PlanningSummary } from '../../../../types/aggregates'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 const TOP_SPENDERS = 3
 
 export const SpendingPaceWidget: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   const { data: summary } = usePlanningSummary()
+  const t = useT()
 
   // Which envelopes to show: the ones the user picked; with no pick (the default), or when
   // none of the picked names is a budgeted envelope this month, the top spenders — and in the
@@ -46,21 +49,25 @@ export const SpendingPaceWidget: ComponentType<WidgetContentProps> = ({ instance
     <WidgetShell
       title={instance.title}
       base={def.title}
-      meta={`${monthStr} ${CURRENT_DAY} · DAY ${CURRENT_DAY}/${DAYS_IN_MONTH}`}
+      meta={t('dashboard.widgets.spendingPace.meta', {
+        month: monthStr,
+        day: CURRENT_DAY,
+        days: DAYS_IN_MONTH,
+      })}
     >
       <div className="spending-pace-widget">
         <div className="time" data-od-id="time-elapsed">
-          <i></i> {Math.round(PERCENT_ELAPSED)}% of month elapsed
+          <i></i>{' '}
+          {t('dashboard.widgets.spendingPace.elapsed', { pct: Math.round(PERCENT_ELAPSED) })}
         </div>
 
         {unmatched.length > 0 && (
           <div className="ov-t-meta" role="note">
-            No budgeted envelope named {unmatched.join(', ')} — showing this month's top spending
-            instead. Pick categories in the widget settings.
+            {t('dashboard.widgets.spendingPace.unmatched', { names: unmatched.join(', ') })}
           </div>
         )}
         {categories.length === 0 && (
-          <div className="ov-t-meta">No budgeted envelopes have spending this month.</div>
+          <div className="ov-t-meta">{t('dashboard.widgets.spendingPace.noRows')}</div>
         )}
         {categories.map((cat) => (
           <PaceRow key={cat.key} cat={cat} summary={summary} />
@@ -71,6 +78,7 @@ export const SpendingPaceWidget: ComponentType<WidgetContentProps> = ({ instance
 }
 
 function PaceRow({ cat, summary }: { cat: EnvelopeRow; summary: PlanningSummary }) {
+  const t = useT()
   const PERCENT_ELAPSED = summary.pace_pct
 
   const spent = cat.spent
@@ -109,7 +117,10 @@ function PaceRow({ cat, summary }: { cat: EnvelopeRow; summary: PlanningSummary 
 
       <div
         className="bar"
-        aria-label={`${cat.label}: ${Math.round(spentPct)} percent of budget spent`}
+        aria-label={t('dashboard.widgets.spendingPace.barLabel', {
+          label: cat.label,
+          pct: Math.round(spentPct),
+        })}
       >
         <i className="fill"></i>
         <i
@@ -121,19 +132,28 @@ function PaceRow({ cat, summary }: { cat: EnvelopeRow; summary: PlanningSummary 
 
       <div className="stats">
         <span>
-          Avg{' '}
+          {t('dashboard.widgets.spendingPace.avg')}{' '}
           <b>
-            <Money>{fBase(cat.avg_per_day)}</Money>/day
+            <Trans
+              k="dashboard.widgets.spendingPace.perDay"
+              values={{ amount: <Money>{fBase(cat.avg_per_day)}</Money> }}
+            />
           </b>
         </span>
         <span>
           <b>
-            <Money>{fBase(cat.left_per_day)}</Money>/day
+            <Trans
+              k="dashboard.widgets.spendingPace.perDay"
+              values={{ amount: <Money>{fBase(cat.left_per_day)}</Money> }}
+            />
           </b>{' '}
-          left
+          {t('dashboard.widgets.spendingPace.left')}
         </span>
         <span className="remaining">
-          <Money>{fBase(cat.remaining)}</Money> left
+          <Trans
+            k="dashboard.widgets.spendingPace.amountLeft"
+            values={{ amount: <Money>{fBase(cat.remaining)}</Money> }}
+          />
         </span>
       </div>
     </article>

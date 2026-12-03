@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, ConfirmDialog, FormField, Stack, Text, TextField } from '../../ui'
+import { useT } from '../../../i18n'
 
 // Who can chat with the bot, as ONE list: a row per chat — its Telegram name, the ID under it,
 // Remove — and a box to add an ID by hand. It replaced a comma-separated text box with a names
@@ -44,6 +45,7 @@ export function ChatList({
   /** Saves the new chat at once; absent (no bot yet) → Add only edits the form. */
   onAdd?: (id: string) => Promise<boolean>
 }) {
+  const t = useT()
   const [draft, setDraft] = useState('')
   const [bad, setBad] = useState(false)
   const [revoking, setRevoking] = useState<string | null>(null)
@@ -104,7 +106,7 @@ export function ChatList({
                   ) : (
                     checkedIds.includes(id) && (
                       <Text size="sm" tone="muted">
-                        Not found — check the number
+                        {t('connectors.telegramChats.notFound')}
                       </Text>
                     )
                   )}
@@ -112,10 +114,10 @@ export function ChatList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove ${name || id}`}
+                  aria-label={t('connectors.telegramChats.removeWho', { who: name || id })}
                   onClick={() => remove(id)}
                 >
-                  Remove
+                  {t('connectors.common.remove')}
                 </Button>
               </li>
             )
@@ -123,16 +125,16 @@ export function ChatList({
         </ul>
       )}
       <FormField
-        label="Add a chat ID"
+        label={t('connectors.telegramChats.addLabel')}
         htmlFor="conn-tg-add-chat"
         help={help}
-        error={bad ? 'A chat ID is a number, like 123456789. A group’s starts with -.' : undefined}
+        error={bad ? t('connectors.telegramChats.badId') : undefined}
       >
         <div className="tg-add-row">
           <TextField
             id="conn-tg-add-chat"
             value={draft}
-            placeholder="123456789"
+            placeholder="123456789" // i18n-ignore — a chat ID's shape
             inputMode="numeric"
             invalid={bad}
             onChange={(e) => {
@@ -147,7 +149,7 @@ export function ChatList({
             }}
           />
           <Button onClick={() => void add()} disabled={!draft.trim()} loading={adding}>
-            Add
+            {t('connectors.telegramChats.add')}
           </Button>
         </div>
       </FormField>
@@ -155,9 +157,9 @@ export function ChatList({
         data={
           revoking
             ? {
-                title: `Remove ${who(revoking)}?`,
-                body: `They won't be able to chat with Lucius or approve anything from Telegram. ${regainAccess}`,
-                confirmLabel: 'Remove',
+                title: t('connectors.telegramChats.confirmTitle', { who: who(revoking) }),
+                body: t('connectors.telegramChats.confirmBody', { regainAccess }),
+                confirmLabel: t('connectors.common.remove'),
                 danger: true,
                 confirmDisabled: busy,
               }

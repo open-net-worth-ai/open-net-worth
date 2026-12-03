@@ -8,6 +8,7 @@ import type {
   RuleSplitAmount,
   RuleSplitLine,
 } from '../../../../api/automations'
+import { t as translate, type TFunction } from '../../../../i18n'
 import { conditionConflicts } from '../txnConditionConflicts'
 import { conditionIsComplete, readConditions, transactionLabel } from '../txnConditions'
 
@@ -174,7 +175,9 @@ export interface RuleLabels {
 const labelOf = (list: Array<{ id: string; label: string }>, id: string) =>
   list.find((item) => item.id === id)?.label ?? id
 
-/** "When payee is Grab, amount over SGD 10 posts: set category Transport, add tags a, b." */
+/** "When payee is Grab, amount over SGD 10 posts: set category Transport, add tags a, b."
+ *  English on purpose: it is stored as the Rule's `instructions` (and default name) that
+ *  Lucius and the server read, not interface text. */
 export function describeRule(form: RuleForm, labels: RuleLabels): string {
   const conditions = readConditions(form.when).filter(conditionIsComplete)
   const when = transactionLabel(conditions, {
@@ -214,12 +217,13 @@ export interface RuleIssues {
 
 const round = (n: number) => Math.round(n * 100) / 100
 
-export function ruleIssues(form: RuleForm): RuleIssues {
+export function ruleIssues(form: RuleForm, t: TFunction = translate): RuleIssues {
   const blocking: string[] = []
   const hints: string[] = []
   const conditions = readConditions(form.when)
-  if (conditions.length === 0) blocking.push('Add at least one condition.')
-  else if (!conditions.every(conditionIsComplete)) blocking.push('Finish every condition.')
+  if (conditions.length === 0) blocking.push(t('automations.rules.issue.addCondition'))
+  else if (!conditions.every(conditionIsComplete))
+    blocking.push(t('automations.rules.issue.finishConditions'))
   if (form.match === 'all') {
     for (const conflict of conditionConflicts(conditions)) blocking.push(conflict.message)
   }
@@ -230,29 +234,30 @@ export function ruleIssues(form: RuleForm): RuleIssues {
     form.memoAppend.trim() ||
     form.payee ||
     form.routeToAccount
-  if (!hasSet && form.splits.length === 0) blocking.push('Add at least one action.')
-  const splitIssues = splitProblems(form)
+  if (!hasSet && form.splits.length === 0) blocking.push(t('automations.rules.issue.addAction'))
+  const splitIssues = splitProblems(form, t)
   blocking.push(...splitIssues.blocking)
   hints.push(...splitIssues.hints)
   return { blocking, hints, previewable: blocking.length === 0 }
 }
 
-function splitProblems(form: RuleForm): { blocking: string[]; hints: string[] } {
+function splitProblems(form: RuleForm, t: TFunction): { blocking: string[]; hints: string[] } {
   const blocking: string[] = []
   const hints: string[] = []
   const lines = form.splits
   if (lines.length === 0) return { blocking, hints }
-  if (lines.length > MAX_SPLIT_LINES) blocking.push(`A Rule has at most ${MAX_SPLIT_LINES} lines.`)
-  if (lines.some((line) => !line.category)) blocking.push('Every line needs a category.')
+  if (lines.length > MAX_SPLIT_LINES)
+    blocking.push(t('automations.rules.issue.maxLines', { max: MAX_SPLIT_LINES }))
+  if (lines.some((line) => !line.category)) blocking.push(t('automations.rules.issue.lineCategory'))
   for (const line of lines) {
     if (line.kind === 'remainder') continue
     const value = Number(line.value)
     if (line.value === '' || !(value > 0)) {
-      blocking.push('Every fixed or percent line needs an amount above zero.')
+      blocking.push(t('automations.rules.issue.lineAmount'))
       break
     }
     if (line.kind === 'percent' && value > 100) {
-      blocking.push('A percent line can be at most 100.')
+      blocking.push(t('automations.rules.issue.percentMax'))
       break
     }
   }
@@ -266,21 +271,20 @@ function splitProblems(form: RuleForm): { blocking: string[]; hints: string[] } 
     .filter((l) => l.kind === 'percent')
     .reduce((s, l) => s + Number(l.value), 0)
   if (percentTotal > 0 && Math.abs(percentTotal - 100) > 0.001) {
-    hints.push(
-      'Percent lines take a share of what is left after the fixed lines; with no remainder line they should add up to 100%, or a row is skipped.',
-    )
+    hints.push(t('automations.rules.issue.percentTotal'))
   } else if (
     percentTotal === 0 &&
     form.knownAmount !== undefined &&
     fixed !== round(form.knownAmount)
   ) {
     hints.push(
-      `The lines add up to ${fixed.toLocaleString()} but the amount is ${round(form.knownAmount).toLocaleString()}. Add a remainder line, or rows that don't add up are skipped.`,
+      t('automations.rules.issue.fixedMismatch', {
+        fixed: fixed.toLocaleString(),
+        amount: round(form.knownAmount).toLocaleString(),
+      }),
     )
   } else if (percentTotal === 0) {
-    hints.push(
-      'No remainder line: a row is skipped unless the fixed lines add up to its amount. Add a remainder line to catch the rest.',
-    )
+    hints.push(t('automations.rules.issue.noRemainder'))
   }
   return { blocking, hints }
 }

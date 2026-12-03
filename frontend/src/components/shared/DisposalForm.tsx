@@ -8,6 +8,7 @@ import { DateField, Modal } from '../ui'
 import { FormError } from './FormError'
 import { amountInAccount, type LotCashRow } from './cashHints'
 import { readCachedFxRates } from '../../utils/fxCache'
+import { useT, type TFunction } from '../../i18n'
 
 /** Enough of a holding to open the sale form from Investments or the quote page. */
 export type DisposalTarget = Pick<ComputedRow, 'position_id' | 'symbol' | 'label' | 'currency'> &
@@ -81,7 +82,16 @@ function picksFromEvent(event?: RealizedEvent | null): Record<string, string> {
   return next
 }
 
+/** The term badge's words; the raw value stays the CSS modifier. */
+function termLabel(t: TFunction, term: string): string {
+  if (term === 'short') return t('shared.disposal.term.short')
+  if (term === 'long') return t('shared.disposal.term.long')
+  if (term === 'unknown') return t('shared.disposal.term.unknown')
+  return term
+}
+
 export function DisposalForm({ row, event, onDone, onClose }: Props) {
+  const t = useT()
   const positionId = row.position_id || event?.position_id || ''
   const proceedsCcy = row.currency || event?.proceeds_currency || ''
   const editing = !!event
@@ -251,14 +261,16 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
         // 422 from the service carries the domain message (oversell / bad lot id);
         // FastAPI wraps it under `detail`.
         const detail = (data as unknown as { detail?: string }).detail
-        throw new Error(detail || data.error || `Could not record the sale (HTTP ${res.status}).`)
+        throw new Error(
+          detail || data.error || t('shared.disposal.recordErrorStatus', { status: res.status }),
+        )
       }
       if (data.error) throw new Error(data.error)
       setResult(data)
       notifyPortfolioChanged()
       onDone()
     } catch (e) {
-      setError((e as Error).message || 'Could not record the sale.')
+      setError((e as Error).message || t('shared.disposal.recordError'))
     } finally {
       setSubmitting(false)
     }
@@ -278,7 +290,8 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
       onClose={onClose}
       title={
         <>
-          {editing ? 'Edit sale' : 'Record sale'} — <span className="disposal-name">{name}</span>
+          {editing ? t('shared.disposal.titleEdit') : t('shared.disposal.titleRecord')} —{' '}
+          <span className="disposal-name">{name}</span>
         </>
       }
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(' • ') : undefined}
@@ -288,18 +301,18 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
         !result ? (
           <div className="disposal-actions">
             <button className="btn-secondary" onClick={onClose}>
-              Cancel
+              {t('shared.disposal.cancel')}
             </button>
             <button className="btn-primary" disabled={!canSubmit} onClick={submit}>
               {submitting
                 ? editing
-                  ? 'Saving…'
-                  : 'Recording…'
+                  ? t('shared.disposal.saving')
+                  : t('shared.disposal.recording')
                 : editing
-                  ? 'Save'
+                  ? t('shared.disposal.save')
                   : isTaxable
-                    ? 'Record sale'
-                    : 'Record transfer'}
+                    ? t('shared.disposal.recordSale')
+                    : t('shared.disposal.recordTransfer')}
             </button>
           </div>
         ) : undefined
@@ -312,23 +325,23 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
             <div className="disposal-result-title">
               {editing
                 ? isTaxable
-                  ? 'Sale updated'
-                  : 'Transfer updated'
+                  ? t('shared.disposal.saleUpdated')
+                  : t('shared.disposal.transferUpdated')
                 : isTaxable
-                  ? 'Sale recorded'
-                  : 'Transfer recorded'}
+                  ? t('shared.disposal.saleRecorded')
+                  : t('shared.disposal.transferRecorded')}
             </div>
             {!isTaxable ? (
               <div className="muted">
                 {transferToAccountId
-                  ? `Moved to ${accountName(transferToAccountId)} — basis carried over, no gain booked.`
-                  : 'Transfer-out — basis carried out, no gain booked.'}
+                  ? t('shared.disposal.movedTo', { account: accountName(transferToAccountId) })
+                  : t('shared.disposal.transferOut')}
               </div>
             ) : result.realized_gain == null ? (
-              <div className="muted">Realized gain unknown (cost basis not recorded).</div>
+              <div className="muted">{t('shared.disposal.gainUnknown')}</div>
             ) : (
               <div className="disposal-result-gain">
-                Realized gain{' '}
+                {t('shared.disposal.realizedGain')}{' '}
                 <span className={plClass(result.realized_gain)}>
                   {(result.realized_gain >= 0 ? '+' : '') +
                     fAmountNative(result.realized_gain, proceedsCcy)}
@@ -349,47 +362,48 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
             {isTaxable &&
               (result.cash_leg_id ? (
                 <div className="muted disposal-deposit-note">
-                  Net proceeds deposited to {accountName(proceedsAccountId) || 'the chosen account'}
-                  .
+                  {t('shared.disposal.depositedTo', {
+                    account: accountName(proceedsAccountId) || t('shared.disposal.chosenAccount'),
+                  })}
                 </div>
               ) : (
                 <div className="muted disposal-deposit-note">
-                  Proceeds were NOT added to any account — your net worth will drop by the sale
-                  value until you record the cash.
+                  {t('shared.disposal.notDeposited')}
                 </div>
               ))}
           </div>
           <button className="btn-primary" onClick={onClose}>
-            Done
+            {t('shared.disposal.done')}
           </button>
         </div>
       ) : (
         <>
           {lotsError ? (
-            <div className="disposal-error">Could not load the lots for this holding.</div>
+            <div className="disposal-error">{t('shared.disposal.lotsError')}</div>
           ) : lotsLoading ? (
-            <div className="muted disposal-loading">Loading lots…</div>
+            <div className="muted disposal-loading">{t('shared.disposal.loadingLots')}</div>
           ) : openLots.length === 0 ? (
-            <div className="disposal-error">
-              No open units to sell for this holding — it's already fully disposed. Add to the
-              position from the portfolio, or ask Lucius to record a new acquisition.
-            </div>
+            <div className="disposal-error">{t('shared.disposal.noOpenUnits')}</div>
           ) : (
             <>
               <div className="disposal-grid">
                 <label>
-                  Quantity
+                  {t('shared.disposal.quantity')}
                   <input
                     type="number"
                     min="0"
                     step="any"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
-                    placeholder={`max ${totalOpen.toLocaleString(undefined, { maximumFractionDigits: 8 })}`}
+                    placeholder={t('shared.disposal.qtyMax', {
+                      max: totalOpen.toLocaleString(undefined, { maximumFractionDigits: 8 }),
+                    })}
                   />
                 </label>
                 <label>
-                  Proceeds / unit{proceedsCcy ? ` (${proceedsCcy})` : ''}
+                  {proceedsCcy
+                    ? t('shared.disposal.proceedsPerUnitCcy', { currency: proceedsCcy })
+                    : t('shared.disposal.proceedsPerUnit')}
                   <input
                     type="number"
                     min="0"
@@ -399,7 +413,9 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   />
                 </label>
                 <label>
-                  Fees{proceedsCcy ? ` (${proceedsCcy})` : ''}
+                  {proceedsCcy
+                    ? t('shared.disposal.feesCcy', { currency: proceedsCcy })
+                    : t('shared.disposal.fees')}
                   <input
                     type="number"
                     min="0"
@@ -410,7 +426,7 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   />
                 </label>
                 <label>
-                  Date
+                  {t('shared.disposal.date')}
                   <DateField
                     unstyled
                     value={disposedAt}
@@ -420,19 +436,19 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
               </div>
 
               <div className="disposal-method">
-                <span className="disposal-method-label">Lot selection</span>
+                <span className="disposal-method-label">{t('shared.disposal.lotSelection')}</span>
                 <div className="inv-seg">
                   <button
                     className={`inv-seg-chip${method === 'fifo' ? ' active' : ''}`}
                     onClick={() => setMethod('fifo')}
                   >
-                    FIFO
+                    {t('shared.disposal.fifo')}
                   </button>
                   <button
                     className={`inv-seg-chip${method === 'specific_id' ? ' active' : ''}`}
                     onClick={() => setMethod('specific_id')}
                   >
-                    Specific lots
+                    {t('shared.disposal.specificLots')}
                   </button>
                 </div>
               </div>
@@ -442,11 +458,11 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   <table className="realized-lots">
                     <thead>
                       <tr>
-                        <th>Acquired</th>
-                        <th>Remaining</th>
-                        <th>Unit cost</th>
-                        <th>Term</th>
-                        <th>Sell qty</th>
+                        <th>{t('shared.disposal.col.acquired')}</th>
+                        <th>{t('shared.disposal.col.remaining')}</th>
+                        <th>{t('shared.disposal.col.unitCost')}</th>
+                        <th>{t('shared.disposal.col.term')}</th>
+                        <th>{t('shared.disposal.col.sellQty')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -461,7 +477,7 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                           </td>
                           <td>
                             <span className={`term-badge term-${l.term_to_date}`}>
-                              {l.term_to_date}
+                              {termLabel(t, l.term_to_date)}
                             </span>
                           </td>
                           <td>
@@ -481,8 +497,10 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   </table>
                   {specificMismatch && (
                     <div className="disposal-warn">
-                      Selected {pickedQty.toLocaleString(undefined)} of {qtyNum.toLocaleString()} —
-                      the picked quantities must sum to the sale quantity.
+                      {t('shared.disposal.pickMismatch', {
+                        picked: pickedQty.toLocaleString(undefined),
+                        total: qtyNum.toLocaleString(),
+                      })}
                     </div>
                   )}
                 </div>
@@ -493,7 +511,7 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                     Only meaningful for a real sale — hidden for a transfer-out (no proceeds). */}
               {isTaxable && (
                 <label className="disposal-deposit">
-                  Deposit proceeds to
+                  {t('shared.disposal.depositTo')}
                   <select
                     value={proceedsAccountId}
                     onChange={(e) => {
@@ -501,7 +519,7 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                       setAccountTouched(true)
                     }}
                   >
-                    <option value="">Don't add to an account</option>
+                    <option value="">{t('shared.disposal.dontAdd')}</option>
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -512,40 +530,37 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                     // Corrections and "Don't add" leave a transfer the user made of the deposit
                     // alone (services/lots._release_cash_row).
                     <span className="disposal-deposit-hint muted">
-                      This sale's cash is a transfer in your ledger. Saving the sale leaves that
-                      transfer as it is.
+                      {t('shared.disposal.cashIsTransfer')}
                     </span>
                   ) : proceedsAccountId ? (
                     netProceeds > 0 && (
                       <span className="disposal-deposit-hint muted">
-                        {amountInAccount({
-                          account: accounts.find((a) => a.id === proceedsAccountId),
-                          accountId: proceedsAccountId,
-                          amount: netProceeds,
-                          ccy: proceedsCcy,
-                          leg: cashRow
-                            ? {
-                                accountId: cashRow.to_account_id,
-                                amount: cashRow.to_amount,
-                                currency: cashRow.to_currency,
-                              }
-                            : null,
-                          savedAmount: savedNet,
-                          fx,
-                        })}{' '}
-                        will be added to {accountName(proceedsAccountId)}.
+                        {t('shared.disposal.willBeAdded', {
+                          amount: amountInAccount({
+                            account: accounts.find((a) => a.id === proceedsAccountId),
+                            accountId: proceedsAccountId,
+                            amount: netProceeds,
+                            ccy: proceedsCcy,
+                            leg: cashRow
+                              ? {
+                                  accountId: cashRow.to_account_id,
+                                  amount: cashRow.to_amount,
+                                  currency: cashRow.to_currency,
+                                }
+                              : null,
+                            savedAmount: savedNet,
+                            fx,
+                          }),
+                          account: accountName(proceedsAccountId),
+                        })}
                       </span>
                     )
                   ) : event?.txn_id && accountTouched ? (
                     // Saving deletes the deposit this sale has, and frees what it funded (UAT DS-SALE-NOACCT).
-                    <span className="disposal-warn">
-                      Saving removes this sale's deposit transaction from the ledger. Anything it
-                      funded, such as a commitment, goes back to planned.
-                    </span>
+                    <span className="disposal-warn">{t('shared.disposal.removesDeposit')}</span>
                   ) : (
                     <span className="disposal-deposit-hint muted">
-                      The sale is recorded but the cash is not added anywhere, so your net worth
-                      drops by the sale value.
+                      {t('shared.disposal.cashNotAdded')}
                     </span>
                   )}
                 </label>
@@ -557,8 +572,7 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   checked={!isTaxable}
                   onChange={(e) => setIsTaxable(!e.target.checked)}
                 />
-                Not a sale — transferring out, gifting, or writing off. No money received, so no
-                profit/loss is recorded and the original cost moves with the shares.
+                {t('shared.disposal.notASale')}
               </label>
 
               {/* A move between the user's own accounts names its destination, so Activity
@@ -566,12 +580,12 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                     source account is not offered — a transfer goes somewhere ELSE. */}
               {!isTaxable && (
                 <label className="disposal-deposit">
-                  Moved to
+                  {t('shared.disposal.movedToLabel')}
                   <select
                     value={transferToAccountId}
                     onChange={(e) => setTransferToAccountId(e.target.value)}
                   >
-                    <option value="">Not one of my accounts — gift or write-off</option>
+                    <option value="">{t('shared.disposal.notMyAccount')}</option>
                     {accounts
                       .filter((a) => a.id !== row.account_id)
                       .map((a) => (
@@ -582,8 +596,9 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
                   </select>
                   {transferToAccountId && (
                     <span className="disposal-deposit-hint muted">
-                      Only the removal is recorded here. Add the shares to{' '}
-                      {accountName(transferToAccountId)} as a transfer-in lot with the same cost.
+                      {t('shared.disposal.onlyRemoval', {
+                        account: accountName(transferToAccountId),
+                      })}
                     </span>
                   )}
                 </label>
@@ -591,14 +606,11 @@ export function DisposalForm({ row, event, onDone, onClose }: Props) {
 
               {overSell && (
                 <div className="disposal-warn">
-                  Quantity exceeds the {totalOpen.toLocaleString(undefined)} open units.
+                  {t('shared.disposal.overSell', { open: totalOpen.toLocaleString(undefined) })}
                 </div>
               )}
               {missingProceeds && qtyNum > 0 && (
-                <div className="disposal-warn">
-                  Enter the proceeds per unit. A $0 sale would book the full cost basis as a loss —
-                  for a gift / transfer with no value received, tick "transfer-out" below.
-                </div>
+                <div className="disposal-warn">{t('shared.disposal.missingProceeds')}</div>
               )}
               <FormError message={error} />
             </>

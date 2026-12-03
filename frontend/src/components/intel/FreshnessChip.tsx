@@ -10,6 +10,7 @@
 //   stale  → --freshness-chip--old    (red,    var(--bad))
 
 import { fDateTime } from '../../utils/format'
+import { useT, type TFunction } from '../../i18n'
 
 type BackendGrade = 'fresh' | 'aging' | 'stale'
 type ChipTone = 'fresh' | 'stale' | 'old'
@@ -43,24 +44,24 @@ function gradeFromTimestamp(
   }
 }
 
-function relativeLabel(timestamp: string | undefined): string {
-  if (!timestamp) return 'never'
+function relativeLabel(timestamp: string | undefined, tr: TFunction): string {
+  if (!timestamp) return tr('intel.freshness.never')
   try {
     const d = new Date(timestamp)
-    if (isNaN(d.getTime())) return 'never'
+    if (isNaN(d.getTime())) return tr('intel.freshness.never')
     const s = Math.floor((Date.now() - d.getTime()) / 1000)
-    if (s < 60) return 'just now'
+    if (s < 60) return tr('intel.freshness.justNow')
     const m = Math.floor(s / 60)
-    if (m < 60) return `${m}m ago`
+    if (m < 60) return tr('intel.freshness.minutesAgo', { n: m })
     const h = Math.floor(m / 60)
-    if (h < 24) return `${h}h ago`
+    if (h < 24) return tr('intel.freshness.hoursAgo', { n: h })
     const days = Math.floor(h / 24)
-    if (days === 1) return 'yesterday'
-    if (days < 7) return `${days}d ago`
-    if (days < 31) return `${Math.floor(days / 7)}w ago`
-    return `${Math.floor(days / 30)}mo ago`
+    if (days === 1) return tr('intel.freshness.yesterday')
+    if (days < 7) return tr('intel.freshness.daysAgo', { n: days })
+    if (days < 31) return tr('intel.freshness.weeksAgo', { n: Math.floor(days / 7) })
+    return tr('intel.freshness.monthsAgo', { n: Math.floor(days / 30) })
   } catch {
-    return 'never'
+    return tr('intel.freshness.never')
   }
 }
 
@@ -76,23 +77,24 @@ interface Props {
 }
 
 export function FreshnessChip({ label, timestamp, grade, intervalSeconds }: Props) {
+  const tr = useT()
   const tone: ChipTone = grade
     ? gradeFromBackend(grade)
     : gradeFromTimestamp(timestamp, intervalSeconds)
 
   // "News never" read like a broken feature; before the first run say what is actually true.
-  const relTime = timestamp ? relativeLabel(timestamp) : 'not checked yet'
+  const relTime = timestamp ? relativeLabel(timestamp, tr) : tr('intel.freshness.notChecked')
   const displayText = label ? `${label} ${relTime}` : relTime
-  const what = label ? label.toLowerCase() : 'this'
+  const what = label ? label.toLowerCase() : tr('intel.freshness.this')
   const titleAttr = timestamp
-    ? `Last ${what} check: ${fDateTime(timestamp)}`
-    : `No ${what} check has run yet — it runs on its schedule, or press Scan.`
+    ? tr('intel.freshness.lastCheck', { what, when: fDateTime(timestamp) })
+    : tr('intel.freshness.noCheck', { what })
 
   return (
     <span
       className={`freshness-chip freshness-chip--${tone}`}
       title={titleAttr}
-      aria-label={`Freshness: ${displayText}`}
+      aria-label={tr('intel.freshness.aria', { text: displayText })}
     >
       <span className="freshness-chip__dot" aria-hidden="true" />
       <span className="freshness-chip__label">{displayText}</span>

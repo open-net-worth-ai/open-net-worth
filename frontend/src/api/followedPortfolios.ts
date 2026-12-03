@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { authFetch } from './client'
 
 export type FollowKind = 'fund_13f' | 'house_member' | 'etf_daily'
@@ -190,17 +191,17 @@ async function send(
 const followPath = (id: string) => `${FOLLOWING_KEY}/${encodeURIComponent(id)}`
 
 export const followPortfolio = (kind: FollowKind, sourceRef: string) =>
-  send(FOLLOWING_KEY, 'POST', { kind, source_ref: sourceRef }, 'The filing could not be read.')
+  send(FOLLOWING_KEY, 'POST', { kind, source_ref: sourceRef }, t('misc.following.filingUnread'))
 
 export const unfollowPortfolio = (id: string) =>
-  send(followPath(id), 'DELETE', undefined, 'The server refused the change.')
+  send(followPath(id), 'DELETE', undefined, t('misc.following.refused'))
 
 export const refreshFollow = (id: string) =>
-  send(`${followPath(id)}/refresh`, 'POST', undefined, 'The refresh did not go through.')
+  send(`${followPath(id)}/refresh`, 'POST', undefined, t('misc.following.refreshFailed'))
 
 /** The owner's correction: ``symbol`` for the holding filed under ``key`` ("" clears it). */
 export const setFollowTicker = (id: string, key: string, symbol: string) =>
-  send(`${followPath(id)}/ticker`, 'POST', { key, symbol }, 'The ticker was not saved.')
+  send(`${followPath(id)}/ticker`, 'POST', { key, symbol }, t('misc.following.tickerNotSaved'))
 
 export type PerfPeriod = '1M' | '6M' | '12M' | 'FILING'
 

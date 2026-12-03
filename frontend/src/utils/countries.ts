@@ -5,6 +5,7 @@
  *
  *  Alphabetical by name.
  */
+import { getLocale } from '../i18n'
 
 export interface Country {
   code: string // ISO-3166 alpha-2, upper-case
@@ -219,6 +220,20 @@ export const COUNTRIES: Country[] = [
 export function lookupByCode(code: string): Country | undefined {
   const upper = code.trim().toUpperCase()
   return COUNTRIES.find((c) => c.code === upper)
+}
+
+/** A country's name in the interface language, for a picker's LABEL only — the stored value
+ *  stays the code (or the canonical English name). English keeps the canonical name. */
+export function countryDisplayName(code: string, locale: string = getLocale()): string {
+  const canonical = lookupByCode(code)?.name ?? code
+  if (locale === 'en') return canonical
+  try {
+    return (
+      new Intl.DisplayNames([locale], { type: 'region' }).of(code.trim().toUpperCase()) || canonical
+    )
+  } catch {
+    return canonical
+  }
 }
 
 /** Lookup a country by its canonical English name (case-insensitive exact match). */

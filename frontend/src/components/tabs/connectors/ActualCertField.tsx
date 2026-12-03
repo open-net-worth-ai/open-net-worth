@@ -1,3 +1,4 @@
+import { useT } from '../../../i18n'
 import { Button, FormField, TextArea } from '../../ui'
 
 // A certificate the person trusts for their own Actual server: self-signed, or from a private
@@ -19,35 +20,36 @@ export function ActualCertField(props: {
   clearing: boolean
   onClear: (clear: boolean) => void
 }) {
+  const t = useT()
   const { value, fingerprints, moved, clearing } = props
   const saved = fingerprints.length > 0 && !moved && !clearing
   const valid = certLooksRight(value)
   return (
     <FormField
-      label="Server certificate"
+      label={t('connectors.actualCertField.label')}
       htmlFor="conn-actual-cert"
       help={
         moved && fingerprints.length > 0 ? (
-          'A new address needs its certificate again: the saved one is for the old server.'
+          t('connectors.actualCertField.moved')
         ) : clearing ? (
           <>
-            Removed when you save.{' '}
+            {t('connectors.actualCertField.removedOnSave')}{' '}
             <Button size="sm" variant="ghost" onClick={() => props.onClear(false)}>
-              Keep it
+              {t('connectors.actualCertField.keepIt')}
             </Button>
           </>
         ) : saved ? (
           <>
-            Trusted: SHA-256 {fingerprints.join(', ')}. Paste another to replace it.{' '}
+            {t('connectors.actualCertField.trusted', { fingerprints: fingerprints.join(', ') })}{' '}
             <Button size="sm" variant="ghost" onClick={() => props.onClear(true)}>
-              Remove
+              {t('connectors.common.remove')}
             </Button>
           </>
         ) : (
-          'Only if your server uses its own certificate (self-signed, or from a private authority) that this computer doesn’t trust. Paste it as text. The address is still checked, and nothing else changes.'
+          t('connectors.actualCertField.help')
         )
       }
-      error={valid ? undefined : `Paste the certificate from ${BEGIN} to the END line.`}
+      error={valid ? undefined : t('connectors.actualCertField.invalid', { begin: BEGIN })}
     >
       <TextArea
         id="conn-actual-cert"

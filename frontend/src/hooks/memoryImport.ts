@@ -1,6 +1,7 @@
 // The memory import and export calls (Settings → Memory). Import is two steps on the server —
 // a preview that writes nothing, then an apply of the lines the user kept — and the export is a
 // zip fetched with the session's auth, then handed to the browser as a download.
+import { t } from '../i18n'
 import { authFetch } from '../api/client'
 import { saveBlob } from '../utils/useArtifactContent'
 
@@ -28,12 +29,16 @@ export interface ImportResult {
 
 async function failure(r: Response, fallback: string): Promise<Error> {
   const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
-  return new Error(typeof body.detail === 'string' ? body.detail : `${fallback} (HTTP ${r.status})`)
+  return new Error(
+    typeof body.detail === 'string'
+      ? body.detail
+      : t('misc.memoryImport.failed', { what: fallback, status: r.status }),
+  )
 }
 
 export async function getImportPrompt(): Promise<string> {
   const r = await authFetch('/api/memory/import/prompt')
-  if (!r.ok) throw await failure(r, 'Could not load the prompt')
+  if (!r.ok) throw await failure(r, t('misc.memoryImport.loadPrompt'))
   return ((await r.json()) as { prompt: string }).prompt
 }
 
@@ -51,19 +56,19 @@ export async function previewImport(text: string): Promise<ImportItem[]> {
   const out = await post<{ items: ImportItem[] }>(
     '/api/memory/import/preview',
     { text },
-    'Could not read that',
+    t('misc.memoryImport.read'),
   )
   return out.items
 }
 
 export const applyImport = (items: ImportItem[]) =>
-  post<ImportResult>('/api/memory/import/apply', { items }, 'Could not import')
+  post<ImportResult>('/api/memory/import/apply', { items }, t('misc.memoryImport.import'))
 
 /** Download the memory zip. A plain link would skip the session's auth, so it is fetched, turned
  *  into an object URL and clicked. */
 export async function downloadMemoryExport(): Promise<void> {
   const r = await authFetch('/api/memory/export')
-  if (!r.ok) throw await failure(r, 'Could not export')
+  if (!r.ok) throw await failure(r, t('misc.memoryImport.export'))
   const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1]
   saveBlob(await r.blob(), name ?? 'memory.zip')
 }

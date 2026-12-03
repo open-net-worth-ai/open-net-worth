@@ -50,6 +50,8 @@ import { Button, MoneyField, NumberField } from '../../ui'
 import { SquarePen, ChevronsLeft, RotateCcw } from '../../../ui/icons'
 import { PlanningModal } from './PlanningModal'
 import { OutlookWhatIfAsk } from './OutlookWhatIfAsk'
+import { useT, translate } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 function FullscreenChartSurface({
   open,
@@ -60,6 +62,7 @@ function FullscreenChartSurface({
   onClose: () => void
   children: ReactNode
 }) {
+  const t = useT()
   if (!open) return <div className="pl-panel pl-chart">{children}</div>
   return (
     <Dialog.Root
@@ -71,7 +74,9 @@ function FullscreenChartSurface({
       <Dialog.Portal>
         <Dialog.Overlay className="pl-chart-backdrop" />
         <Dialog.Content className="pl-panel pl-chart pl-chart-full" aria-describedby={undefined}>
-          <Dialog.Title className="ui-visually-hidden">Life projection chart</Dialog.Title>
+          <Dialog.Title className="ui-visually-hidden">
+            {t('plan.outlook.chart.dialogTitle')}
+          </Dialog.Title>
           {children}
         </Dialog.Content>
       </Dialog.Portal>
@@ -231,11 +236,11 @@ interface PartialState {
 // amount < 0 = a one-off SPEND; amount > 0 = a WINDFALL (e.g. inheritance) — signed like a
 // ledger amount (money out is negative). Each re-runs the sim.
 const EVENT_PRESETS = [
-  { label: '🏠 Home', amount: -150000, dAge: 3 },
-  { label: '👶 New baby', amount: -90000, dAge: 2 },
-  { label: '🎓 Tuition', amount: -120000, dAge: 12 },
-  { label: '💰 Inheritance', amount: 200000, dAge: 10 },
-  { label: '✈️ Sabbatical', amount: -60000, dAge: 5 },
+  { labelKey: 'plan.outlook.event.home', amount: -150000, dAge: 3 },
+  { labelKey: 'plan.outlook.event.baby', amount: -90000, dAge: 2 },
+  { labelKey: 'plan.outlook.event.tuition', amount: -120000, dAge: 12 },
+  { labelKey: 'plan.outlook.event.inheritance', amount: 200000, dAge: 10 },
+  { labelKey: 'plan.outlook.event.sabbatical', amount: -60000, dAge: 5 },
 ]
 
 // ── Collapsible section (tidies the secondary controls under the levers) ──
@@ -322,6 +327,7 @@ export function Lever({
   editAriaLabel?: string
   suffix?: string
 }) {
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const skipNextBlurCommit = useRef(false)
@@ -357,7 +363,11 @@ export function Lever({
             max={max}
             step={step}
             aria-label={
-              editAriaLabel ?? `Edit ${label.toLowerCase()}; current ${ariaValueText ?? display}`
+              editAriaLabel ??
+              t('plan.outlook.lever.editAria', {
+                label: label.toLowerCase(),
+                current: ariaValueText ?? display,
+              })
             }
             onFocus={startEdit}
             onChange={onDraft}
@@ -408,22 +418,29 @@ export function MonthlySavingLever({
   baselineSaving: number
   onChange: (value: number) => void
 }) {
+  const t = useT()
   const display = fBaseWhole(saving)
   return (
     <div className="pl-lever pl-lever--money">
       <label className="pl-lever-lbl" htmlFor="monthly-saving-lever">
-        Monthly saving
+        {t('plan.outlook.saving.label')}
       </label>
       <MoneyField
         id="monthly-saving-lever"
-        aria-label="Monthly saving per month"
+        aria-label={t('plan.outlook.saving.aria')}
         value={saving}
         formattedValue={display}
-        suffix="/month"
+        suffix={t('plan.outlook.perMonthSuffix')}
         onValueChange={onChange}
       />
       <div className="pl-lever-sub">
-        until you retire • plan: <b className="mask">{fBaseWhole(baselineSaving)}/month</b>
+        <Trans
+          k="plan.outlook.saving.sub"
+          values={{
+            amount: (c) => <b className="mask">{c}</b>,
+            plan: fBaseWhole(baselineSaving),
+          }}
+        />
       </div>
     </div>
   )
@@ -440,22 +457,29 @@ export function RetirementSpendingLever({
 }) {
   const annualSpending = PD.annualRetirementSpending(monthlySpending)
   const fireNumber = PD.fireNumberFromMonthlySpend(monthlySpending, withdrawalRate)
+  const t = useT()
   return (
     <div className="pl-lever pl-lever--money">
       <label className="pl-lever-lbl" htmlFor="monthly-retirement-spending-lever">
-        Retirement spending
+        {t('plan.outlook.spending.label')}
       </label>
       <MoneyField
         id="monthly-retirement-spending-lever"
-        aria-label="Monthly retirement spending"
+        aria-label={t('plan.outlook.spending.aria')}
         value={monthlySpending}
         formattedValue={fBaseWhole(monthlySpending)}
-        suffix="/month"
+        suffix={t('plan.outlook.perMonthSuffix')}
         onValueChange={onChange}
       />
       <div className="pl-lever-sub">
-        <span className="mask">{fBaseWhole(annualSpending)}/year</span> • FIRE number{' '}
-        <b className="mask">{fCoarse(fireNumber)}</b>
+        <Trans
+          k="plan.outlook.spending.sub"
+          values={{
+            annual: (c) => <span className="mask">{c}</span>,
+            perYear: fBaseWhole(annualSpending),
+            fire: <b className="mask">{fCoarse(fireNumber)}</b>,
+          }}
+        />
       </div>
     </div>
   )
@@ -466,6 +490,7 @@ const INIT_STREAMS: IncomeStream[] = []
 // ── Main component ─────────────────────────────────────────────────────────────
 export function OutlookTab(props: OutlookTabProps) {
   const { onAskLucius: onAsk, toast } = props
+  const t = useT()
   // "What if?" is a full sidebar on desktop but too tall/cramped to scroll to on a phone —
   // it opens as a bottom sheet there instead (same PlanningModal primitive as every other
   // mobile sheet in this tab), never inline in the page flow.
@@ -482,7 +507,7 @@ export function OutlookTab(props: OutlookTabProps) {
   // error (one dropped request used to blank the whole Outlook).
   const fireBlocked = fireError && fireConfigVersion === -1
   useEffect(() => {
-    if (fireError && fireConfigVersion !== -1) toast("Couldn't refresh your plan settings")
+    if (fireError && fireConfigVersion !== -1) toast(t('plan.outlook.toast.refreshSettingsFailed'))
   }, [fireError]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scenarios + FIRE baseline persisted on the server via /api/plan/*.
@@ -556,7 +581,7 @@ export function OutlookTab(props: OutlookTabProps) {
     if (isRefetch) {
       setActiveScen(null)
       setLoadedFrom(null)
-      toast('Plan updated from chat')
+      toast(t('plan.outlook.toast.updatedFromChat'))
     }
   }, [planStateLoading, planStateVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -623,7 +648,7 @@ export function OutlookTab(props: OutlookTabProps) {
         retireAge: c.targetAge,
         streams: BASE_STREAMS,
         events: BASE_EVENTS,
-      }).catch(() => toast("Couldn't update your saved plan"))
+      }).catch(() => toast(t('plan.outlook.toast.updateSavedFailed')))
     },
   })
 
@@ -632,7 +657,7 @@ export function OutlookTab(props: OutlookTabProps) {
     const onUp = () => {
       const wasDragging = draggingRef.current
       draggingRef.current = false
-      if (wasDragging) setSettleTick((t) => t + 1)
+      if (wasDragging) setSettleTick((n) => n + 1)
     }
     document.addEventListener('mouseup', onUp)
     document.addEventListener('touchend', onUp)
@@ -899,12 +924,13 @@ export function OutlookTab(props: OutlookTabProps) {
   const endingP10 = result?.p10Ending ?? 0
   const endingP90 = result?.p90Ending ?? 0
   const tone = success >= 0.8 ? 'pos' : success >= 0.5 ? 'warn' : 'neg'
-  const verdictLabel =
+  const verdictKey =
     success >= 0.8
-      ? 'Likely to last'
+      ? 'plan.outlook.verdict.likely'
       : success >= 0.5
-        ? 'At risk of running out'
-        : 'Unlikely to last'
+        ? 'plan.outlook.verdict.atRisk'
+        : 'plan.outlook.verdict.unlikely'
+  const verdictLabel = t(verdictKey)
 
   const fundedPct = Math.min(100, Math.round((f.netWorth / fireNumber) * 100))
   const recSwr = PD.suggestSWR(lifeExp - retireAge)
@@ -914,11 +940,11 @@ export function OutlookTab(props: OutlookTabProps) {
   if (result)
     for (let i = 1; i < result.bands.length; i++) {
       if (result.bands[i]!.p50 >= fireNumber && result.bands[i - 1]!.p50 < fireNumber) {
-        const t =
+        const frac =
           (fireNumber - result.bands[i - 1]!.p50) /
           (result.bands[i]!.p50 - result.bands[i - 1]!.p50)
         fireReachAge = Math.round(
-          result.bands[i - 1]!.age + t * (result.bands[i]!.age - result.bands[i - 1]!.age),
+          result.bands[i - 1]!.age + frac * (result.bands[i]!.age - result.bands[i - 1]!.age),
         )
         break
       }
@@ -973,13 +999,22 @@ export function OutlookTab(props: OutlookTabProps) {
   // ── scenarios ──
   const currencySym = getCurrencySymbol()
   const PRESETS: [string, string, PartialState][] = [
-    ['base', 'My FIRE plan', {}],
-    ['early', 'Retire 5 yrs earlier', { retireAge: BASE.retireAge - 5 }],
-    ['save', `Save +${currencySym}1k/mo`, { saving: BASE.saving + 1000 }],
+    ['base', t('plan.outlook.preset.base'), {}],
+    ['early', t('plan.outlook.preset.early'), { retireAge: BASE.retireAge - 5 }],
+    ['save', t('plan.outlook.preset.save', { sym: currencySym }), { saving: BASE.saving + 1000 }],
     [
       'home',
-      `Buy a ${currencySym}150k home`,
-      { events: [{ id: 'home', label: '🏠 Home', age: currentAgeR + 3, amount: -150000 }] },
+      t('plan.outlook.preset.home', { sym: currencySym }),
+      {
+        events: [
+          {
+            id: 'home',
+            label: t('plan.outlook.event.home'),
+            age: currentAgeR + 3,
+            amount: -150000,
+          },
+        ],
+      },
     ],
   ]
 
@@ -1095,9 +1130,13 @@ export function OutlookTab(props: OutlookTabProps) {
       setPreset('base')
       setActiveScen(null)
       setLoadedFrom(null)
-      toast(profileSynced ? 'FIRE plan updated' : 'Plan saved, but FIRE settings could not sync')
+      toast(
+        profileSynced
+          ? t('plan.outlook.toast.fireUpdated')
+          : t('plan.outlook.toast.fireSyncFailed'),
+      )
     } catch {
-      toast('Could not save FIRE plan')
+      toast(t('plan.outlook.toast.fireSaveFailed'))
     } finally {
       setSavingPlan(false)
     }
@@ -1105,30 +1144,32 @@ export function OutlookTab(props: OutlookTabProps) {
   // baseline the live levers are measured against: a loaded scenario if one is anchored, else the FIRE plan
   const loadedScen = loadedFrom ? scenarios.find((x) => x.id === loadedFrom) : null
   const diverged = loadedScen ? activeScen !== loadedFrom : !isBase || profileSyncPending != null
-  const baselineLabel = loadedScen ? loadedScen.name : 'my FIRE plan'
+  const baselineLabel = loadedScen ? loadedScen.name : t('plan.outlook.baselineLabel')
   function resetToBaseline() {
     if (loadedScen) recallScenario(loadedScen)
     else resetPlan()
   }
 
   function suggestName() {
-    if (atNumber) return 'Retire at my number'
-    if (retireAge !== BASE.retireAge) return 'Retire at ' + retireAge
+    if (atNumber) return t('plan.outlook.name.atNumber')
+    if (retireAge !== BASE.retireAge) return t('plan.outlook.name.retireAt', { age: retireAge })
     if (events.length > 0)
       return (
         events[0]!.label.replace(/^[^\w]+\s*/, '') +
         (events.length > 1 ? ' +' + (events.length - 1) : '')
       )
     if (saving !== BASE.saving)
-      return 'Save ' + (saving > BASE.saving ? '+' : '') + fBaseWhole(saving - BASE.saving) + '/mo'
-    if (crash) return '2008 crash'
-    if (weakSeq) return 'Weak first decade'
-    if (lostDec) return 'Lost decade'
-    if (highInfl) return 'High inflation'
-    if (swr !== BASE.swr) return swr + '% withdrawal'
-    if (lifeExp !== BASE.lifeExp) return 'Plan to ' + lifeExp
-    if (ret !== BASE.ret || vol !== BASE.vol) return ret + '% / ' + vol + '% vol'
-    return 'My scenario'
+      return t('plan.outlook.name.save', {
+        amount: (saving > BASE.saving ? '+' : '') + fBaseWhole(saving - BASE.saving),
+      })
+    if (crash) return t('plan.outlook.name.crash')
+    if (weakSeq) return t('plan.outlook.name.weak')
+    if (lostDec) return t('plan.outlook.shock.lost')
+    if (highInfl) return t('plan.outlook.shock.infl')
+    if (swr !== BASE.swr) return t('plan.outlook.name.swr', { swr })
+    if (lifeExp !== BASE.lifeExp) return t('plan.outlook.name.planTo', { age: lifeExp })
+    if (ret !== BASE.ret || vol !== BASE.vol) return t('plan.outlook.name.retVol', { ret, vol })
+    return t('plan.outlook.name.default')
   }
   function openSave() {
     setDraftName(suggestName())
@@ -1160,14 +1201,14 @@ export function OutlookTab(props: OutlookTabProps) {
       shockCfg,
     }
     const created = await addScenarioApi(s).catch(() => {
-      toast('Could not save scenario')
+      toast(t('plan.outlook.toast.scenarioSaveFailed'))
       return null
     })
     if (!created) return
     setActiveScen(created.id)
     setLoadedFrom(created.id)
     setNaming(false)
-    toast('Scenario saved')
+    toast(t('plan.outlook.toast.scenarioSaved'))
   }
   function saveScenarioInPlace() {
     if (!loadedFrom) return
@@ -1195,7 +1236,7 @@ export function OutlookTab(props: OutlookTabProps) {
     })
     setActiveScen(loadedFrom)
     setNaming(false)
-    toast('Scenario updated')
+    toast(t('plan.outlook.toast.scenarioUpdated'))
   }
   function recallScenario(s: SavedScenario) {
     startTransition(() => {
@@ -1263,32 +1304,32 @@ export function OutlookTab(props: OutlookTabProps) {
     { label: string; single: boolean; on: boolean; set: (v: boolean) => void; desc: string }
   > = {
     crash: {
-      label: 'Crash',
+      label: t('plan.outlook.shock.crash'),
       single: true,
       on: crash,
       set: setCrash,
-      desc: 'A sudden ~30% market drop in one year. The age is when it hits.',
+      desc: t('plan.outlook.shock.crashDesc'),
     },
     weak: {
-      label: 'Weak returns',
+      label: t('plan.outlook.shock.weak'),
       single: false,
       on: weakSeq,
       set: setWeakSeq,
-      desc: 'A stretch of poor returns — most damaging in the years right after you retire.',
+      desc: t('plan.outlook.shock.weakDesc'),
     },
     lost: {
-      label: 'Lost decade',
+      label: t('plan.outlook.shock.lost'),
       single: false,
       on: lostDec,
       set: setLostDec,
-      desc: 'A long flat stretch where the market goes roughly nowhere.',
+      desc: t('plan.outlook.shock.lostDesc'),
     },
     infl: {
-      label: 'High inflation',
+      label: t('plan.outlook.shock.infl'),
       single: false,
       on: highInfl,
       set: setHighInfl,
-      desc: 'Higher-than-planned inflation eating into real returns across the window.',
+      desc: t('plan.outlook.shock.inflDesc'),
     },
   }
   function openShockEditor(key: string) {
@@ -1353,18 +1394,18 @@ export function OutlookTab(props: OutlookTabProps) {
     const age = Math.round(
       Math.min(lifeExp - 1, Math.max(currentAgeR, Number(evAge) || currentAgeR + 5)),
     )
-    const label = evLabel.trim() || 'Event'
+    const label = evLabel.trim() || t('plan.outlook.event.default')
     if (editEventId != null) {
       setEvents((l) => l.map((x) => (x.id === editEventId ? { ...x, label, amount, age } : x)))
       setAddingEvent(false)
       setPreset(null)
-      toast('Life event updated')
+      toast(t('plan.outlook.toast.eventUpdated'))
       return
     }
     setEvents((l) => [...l, { id: newEventId(), label, amount, age }])
     setAddingEvent(false)
     setPreset(null)
-    toast('Added to the chart — drag it to fine-tune')
+    toast(t('plan.outlook.toast.eventAdded'))
   }
   function confirmAdd() {
     if (!newAmount || !newAge) return
@@ -1372,7 +1413,7 @@ export function OutlookTab(props: OutlookTabProps) {
     const endAge =
       newEndAge !== '' && Math.round(Number(newEndAge)) > age ? Math.round(Number(newEndAge)) : null
     const entry: IncomeStream = {
-      label: newLabel || 'Income',
+      label: newLabel || t('plan.outlook.income.default'),
       amount: Number(newAmount),
       age,
       endAge,
@@ -1381,13 +1422,13 @@ export function OutlookTab(props: OutlookTabProps) {
       setStreams((s) => s.map((x, idx) => (idx === editIncomeIdx ? entry : x)))
       setAddingIncome(false)
       setPreset(null)
-      toast('Income stream updated — odds updated')
+      toast(t('plan.outlook.toast.incomeUpdated'))
       return
     }
     setStreams((s) => [...s, entry])
     setAddingIncome(false)
     setPreset(null)
-    toast('Income stream added — odds updated')
+    toast(t('plan.outlook.toast.incomeAdded'))
   }
   function removeStream(i: number) {
     setStreams((s) => s.filter((_, idx) => idx !== i))
@@ -1419,7 +1460,7 @@ export function OutlookTab(props: OutlookTabProps) {
       },
     ])
     setPreset(null)
-    toast('Added to the chart — drag it to the right age')
+    toast(t('plan.outlook.toast.presetAdded'))
   }
   function removeEvent(id: string) {
     setEvents((l) => l.filter((x) => x.id !== id))
@@ -1446,7 +1487,7 @@ export function OutlookTab(props: OutlookTabProps) {
   if (lostDec)
     chartShocks.push({
       key: 'lost',
-      label: 'Lost decade',
+      label: t('plan.outlook.shock.lost'),
       kind: 'span',
       from: shockWin.lost.from,
       to: shockWin.lost.to,
@@ -1455,7 +1496,7 @@ export function OutlookTab(props: OutlookTabProps) {
   if (highInfl)
     chartShocks.push({
       key: 'infl',
-      label: 'High inflation',
+      label: t('plan.outlook.shock.infl'),
       kind: 'span',
       from: shockWin.infl.from,
       to: shockWin.infl.to,
@@ -1464,7 +1505,7 @@ export function OutlookTab(props: OutlookTabProps) {
   if (weakSeq)
     chartShocks.push({
       key: 'weak',
-      label: 'Weak returns',
+      label: t('plan.outlook.shock.weak'),
       kind: 'span',
       from: shockWin.weak.from,
       to: shockWin.weak.to,
@@ -1473,7 +1514,7 @@ export function OutlookTab(props: OutlookTabProps) {
   if (crash)
     chartShocks.push({
       key: 'crash',
-      label: 'Crash',
+      label: t('plan.outlook.shock.crash'),
       kind: 'point',
       age: shockWin.crash.from,
       color: 'var(--bad)',
@@ -1485,12 +1526,12 @@ export function OutlookTab(props: OutlookTabProps) {
   const sc = useMemo(() => mapScorecard(scData), [scData])
   const reliable: { label: string; tone: 'pos' | 'warn' | 'neg' } =
     sc == null
-      ? { label: 'Building', tone: 'warn' }
+      ? { label: t('plan.outlook.reliable.building'), tone: 'warn' }
       : sc.cfMape <= 10
-        ? { label: 'Reliable', tone: 'pos' }
+        ? { label: t('plan.outlook.reliable.reliable'), tone: 'pos' }
         : sc.cfMape <= 25
-          ? { label: 'Usually close', tone: 'warn' }
-          : { label: 'Loose', tone: 'neg' }
+          ? { label: t('plan.outlook.reliable.close'), tone: 'warn' }
+          : { label: t('plan.outlook.reliable.loose'), tone: 'neg' }
 
   // Lucius screen driving — the two-way contract: chat what-ifs land on the live
   // levers exactly like a hand on the sliders (ephemeral; reload discards). Active
@@ -1534,14 +1575,14 @@ export function OutlookTab(props: OutlookTabProps) {
           setStreams(nextStreams)
           setActiveScen(null)
           setLoadedFrom(null)
-          toast('Lucius staged a what-if — nothing saved')
+          toast(t('plan.outlook.toast.whatifStaged'))
         },
       },
       {
         spec: PLAN_RESET_SPEC,
         handler: () => {
           resetPlan()
-          toast('Back to your saved plan')
+          toast(t('plan.outlook.toast.backToSaved'))
         },
       },
     ],
@@ -1554,7 +1595,7 @@ export function OutlookTab(props: OutlookTabProps) {
     const potLabel = yearsToRet > 0 ? `Pot at ${retireAge}` : 'Pot today'
     const potValue = yearsToRet > 0 ? fCoarse(nestEgg) : fCoarse(f.netWorth)
     const facts: [string, string][] = [
-      ['Money-lasts probability', `${successPct}% • ${verdictLabel}`],
+      ['Money-lasts probability', `${successPct}% • ${translate('en', verdictKey)}`],
       ['Safe-to-retire age', earliestAge != null ? `~${earliestAge}` : 'No age clears 80% odds'],
       ['FIRE number', `${fCoarse(fireNumber)} (${fundedPct}% funded)`],
       [potLabel, potValue],
@@ -1599,10 +1640,10 @@ export function OutlookTab(props: OutlookTabProps) {
     return facts
   })
   useRegisterScreenPrompts(() => [
-    'What is my chance of outliving my money?',
-    'What if I retire 5 years earlier?',
-    'How much more must I save to hit 90% confidence?',
-    'Is my withdrawal rate safe?',
+    t('plan.outlook.prompt.outliveMoney'),
+    t('plan.outlook.prompt.retireEarlier'),
+    t('plan.outlook.prompt.saveFor90'),
+    t('plan.outlook.prompt.withdrawalSafe'),
   ])
 
   // suppress TypeScript unused-variable errors for variables that are computed but intentionally
@@ -1622,10 +1663,12 @@ export function OutlookTab(props: OutlookTabProps) {
           <div
             style={{ padding: '32px 0', textAlign: 'center', color: 'var(--bad)', fontSize: 13 }}
           >
-            {fireBlocked ? "Couldn't load your plan settings" : "Couldn't run your outlook"}
+            {fireBlocked
+              ? t('plan.outlook.error.loadSettings')
+              : t('plan.outlook.error.runOutlook')}
             {' • '}
             <button className="pl-link" onClick={fireBlocked ? retryFire : retrySim}>
-              Retry
+              {t('plan.outlook.retry')}
             </button>
           </div>
         </div>
@@ -1637,9 +1680,10 @@ export function OutlookTab(props: OutlookTabProps) {
                 role="status"
                 style={{ padding: '6px 0', color: 'var(--bad)', fontSize: 'var(--text-sm)' }}
               >
-                Couldn't refresh your outlook — some figures may be out of date{' • '}
+                {t('plan.outlook.error.refreshOutlook')}
+                {' • '}
                 <button className="pl-link" onClick={retrySim}>
-                  Retry
+                  {t('plan.outlook.retry')}
                 </button>
               </div>
             )}
@@ -1648,25 +1692,21 @@ export function OutlookTab(props: OutlookTabProps) {
               <div className="pl-sum-row">
                 <div className="pl-sum-hero-block">
                   <div className="pl-sum-top">
-                    <span className="pl-sum-eyebrow">Your financial future</span>
+                    <span className="pl-sum-eyebrow">{t('plan.outlook.hero.eyebrow')}</span>
                     <span className={'pl-badge ' + (simLoading ? 'warn' : tone)}>
                       {simLoading ? (
-                        'Calculating…'
+                        t('plan.outlook.calculating')
                       ) : (
                         <>
                           {verdictLabel}
-                          {isBase ? '' : ' • what-if'}
+                          {isBase ? '' : t('plan.outlook.hero.whatifSuffix')}
                           <Info
                             text={
                               success >= 0.8
-                                ? 'Likely to last: your savings are very likely to last through age ' +
-                                  lifeExp +
-                                  '. It does not mean you’ve hit your FIRE number yet; see the date below.'
+                                ? t('plan.outlook.verdict.likelyInfo', { age: lifeExp })
                                 : success >= 0.5
-                                  ? 'At risk of running out: your money lasts in some futures but not enough of them. This is about your money surviving retirement, not whether you’ve hit your FIRE number yet.'
-                                  : 'Unlikely to last: in most simulated futures your money runs out before age ' +
-                                    lifeExp +
-                                    '. This is about survival of your savings, not whether you’ve hit your FIRE number yet.'
+                                  ? t('plan.outlook.verdict.atRiskInfo')
+                                  : t('plan.outlook.verdict.unlikelyInfo', { age: lifeExp })
                             }
                           />
                         </>
@@ -1675,7 +1715,7 @@ export function OutlookTab(props: OutlookTabProps) {
                     {!simLoading && !isBase && deltaPts !== 0 && (
                       <span className={'pl-lever-delta ' + (deltaPts > 0 ? 'up' : 'down')}>
                         {deltaPts > 0 ? '▲ +' : '▼ '}
-                        {Math.abs(deltaPts)} vs plan
+                        {t('plan.outlook.hero.vsPlan', { n: Math.abs(deltaPts) })}
                       </span>
                     )}
                   </div>
@@ -1691,30 +1731,27 @@ export function OutlookTab(props: OutlookTabProps) {
                         className="pl-wchip pl-wchip--reset"
                         style={{ padding: '3px 11px', fontSize: 11 }}
                         onClick={resetToBaseline}
-                        title={'Reset to ' + baselineLabel}
+                        title={t('plan.outlook.resetTo', { name: baselineLabel })}
                       >
-                        <RotateCcw size={11} aria-hidden="true" /> Reset
+                        <RotateCcw size={11} aria-hidden="true" /> {t('plan.outlook.reset')}
                       </button>
                     )}
                   </div>
                   <div className="pl-sum-sub">
-                    chance your money lasts through age {lifeExp} if you retire at {retireAge}{' '}
-                    <Info text="Across thousands of simulated market histories — including the retirement years — the share where your money never runs out. Above ~80% is comfortable." />
+                    {t('plan.outlook.hero.sub', { age: lifeExp, retire: retireAge })}{' '}
+                    <Info text={t('plan.outlook.hero.subInfo')} />
                   </div>
                 </div>
 
                 <div className="pl-sum-metrics">
                   <div className="pl-sum-stat">
                     <span className="k">
-                      Safe to retire?{' '}
+                      {t('plan.outlook.safe.title')}{' '}
                       <Info
-                        text={
-                          'The youngest retirement age where the SAME simulation still keeps your money alive to ' +
-                          lifeExp +
-                          ' at least ' +
-                          Math.round(BAR * 100) +
-                          '% of the time. Derived from this chart — not a separate estimate.'
-                        }
+                        text={t('plan.outlook.safe.info', {
+                          age: lifeExp,
+                          pct: Math.round(BAR * 100),
+                        })}
                       />
                     </span>
                     <span
@@ -1733,49 +1770,45 @@ export function OutlookTab(props: OutlookTabProps) {
                       {simLoading
                         ? ''
                         : earliestAge == null
-                          ? 'no age clears ' + Math.round(BAR * 100) + '% odds'
+                          ? t('plan.outlook.safe.none', { pct: Math.round(BAR * 100) })
                           : stopVsTarget != null && stopVsTarget > 0
-                            ? stopVsTarget +
-                              ' yr' +
-                              (stopVsTarget === 1 ? '' : 's') +
-                              ' before your ' +
-                              retireAgeR +
-                              ' plan'
+                            ? t('plan.outlook.safe.before', {
+                                count: stopVsTarget,
+                                age: retireAgeR,
+                              })
                             : stopVsTarget === 0
-                              ? 'right at your ' + retireAgeR + ' plan'
+                              ? t('plan.outlook.safe.at', { age: retireAgeR })
                               : stopVsTarget != null
-                                ? -stopVsTarget +
-                                  ' yr' +
-                                  (stopVsTarget === -1 ? '' : 's') +
-                                  ' past your ' +
-                                  retireAgeR +
-                                  ' plan'
+                                ? t('plan.outlook.safe.past', {
+                                    count: -stopVsTarget,
+                                    age: retireAgeR,
+                                  })
                                 : ''}
                     </span>
                   </div>
                   <div className="pl-sum-stat">
                     <span className="k">
-                      FIRE number{' '}
+                      {t('plan.outlook.fireNumber')}{' '}
                       <Info
-                        text={
-                          'The pot that makes you work-optional: your annual retirement spending (' +
-                          fCoarse(PD.annualRetirementSpending(monthlyRetirementSpending)) +
-                          ') divided by your ' +
-                          swr +
-                          '% safe withdrawal rate. Hit this and your investments can cover your life without a paycheck.'
-                        }
+                        text={t('plan.outlook.fire.info', {
+                          annual: fCoarse(PD.annualRetirementSpending(monthlyRetirementSpending)),
+                          swr,
+                        })}
                       />
                     </span>
                     <span className="v mask">{fCoarse(fireNumber)}</span>
                     <span className="s">
-                      <span className="mask">{fundedPct}%</span> funded today
+                      <Trans
+                        k="plan.outlook.fire.funded"
+                        values={{ pct: <span className="mask">{fundedPct}%</span> }}
+                      />
                     </span>
                   </div>
                   {yearsToRet > 0 ? (
                     <div className="pl-sum-stat">
                       <span className="k">
-                        Pot at {retireAge}{' '}
-                        <Info text="The pot when you stop work is a DISTRIBUTION, not one number — this is the p10–p90 spread where the same fan crosses the retirement line." />
+                        {t('plan.outlook.potAt', { age: retireAge })}{' '}
+                        <Info text={t('plan.outlook.pot.info')} />
                       </span>
                       <span className="v mask">{simLoading ? '…' : fCoarse(nestEgg)}</span>
                       <span className="s">
@@ -1783,7 +1816,7 @@ export function OutlookTab(props: OutlookTabProps) {
                           ''
                         ) : (
                           <>
-                            range{' '}
+                            {t('plan.outlook.pot.range')}{' '}
                             <span className="mask">
                               {fCoarse(result!.nestEggBand.p10)}–{fCoarse(result!.nestEggBand.p90)}
                             </span>
@@ -1793,9 +1826,9 @@ export function OutlookTab(props: OutlookTabProps) {
                     </div>
                   ) : (
                     <div className="pl-sum-stat">
-                      <span className="k">Pot today</span>
+                      <span className="k">{t('plan.outlook.pot.today')}</span>
                       <span className="v mask">{fCoarse(f.netWorth)}</span>
-                      <span className="s">drawing down from here</span>
+                      <span className="s">{t('plan.outlook.pot.drawingDown')}</span>
                     </div>
                   )}
                 </div>
@@ -1807,52 +1840,63 @@ export function OutlookTab(props: OutlookTabProps) {
                 </span>
                 <span className="pl-sum-insight">
                   {simLoading ? (
-                    <>Running the simulation…</>
+                    <>{t('plan.outlook.insight.running')}</>
                   ) : success >= 0.85 ? (
                     <>
-                      You're in good shape — money lasts in <b className="mask">{successPct}%</b> of
-                      futures
                       {earliestAge != null && stopVsTarget != null && stopVsTarget > 0 ? (
-                        <>
-                          , and you could stop as early as <b>~{earliestAge}</b>.
-                        </>
+                        <Trans
+                          k="plan.outlook.insight.goodEarly"
+                          values={{
+                            pct: <b className="mask">{successPct}%</b>,
+                            age: <b>~{earliestAge}</b>,
+                          }}
+                        />
                       ) : (
-                        <>.</>
+                        <Trans
+                          k="plan.outlook.insight.good"
+                          values={{ pct: <b className="mask">{successPct}%</b> }}
+                        />
                       )}
                     </>
                   ) : extraSave != null ? (
                     <>
-                      Saving <b className="mask">{fBaseWhole(extraSave)} more a month</b> would lift
-                      this to <b>90%</b>. Working one extra year does about the same.
+                      <Trans
+                        k="plan.outlook.insight.saveMore"
+                        values={{
+                          more: (c) => <b className="mask">{c}</b>,
+                          amount: fBaseWhole(extraSave),
+                          b: (c) => <b>{c}</b>,
+                        }}
+                      />
                     </>
                   ) : (
-                    <>Trimming spend or your withdrawal rate moves this more than saving alone.</>
+                    <>{t('plan.outlook.insight.trim')}</>
                   )}
                 </span>
                 <button
                   className="pl-sum-brief-toggle"
                   onClick={() => setHeroBriefOpen((o) => !o)}
                   aria-expanded={heroBriefOpen}
-                  aria-label="Toggle insight detail"
+                  aria-label={t('plan.outlook.toggleInsight')}
                 >
                   <Chevron dir={heroBriefOpen ? 'up' : 'down'} size={13} />
                 </button>
                 <span className="pl-sum-acts">
                   <button
                     className="pl-sum-act pl-ai"
-                    title="Puts this question in the Lucius chat for you to send"
-                    onClick={() => onAsk('How do I improve the chance my money lasts?')}
+                    title={t('plan.outlook.askTitle')}
+                    onClick={() => onAsk(t('plan.outlook.ask.improveChance'))}
                   >
                     <Spark size={11} />
-                    Ask Lucius how to improve
+                    {t('plan.outlook.askImprove')}
                   </button>
                   <button
                     className="pl-sum-act pl-ai"
-                    title="Puts this question in the Lucius chat for you to send"
-                    onClick={() => onAsk('Am I saving enough to retire at ' + retireAge + '?')}
+                    title={t('plan.outlook.askTitle')}
+                    onClick={() => onAsk(t('plan.outlook.ask.savingEnough', { age: retireAge }))}
                   >
                     <Spark size={11} />
-                    Ask Lucius if I'm saving enough
+                    {t('plan.outlook.askSaving')}
                   </button>
                 </span>
               </div>
@@ -1865,19 +1909,13 @@ export function OutlookTab(props: OutlookTabProps) {
                   <span className="pl-panel-title">
                     {chartMode === 'rbd' ? (
                       <>
-                        {isMobile ? 'Outcomes by age' : 'How things could go at each age'}{' '}
-                        <Info text="For every age, the share of futures where you are no longer living (from a survival curve), your money has run out, or you still have money. It tells the honest story: running out at 92 only matters if you are alive at 92, which most people are not, so a plain success rate overstates the risk." />
+                        {isMobile ? t('plan.outlook.rbd.titleShort') : t('plan.outlook.rbd.title')}{' '}
+                        <Info text={t('plan.outlook.rbd.info')} />
                       </>
                     ) : (
                       <>
-                        {isMobile ? 'Your money over time' : 'Your money across your life'}{' '}
-                        <Info
-                          text={
-                            'One continuous path from today through retirement to age ' +
-                            lifeExp +
-                            '. It climbs while you save, bends where you stop working, then draws down — shaded by how markets might treat you.'
-                          }
-                        />
+                        {isMobile ? t('plan.outlook.nw.titleShort') : t('plan.outlook.nw.title')}{' '}
+                        <Info text={t('plan.outlook.nw.info', { age: lifeExp })} />
                       </>
                     )}
                   </span>
@@ -1885,17 +1923,17 @@ export function OutlookTab(props: OutlookTabProps) {
                     {chartMode === 'rbd' ? (
                       rbdCond ? (
                         isMobile ? (
-                          'money outcomes only'
+                          t('plan.outlook.rbd.subCondShort')
                         ) : (
-                          'conditional on being alive • money outcomes only'
+                          t('plan.outlook.rbd.subCond')
                         )
                       ) : isMobile ? (
-                        'mortality + money outcomes'
+                        t('plan.outlook.rbd.subShort')
                       ) : (
-                        'mortality + money, stacked to 100% at every age'
+                        t('plan.outlook.rbd.sub')
                       )
                     ) : result ? (
-                      <>{result.nPaths.toLocaleString()} simulated paths</>
+                      <>{t('plan.outlook.nw.paths', { n: result.nPaths.toLocaleString() })}</>
                     ) : null}
                     {showIndicator && (
                       <span
@@ -1922,7 +1960,7 @@ export function OutlookTab(props: OutlookTabProps) {
                             flexShrink: 0,
                           }}
                         />
-                        Recalculating…
+                        {t('plan.outlook.recalculating')}
                       </span>
                     )}
                   </span>
@@ -1932,8 +1970,8 @@ export function OutlookTab(props: OutlookTabProps) {
                     <button
                       className={'pl-seg-b' + (chartMode === 'networth' ? ' on' : '')}
                       onClick={() => setChartMode('networth')}
-                      title="Net worth"
-                      aria-label="Net worth view"
+                      title={t('plan.outlook.mode.nw')}
+                      aria-label={t('plan.outlook.mode.nwAria')}
                     >
                       <span className="pl-seg-b-icon" aria-hidden="true">
                         <svg
@@ -1950,13 +1988,13 @@ export function OutlookTab(props: OutlookTabProps) {
                           <polyline points="15 5 21 5 21 11" />
                         </svg>
                       </span>
-                      <span className="pl-seg-b-label">Net worth</span>
+                      <span className="pl-seg-b-label">{t('plan.outlook.mode.nw')}</span>
                     </button>
                     <button
                       className={'pl-seg-b' + (chartMode === 'rbd' ? ' on' : '')}
                       onClick={() => setChartMode('rbd')}
-                      title="How things could go at each age"
-                      aria-label="Outcomes by age view"
+                      title={t('plan.outlook.rbd.title')}
+                      aria-label={t('plan.outlook.mode.rbdAria')}
                     >
                       <span className="pl-seg-b-icon" aria-hidden="true">
                         <svg
@@ -1974,7 +2012,7 @@ export function OutlookTab(props: OutlookTabProps) {
                           <rect x="3" y="16" width="18" height="4" rx="1" />
                         </svg>
                       </span>
-                      <span className="pl-seg-b-label">Outcomes by age</span>
+                      <span className="pl-seg-b-label">{t('plan.outlook.rbd.titleShort')}</span>
                     </button>
                   </div>
                   {/* Meaningless on mobile — the chart is already full-width there, and the
@@ -1983,8 +2021,10 @@ export function OutlookTab(props: OutlookTabProps) {
                     <button
                       className="pl-chart-full-btn"
                       onClick={() => setChartFull((v) => !v)}
-                      title={chartFull ? 'Exit full screen' : 'View full screen'}
-                      aria-label={chartFull ? 'Exit full screen' : 'View full screen'}
+                      title={chartFull ? t('plan.outlook.fullExit') : t('plan.outlook.fullView')}
+                      aria-label={
+                        chartFull ? t('plan.outlook.fullExit') : t('plan.outlook.fullView')
+                      }
                     >
                       {chartFull ? (
                         <svg
@@ -2035,24 +2075,24 @@ export function OutlookTab(props: OutlookTabProps) {
                       {!rbdCond && (
                         <span>
                           <i style={{ background: '#5b626e', opacity: 0.5 }} />
-                          No longer living
+                          {t('plan.outlook.rbd.legend.dead')}
                         </span>
                       )}
                       <span>
                         <i style={{ background: 'var(--bad)' }} />
-                        Money ran out
+                        {t('plan.outlook.rbd.legend.ranOut')}
                       </span>
                       <span>
                         <i style={{ background: '#bfe3cf' }} />
-                        Have money (under 2×)
+                        {t('plan.outlook.rbd.legend.under2')}
                       </span>
                       <span>
                         <i style={{ background: '#46c08d' }} />
-                        2–5× your pot
+                        {t('plan.outlook.rbd.legend.2to5')}
                       </span>
                       <span>
                         <i style={{ background: '#1d9e75' }} />
-                        Over 5× your pot
+                        {t('plan.outlook.rbd.legend.over5')}
                       </span>
                       <label className="pl-rbd-toggle pl-checkrow">
                         <input
@@ -2061,7 +2101,7 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={(e) => setRbdCond(e.target.checked)}
                         />
                         <span className="pl-checkbox" aria-hidden="true" />
-                        <span className="pl-checkrow-lbl">Condition on survival</span>
+                        <span className="pl-checkrow-lbl">{t('plan.outlook.rbd.condition')}</span>
                       </label>
                     </div>
                     <div
@@ -2072,31 +2112,23 @@ export function OutlookTab(props: OutlookTabProps) {
                         <Spark />
                       </span>
                       <span className="pl-sum-insight">
-                        If you keep saving steadily, you're far more likely to{' '}
-                        <b>die with money left over</b> than to run out. The few "ran out" cases
-                        mostly happen only if you live unusually long. Turn on{' '}
-                        <b>Condition on survival</b> to set the odds of dying aside and just compare
-                        the money outcomes.
+                        <Trans k="plan.outlook.rbd.insight" values={{ b: (c) => <b>{c}</b> }} />
                       </span>
                       <button
                         className="pl-sum-brief-toggle"
                         onClick={() => setRbdBriefOpen((o) => !o)}
                         aria-expanded={rbdBriefOpen}
-                        aria-label="Toggle insight detail"
+                        aria-label={t('plan.outlook.toggleInsight')}
                       >
                         <Chevron dir={rbdBriefOpen ? 'up' : 'down'} size={13} />
                       </button>
                       <span className="pl-sum-acts">
                         <button
                           className="pl-sum-act pl-ai"
-                          onClick={() =>
-                            onAsk(
-                              'Using the outcomes-by-age view, am I more likely to run out of money, or to leave a big surplus?',
-                            )
-                          }
+                          onClick={() => onAsk(t('plan.outlook.ask.outcomesByAge'))}
                         >
                           <Spark size={11} />
-                          Ask Lucius
+                          {t('plan.outlook.askLucius')}
                         </button>
                       </span>
                     </div>
@@ -2161,15 +2193,15 @@ export function OutlookTab(props: OutlookTabProps) {
                           } as React.CSSProperties
                         }
                       >
-                        <span className="ph build">Building wealth</span>
-                        <span className="ph draw">Drawing down</span>
-                        <span className="ph-tick">◇ Retire</span>
+                        <span className="ph build">{t('plan.outlook.phase.build')}</span>
+                        <span className="ph draw">{t('plan.outlook.phase.draw')}</span>
+                        <span className="ph-tick">◇ {t('plan.outlook.phase.retire')}</span>
                       </div>
                     )}
                     <div className="pl-legend" style={{ marginTop: 10 }}>
                       <span>
                         <i style={{ background: 'var(--primary)', height: 2, marginBottom: 3 }} />
-                        typical path (p50)
+                        {t('plan.outlook.legend.typical')}
                       </span>
                       <span>
                         <i
@@ -2177,11 +2209,11 @@ export function OutlookTab(props: OutlookTabProps) {
                             background: 'color-mix(in srgb, var(--primary) 28%, transparent)',
                           }}
                         />
-                        good-to-bad luck range
+                        {t('plan.outlook.legend.range')}
                       </span>
                       <span>
                         <i className="dash" style={{ borderTopColor: 'var(--warn)' }} />
-                        FIRE number
+                        {t('plan.outlook.fireNumber')}
                       </span>
                       <span>
                         <i
@@ -2192,7 +2224,7 @@ export function OutlookTab(props: OutlookTabProps) {
                             background: 'var(--primary)',
                           }}
                         />
-                        pot at retirement (p10–p90)
+                        {t('plan.outlook.legend.pot')}
                       </span>
                       {yearsToRet <= 12 && (
                         <span>
@@ -2205,18 +2237,23 @@ export function OutlookTab(props: OutlookTabProps) {
                               opacity: 0.5,
                             }}
                           />
-                          fragile decade{' '}
-                          <Info text="The ±5 years around your retirement date (shaded amber). A market fall right as you stop working is far more damaging than the same fall earlier — you're withdrawing, not adding, so the pot has less chance to recover. This is 'sequence-of-returns' risk." />
+                          {t('plan.outlook.legend.fragile')}{' '}
+                          <Info text={t('plan.outlook.legend.fragileInfo')} />
                         </span>
                       )}
                       {overlayBands && planResult && (
                         <span>
                           <i className="dash" />
-                          your plan{' '}
-                          <b className="mask" style={{ color: 'var(--muted)' }}>
-                            {fCoarse(planResult.medianEnding)}
-                          </b>{' '}
-                          left
+                          <Trans
+                            k="plan.outlook.legend.yourPlan"
+                            values={{
+                              amount: (
+                                <b className="mask" style={{ color: 'var(--muted)' }}>
+                                  {fCoarse(planResult.medianEnding)}
+                                </b>
+                              ),
+                            }}
+                          />
                         </span>
                       )}
                     </div>
@@ -2225,20 +2262,20 @@ export function OutlookTab(props: OutlookTabProps) {
                       <div className="pl-tile">
                         <div className="pl-tile-k">
                           <span>
-                            Pot at {retireAge}
+                            {t('plan.outlook.potAt', { age: retireAge })}
+                            {/* i18n-ignore: percentile notation */}
                             {isMobile ? '' : ' • p50'}
                           </span>{' '}
                           <Info
                             up
-                            text={
-                              'The median (p50) pot when you stop work — a distribution, not one number. Range ' +
-                              (result
+                            text={t('plan.outlook.tile.potInfo', {
+                              range: result
                                 ? fCoarse(result.nestEggBand.p10) +
                                   '–' +
                                   fCoarse(result.nestEggBand.p90) +
                                   '.'
-                                : '…')
-                            }
+                                : '…',
+                            })}
                           />
                         </div>
                         <div className="pl-tile-v mask">{result ? fCoarse(nestEgg) : '…'}</div>
@@ -2246,50 +2283,34 @@ export function OutlookTab(props: OutlookTabProps) {
                       <div className="pl-tile">
                         <div className="pl-tile-k">
                           <span>
-                            Left at {lifeExp}
+                            {t('plan.outlook.tile.leftAt', { age: lifeExp })}
+                            {/* i18n-ignore: percentile notation */}
                             {isMobile ? '' : ' • p50'}
                           </span>{' '}
-                          <Info
-                            up
-                            r
-                            text="The median (50th-percentile) balance still left at your life expectancy."
-                          />
+                          <Info up r text={t('plan.outlook.tile.leftInfo')} />
                         </div>
                         <div className="pl-tile-v pos mask">{fCoarse(endingP50)}</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Worst case
+                          {t('plan.outlook.tile.worst')}
+                          {/* i18n-ignore: percentile notation */}
                           {isMobile ? '' : ' • p10'}{' '}
-                          <Info
-                            up
-                            text={
-                              'The unlucky 1-in-10 (10th-percentile) outcome at age ' +
-                              lifeExp +
-                              ' — a stress test, not a forecast.'
-                            }
-                          />
+                          <Info up text={t('plan.outlook.tile.worstInfo', { age: lifeExp })} />
                         </div>
                         <div
                           className="pl-tile-v mask"
                           style={{ color: endingP10 < 1000 ? 'var(--bad)' : 'var(--muted)' }}
                         >
-                          {endingP10 < 1000 ? 'Runs dry' : fCoarse(endingP10)}
+                          {endingP10 < 1000 ? t('plan.outlook.tile.runsDry') : fCoarse(endingP10)}
                         </div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Best case
+                          {t('plan.outlook.tile.best')}
+                          {/* i18n-ignore: percentile notation */}
                           {isMobile ? '' : ' • p90'}{' '}
-                          <Info
-                            up
-                            r
-                            text={
-                              'The lucky 1-in-10 (90th-percentile) outcome at age ' +
-                              lifeExp +
-                              ' — only 1 path in 10 ends this high or higher.'
-                            }
-                          />
+                          <Info up r text={t('plan.outlook.tile.bestInfo', { age: lifeExp })} />
                         </div>
                         <div className="pl-tile-v pos mask">{fCoarse(endingP90)}</div>
                       </div>
@@ -2299,36 +2320,44 @@ export function OutlookTab(props: OutlookTabProps) {
                       <div className="pl-milestone-note">
                         <span className="pl-mn-row">
                           <span>
-                            You{' '}
-                            <b>
-                              <span className="pl-mn-g warn">◆</span> reach your FIRE number around{' '}
-                              {fireReachAge}
-                            </b>
+                            <Trans
+                              k="plan.outlook.milestone.reach"
+                              values={{
+                                age: fireReachAge,
+                                b: (c) => (
+                                  <b>
+                                    <span className="pl-mn-g warn">◆</span> {c}
+                                  </b>
+                                ),
+                              }}
+                            />
                             {reachVsTarget != null &&
-                              (reachVsTarget > 0 ? (
-                                <>
-                                  , {reachVsTarget} yr{reachVsTarget === 1 ? '' : 's'} before your{' '}
-                                  {retireAgeR} target
-                                </>
-                              ) : reachVsTarget < 0 ? (
-                                <>
-                                  , {-reachVsTarget} yr{reachVsTarget === -1 ? '' : 's'} after your{' '}
-                                  {retireAgeR} target
-                                </>
-                              ) : (
-                                <>, right at your {retireAgeR} target</>
-                              ))}
+                              (reachVsTarget > 0
+                                ? t('plan.outlook.milestone.before', {
+                                    count: reachVsTarget,
+                                    age: retireAgeR,
+                                  })
+                                : reachVsTarget < 0
+                                  ? t('plan.outlook.milestone.after', {
+                                      count: -reachVsTarget,
+                                      age: retireAgeR,
+                                    })
+                                  : t('plan.outlook.milestone.at', { age: retireAgeR }))}
                             {earliestAge != null ? (
                               <>
                                 {' '}
-                                — but it's only{' '}
-                                <b>
-                                  <span className="pl-mn-g good">◇</span> safe to retire around{' '}
-                                  {earliestAge}
-                                </b>
-                                , since a bad market right after you quit could drain a pot that
-                                just barely hit the number. That gap is the cushion that keeps your
-                                money alive through {lifeExp}.
+                                <Trans
+                                  k="plan.outlook.milestone.safe"
+                                  values={{
+                                    age: earliestAge,
+                                    life: lifeExp,
+                                    b: (c) => (
+                                      <b>
+                                        <span className="pl-mn-g good">◇</span> {c}
+                                      </b>
+                                    ),
+                                  }}
+                                />
                               </>
                             ) : (
                               <>.</>
@@ -2349,8 +2378,8 @@ export function OutlookTab(props: OutlookTabProps) {
             <button
               className="pl-rail-fab mb-anchored"
               onClick={() => setRailCollapsed(false)}
-              title="What if? — drag any lever to see the impact"
-              aria-label="Open What if?"
+              title={t('plan.outlook.whatif.fabTitle')}
+              aria-label={t('plan.outlook.whatif.open')}
             >
               <svg
                 width="19"
@@ -2366,7 +2395,7 @@ export function OutlookTab(props: OutlookTabProps) {
                 <circle cx="10" cy="9" r="2.5" fill="var(--cta)" />
                 <circle cx="15" cy="15" r="2.5" fill="var(--cta)" />
               </svg>
-              <span className="pl-rail-fab-label">What if?</span>
+              <span className="pl-rail-fab-label">{t('plan.outlook.whatif.title')}</span>
             </button>
           )}
           {(() => {
@@ -2376,13 +2405,13 @@ export function OutlookTab(props: OutlookTabProps) {
                   <button
                     className="pl-needle-collapse"
                     onClick={() => setRailCollapsed(true)}
-                    title="Collapse the levers"
-                    aria-label="Collapse"
+                    title={t('plan.outlook.whatif.collapseTitle')}
+                    aria-label={t('plan.outlook.whatif.collapse')}
                   >
                     <ChevronsLeft size={16} aria-hidden="true" />
                   </button>
                   <span className="pl-panel-title">
-                    What if? <Info text="Drag any lever — the chart and odds update live." />
+                    {t('plan.outlook.whatif.title')} <Info text={t('plan.outlook.whatif.info')} />
                   </span>
                   <div className="pl-head-actions">
                     {diverged && (
@@ -2390,16 +2419,24 @@ export function OutlookTab(props: OutlookTabProps) {
                         className="pl-wchip pl-wchip--reset"
                         style={{ padding: '3px 10px', fontSize: 11 }}
                         onClick={resetToBaseline}
-                        title={'Reset to ' + baselineLabel}
+                        title={t('plan.outlook.resetTo', { name: baselineLabel })}
                       >
-                        <RotateCcw size={11} aria-hidden="true" /> Reset
+                        <RotateCcw size={11} aria-hidden="true" /> {t('plan.outlook.reset')}
                       </button>
                     )}
                     <button
                       className="pl-alltoggle"
                       onClick={toggleAllSecs}
-                      aria-label={allExpanded ? 'Collapse every section' : 'Expand every section'}
-                      title={allExpanded ? 'Collapse all' : 'Expand all'}
+                      aria-label={
+                        allExpanded
+                          ? t('plan.outlook.sections.collapseAria')
+                          : t('plan.outlook.sections.expandAria')
+                      }
+                      title={
+                        allExpanded
+                          ? t('plan.outlook.sections.collapse')
+                          : t('plan.outlook.sections.expand')
+                      }
                     >
                       {allExpanded ? (
                         <svg
@@ -2440,14 +2477,16 @@ export function OutlookTab(props: OutlookTabProps) {
                   />
                   {numberUnreachable && (
                     <div className="pl-edge warn">
-                      <b>You don't hit your number in time.</b> Save more or trim spend to reach it
-                      before {lifeExp}.
+                      <Trans
+                        k="plan.outlook.unreachable"
+                        values={{ age: lifeExp, b: (c) => <b>{c}</b> }}
+                      />
                     </div>
                   )}
 
                   <div className="pl-sec-group">
                     <Section
-                      title="Scenarios"
+                      title={t('plan.outlook.scen.title')}
                       cmd={secCmd}
                       defaultOpen
                       action={
@@ -2459,18 +2498,22 @@ export function OutlookTab(props: OutlookTabProps) {
                               disabled={savingPlan}
                               title={
                                 loadedFrom
-                                  ? 'Overwrite the loaded scenario'
-                                  : 'Update your FIRE plan'
+                                  ? t('plan.outlook.scen.overwrite')
+                                  : t('plan.outlook.scen.updateFire')
                               }
                             >
-                              {savingPlan ? 'Saving…' : profileSyncPending ? 'Retry sync' : 'Save'}
+                              {savingPlan
+                                ? t('plan.outlook.savingBusy')
+                                : profileSyncPending
+                                  ? t('plan.outlook.scen.retrySync')
+                                  : t('plan.outlook.save')}
                             </button>
                             <button
                               className="pl-sec-action pl-sec-action--create"
                               onClick={openSave}
-                              title="Save as a new scenario"
+                              title={t('plan.outlook.scen.createTitle')}
                             >
-                              <Plus size={11} /> Create
+                              <Plus size={11} /> {t('plan.outlook.scen.create')}
                             </button>
                           </div>
                         ) : undefined
@@ -2481,13 +2524,17 @@ export function OutlookTab(props: OutlookTabProps) {
                           <button
                             className="pl-scenrow-load"
                             onClick={resetPlan}
-                            title="Load your FIRE plan back onto the levers"
+                            title={t('plan.outlook.scen.loadFire')}
                           >
-                            <span className="pl-scenrow-name">My FIRE plan</span>
+                            <span className="pl-scenrow-name">{t('plan.outlook.preset.base')}</span>
                             {isBase && !activeScen ? (
-                              <span className="pl-scenrow-tag">current</span>
+                              <span className="pl-scenrow-tag">
+                                {t('plan.outlook.scen.current')}
+                              </span>
                             ) : !loadedFrom && !isBase ? (
-                              <span className="pl-scenrow-tag edited">unsaved</span>
+                              <span className="pl-scenrow-tag edited">
+                                {t('plan.outlook.scen.unsaved')}
+                              </span>
                             ) : (
                               <span className="pl-scenrow-odds mask">
                                 {planResult != null ? `${planPct}%` : '—'}
@@ -2514,26 +2561,34 @@ export function OutlookTab(props: OutlookTabProps) {
                                   if (e.key === 'Escape') setEditingId(null)
                                 }}
                                 onBlur={commitRename}
-                                aria-label="Scenario name"
+                                aria-label={t('plan.outlook.scen.nameAria')}
                               />
                             ) : (
                               <button
                                 className="pl-scenrow-load"
                                 onClick={() => recallScenario(s)}
-                                title="Load these settings"
+                                title={t('plan.outlook.scen.loadThese')}
                               >
                                 <span className="pl-scenrow-name">{s.name}</span>
                                 {activeScen === s.id ? (
-                                  <span className="pl-scenrow-tag">current</span>
+                                  <span className="pl-scenrow-tag">
+                                    {t('plan.outlook.scen.current')}
+                                  </span>
                                 ) : loadedFrom === s.id ? (
-                                  <span className="pl-scenrow-tag edited">unsaved</span>
+                                  <span className="pl-scenrow-tag edited">
+                                    {t('plan.outlook.scen.unsaved')}
+                                  </span>
                                 ) : (
                                   <span
                                     className="pl-scenrow-odds"
                                     title={
                                       (liveOdds[s.id] ?? s.odds) == null
-                                        ? 'Computing…'
-                                        : `Chance your money lasts with this scenario's settings${s.atNumber ? '' : `, retiring at ${s.retireAge}`}`
+                                        ? t('plan.outlook.scen.computing')
+                                        : s.atNumber
+                                          ? t('plan.outlook.scen.oddsTitle')
+                                          : t('plan.outlook.scen.oddsTitleAge', {
+                                              age: s.retireAge,
+                                            })
                                     }
                                   >
                                     <span className="mask">
@@ -2542,7 +2597,10 @@ export function OutlookTab(props: OutlookTabProps) {
                                         : '—'}
                                     </span>
                                     {!s.atNumber && s.retireAge !== BASE.retireAge && (
-                                      <span className="pl-scenrow-age"> at {s.retireAge}</span>
+                                      <span className="pl-scenrow-age">
+                                        {' '}
+                                        {t('plan.outlook.scen.atAge', { age: s.retireAge })}
+                                      </span>
                                     )}
                                   </span>
                                 )}
@@ -2558,8 +2616,8 @@ export function OutlookTab(props: OutlookTabProps) {
                                   setEditingId(s.id)
                                   setEditName(s.name)
                                 }}
-                                aria-label="Rename scenario"
-                                title="Rename"
+                                aria-label={t('plan.outlook.scen.renameAria')}
+                                title={t('plan.outlook.scen.rename')}
                               >
                                 <SquarePen size={11} />
                               </button>
@@ -2567,8 +2625,8 @@ export function OutlookTab(props: OutlookTabProps) {
                             <button
                               className="pl-scenrow-x"
                               onClick={() => setConfirmDel(s)}
-                              aria-label="Delete scenario"
-                              title="Delete"
+                              aria-label={t('plan.outlook.scen.deleteTitle')}
+                              title={t('plan.outlook.delete')}
                             >
                               <X size={11} />
                             </button>
@@ -2576,7 +2634,7 @@ export function OutlookTab(props: OutlookTabProps) {
                         ))}
                       </div>
                     </Section>
-                    <Section title="Plan levers" cmd={secCmd}>
+                    <Section title={t('plan.outlook.levers.title')} cmd={secCmd}>
                       <div className="pl-levers">
                         <MonthlySavingLever
                           saving={saving}
@@ -2586,7 +2644,9 @@ export function OutlookTab(props: OutlookTabProps) {
                         {atNumber ? (
                           <div className="pl-lever">
                             <div className="pl-lever-top">
-                              <span className="pl-lever-lbl">Retirement age</span>
+                              <span className="pl-lever-lbl">
+                                {t('plan.outlook.levers.retireAge')}
+                              </span>
                               <span
                                 className="pl-lever-val"
                                 style={{ cursor: 'default', opacity: 0.92 }}
@@ -2606,19 +2666,19 @@ export function OutlookTab(props: OutlookTabProps) {
                               )}
                               disabled
                               readOnly
-                              aria-label="Retirement age (conditional)"
+                              aria-label={t('plan.outlook.levers.retireAgeCond')}
                             />
                             <div className="pl-lever-sub">
                               {numberAge != null ? (
-                                <>derived — follows your number</>
+                                <>{t('plan.outlook.levers.derived')}</>
                               ) : (
-                                <>not reached within your plan</>
+                                <>{t('plan.outlook.levers.notReached')}</>
                               )}
                             </div>
                           </div>
                         ) : (
                           <Lever
-                            label="Retirement age"
+                            label={t('plan.outlook.levers.retireAge')}
                             display={String(retireAgeR)}
                             value={retireAge}
                             min={currentAgeR + 1}
@@ -2627,7 +2687,10 @@ export function OutlookTab(props: OutlookTabProps) {
                             onChange={lever(setRetireAge)}
                             sub={
                               <>
-                                drag on the chart too • plan: <b>{BASE.retireAge}</b>
+                                <Trans
+                                  k="plan.outlook.levers.retireSub"
+                                  values={{ plan: <b>{BASE.retireAge}</b> }}
+                                />
                               </>
                             }
                           />
@@ -2638,7 +2701,7 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={lever(setMonthlyRetirementSpending)}
                         />
                         <Lever
-                          label="Withdrawal rate"
+                          label={t('plan.outlook.levers.swr')}
                           display={swr + '%'}
                           value={swr}
                           min={2.5}
@@ -2648,13 +2711,15 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={lever(setSwr)}
                           sub={
                             <>
-                              safe % drawn yearly • lower lifts FIRE number • plan:{' '}
-                              <b>{BASE.swr}%</b>
+                              <Trans
+                                k="plan.outlook.levers.swrSub"
+                                values={{ plan: <b>{BASE.swr}%</b> }}
+                              />
                             </>
                           }
                         />
                         <Lever
-                          label="Plan until age"
+                          label={t('plan.outlook.levers.lifeExp')}
                           display={String(lifeExp)}
                           value={lifeExp}
                           min={75}
@@ -2663,12 +2728,15 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={lever(setLifeExp)}
                           sub={
                             <>
-                              how long money must last • plan: <b>{BASE.lifeExp}</b>
+                              <Trans
+                                k="plan.outlook.levers.lifeExpSub"
+                                values={{ plan: <b>{BASE.lifeExp}</b> }}
+                              />
                             </>
                           }
                         />
                         <Lever
-                          label="Expected return"
+                          label={t('plan.outlook.levers.ret')}
                           display={ret + '%'}
                           value={ret}
                           min={0}
@@ -2678,12 +2746,15 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={lever(setRet)}
                           sub={
                             <>
-                              before inflation • plan: <b>{BASE.ret}%</b>
+                              <Trans
+                                k="plan.outlook.levers.retSub"
+                                values={{ plan: <b>{BASE.ret}%</b> }}
+                              />
                             </>
                           }
                         />
                         <Lever
-                          label="Volatility"
+                          label={t('plan.outlook.levers.vol')}
                           display={vol + '%'}
                           value={vol}
                           min={6}
@@ -2693,7 +2764,10 @@ export function OutlookTab(props: OutlookTabProps) {
                           onChange={lever(setVol)}
                           sub={
                             <>
-                              market swings • plan: <b>{BASE.vol}%</b>
+                              <Trans
+                                k="plan.outlook.levers.volSub"
+                                values={{ plan: <b>{BASE.vol}%</b> }}
+                              />
                             </>
                           }
                         />
@@ -2709,13 +2783,13 @@ export function OutlookTab(props: OutlookTabProps) {
                           }}
                         />
                         <span className="pl-checkbox" aria-hidden="true" />
-                        <span className="pl-checkrow-lbl">Retire when I hit my FIRE number</span>
+                        <span className="pl-checkrow-lbl">{t('plan.outlook.levers.atNumber')}</span>
                       </label>
                     </Section>
 
                     {/* ── On your timeline ── */}
                     <Section
-                      title="Events &amp; income"
+                      title={t('plan.outlook.events.title')}
                       cmd={secCmd}
                       sub={
                         events.length + streams.length > 0
@@ -2725,14 +2799,11 @@ export function OutlookTab(props: OutlookTabProps) {
                     >
                       <div className="pl-subsecs">
                         <Section
-                          title="Market shocks"
+                          title={t('plan.outlook.shocks.title')}
                           cmd={secCmd}
                           sub={chartShocks.length || undefined}
                         >
-                          <div className="pl-lever-desc">
-                            Tap a shock to switch it on and set the years it hits — each tints a
-                            window on the chart above.
-                          </div>
+                          <div className="pl-lever-desc">{t('plan.outlook.shocks.desc')}</div>
                           <div className="pl-whatif-row" style={{ marginTop: 10 }}>
                             <button
                               className={'pl-wchip' + (crash ? ' on' : '')}
@@ -2740,7 +2811,7 @@ export function OutlookTab(props: OutlookTabProps) {
                               onMouseEnter={() => setChartFocus('crash')}
                               onMouseLeave={() => setChartFocus(null)}
                             >
-                              Crash • {shockWin.crash.from}
+                              {t('plan.outlook.shock.crash')} • {shockWin.crash.from}
                             </button>
                             <button
                               className={'pl-wchip' + (weakSeq ? ' on' : '')}
@@ -2748,7 +2819,8 @@ export function OutlookTab(props: OutlookTabProps) {
                               onMouseEnter={() => setChartFocus('weak')}
                               onMouseLeave={() => setChartFocus(null)}
                             >
-                              Weak returns • {shockWin.weak.from}–{shockWin.weak.to}
+                              {t('plan.outlook.shock.weak')} • {shockWin.weak.from}–
+                              {shockWin.weak.to}
                             </button>
                             <button
                               className={'pl-wchip' + (lostDec ? ' on' : '')}
@@ -2756,7 +2828,8 @@ export function OutlookTab(props: OutlookTabProps) {
                               onMouseEnter={() => setChartFocus('lost')}
                               onMouseLeave={() => setChartFocus(null)}
                             >
-                              Lost decade • {shockWin.lost.from}–{shockWin.lost.to}
+                              {t('plan.outlook.shock.lost')} • {shockWin.lost.from}–
+                              {shockWin.lost.to}
                             </button>
                             <button
                               className={'pl-wchip' + (highInfl ? ' on' : '')}
@@ -2764,30 +2837,34 @@ export function OutlookTab(props: OutlookTabProps) {
                               onMouseEnter={() => setChartFocus('infl')}
                               onMouseLeave={() => setChartFocus(null)}
                             >
-                              High inflation • {shockWin.infl.from}–{shockWin.infl.to}
+                              {t('plan.outlook.shock.infl')} • {shockWin.infl.from}–
+                              {shockWin.infl.to}
                             </button>
                           </div>
                         </Section>
 
-                        <Section title="Life events" cmd={secCmd} sub={events.length || undefined}>
-                          <div className="pl-lever-desc">
-                            Add a one-off — it appears as a flag on the chart above; drag it to the
-                            age it happens.
-                          </div>
+                        <Section
+                          title={t('plan.outlook.lifeEvents.title')}
+                          cmd={secCmd}
+                          sub={events.length || undefined}
+                        >
+                          <div className="pl-lever-desc">{t('plan.outlook.lifeEvents.desc')}</div>
                           <div className="pl-events-add">
                             <button
                               className="pl-event-add-opt pl-event-add-custom"
                               onClick={openAddEvent}
                             >
-                              <Plus size={11} /> Custom
+                              <Plus size={11} /> {t('plan.outlook.lifeEvents.custom')}
                             </button>
                             {EVENT_PRESETS.map((p) => (
                               <button
-                                key={p.label}
+                                key={p.labelKey}
                                 className="pl-event-add-opt"
-                                onClick={() => addEvent(p)}
+                                onClick={() =>
+                                  addEvent({ label: t(p.labelKey), amount: p.amount, dAge: p.dAge })
+                                }
                               >
-                                {p.label}{' '}
+                                {t(p.labelKey)}{' '}
                                 <b className="mask">
                                   {p.amount < 0 ? '−' : '+'}
                                   {fBaseCompact(Math.abs(p.amount))}
@@ -2802,7 +2879,7 @@ export function OutlookTab(props: OutlookTabProps) {
                                   <button
                                     className="pl-event-row-main"
                                     onClick={() => openEditEvent(ev)}
-                                    title="Edit this life event"
+                                    title={t('plan.outlook.lifeEvents.editTitle')}
                                   >
                                     <span className="pl-event-row-lbl">{ev.label}</span>
                                     <span
@@ -2814,13 +2891,15 @@ export function OutlookTab(props: OutlookTabProps) {
                                       {fBaseCompact(Math.abs(ev.amount))}
                                     </span>
                                     <span className="pl-event-row-age">
-                                      age {Math.round(ev.age)}
+                                      {t('plan.outlook.lifeEvents.age', {
+                                        age: Math.round(ev.age),
+                                      })}
                                     </span>
                                   </button>
                                   <button
                                     className="pl-event-row-x"
                                     onClick={() => removeEvent(ev.id)}
-                                    aria-label="Remove"
+                                    aria-label={t('plan.outlook.remove')}
                                   >
                                     <X size={11} />
                                   </button>
@@ -2831,15 +2910,11 @@ export function OutlookTab(props: OutlookTabProps) {
                         </Section>
 
                         <Section
-                          title="Guaranteed income"
+                          title={t('plan.outlook.income.title')}
                           cmd={secCmd}
                           sub={streams.length || undefined}
                         >
-                          <div className="pl-lever-desc">
-                            CPF LIFE, pension, annuities, rental — income that doesn't depend on the
-                            market offsets your withdrawals. Its start age shows as a floor mark on
-                            the chart.
-                          </div>
+                          <div className="pl-lever-desc">{t('plan.outlook.income.desc')}</div>
                           <div
                             className="pl-income-row"
                             style={{ marginTop: 10 }}
@@ -2851,9 +2926,15 @@ export function OutlookTab(props: OutlookTabProps) {
                                 <button
                                   className="pl-tag-edit"
                                   onClick={() => openEditIncome(i)}
-                                  title="Edit this income source"
+                                  title={t('plan.outlook.income.editTitle')}
                                 >
-                                  {s.label} +<span className="mask">{fBaseWhole(s.amount)}</span>/mo
+                                  {s.label} +
+                                  <Trans
+                                    k="plan.outlook.income.perMo"
+                                    values={{
+                                      amount: <span className="mask">{fBaseWhole(s.amount)}</span>,
+                                    }}
+                                  />{' '}
                                   •{' '}
                                   {s.endAge
                                     ? Math.round(s.age) + '–' + Math.round(s.endAge)
@@ -2862,14 +2943,14 @@ export function OutlookTab(props: OutlookTabProps) {
                                 <button
                                   className="x"
                                   onClick={() => removeStream(i)}
-                                  aria-label="Remove"
+                                  aria-label={t('plan.outlook.remove')}
                                 >
                                   <X size={10} />
                                 </button>
                               </span>
                             ))}
                             <button className="pl-add-income" onClick={openAddIncome}>
-                              <Plus size={11} /> Add income
+                              <Plus size={11} /> {t('plan.outlook.income.add')}
                             </button>
                           </div>
                         </Section>
@@ -2877,24 +2958,26 @@ export function OutlookTab(props: OutlookTabProps) {
                     </Section>
 
                     <Section
-                      title="Compare two plans"
+                      title={t('plan.outlook.compare.title')}
                       cmd={secCmd}
-                      sub={planB ? 'A vs B' : undefined}
+                      sub={planB ? t('plan.outlook.compare.avsb') : undefined}
                       action={
                         !planB ? (
                           <button
                             className="pl-sec-action"
                             onClick={() => {
                               setPlanB({
-                                name: isBase ? 'Snapshot' : 'What-if',
+                                name: isBase
+                                  ? t('plan.outlook.compare.snapshot')
+                                  : t('plan.outlook.compare.whatif'),
                                 odds: successPct,
                                 successPct,
                                 retireAge,
                               })
-                              toast('Saved as Plan B')
+                              toast(t('plan.outlook.compare.savedB'))
                             }}
                           >
-                            <Plus size={11} /> Plan B
+                            <Plus size={11} /> {t('plan.outlook.compare.planB')}
                           </button>
                         ) : undefined
                       }
@@ -2909,9 +2992,9 @@ export function OutlookTab(props: OutlookTabProps) {
                                   className={'pl-compare-card' + (successPct > bPct ? ' win' : '')}
                                 >
                                   <div className="pl-compare-lbl">
-                                    Plan A{' '}
+                                    {t('plan.outlook.compare.planA')}{' '}
                                     <span style={{ color: 'var(--faint)', fontWeight: 600 }}>
-                                      • live
+                                      • {t('plan.outlook.compare.live')}
                                     </span>
                                   </div>
                                   <div
@@ -2924,17 +3007,19 @@ export function OutlookTab(props: OutlookTabProps) {
                                   <div
                                     style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}
                                   >
-                                    money lasts • retire {retireAge}
+                                    {t('plan.outlook.compare.lasts', { age: retireAge })}
                                   </div>
                                   {successPct > bPct && (
-                                    <div className="pl-compare-win">✓ Higher odds</div>
+                                    <div className="pl-compare-win">
+                                      ✓ {t('plan.outlook.compare.higher')}
+                                    </div>
                                   )}
                                 </div>
                                 <div
                                   className={'pl-compare-card' + (bPct > successPct ? ' win' : '')}
                                 >
                                   <div className="pl-compare-lbl">
-                                    Plan B{' '}
+                                    {t('plan.outlook.compare.planB')}{' '}
                                     <span style={{ color: 'var(--faint)', fontWeight: 600 }}>
                                       • {planB.name}
                                     </span>
@@ -2949,10 +3034,12 @@ export function OutlookTab(props: OutlookTabProps) {
                                   <div
                                     style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}
                                   >
-                                    money lasts • retire {planB.retireAge}
+                                    {t('plan.outlook.compare.lasts', { age: planB.retireAge })}
                                   </div>
                                   {bPct > successPct && (
-                                    <div className="pl-compare-win">✓ Higher odds</div>
+                                    <div className="pl-compare-win">
+                                      ✓ {t('plan.outlook.compare.higher')}
+                                    </div>
                                   )}
                                 </div>
                               </div>
@@ -2962,15 +3049,14 @@ export function OutlookTab(props: OutlookTabProps) {
                                 style={{ marginTop: 10, fontSize: 12 }}
                                 onClick={() => setPlanB(null)}
                               >
-                                Clear comparison
+                                {t('plan.outlook.compare.clear')}
                               </Button>
                             </>
                           )
                         })()
                       ) : (
                         <div style={{ fontSize: 12.5, color: 'var(--faint)' }}>
-                          Save the current levers as Plan B, then keep tweaking Plan A to compare
-                          side-by-side.
+                          {t('plan.outlook.compare.empty')}
                         </div>
                       )}
                     </Section>
@@ -2982,7 +3068,7 @@ export function OutlookTab(props: OutlookTabProps) {
               !railCollapsed && (
                 <PlanningModal
                   onClose={() => setRailCollapsed(true)}
-                  label="What if?"
+                  label={t('plan.outlook.whatif.title')}
                   className="pl-rail-sheet"
                 >
                   {whatIfPanel}
@@ -3009,23 +3095,26 @@ export function OutlookTab(props: OutlookTabProps) {
                 }}
               />
               {sc == null ? (
-                <span className="pl-trust-txt">
-                  We'll show how close our forecasts have been once a few months have closed and we
-                  can compare them against your actuals.
-                </span>
+                <span className="pl-trust-txt">{t('plan.outlook.trust.empty')}</span>
               ) : (
                 <>
                   <span className="pl-trust-txt">
-                    Our cash-flow forecasts land within <b>~{sc.cfMape}% of plan</b> —{' '}
-                    {sc.cfMape <= 10
-                      ? 'reliable, solid for budgeting'
-                      : sc.cfMape <= 25
-                        ? 'usually close, fine for budgeting'
-                        : 'loose, so treat them as a rough guide'}
-                    . The net-worth line swings with markets, so treat it as a guide, not a promise.
+                    <Trans
+                      k="plan.outlook.trust.summary"
+                      values={{
+                        pct: sc.cfMape,
+                        b: (c) => <b>{c}</b>,
+                        verdict:
+                          sc.cfMape <= 10
+                            ? t('plan.outlook.trust.reliable')
+                            : sc.cfMape <= 25
+                              ? t('plan.outlook.trust.close')
+                              : t('plan.outlook.trust.loose'),
+                      }}
+                    />
                   </span>
                   <button className="pl-trust-toggle" onClick={() => setShowTrack((s) => !s)}>
-                    {showTrack ? 'Hide track record' : 'See track record'}{' '}
+                    {showTrack ? t('plan.outlook.trust.hide') : t('plan.outlook.trust.see')}{' '}
                     {showTrack ? (
                       <Chevron dir="down" size={12} />
                     ) : (
@@ -3039,9 +3128,9 @@ export function OutlookTab(props: OutlookTabProps) {
             {showTrack && sc && (
               <div className="pl-panel">
                 <div className="pl-panel-head">
-                  <span className="pl-panel-title">How close have our forecasts been?</span>
+                  <span className="pl-panel-title">{t('plan.outlook.track.title')}</span>
                   <span className="pl-panel-sub">
-                    most recent {sc.periods.length} months • actuals vs what we projected
+                    {t('plan.outlook.track.sub', { n: sc.periods.length })}
                   </span>
                 </div>
                 <div className="pl-panel-body">
@@ -3058,24 +3147,25 @@ export function OutlookTab(props: OutlookTabProps) {
                         }
                       />
                       <span>
-                        <b>Cash flow</b> — lands within ~{sc.cfMape}% of plan; usually close, fine
-                        for budgeting but worth watching the off months.
+                        <Trans
+                          k="plan.outlook.track.cf"
+                          values={{ pct: sc.cfMape, b: (c) => <b>{c}</b> }}
+                        />
                       </span>
                     </div>
                     <div className="pl-acc-sum-i">
                       <span className={'pl-acc-dot ' + accTone(sc.tech.nwMape, 'nw')} />
                       <span>
-                        <b>Net worth</b> — stays fairly close on average, but it swings with the
-                        markets, so treat the projected line as a guide for what's ahead.
+                        <Trans k="plan.outlook.track.nw" values={{ b: (c) => <b>{c}</b> }} />
                       </span>
                     </div>
                   </div>
 
                   <div className="pl-acc">
                     <div className="pl-acc-head">
-                      <div>Month</div>
-                      <div>Cash-flow miss</div>
-                      <div>Net-worth miss</div>
+                      <div>{t('plan.outlook.track.month')}</div>
+                      <div>{t('plan.outlook.track.cfMiss')}</div>
+                      <div>{t('plan.outlook.track.nwMiss')}</div>
                     </div>
                     {sc.periods.map((p) => (
                       <div key={p.label} className="pl-acc-row">
@@ -3126,21 +3216,18 @@ export function OutlookTab(props: OutlookTabProps) {
                     ))}
                   </div>
                   <div className="pl-acc-legend">
-                    <span>
-                      Cash flow is judged tightly (on track ≤ 10%); market-driven net worth gets a
-                      looser bar (≤ 20%).
-                    </span>
+                    <span>{t('plan.outlook.track.legend')}</span>
                     <span className="pl-acc-key">
                       <i className="good" />
-                      on track
+                      {t('plan.outlook.track.onTrack')}
                       <i className="warn" />
-                      off
+                      {t('plan.outlook.track.off')}
                       <i className="bad" />
-                      way off
+                      {t('plan.outlook.track.wayOff')}
                     </span>
                   </div>
                   <button className="pl-tech-toggle" onClick={() => setShowTech((s) => !s)}>
-                    {showTech ? 'Hide the technical numbers' : 'Show the technical numbers'}{' '}
+                    {showTech ? t('plan.outlook.tech.hide') : t('plan.outlook.tech.show')}{' '}
                     {showTech ? (
                       <Chevron dir="down" size={12} />
                     ) : (
@@ -3151,74 +3238,58 @@ export function OutlookTab(props: OutlookTabProps) {
                     <div className="pl-tiles pl-tiles--tech" style={{ marginTop: 14 }}>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Cash-flow error (MAPE){' '}
-                          <Info
-                            up
-                            text="Mean absolute percentage error — the average size of our monthly cash-flow miss, ignoring direction. Lower is better."
-                          />
+                          {t('plan.outlook.tech.mape')}{' '}
+                          <Info up text={t('plan.outlook.tech.mapeInfo')} />
                         </div>
                         <div className="pl-tile-v">{sc.tech.mape}%</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Cash-flow avg miss{' '}
-                          <Info
-                            up
-                            text="The typical dollar gap between forecast and actual net cash flow in a month."
-                          />
+                          {t('plan.outlook.tech.avgMiss')}{' '}
+                          <Info up text={t('plan.outlook.tech.avgMissInfo')} />
                         </div>
                         <div className="pl-tile-v mask">{fBaseWhole(sc.tech.avgMiss)}</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Cash-flow bias{' '}
-                          <Info
-                            up
-                            r
-                            text="Whether we lean optimistic or pessimistic. A negative figure means we tend to under-forecast — actuals usually come in below plan."
-                          />
+                          {t('plan.outlook.tech.bias')}{' '}
+                          <Info up r text={t('plan.outlook.tech.biasInfo')} />
                         </div>
                         <div className="pl-tile-v neg mask">{fSigned(sc.tech.bias)}</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Net-worth error (MAPE){' '}
-                          <Info
-                            up
-                            text="Average size of our monthly net-worth miss, as a %. Naturally larger and noisier than cash flow, since markets move."
-                          />
+                          {t('plan.outlook.tech.nwMape')}{' '}
+                          <Info up text={t('plan.outlook.tech.nwMapeInfo')} />
                         </div>
                         <div className="pl-tile-v">{sc.tech.nwMape}%</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Net-worth avg miss{' '}
-                          <Info
-                            up
-                            text="The typical dollar gap between forecast and actual net worth in a month."
-                          />
+                          {t('plan.outlook.tech.nwAvgMiss')}{' '}
+                          <Info up text={t('plan.outlook.tech.nwAvgMissInfo')} />
                         </div>
                         <div className="pl-tile-v mask">{fBaseWhole(sc.tech.nwAvgMiss)}</div>
                       </div>
                       <div className="pl-tile">
                         <div className="pl-tile-k">
-                          Net-worth drift{' '}
-                          <Info
-                            up
-                            r
-                            text="Whether the projected net-worth line gradually pulls above or below actuals over time. Positive means the projection tends to run ahead."
-                          />
+                          {t('plan.outlook.tech.drift')}{' '}
+                          <Info up r text={t('plan.outlook.tech.driftInfo')} />
                         </div>
                         <div className="pl-tile-v mask">{fSigned(sc.tech.nwDrift)}</div>
                       </div>
                     </div>
                   )}
                   <div className="pl-foot">
-                    These stats use all{' '}
-                    <b style={{ color: 'var(--muted)' }}>{sc.monthsTracked} closed months</b> on
-                    record; the table above shows the most recent{' '}
-                    <b style={{ color: 'var(--muted)' }}>{sc.periods.length}</b>. We projected ~
-                    <span className="mask">{fBaseWhole(sc.projectedMonthlyNet)}</span>/mo net.
+                    <Trans
+                      k="plan.outlook.tech.foot"
+                      values={{
+                        months: sc.monthsTracked,
+                        b: (c) => <b style={{ color: 'var(--muted)' }}>{c}</b>,
+                        recent: <b style={{ color: 'var(--muted)' }}>{sc.periods.length}</b>,
+                        net: <span className="mask">{fBaseWhole(sc.projectedMonthlyNet)}</span>,
+                      }}
+                    />
                   </div>
                 </div>
               </div>
@@ -3244,7 +3315,7 @@ export function OutlookTab(props: OutlookTabProps) {
                 <button
                   className="pl-modal-x"
                   onClick={() => setEditShock(null)}
-                  aria-label="Close"
+                  aria-label={t('plan.outlook.close')}
                 >
                   <X size={16} />
                 </button>
@@ -3256,7 +3327,9 @@ export function OutlookTab(props: OutlookTabProps) {
                 <div style={{ display: 'flex', gap: 12 }}>
                   <div style={{ flex: 1 }}>
                     <label className="pl-modal-label" htmlFor="shock-from">
-                      {single ? 'Age it hits' : 'From age'}
+                      {single
+                        ? t('plan.outlook.shockModal.ageHits')
+                        : t('plan.outlook.shockModal.from')}
                     </label>
                     <input
                       id="shock-from"
@@ -3272,7 +3345,7 @@ export function OutlookTab(props: OutlookTabProps) {
                   {!single && (
                     <div style={{ flex: 1 }}>
                       <label className="pl-modal-label" htmlFor="shock-to">
-                        To age
+                        {t('plan.outlook.shockModal.to')}
                       </label>
                       <input
                         id="shock-to"
@@ -3296,14 +3369,14 @@ export function OutlookTab(props: OutlookTabProps) {
                     style={{ marginRight: 'auto', color: 'var(--bad)' }}
                     onClick={() => disableShock(editShock!)}
                   >
-                    Turn off
+                    {t('plan.outlook.shockModal.turnOff')}
                   </Button>
                 )}
                 <Button variant="secondary" size="dense" onClick={() => setEditShock(null)}>
-                  Cancel
+                  {t('plan.outlook.cancel')}
                 </Button>
                 <Button variant="primary" size="dense" disabled={!shockFrom} onClick={applyShock}>
-                  {meta.on ? 'Save' : 'Add shock'}
+                  {meta.on ? t('plan.outlook.save') : t('plan.outlook.shockModal.add')}
                 </Button>
               </div>
             </PlanningModal>
@@ -3312,12 +3385,20 @@ export function OutlookTab(props: OutlookTabProps) {
       {addingEvent && (
         <PlanningModal
           onClose={() => setAddingEvent(false)}
-          label="Edit life event"
+          label={t('plan.outlook.eventModal.edit')}
           style={{ width: 380 }}
         >
           <div className="pl-modal-head">
-            <h3>{editEventId != null ? 'Edit life event' : 'Add a life event'}</h3>
-            <button className="pl-modal-x" onClick={() => setAddingEvent(false)} aria-label="Close">
+            <h3>
+              {editEventId != null
+                ? t('plan.outlook.eventModal.edit')
+                : t('plan.outlook.eventModal.add')}
+            </h3>
+            <button
+              className="pl-modal-x"
+              onClick={() => setAddingEvent(false)}
+              aria-label={t('plan.outlook.close')}
+            >
               <X size={16} />
             </button>
           </div>
@@ -3325,19 +3406,19 @@ export function OutlookTab(props: OutlookTabProps) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label className="pl-modal-label" htmlFor="ev-label">
-                  What is it?
+                  {t('plan.outlook.eventModal.what')}
                 </label>
                 <input
                   id="ev-label"
                   className="pl-input"
-                  placeholder="Wedding, new car, big trip…"
+                  placeholder={t('plan.outlook.eventModal.whatPlaceholder')}
                   value={evLabel}
                   onChange={(e) => setEvLabel(e.target.value)}
                 />
               </div>
               <div>
                 <label className="pl-modal-label" htmlFor="ev-amount">
-                  Amount
+                  {t('plan.outlook.eventModal.amount')}
                 </label>
                 <input
                   id="ev-amount"
@@ -3351,25 +3432,25 @@ export function OutlookTab(props: OutlookTabProps) {
                 />
               </div>
               <div>
-                <label className="pl-modal-label">Direction</label>
+                <label className="pl-modal-label">{t('plan.outlook.eventModal.direction')}</label>
                 <div className="pl-whatif-row" style={{ marginTop: 6 }}>
                   <button
                     className={'pl-wchip' + (evKind === 1 ? ' on' : '')}
                     onClick={() => setEvKind(1)}
                   >
-                    Money out (spend)
+                    {t('plan.outlook.eventModal.out')}
                   </button>
                   <button
                     className={'pl-wchip' + (evKind === -1 ? ' on' : '')}
                     onClick={() => setEvKind(-1)}
                   >
-                    Money in (windfall)
+                    {t('plan.outlook.eventModal.in')}
                   </button>
                 </div>
               </div>
               <div>
                 <label className="pl-modal-label" htmlFor="ev-age">
-                  Age it happens
+                  {t('plan.outlook.eventModal.age')}
                 </label>
                 <input
                   id="ev-age"
@@ -3387,10 +3468,10 @@ export function OutlookTab(props: OutlookTabProps) {
           </div>
           <div className="pl-modal-foot">
             <Button variant="secondary" size="dense" onClick={() => setAddingEvent(false)}>
-              Cancel
+              {t('plan.outlook.cancel')}
             </Button>
             <Button variant="primary" size="dense" disabled={!evAmount} onClick={confirmAddEvent}>
-              {editEventId != null ? 'Save' : 'Add to chart'}
+              {editEventId != null ? t('plan.outlook.save') : t('plan.outlook.eventModal.addBtn')}
             </Button>
           </div>
         </PlanningModal>
@@ -3398,15 +3479,19 @@ export function OutlookTab(props: OutlookTabProps) {
       {addingIncome && (
         <PlanningModal
           onClose={() => setAddingIncome(false)}
-          label="Add income stream"
+          label={t('plan.outlook.incomeModal.add')}
           style={{ width: 380 }}
         >
           <div className="pl-modal-head">
-            <h3>{editIncomeIdx != null ? 'Edit income stream' : 'Add income stream'}</h3>
+            <h3>
+              {editIncomeIdx != null
+                ? t('plan.outlook.incomeModal.edit')
+                : t('plan.outlook.incomeModal.add')}
+            </h3>
             <button
               className="pl-modal-x"
               onClick={() => setAddingIncome(false)}
-              aria-label="Close"
+              aria-label={t('plan.outlook.close')}
             >
               <X size={16} />
             </button>
@@ -3415,19 +3500,19 @@ export function OutlookTab(props: OutlookTabProps) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label className="pl-modal-label" htmlFor="inc-label">
-                  Label
+                  {t('plan.outlook.incomeModal.label')}
                 </label>
                 <input
                   id="inc-label"
                   className="pl-input"
-                  placeholder="CPF LIFE, Pension, Rental…"
+                  placeholder={t('plan.outlook.incomeModal.labelPlaceholder')}
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                 />
               </div>
               <div>
                 <label className="pl-modal-label" htmlFor="inc-amount">
-                  Monthly amount
+                  {t('plan.outlook.incomeModal.amount')}
                 </label>
                 <input
                   id="inc-amount"
@@ -3443,7 +3528,7 @@ export function OutlookTab(props: OutlookTabProps) {
               <div style={{ display: 'flex', gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <label className="pl-modal-label" htmlFor="inc-age">
-                    Start age
+                    {t('plan.outlook.incomeModal.start')}
                   </label>
                   <input
                     id="inc-age"
@@ -3459,7 +3544,7 @@ export function OutlookTab(props: OutlookTabProps) {
                 </div>
                 <div style={{ flex: 1 }}>
                   <label className="pl-modal-label" htmlFor="inc-end">
-                    End age{' '}
+                    {t('plan.outlook.incomeModal.end')}{' '}
                     <span
                       style={{
                         color: 'var(--faint)',
@@ -3468,7 +3553,7 @@ export function OutlookTab(props: OutlookTabProps) {
                         letterSpacing: 0,
                       }}
                     >
-                      • optional
+                      • {t('plan.outlook.incomeModal.optional')}
                     </span>
                   </label>
                   <input
@@ -3478,7 +3563,7 @@ export function OutlookTab(props: OutlookTabProps) {
                     min={0}
                     max={100}
                     step={1}
-                    placeholder="lifelong"
+                    placeholder={t('plan.outlook.incomeModal.lifelong')}
                     value={newEndAge}
                     onChange={(e) => setNewEndAge(e.target.value)}
                   />
@@ -3488,7 +3573,7 @@ export function OutlookTab(props: OutlookTabProps) {
           </div>
           <div className="pl-modal-foot">
             <Button variant="secondary" size="dense" onClick={() => setAddingIncome(false)}>
-              Cancel
+              {t('plan.outlook.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -3496,7 +3581,9 @@ export function OutlookTab(props: OutlookTabProps) {
               disabled={!newAmount || !newAge}
               onClick={confirmAdd}
             >
-              {editIncomeIdx != null ? 'Save' : 'Add'}
+              {editIncomeIdx != null
+                ? t('plan.outlook.save')
+                : t('plan.outlook.incomeModal.addBtn')}
             </Button>
           </div>
         </PlanningModal>
@@ -3509,25 +3596,35 @@ export function OutlookTab(props: OutlookTabProps) {
           return (
             <PlanningModal
               onClose={() => setNaming(false)}
-              label="Save scenario"
+              label={t('plan.outlook.saveModal.title')}
               style={{ width: 400 }}
             >
               <div className="pl-modal-head">
-                <h3>{dirty ? 'Save changes' : 'Save scenario'}</h3>
-                <button className="pl-modal-x" onClick={() => setNaming(false)} aria-label="Close">
+                <h3>
+                  {dirty ? t('plan.outlook.saveModal.changes') : t('plan.outlook.saveModal.title')}
+                </h3>
+                <button
+                  className="pl-modal-x"
+                  onClick={() => setNaming(false)}
+                  aria-label={t('plan.outlook.close')}
+                >
                   <X size={16} />
                 </button>
               </div>
               <div className="pl-modal-body">
                 {dirty && (
                   <div className="pl-foot" style={{ marginBottom: 12, lineHeight: 1.5 }}>
-                    You loaded <b style={{ color: 'var(--muted)' }}>{loadedScenCurrent!.name}</b>{' '}
-                    and changed the levers. Update it in place, or keep it and save these settings
-                    as a new scenario.
+                    <Trans
+                      k="plan.outlook.saveModal.dirty"
+                      values={{
+                        name: loadedScenCurrent!.name,
+                        b: (c) => <b style={{ color: 'var(--muted)' }}>{c}</b>,
+                      }}
+                    />
                   </div>
                 )}
                 <label className="pl-modal-label" htmlFor="scen-name">
-                  {dirty ? 'New scenario name' : 'Name'}
+                  {dirty ? t('plan.outlook.saveModal.newName') : t('plan.outlook.saveModal.name')}
                 </label>
                 <input
                   id="scen-name"
@@ -3538,53 +3635,65 @@ export function OutlookTab(props: OutlookTabProps) {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') confirmSave()
                   }}
-                  placeholder="e.g. Retire at 52"
+                  placeholder={t('plan.outlook.saveModal.placeholder')}
                 />
                 <div className="pl-foot" style={{ marginTop: 12 }}>
-                  Captures retire <b style={{ color: 'var(--muted)' }}>{retireAge}</b> •{' '}
-                  <b className="mask" style={{ color: 'var(--muted)' }}>
-                    {fBaseWhole(saving)}
-                  </b>
-                  /mo • {ret}% return • retirement spending{' '}
-                  <b className="mask" style={{ color: 'var(--muted)' }}>
-                    {fBaseWhole(monthlyRetirementSpending)}/mo
-                  </b>{' '}
-                  →{' '}
-                  <b
-                    className={'' + tone}
-                    style={{
-                      color:
-                        tone === 'pos'
-                          ? 'var(--good)'
-                          : tone === 'warn'
-                            ? 'var(--warn)'
-                            : 'var(--bad)',
+                  <Trans
+                    k="plan.outlook.saveModal.captures"
+                    values={{
+                      ret,
+                      age: <b style={{ color: 'var(--muted)' }}>{retireAge}</b>,
+                      saving: (
+                        <b className="mask" style={{ color: 'var(--muted)' }}>
+                          {fBaseWhole(saving)}
+                        </b>
+                      ),
+                      spend: (
+                        <b className="mask" style={{ color: 'var(--muted)' }}>
+                          {t('plan.outlook.perMoAmount', {
+                            amount: fBaseWhole(monthlyRetirementSpending),
+                          })}
+                        </b>
+                      ),
+                      odds: (c) => (
+                        <b
+                          className={'' + tone}
+                          style={{
+                            color:
+                              tone === 'pos'
+                                ? 'var(--good)'
+                                : tone === 'warn'
+                                  ? 'var(--warn)'
+                                  : 'var(--bad)',
+                          }}
+                        >
+                          <span className="mask">{successPct}%</span> {c}
+                        </b>
+                      ),
                     }}
-                  >
-                    <span className="mask">{successPct}%</span> odds
-                  </b>
+                  />
                 </div>
               </div>
               <div className="pl-modal-foot">
                 {dirty ? (
                   <>
                     <Button variant="secondary" size="dense" onClick={() => setNaming(false)}>
-                      Cancel
+                      {t('plan.outlook.cancel')}
                     </Button>
                     <Button variant="secondary" size="dense" onClick={confirmSave}>
-                      Save as new
+                      {t('plan.outlook.saveModal.saveNew')}
                     </Button>
                     <Button variant="primary" size="dense" onClick={saveScenarioInPlace}>
-                      Update scenario
+                      {t('plan.outlook.saveModal.update')}
                     </Button>
                   </>
                 ) : (
                   <>
                     <Button variant="secondary" size="dense" onClick={() => setNaming(false)}>
-                      Cancel
+                      {t('plan.outlook.cancel')}
                     </Button>
                     <Button variant="primary" size="dense" onClick={confirmSave}>
-                      Save scenario
+                      {t('plan.outlook.saveModal.title')}
                     </Button>
                   </>
                 )}
@@ -3596,23 +3705,33 @@ export function OutlookTab(props: OutlookTabProps) {
       {confirmDel && (
         <PlanningModal
           onClose={() => setConfirmDel(null)}
-          label="Delete scenario"
+          label={t('plan.outlook.scen.deleteTitle')}
           style={{ width: 380 }}
         >
           <div className="pl-modal-head">
-            <h3>Delete scenario</h3>
-            <button className="pl-modal-x" onClick={() => setConfirmDel(null)} aria-label="Close">
+            <h3>{t('plan.outlook.scen.deleteTitle')}</h3>
+            <button
+              className="pl-modal-x"
+              onClick={() => setConfirmDel(null)}
+              aria-label={t('plan.outlook.close')}
+            >
               <X size={16} />
             </button>
           </div>
           <div className="pl-modal-body">
             <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>
-              Delete <b style={{ color: 'var(--ink)' }}>{confirmDel.name}</b>? This can't be undone.
+              <Trans
+                k="plan.outlook.scen.deleteConfirm"
+                values={{
+                  name: confirmDel.name,
+                  b: (c) => <b style={{ color: 'var(--ink)' }}>{c}</b>,
+                }}
+              />
             </p>
           </div>
           <div className="pl-modal-foot">
             <Button variant="secondary" size="dense" onClick={() => setConfirmDel(null)}>
-              Cancel
+              {t('plan.outlook.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -3621,10 +3740,10 @@ export function OutlookTab(props: OutlookTabProps) {
                 removeScenario(confirmDel.id)
                 if (planB && planB.id === confirmDel.id) setPlanB(null)
                 setConfirmDel(null)
-                toast('Scenario deleted')
+                toast(t('plan.outlook.toast.scenarioDeleted'))
               }}
             >
-              Delete
+              {t('plan.outlook.delete')}
             </Button>
           </div>
         </PlanningModal>

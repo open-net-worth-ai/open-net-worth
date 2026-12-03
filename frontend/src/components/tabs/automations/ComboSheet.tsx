@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Plus } from '../../../ui/icons'
 import { BottomSheet } from '../../ui/BottomSheet'
+import { useT } from '../../../i18n'
 
 export interface SheetItem {
   key: string
@@ -36,6 +37,7 @@ export function ComboSheet({
   onCreate?: (name: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [q, setQ] = useState('')
   const ql = q.trim().toLowerCase()
   const shown = items.filter((item) => item.label.toLowerCase().includes(ql))
@@ -48,7 +50,7 @@ export function ComboSheet({
       footer={
         multiple ? (
           <button type="button" className="kebab-sheet-item rl-sheet-done" onClick={onClose}>
-            Done
+            {t('automations.combo.done')}
           </button>
         ) : undefined
       }
@@ -57,8 +59,8 @@ export function ComboSheet({
         <input
           className="rl-sheet-search"
           type="search"
-          placeholder="Search…"
-          aria-label={`Search ${title.toLowerCase()}`}
+          placeholder={t('automations.combo.search')}
+          aria-label={t('automations.combo.searchAria', { title: title.toLowerCase() })}
           value={q}
           onChange={(event) => setQ(event.target.value)}
         />
@@ -94,10 +96,13 @@ export function ComboSheet({
               if (!multiple) onClose()
             }}
           >
-            <Plus size={14} aria-hidden="true" /> Create “{q.trim()}”
+            <Plus size={14} aria-hidden="true" />{' '}
+            {t('automations.combo.create', { name: q.trim() })}
           </button>
         )}
-        {shown.length === 0 && !canCreate && <p className="a3-muted rl-sheet-empty">No matches</p>}
+        {shown.length === 0 && !canCreate && (
+          <p className="a3-muted rl-sheet-empty">{t('automations.combo.noMatches')}</p>
+        )}
       </div>
     </BottomSheet>
   )

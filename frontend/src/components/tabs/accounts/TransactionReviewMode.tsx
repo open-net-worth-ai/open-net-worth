@@ -11,6 +11,8 @@ import { useReviewWaitingElsewhere } from './useReviewWaitingElsewhere'
 import { startingReviewDraft, validateReviewDraft, type ReviewDraft } from './transactionReview'
 import type { CatKind } from './AddCategoryModal'
 import type { Account, ApiTxn, Category, Txn } from './types'
+import { t, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export type { ReviewDraft } from './transactionReview'
 
@@ -76,7 +78,7 @@ function accountId(txn: Txn): string | null {
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
-    : 'The transaction could not be updated.'
+    : t('accounts.reviewMode.updateFailed')
 }
 
 export function TransactionReviewMode({
@@ -97,6 +99,7 @@ export function TransactionReviewMode({
   onReviewEverywhere,
   rowChanged = null,
 }: TransactionReviewModeProps) {
+  const tr = useT()
   const [queue, setQueue] = useState<Txn[]>([])
   // Everything this pass has LOADED, never shrunk by approve/skip. The chip suggestions are
   // counted from it: counting the live queue re-ranked them every time a row left, so the card
@@ -178,7 +181,8 @@ export function TransactionReviewMode({
       try {
         const url = queueUrl(scope, scopeAccountId)
         const response = await authFetch(offset ? `${url}&offset=${offset}` : url)
-        if (!response.ok) throw new Error((await response.text()) || 'Request failed')
+        if (!response.ok)
+          throw new Error((await response.text()) || t('accounts.reviewMode.requestFailed'))
         const body = (await response.json()) as ReviewQueueResponse
         const rows = (body.transactions ?? [])
           .map(fromApiTxn)
@@ -297,7 +301,9 @@ export function TransactionReviewMode({
         ...prev.filter((t) => !submitted.tags.includes(t)),
       ])
     setActionError(null)
-    setAnnouncement(`Approved. ${Math.max(0, visibleQueue.length - 1)} transactions remaining.`)
+    setAnnouncement(
+      t('accounts.reviewMode.announceApproved', { count: Math.max(0, visibleQueue.length - 1) }),
+    )
     try {
       await onApprove(txn, submitted)
     } catch (error) {
@@ -308,7 +314,9 @@ export function TransactionReviewMode({
   const skip = useCallback(() => {
     if (!current || busy) return
     setSkippedIds((ids) => new Set(ids).add(current.id))
-    setAnnouncement(`Skipped. ${Math.max(0, visibleQueue.length - 1)} remaining in this pass.`)
+    setAnnouncement(
+      t('accounts.reviewMode.announceSkipped', { count: Math.max(0, visibleQueue.length - 1) }),
+    )
   }, [busy, current, visibleQueue.length])
 
   const reject = async () => {
@@ -382,7 +390,7 @@ export function TransactionReviewMode({
           disabled={idle}
         >
           <ChevronLeft size={16} />
-          Skip
+          {tr('accounts.reviewMode.skip')}
         </Button>
         <Button
           size="sm"
@@ -395,7 +403,7 @@ export function TransactionReviewMode({
           disabled={idle}
         >
           <Trash2 size={15} />
-          Reject
+          {tr('accounts.reviewMode.reject')}
         </Button>
         <Button
           size="sm"
@@ -404,7 +412,7 @@ export function TransactionReviewMode({
           disabled={idle || Boolean(validationError)}
         >
           <Check size={16} />
-          Approve
+          {tr('accounts.reviewMode.approve')}
         </Button>
       </div>
     ) : undefined
@@ -414,8 +422,12 @@ export function TransactionReviewMode({
       <Modal
         open
         onClose={onClose}
-        title="Review transactions"
-        subtitle={settling ? 'Loading…' : `${displayTotal} remaining`}
+        title={tr('accounts.reviewMode.title')}
+        subtitle={
+          settling
+            ? tr('accounts.reviewMode.loading')
+            : tr('accounts.reviewMode.remaining', { count: displayTotal })
+        }
         size="lg"
         className="acct-review-mode"
         overlayClassName="acct-review-overlay"
@@ -429,7 +441,7 @@ export function TransactionReviewMode({
         <div
           ref={keepFieldInView}
           className="acct-review-stage"
-          aria-label="Transaction review keyboard shortcuts"
+          aria-label={tr('accounts.reviewMode.stageLabel')}
           tabIndex={0}
           data-autofocus
           data-input={inputMode ?? undefined}
@@ -447,19 +459,19 @@ export function TransactionReviewMode({
           {settling ? (
             <div className="acct-review-state" role="status" aria-live="polite">
               <span className="acct-review-spinner" />
-              <b>Loading transactions…</b>
+              <b>{tr('accounts.reviewMode.loadingTransactions')}</b>
               <span>
                 {scope === 'automation'
-                  ? 'Finding transactions added by automations that still need your review.'
-                  : 'Finding transactions that still need your review.'}
+                  ? tr('accounts.reviewMode.findingAutomation')
+                  : tr('accounts.reviewMode.finding')}
               </span>
             </div>
           ) : loadError ? (
             <div className="acct-review-state" role="alert">
-              <b>Couldn’t load transactions for review</b>
+              <b>{tr('accounts.reviewMode.loadFailed')}</b>
               <span>{loadError}</span>
               <Button size="sm" variant="secondary" onClick={() => void loadQueue()}>
-                Retry
+                {tr('accounts.reviewMode.retry')}
               </Button>
             </div>
           ) : !current || !draft ? (
@@ -468,24 +480,30 @@ export function TransactionReviewMode({
               <span className="acct-review-complete-icon">
                 <Check size={30} />
               </span>
-              <b>{queue.length === 0 ? 'You’re all caught up' : 'That’s everything for now'}</b>
+              <b>
+                {queue.length === 0
+                  ? tr('accounts.reviewMode.caughtUp')
+                  : tr('accounts.reviewMode.everythingForNow')}
+              </b>
               <span>
                 {queue.length === 0
                   ? scope === 'automation'
-                    ? 'No automation transactions are waiting for review.'
+                    ? tr('accounts.reviewMode.noneAutomation')
                     : scopedName
-                      ? `Nothing in ${scopedName} is waiting for review.`
-                      : 'No transactions are waiting for review.'
-                  : `${skippedCount} skipped transaction${skippedCount === 1 ? '' : 's'} still ${skippedCount === 1 ? 'needs' : 'need'} review.${hasMore ? ' More transactions are waiting beyond this batch.' : ''}`}
+                      ? tr('accounts.reviewMode.noneIn', { name: scopedName })
+                      : tr('accounts.reviewMode.none')
+                  : hasMore
+                    ? tr('accounts.reviewMode.skippedStillMore', { count: skippedCount })
+                    : tr('accounts.reviewMode.skippedStill', { count: skippedCount })}
               </span>
               <div className="acct-review-complete-actions">
                 {waitingElsewhere > 0 && onReviewEverywhere && (
                   <Button size="sm" variant="secondary" onClick={onReviewEverywhere}>
-                    Review {waitingElsewhere} in other accounts
+                    {tr('accounts.reviewMode.reviewElsewhere', { count: waitingElsewhere })}
                   </Button>
                 )}
                 <Button size="sm" variant="primary" onClick={onClose}>
-                  Done
+                  {tr('accounts.reviewMode.done')}
                 </Button>
               </div>
             </div>
@@ -522,15 +540,20 @@ export function TransactionReviewMode({
         data={
           rejecting
             ? {
-                title: 'Reject transaction?',
+                title: tr('accounts.reviewMode.rejectTitle'),
                 body: (
                   <>
-                    <b>
-                      {(rejecting.payeeId && payeeNames[rejecting.payeeId]) ||
-                        rejecting.description}
-                    </b>{' '}
-                    will be removed from the ledger. Its imported identity will be remembered so it
-                    is not silently added again.
+                    <Trans
+                      k="accounts.reviewMode.rejectBody"
+                      values={{
+                        name: (
+                          <b>
+                            {(rejecting.payeeId && payeeNames[rejecting.payeeId]) ||
+                              rejecting.description}
+                          </b>
+                        ),
+                      }}
+                    />
                     {rejectError && (
                       <span className="acct-review-reject-error" role="alert">
                         {rejectError}
@@ -538,8 +561,8 @@ export function TransactionReviewMode({
                     )}
                   </>
                 ),
-                confirmLabel: 'Reject transaction',
-                cancelLabel: 'Keep transaction',
+                confirmLabel: tr('accounts.reviewMode.rejectConfirm'),
+                cancelLabel: tr('accounts.reviewMode.rejectCancel'),
                 danger: true,
               }
             : null

@@ -7,6 +7,7 @@ import { authFetch } from '../../../../../api/client'
 import { fetchJson } from '../../../../../hooks/serverState'
 import { invalidateQueryCache } from '../../../../../state/queryCache'
 import { invalidatePropMonths } from './propApi'
+import { t } from '../../../../../i18n'
 
 export interface BudgetGroupRef {
   id: string
@@ -22,7 +23,7 @@ async function send(url: string, method: string, body?: unknown): Promise<Respon
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (r.ok) return r
-  let detail = `Request failed (${r.status})`
+  let detail = t('plan.lens.api.requestFailed', { status: r.status })
   try {
     const b = await r.json()
     if (b?.detail) detail = String(b.detail)

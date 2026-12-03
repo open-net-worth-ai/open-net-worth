@@ -1,5 +1,6 @@
 import type { VaultItem, VaultKind } from '../../api/vault'
 import { fDate } from '../../utils/format'
+import { t, type MessageKey } from '../../i18n'
 
 export type VaultFilter = 'all' | VaultKind
 
@@ -20,13 +21,13 @@ export function isTable(item: VaultItem): boolean {
   )
 }
 
-export const VAULT_FILTERS: { key: VaultFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'file', label: 'Uploads' },
-  { key: 'statement', label: 'Statements' },
-  { key: 'receipt', label: 'Receipts' },
-  { key: 'asset', label: 'Assets' },
-  { key: 'artifact', label: 'Artifacts' },
+export const VAULT_FILTERS: { key: VaultFilter; labelKey: MessageKey }[] = [
+  { key: 'all', labelKey: 'vault.filter.all' },
+  { key: 'file', labelKey: 'vault.filter.uploads' },
+  { key: 'statement', labelKey: 'vault.filter.statements' },
+  { key: 'receipt', labelKey: 'vault.filter.receipts' },
+  { key: 'asset', labelKey: 'vault.filter.assets' },
+  { key: 'artifact', labelKey: 'vault.filter.artifacts' },
 ]
 
 // What the shared upload parser (services/attachment_parse.py) can read — anything else is
@@ -46,12 +47,13 @@ export function formatDay(iso: string | null | undefined): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? fDate(day, 'short', 'always') : ''
 }
 
+// Called at render time (never at module load), so the module-level `t` reads the current language.
 export function kindLabel(item: VaultItem): string {
-  if (item.kind === 'file') return 'Upload'
-  if (item.kind === 'statement') return 'Statement'
-  if (item.kind === 'receipt') return 'Receipt'
-  if (item.kind === 'asset') return item.asset_name || 'Asset file'
-  return 'Saved from chat'
+  if (item.kind === 'file') return t('vault.kind.upload')
+  if (item.kind === 'statement') return t('vault.kind.statement')
+  if (item.kind === 'receipt') return t('vault.kind.receipt')
+  if (item.kind === 'asset') return item.asset_name || t('vault.kind.assetFile')
+  return t('vault.kind.savedFromChat')
 }
 
 /** The row's second line — what it is and the one date that matters for it. */
@@ -159,35 +161,37 @@ export function removalActions(item: VaultItem): RemovalAction[] {
   if (item.kind === 'statement') {
     return [
       {
-        label: 'Delete statement',
-        body: 'The statement and its file are deleted. The transactions it imported stay in your accounts.',
+        label: t('vault.remove.deleteStatement'),
+        body: t('vault.remove.deleteStatementBody'),
       },
     ]
   }
   if (item.kind === 'receipt') {
     return [
       {
-        label: 'Delete receipt',
-        body: 'The receipt is deleted and taken off its transaction. The transaction stays.',
+        label: t('vault.remove.deleteReceipt'),
+        body: t('vault.remove.deleteReceiptBody'),
       },
     ]
   }
   if (item.kind === 'asset') {
-    const asset = item.asset_name || 'its asset'
-    return [{ label: 'Delete file', body: `The file is deleted and taken off ${asset}.` }]
+    const body = item.asset_name
+      ? t('vault.remove.assetFileBody', { asset: item.asset_name })
+      : t('vault.remove.assetFileBodyUnnamed')
+    return [{ label: t('vault.remove.deleteFile'), body }]
   }
   if (item.kind === 'artifact') {
     return item.detached
       ? [
           {
-            label: 'Delete',
-            body: 'The conversation that made it is gone, so this deletes it for good.',
+            label: t('vault.remove.delete'),
+            body: t('vault.remove.detachedArtifactBody'),
           },
         ]
       : [
           {
-            label: 'Remove from Documents',
-            body: 'It stays in the conversation that made it.',
+            label: t('vault.remove.removeFromDocuments'),
+            body: t('vault.remove.artifactBody'),
             keeps: true,
           },
         ]
@@ -195,23 +199,21 @@ export function removalActions(item: VaultItem): RemovalAction[] {
   if (item.origin === 'chat') {
     return [
       {
-        label: 'Remove from Documents',
-        body: item.private
-          ? 'The file stays in the chat you sent it in — still Private.'
-          : 'The file stays in the chat you sent it in.',
+        label: t('vault.remove.removeFromDocuments'),
+        body: item.private ? t('vault.remove.chatFilePrivateBody') : t('vault.remove.chatFileBody'),
         keeps: true,
       },
       {
-        label: 'Delete file',
-        body: 'The file is deleted for good — the chat you sent it in can no longer open or read it.',
+        label: t('vault.remove.deleteFile'),
+        body: t('vault.remove.chatFileDeleteBody'),
         deleteFile: true,
       },
     ]
   }
   return [
     {
-      label: 'Delete file',
-      body: 'The file is deleted for good — Documents is the only place it lives.',
+      label: t('vault.remove.deleteFile'),
+      body: t('vault.remove.ownFileDeleteBody'),
       deleteFile: true,
     },
   ]

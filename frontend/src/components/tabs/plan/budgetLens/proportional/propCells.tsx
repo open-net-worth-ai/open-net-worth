@@ -16,6 +16,8 @@ import { fmt } from './propMath'
 import type { GroupFigures } from './propMath'
 import type { PropEnvelope } from './propApi'
 import type { RowDrop } from './propDnd'
+import { useT } from '../../../../../i18n'
+import { Trans } from '../../../../../i18n/Trans'
 
 export const Chev = ({ dir }: { dir: 'down' | 'right' }) => (
   <svg
@@ -69,6 +71,7 @@ function CapInput({
   label: string
   onChange: (v: number) => void
 }) {
+  const t = useT()
   const [edit, setEdit] = useState(false)
   const [draft, setDraft] = useState('')
   const commit = () => {
@@ -107,7 +110,7 @@ function CapInput({
     <button
       type="button"
       className={'pl-assign mask' + (value ? '' : ' zero')}
-      title="Click to set a cap"
+      title={t('plan.lens.cells.clickToSetCap')}
       aria-label={label}
       onClick={(e) => {
         e.stopPropagation()
@@ -122,11 +125,16 @@ function CapInput({
 
 /** Cap: read-only in a past month, else the click-to-edit cap. */
 export function CapCell({ e, h }: { e: PropEnvelope; h: RowHandlers }) {
+  const t = useT()
   const cap = e.cap ?? 0
   if (h.capsLocked && !cap) return <Dash />
   if (h.capsLocked) return <span className="pl-fig mask">{fFig(cap).text}</span>
   return (
-    <CapInput value={cap} label={e.label + ' monthly cap'} onChange={(v) => h.onCap(e.id, v)} />
+    <CapInput
+      value={cap}
+      label={t('plan.lens.cells.monthlyCapOf', { name: e.label })}
+      onChange={(v) => h.onCap(e.id, v)}
+    />
   )
 }
 
@@ -152,10 +160,11 @@ export function ActivityFor({ e, h }: { e: PropEnvelope; h: RowHandlers }) {
  *  can't be under or over. No cap but spending shows that spend in the warning tint: money going
  *  out with no limit on it (the tint Zero-Based uses for a target not met). */
 export function LeftCell({ e }: { e: PropEnvelope }) {
+  const t = useT()
   const cap = e.cap ?? 0
   if (!cap)
     return e.activity > 0.005 ? (
-      <span className="pl-avail mask under" title="No cap — spending with no limit on it">
+      <span className="pl-avail mask under" title={t('plan.lens.cells.noCapTitle')}>
         {fFig(-e.activity).text}
       </span>
     ) : (
@@ -195,22 +204,28 @@ export function GroupKebab({
   onRename: () => void
   actions: GroupActions
 }) {
+  const t = useT()
   const { g } = f
   const items: KebabItem[] = [
-    ...(g.excluded ? [] : [{ label: 'Set shares of income…', onClick: actions.onSetShares }]),
+    ...(g.excluded
+      ? []
+      : [{ label: t('plan.lens.cells.setShares'), onClick: actions.onSetShares }]),
     {
-      label: g.excluded ? 'Count in the split' : 'Exclude from the split',
+      label: g.excluded ? t('plan.lens.split.count') : t('plan.lens.split.exclude'),
       onClick: () => actions.onToggleExcluded(g.id, !g.excluded),
     },
     ...(g.synced
       ? []
       : [
           { divider: true as const },
-          { label: 'Rename group', onClick: onRename },
-          { label: 'Add envelope', onClick: () => actions.onAddEnvelope(g.id, g.name) },
+          { label: t('plan.lens.cells.renameGroup'), onClick: onRename },
+          {
+            label: t('plan.lens.table.addEnvelope'),
+            onClick: () => actions.onAddEnvelope(g.id, g.name),
+          },
         ]),
   ]
-  return <Kebab label={g.name + ' group options'} items={items} />
+  return <Kebab label={t('plan.lens.cells.groupOptions', { name: g.name })} items={items} />
 }
 
 /** Dragging a group by its grip, as on Zero-Based — one order for both methods. */
@@ -227,18 +242,27 @@ export interface GroupDnd {
  *  cap. Spent S$645.18 of S$650", at it "Fully Spent", past it "Over cap" — the overage is the
  *  Left cell's own red figure, as Zero-Based says just "Overspent". */
 export function CapStatus({ e }: { e: PropEnvelope }) {
+  const t = useT()
   const cap = e.cap ?? 0
   const spent = e.activity
-  if (!cap) return spent > 0.005 ? <span className="pl-cstatus">No cap</span> : null
-  if (spent > cap + 0.005) return <span className="pl-cstatus over">Over cap</span>
-  if (spent >= cap - 0.005) return <span className="pl-cstatus spent">Fully Spent</span>
+  if (!cap)
+    return spent > 0.005 ? <span className="pl-cstatus">{t('plan.lens.editor.noCap')}</span> : null
+  if (spent > cap + 0.005)
+    return <span className="pl-cstatus over">{t('plan.lens.cells.overCap')}</span>
+  if (spent >= cap - 0.005)
+    return <span className="pl-cstatus spent">{t('plan.lens.cells.fullySpent')}</span>
   return (
     <span className="pl-cstatus funded">
-      <span className="pl-cstatus-word">Within cap</span>
+      <span className="pl-cstatus-word">{t('plan.lens.cells.withinCap')}</span>
       {spent > 0.005 && (
         <span className="pl-cstatus-detail">
-          . Spent <span className="mask">{fSmart(spent)}</span> of{' '}
-          <span className="mask">{fSmart(cap)}</span>
+          <Trans
+            k="plan.lens.cells.spentOf"
+            values={{
+              spent: <span className="mask">{fSmart(spent)}</span>,
+              cap: <span className="mask">{fSmart(cap)}</span>,
+            }}
+          />
         </span>
       )}
     </span>
@@ -248,11 +272,12 @@ export function CapStatus({ e }: { e: PropEnvelope }) {
 /** Zero-Based's bar, with the cap as its whole length: the share already spent hatched, what is
  *  left solid; past the cap, the cap's share green and the overage red. No cap, no bar. */
 export function CapBar({ e }: { e: PropEnvelope }) {
+  const t = useT()
   const maskText = useMaskText()
   const cap = e.cap ?? 0
   if (!cap) return null
   const spent = Math.max(0, e.activity)
-  const title = maskText(`Spent ${fSmart(spent)} of a ${fSmart(cap)} cap`)
+  const title = maskText(t('plan.lens.cells.barTitle', { spent: fSmart(spent), cap: fSmart(cap) }))
   if (spent > cap + 0.005) {
     const inCap = (cap / spent) * 100
     return (
@@ -287,20 +312,19 @@ export interface GroupActions {
 /** "target 30% · S$5,222", "Excluded", "no target set" (held to 0% while other groups have one), or
  *  nothing while no group has a share. */
 export function GroupShare({ f, income }: { f: GroupFigures; income: number }) {
-  if (f.g.excluded) return <span className="t">Excluded</span>
+  const t = useT()
+  if (f.g.excluded) return <span className="t">{t('plan.lens.split.excluded')}</span>
   if (f.share === null) return null
   if (f.g.target === null)
     return (
-      <span
-        className="t"
-        title="No share of income is set for this group, so its spending reduces what you save"
-      >
-        no target set
+      <span className="t" title={t('plan.lens.cells.noTargetTitle')}>
+        {t('plan.lens.cells.noTarget')}
       </span>
     )
   return (
     <span className="t">
-      target {f.g.target}%{income > 0 && f.targetAmt !== null ? ' · ' + fmt(f.targetAmt) : ''}
+      {t('plan.lens.cells.target', { pct: f.g.target })}
+      {income > 0 && f.targetAmt !== null ? ' · ' + fmt(f.targetAmt) : ''}
     </span>
   )
 }

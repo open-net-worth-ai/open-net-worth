@@ -4,17 +4,19 @@ import { refreshVault } from '../../hooks/useVault'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { TextField } from '../ui/TextField'
+import { useT, type MessageKey } from '../../i18n'
 
-const HELP: Partial<Record<VaultItem['kind'], string>> = {
-  file: 'Leave it empty to use the file name.',
-  statement: 'Leave it empty to go back to the account and month.',
-  receipt: 'Leave it empty to go back to its transaction’s name.',
-  asset: 'The asset’s page shows this name too.',
+const HELP: Partial<Record<VaultItem['kind'], MessageKey>> = {
+  file: 'vault.rename.helpFile',
+  statement: 'vault.rename.helpStatement',
+  receipt: 'vault.rename.helpReceipt',
+  asset: 'vault.rename.helpAsset',
 }
 // These fall back to a name of their own when cleared; an artifact or asset file needs one.
 const CLEARABLE = new Set<VaultItem['kind']>(['file', 'statement', 'receipt'])
 
 export function RenameDialog({ item, onClose }: { item: VaultItem; onClose: () => void }) {
+  const t = useT()
   const [name, setName] = useState(item.title)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,12 +40,12 @@ export function RenameDialog({ item, onClose }: { item: VaultItem; onClose: () =
     <Modal
       open
       onClose={onClose}
-      title="Rename"
+      title={t('vault.detail.rename')}
       size="sm"
       footer={
         <div className="ui-confirm-actions">
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('vault.dialog.cancel')}
           </Button>
           <Button
             size="sm"
@@ -52,7 +54,7 @@ export function RenameDialog({ item, onClose }: { item: VaultItem; onClose: () =
             disabled={blocked}
             onClick={() => void save()}
           >
-            Save
+            {t('vault.dialog.save')}
           </Button>
         </div>
       }
@@ -65,7 +67,7 @@ export function RenameDialog({ item, onClose }: { item: VaultItem; onClose: () =
         }}
       >
         <TextField
-          aria-label="Name"
+          aria-label={t('vault.rename.name')}
           value={name}
           maxLength={160}
           // Not a person's name. iOS ignores autocomplete="off" for its "AutoFill Contact" bar
@@ -77,7 +79,7 @@ export function RenameDialog({ item, onClose }: { item: VaultItem; onClose: () =
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setName(e.target.value)}
         />
-        {HELP[item.kind] && <p className="vault-rename-help">{HELP[item.kind]}</p>}
+        {HELP[item.kind] && <p className="vault-rename-help">{t(HELP[item.kind] as MessageKey)}</p>}
         {error && <p className="vault-error">{error}</p>}
       </form>
     </Modal>

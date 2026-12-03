@@ -7,12 +7,14 @@ import {
   ApprovalLead,
   ApprovalMeta,
 } from '../ApprovalCard'
+import { useT, type TFunction } from '../../../../i18n'
 
 /** The lot_dispose confirm card body, built from the approval-card primitives
  * (docs/APPROVAL_CARDS.md): what is sold, what it realizes, where the cash goes, and the
  * per-lot breakdown a tap away — its term mix stays in the summary line, since short vs
  * long is the tax fact a user approves on. */
 export function DisposalPreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const ccy = d.proceeds_currency || ''
   const transfer = d.is_taxable === false
@@ -35,39 +37,46 @@ export function DisposalPreview({ change }: { change: ProposedChange }) {
     <>
       <ApprovalLead figure={!transfer && total != null ? fCurrency(total, ccy) : undefined}>
         {transfer
-          ? `${movedTo ? 'Move' : 'Transfer out'} ${fQty(qty)}${movedTo ? ` → ${movedTo}` : ''}`
-          : `Sell ${fQty(qty)} @ ${fCurrency(perUnit ?? 0, ccy)}`}
+          ? movedTo
+            ? t('chat.approval.disposal.moveTo', { quantity: fQty(qty), account: movedTo })
+            : t('chat.approval.disposal.transferOut', { quantity: fQty(qty) })
+          : t('chat.approval.disposal.sell', {
+              quantity: fQty(qty),
+              price: fCurrency(perUnit ?? 0, ccy),
+            })}
       </ApprovalLead>
       <ApprovalMeta
         items={[
           disposedAt && fDate(disposedAt, 'short', 'always'),
-          d.method === 'specific_id' ? 'Specific lots' : 'FIFO',
-          fees > 0 && `${fCurrency(fees, ccy)} fees`,
-          transfer && 'basis carries over, no gain',
+          d.method === 'specific_id' ? t('chat.approval.disposal.specificLots') : 'FIFO',
+          fees > 0 && t('chat.approval.position.fees', { amount: fCurrency(fees, ccy) }),
+          transfer && t('chat.approval.disposal.basisCarries'),
         ]}
       />
 
       {!transfer && (
         <ApprovalFacts>
           <ApprovalFact
-            label="Realized gain"
+            label={t('chat.approval.disposal.realizedGain')}
             tone={gain == null ? 'muted' : gain >= 0 ? 'good' : 'bad'}
           >
             {gain == null
-              ? 'unknown — no cost basis'
+              ? t('chat.approval.disposal.gainUnknown')
               : (gain >= 0 ? '+' : '') + fCurrency(gain, ccy)}
             {gain != null && showBase && ` (${(gainBase >= 0 ? '+' : '') + fBase(gainBase)})`}
           </ApprovalFact>
           <ApprovalFact
-            label="Cash"
+            label={t('chat.approval.lot.cash')}
             tone={d.proceeds_account_name ? undefined : 'warn'}
             title={
               d.proceeds_account_name || total == null
                 ? undefined
-                : `No cash account named. Fine if the money is already in an account; otherwise net worth drops ${fCurrency(total - fees, ccy)}.`
+                : t('chat.approval.disposal.noCashTitle', {
+                    amount: fCurrency(total - fees, ccy),
+                  })
             }
           >
-            {d.proceeds_account_name || 'not booked'}
+            {d.proceeds_account_name || t('chat.approval.lot.notBooked')}
           </ApprovalFact>
         </ApprovalFacts>
       )}
@@ -77,17 +86,37 @@ export function DisposalPreview({ change }: { change: ProposedChange }) {
   )
 }
 
-function termSummary(consumptions: DisposalConsumption[]): string {
+const TERM_NAME = {
+  long: 'chat.approval.disposal.term.long',
+  short: 'chat.approval.disposal.term.short',
+} as const
+const TERM_BADGE: Record<string, string> = {
+  long: 'chat.approval.disposal.badge.long',
+  short: 'chat.approval.disposal.badge.short',
+  unknown: 'chat.approval.disposal.badge.unknown',
+}
+
+function termSummary(consumptions: DisposalConsumption[], t: TFunction): string {
   const n = consumptions.length
-  const lots = `${n} lot${n === 1 ? '' : 's'}`
-  const count = (t: string) => consumptions.filter((c) => (c.term || 'unknown') === t).length
-  const known = (['long', 'short'] as const).filter((t) => count(t) > 0)
+  const lots = t('chat.approval.disposal.lots', { count: n })
+  const count = (term: string) => consumptions.filter((c) => (c.term || 'unknown') === term).length
+  const known = (['long', 'short'] as const).filter((term) => count(term) > 0)
   if (known.length === 0) return lots
   const only = known[0]
   if (known.length === 1 && only && count(only) === n) {
-    return `${lots} · ${n === 1 ? '' : 'all '}${only}-term`
+    return t(n === 1 ? 'chat.approval.disposal.termOne' : 'chat.approval.disposal.termAll', {
+      lots,
+      term: t(TERM_NAME[only]),
+    })
   }
-  return `${lots} · ${known.map((t) => `${count(t)} ${t}-term`).join(', ')}`
+  return t('chat.approval.disposal.termMix', {
+    lots,
+    mix: known
+      .map((term) =>
+        t('chat.approval.disposal.termCount', { count: count(term), term: t(TERM_NAME[term]) }),
+      )
+      .join(', '),
+  })
 }
 
 function LotsConsumed({
@@ -99,17 +128,23 @@ function LotsConsumed({
   ccy: string
   transfer: boolean
 }) {
+  const t = useT()
   if (consumptions.length === 0) return null
   return (
-    <ApprovalDetails summary={termSummary(consumptions)}>
+    <ApprovalDetails summary={termSummary(consumptions, t)}>
       <table>
         <thead>
           <tr>
-            <th>Acquired</th>
-            <th>Qty</th>
-            <th>Cost</th>
-            <th>Term</th>
-            {!transfer && <th>Gain{ccy ? ` (${ccy})` : ''}</th>}
+            <th>{t('chat.approval.disposal.col.acquired')}</th>
+            <th>{t('chat.approval.disposal.col.qty')}</th>
+            <th>{t('chat.approval.disposal.col.cost')}</th>
+            <th>{t('chat.approval.disposal.col.term')}</th>
+            {!transfer && (
+              <th>
+                {t('chat.approval.disposal.col.gain')}
+                {ccy ? ` (${ccy})` : ''}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -122,7 +157,7 @@ function LotsConsumed({
               </td>
               <td>
                 <span className={`term-badge term-${c.term || 'unknown'}`}>
-                  {c.term || 'unknown'}
+                  {TERM_BADGE[c.term || 'unknown'] ? t(TERM_BADGE[c.term || 'unknown']!) : c.term}
                 </span>
               </td>
               {!transfer && (

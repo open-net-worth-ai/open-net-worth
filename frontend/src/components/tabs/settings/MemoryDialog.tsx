@@ -12,8 +12,10 @@ import { Btn, Modal } from './ds'
 import type { Toast } from './ds'
 import { ForgetConfirm } from './MemoryParts'
 import { MemoryBrowser } from './MemoryBrowser'
+import { useT } from '../../../i18n'
 
 export function MemoryDialog({ onClose, toast }: { onClose: () => void; toast: Toast }) {
+  const t = useT()
   const { facts, forgetAll } = useMemoryFacts(toast)
   const settings = useCachedFetchState(MEMORY_SETTINGS_KEY, getMemorySettings, { staleTime: 0 })
   const off = settings.data?.enabled === false
@@ -31,7 +33,7 @@ export function MemoryDialog({ onClose, toast }: { onClose: () => void; toast: T
   return (
     <>
       <Modal
-        title="Stored memories"
+        title={t('settings.memory.dialog.title')}
         size="lg"
         // A fixed height: sized to its content, the dialog shrank with every keystroke of a
         // search and all but vanished on a phone when nothing matched.
@@ -46,10 +48,10 @@ export function MemoryDialog({ onClose, toast }: { onClose: () => void; toast: T
                 disabled={!facts.length}
                 onClick={() => setForgetEverything(true)}
               >
-                Forget everything
+                {t('settings.memory.dialog.forgetAll')}
               </Btn>
             )}
-            <Btn onClick={onClose}>Done</Btn>
+            <Btn onClick={onClose}>{t('settings.memory.dialog.done')}</Btn>
           </div>
         }
       >
@@ -62,17 +64,13 @@ export function MemoryDialog({ onClose, toast }: { onClose: () => void; toast: T
           header={
             <div className="rd-mem-head">
               <span className="rd-help">
-                {off
-                  ? 'Memory is off — Lucius is not learning new facts or using these. Turn it on in ' +
-                    'Settings → Memory.'
-                  : 'Durable facts Lucius carries between conversations. Editing or forgetting one takes ' +
-                    'effect on the next turn.'}
+                {off ? t('settings.memory.dialog.off') : t('settings.memory.dialog.help')}
               </span>
               <input
                 className="rd-input"
                 value={q}
-                placeholder="Search memories…"
-                aria-label="Search memories"
+                placeholder={t('settings.memory.dialog.search')}
+                aria-label={t('settings.memory.dialog.searchLabel')}
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>

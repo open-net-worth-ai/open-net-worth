@@ -8,6 +8,7 @@
 
 import { Button } from '../ui'
 import { FirstRunMark } from './Mark'
+import { useT, type MessageKey } from '../../i18n'
 
 export interface StepGreetingProps {
   onSetup: () => void
@@ -17,21 +18,21 @@ export interface StepGreetingProps {
   managedAi?: boolean
 }
 
-const NEXT_STEPS = [
+const NEXT_STEPS: { titleKey: MessageKey; bodyKey: MessageKey }[] = [
   {
     // Leads with the DECISION. The folder is no longer a choice made here (it is the default
     // or ONW_ROOT), so promising "where your data lives" set up an expectation the screen
     // could not meet — it states the folder, it does not ask about it.
-    title: 'The currency you think in',
-    body: 'Plus where your files live on this machine.',
+    titleKey: 'onboarding.greeting.next.currency.title',
+    bodyKey: 'onboarding.greeting.next.currency.body',
   },
   {
-    title: 'Bring your own model',
-    body: 'Claude Code, Codex, an API key, or Ollama running locally.',
+    titleKey: 'onboarding.greeting.next.model.title',
+    bodyKey: 'onboarding.greeting.next.model.body',
   },
   {
-    title: 'A password, if you want one',
-    body: 'Only matters if you will open this from another device.',
+    titleKey: 'onboarding.greeting.next.password.title',
+    bodyKey: 'onboarding.greeting.next.password.body',
   },
 ]
 
@@ -40,12 +41,13 @@ export function StepGreeting({
   gatewayMode = false,
   managedAi = false,
 }: StepGreetingProps) {
-  const nextSteps = managedAi
-    ? [{ ...NEXT_STEPS[0]!, body: 'The one your totals are shown in.' }]
+  const t = useT()
+  const nextSteps: { titleKey: MessageKey; bodyKey: MessageKey }[] = managedAi
+    ? [{ ...NEXT_STEPS[0]!, bodyKey: 'onboarding.greeting.next.currency.bodyShort' }]
     : gatewayMode
       ? [
-          { ...NEXT_STEPS[0]!, body: 'The one your totals are shown in.' },
-          { ...NEXT_STEPS[1]!, body: 'Claude Code, Codex, or an API key.' },
+          { ...NEXT_STEPS[0]!, bodyKey: 'onboarding.greeting.next.currency.bodyShort' },
+          { ...NEXT_STEPS[1]!, bodyKey: 'onboarding.greeting.next.model.bodyGateway' },
         ]
       : NEXT_STEPS
   return (
@@ -56,30 +58,30 @@ export function StepGreeting({
             different question, so it reads as a fragment — and the mark above already
             names the app. Warmth belongs in the sentence below, not in a label. */}
         <h1 className="firstrun-headline" style={{ marginTop: 'var(--space-8)' }}>
-          An open-source agent harness for personal finance.
+          {t('onboarding.greeting.headline')}
         </h1>
         <p className="firstrun-lead" style={{ maxWidth: 428 }}>
-          Not a chatbot: it works your real ledger. Banks and brokerages that sync themselves,
-          automations that run while you sleep, skills you write — and every write permissioned,
-          audited and reversible.
+          {t('onboarding.greeting.lead')}
         </p>
 
         <div className="firstrun-greeting__actions">
           <Button variant="primary" onClick={onSetup}>
-            Get started
+            {t('onboarding.greeting.start')}
           </Button>
         </div>
       </div>
 
       <div className="firstrun-greeting__col firstrun-greeting__col--right">
-        <div className="firstrun-eyebrow firstrun-eyebrow--muted">What happens next</div>
+        <div className="firstrun-eyebrow firstrun-eyebrow--muted">
+          {t('onboarding.greeting.nextEyebrow')}
+        </div>
         <div className="firstrun-next">
           {nextSteps.map((s, i) => (
-            <div className="firstrun-next__item" key={s.title}>
+            <div className="firstrun-next__item" key={s.titleKey}>
               <span className="firstrun-next__num">{String(i + 1).padStart(2, '0')}</span>
               <div>
-                <div className="firstrun-next__title">{s.title}</div>
-                <div className="firstrun-next__body">{s.body}</div>
+                <div className="firstrun-next__title">{t(s.titleKey)}</div>
+                <div className="firstrun-next__body">{t(s.bodyKey)}</div>
               </div>
             </div>
           ))}
@@ -101,8 +103,8 @@ export function StepGreeting({
           </svg>
           <span>
             {gatewayMode
-              ? 'No telemetry. Your data stays on your own server.'
-              : 'No account, no upload, no telemetry. Your data stays yours.'}
+              ? t('onboarding.greeting.privacyGateway')
+              : t('onboarding.greeting.privacy')}
           </span>
         </div>
       </div>

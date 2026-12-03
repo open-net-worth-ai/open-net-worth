@@ -22,6 +22,7 @@ import {
 import { useOpenVoiceSetup, VoiceCallButton } from './VoiceCallButton'
 import { VoiceCallSignal } from './VoiceCallSignal'
 import { VoiceOrb } from './VoiceOrb'
+import { useT } from '../../../i18n'
 
 // The dock's collapsed pill with voice calls on (`voice_calls` flag): Call beside Ask Lucius, and
 // the whole call happens IN the pill — it grows to hold the orb, the clock, Mute and End, and
@@ -30,15 +31,16 @@ import { VoiceOrb } from './VoiceOrb'
 
 const HOVER_DWELL_MS = 200
 
+// Message keys, translated where they render.
 const PROBLEM: Record<CallProblemKind, { label: string; action: string }> = {
-  ready: { label: 'Calls are ready', action: 'Call' },
-  mic: { label: "Can't use the microphone", action: 'Try again' },
-  dropped: { label: 'Call dropped', action: 'Call again' },
-  setup: { label: "Call couldn't start", action: 'Set up' },
-  service: { label: 'LiveKit refused the call', action: 'Try again' },
-  insecure: { label: "Call couldn't start", action: 'Try again' },
-  other: { label: "Call couldn't start", action: 'Try again' },
-  conversation: { label: "Can't call from this conversation", action: 'Try again' },
+  ready: { label: 'chat.voice.problem.ready', action: 'chat.voice.action.call' },
+  mic: { label: 'chat.voice.problem.mic', action: 'chat.voice.action.tryAgain' },
+  dropped: { label: 'chat.voice.problem.dropped', action: 'chat.voice.action.callAgain' },
+  setup: { label: 'chat.voice.problem.couldntStart', action: 'chat.voice.action.setUp' },
+  service: { label: 'chat.voice.problem.service', action: 'chat.voice.action.tryAgain' },
+  insecure: { label: 'chat.voice.problem.couldntStart', action: 'chat.voice.action.tryAgain' },
+  other: { label: 'chat.voice.problem.couldntStart', action: 'chat.voice.action.tryAgain' },
+  conversation: { label: 'chat.voice.problem.conversation', action: 'chat.voice.action.tryAgain' },
 }
 
 const IN_CALL_MODES: PillMode[] = ['calling', 'live', 'attention', 'reconnecting', 'poor']
@@ -62,6 +64,7 @@ export function VoiceCallPill({
   onHoverOpen: () => void
   onOpenDock: () => void
 }) {
+  const t = useT()
   const call = useVoiceCall()
   const now = useCallClock(call)
   const mode = pillMode(call, needsApproval)
@@ -94,8 +97,8 @@ export function VoiceCallPill({
     mode === 'rest'
       ? 'Lucius'
       : mode === 'problem'
-        ? 'Voice call problem'
-        : 'Voice call with Lucius'
+        ? t('chat.voice.pill.problemAria')
+        : t('chat.voice.pill.callAria')
   return (
     <div
       ref={root}
@@ -122,7 +125,7 @@ export function VoiceCallPill({
               onAsk()
             }}
           >
-            Ask Lucius
+            {t('chat.voice.pill.ask')}
           </button>
         </>
       )}
@@ -138,7 +141,7 @@ export function VoiceCallPill({
           </span>
           <button type="button" className="lx-dock-pill-open" onClick={onOpenDock}>
             <span className="lx-dock-pill-time" role="alert">
-              {PROBLEM[call.problem.kind].label}
+              {t(PROBLEM[call.problem.kind].label)}
             </span>
           </button>
           {(() => {
@@ -160,14 +163,16 @@ export function VoiceCallPill({
                       : void startCall(sessionId)
                 }
               >
-                {micSettings ? 'Open Settings' : PROBLEM[call.problem.kind].action}
+                {micSettings
+                  ? t('chat.voice.pill.openSettings')
+                  : t(PROBLEM[call.problem.kind].action)}
               </button>
             )
           })()}
           <button
             type="button"
             className="lx-dock-pill-btn"
-            aria-label="Dismiss"
+            aria-label={t('chat.voice.dismiss')}
             onClick={dismissProblem}
           >
             <X size={14} />
@@ -190,7 +195,7 @@ export function VoiceCallPill({
           <button
             type="button"
             className="lx-dock-pill-open"
-            aria-label="Open call"
+            aria-label={t('chat.voice.openCall')}
             onClick={() => {
               expandCall()
               onOpenDock()
@@ -202,7 +207,7 @@ export function VoiceCallPill({
               role="status"
               aria-live={mode === 'attention' ? 'assertive' : 'polite'}
             >
-              {mode === 'attention' ? 'Needs approval' : status.short}
+              {mode === 'attention' ? t('chat.voice.pill.needsApproval') : status.short}
             </span>
             {/* Only when there's something to tell: full bars on the pill would be clutter. */}
             {signal && signal.bars <= 1 && <VoiceCallSignal signal={signal} />}
@@ -217,14 +222,14 @@ export function VoiceCallPill({
                 onOpenDock()
               }}
             >
-              Review
+              {t('chat.voice.pill.review')}
             </button>
           )}
           <button
             type="button"
             className="lx-dock-pill-btn"
             aria-pressed={call.muted}
-            aria-label={call.muted ? 'Unmute' : 'Mute'}
+            aria-label={call.muted ? t('chat.voice.unmute') : t('chat.voice.mute')}
             disabled={call.phase === 'ended'}
             onClick={() => void toggleMute()}
           >
@@ -233,7 +238,7 @@ export function VoiceCallPill({
           <button
             type="button"
             className="lx-dock-pill-btn lx-dock-pill-btn--end"
-            aria-label="End call"
+            aria-label={t('chat.voice.endCall')}
             onClick={() => void hangUp()}
           >
             <PhoneOff size={14} />

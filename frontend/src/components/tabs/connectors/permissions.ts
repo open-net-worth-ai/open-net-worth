@@ -21,6 +21,7 @@
 //      an upgrade, in the unsafe direction, of the one level that means "stop and ask me".
 
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import type { ConnectorDetailEntry, PermissionLevel } from './model'
 
 export type SaveResult = { ok: true } | { ok: false; error: string }
@@ -28,7 +29,10 @@ export type SaveResult = { ok: true } | { ok: false; error: string }
 async function failure(res: Response): Promise<SaveResult> {
   const body = (await res.json().catch(() => null)) as { detail?: unknown } | null
   const detail = typeof body?.detail === 'string' ? body.detail : ''
-  return { ok: false, error: detail || `Couldn't save that permission level (${res.status})` }
+  return {
+    ok: false,
+    error: detail || t('connectors.permissions.saveFailed', { status: res.status }),
+  }
 }
 
 /**
@@ -52,6 +56,6 @@ export async function savePermissions(
     const res = await authFetch(url, { method: 'PUT', body: JSON.stringify(body) })
     return res.ok ? { ok: true } : await failure(res)
   } catch {
-    return { ok: false, error: "Couldn't save that permission level — the request failed." }
+    return { ok: false, error: t('connectors.permissions.saveRequestFailed') }
   }
 }

@@ -3,8 +3,10 @@
 // shown — terminal commands are the usual case, and retyping them invites mistakes.
 import { useRef, useState, type ComponentPropsWithoutRef } from 'react'
 import { Check, Copy } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 export function CodeBlock({ children, ...props }: ComponentPropsWithoutRef<'pre'>) {
+  const t = useT()
   const pre = useRef<HTMLPreElement>(null)
   const [copied, setCopied] = useState(false)
 
@@ -34,10 +36,10 @@ export function CodeBlock({ children, ...props }: ComponentPropsWithoutRef<'pre'
         type="button"
         className={'msg-code-copy' + (copied ? ' copied' : '')}
         onClick={copy}
-        aria-label={copied ? 'Copied' : 'Copy code'}
+        aria-label={copied ? t('chat.copy.copied') : t('chat.copy.code')}
       >
         {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-        <span>{copied ? 'Copied' : 'Copy'}</span>
+        <span>{copied ? t('chat.copy.copied') : t('chat.copy.copy')}</span>
       </button>
     </div>
   )

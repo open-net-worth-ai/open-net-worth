@@ -13,11 +13,12 @@ export interface GoCardlessBank {
 }
 
 // GoCardless requisition statuses that end without a link — only a new link recovers them.
+// Each maps to the message key of its reason, translated where it renders.
 export const ENDED: Record<string, string> = {
-  EX: 'Access expired',
-  RJ: 'The bank refused access',
-  SU: 'GoCardless suspended this link',
-  ER: 'The bank link failed',
+  EX: 'connectors.gocardlessBank.endedExpired',
+  RJ: 'connectors.gocardlessBank.endedRefused',
+  SU: 'connectors.gocardlessBank.endedSuspended',
+  ER: 'connectors.gocardlessBank.endedFailed',
 }
 
 /** Consent started but not finished at the bank (and not ended) — Check links resolves it. */

@@ -7,19 +7,25 @@ import { authFetch } from '../../../api/client'
 import { emitDataChanged } from '../../../lucius/bus'
 import { Button, ConfirmDialog, Text } from '../../ui'
 import { fDate } from '../../../utils/format'
+import { useT, type TFunction } from '../../../i18n'
 import { accessEnded, type EnableBankingBank } from './enableBankingBank'
 
-function bankLine(b: EnableBankingBank, country: string): { text: string; warn: boolean } {
+function bankLine(
+  t: TFunction,
+  b: EnableBankingBank,
+  country: string,
+): { text: string; warn: boolean } {
   if (b.access_ended === 'app_changed')
-    return {
-      text: `${country} · linked under your previous app — renew to keep syncing`,
-      warn: true,
-    }
+    return { text: t('connectors.enableBankingBanks.lineAppChanged', { country }), warn: true }
   if (accessEnded(b))
-    return { text: `${country} · access ended — renew to keep syncing`, warn: true }
-  const n = `${b.accounts} account${b.accounts === 1 ? '' : 's'}`
-  const until = b.valid_until ? ` · access until ${fDate(b.valid_until)}` : ''
-  return { text: `${country} · ${n}${until}`, warn: false }
+    return { text: t('connectors.enableBankingBanks.lineEnded', { country }), warn: true }
+  const vars = { country, count: b.accounts }
+  return {
+    text: b.valid_until
+      ? t('connectors.enableBankingBanks.lineUntil', { ...vars, date: fDate(b.valid_until) })
+      : t('connectors.enableBankingBanks.line', vars),
+    warn: false,
+  }
 }
 
 export function EnableBankingBanks({
@@ -40,12 +46,18 @@ export function EnableBankingBanks({
   /** A bank left the list — re-read the status. */
   onChanged: () => void
 }) {
+  const t = useT()
   const [removing, setRemoving] = useState<EnableBankingBank | null>(null)
   const [removingBusy, setRemovingBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Two banks can share a name (one per country), so the country is part of how a bank is named.
   const name = (b: EnableBankingBank) =>
-    b.aspsp ? `${b.aspsp} (${countryName(b.country)})` : 'this bank'
+    b.aspsp
+      ? t('connectors.enableBankingBanks.nameWithCountry', {
+          bank: b.aspsp,
+          country: countryName(b.country),
+        })
+      : t('connectors.enableBankingBanks.thisBank')
 
   async function remove(bank: EnableBankingBank) {
     setRemovingBusy(true)
@@ -57,13 +69,13 @@ export function EnableBankingBanks({
       )
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setError(d.detail || 'Could not remove that bank.')
+        setError(d.detail || t('connectors.enableBankingBanks.removeFailed'))
         return
       }
       onChanged()
       emitDataChanged(['config'])
     } catch {
-      setError('Could not reach the server.')
+      setError(t('connectors.enableBankingBanks.unreachable'))
     } finally {
       setRemovingBusy(false)
       setRemoving(null)
@@ -72,13 +84,15 @@ export function EnableBankingBanks({
 
   return (
     <>
-      <ul className="plaid-banks" aria-label="Linked banks">
+      <ul className="plaid-banks" aria-label={t('connectors.enableBankingBanks.listLabel')}>
         {banks.map((b) => {
-          const line = bankLine(b, countryName(b.country))
+          const line = bankLine(t, b, countryName(b.country))
           return (
             <li key={b.key} className="plaid-bank">
               <div className="plaid-bank-main">
-                <span className="plaid-bank-name">{b.aspsp || 'Linked bank'}</span>
+                <span className="plaid-bank-name">
+                  {b.aspsp || t('connectors.enableBankingBanks.linkedBank')}
+                </span>
                 <span
                   className={line.warn ? 'plaid-bank-sub plaid-bank-sub--warn' : 'plaid-bank-sub'}
                 >
@@ -90,20 +104,20 @@ export function EnableBankingBanks({
                 variant={accessEnded(b) ? 'primary' : 'secondary'}
                 loading={renewing === b.key}
                 disabled={busy || removingBusy}
-                aria-label={`Renew access to ${name(b)}`}
+                aria-label={t('connectors.enableBankingBanks.renewAria', { name: name(b) })}
                 onClick={() => onRenew(b)}
               >
-                Renew
+                {t('connectors.enableBankingBanks.renew')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 className="plaid-bank-remove"
                 disabled={busy || removingBusy}
-                aria-label={`Remove ${name(b)}`}
+                aria-label={t('connectors.enableBankingBanks.removeAria', { name: name(b) })}
                 onClick={() => setRemoving(b)}
               >
-                Remove
+                {t('connectors.common.remove')}
               </Button>
             </li>
           )
@@ -117,9 +131,9 @@ export function EnableBankingBanks({
       <ConfirmDialog
         data={
           removing && {
-            title: `Remove ${name(removing)}?`,
-            body: 'Its access is revoked at Enable Banking and its accounts stop syncing. Transactions already imported stay. Your other banks are not affected.',
-            confirmLabel: 'Remove',
+            title: t('connectors.enableBankingBanks.removeTitle', { name: name(removing) }),
+            body: t('connectors.enableBankingBanks.removeBody'),
+            confirmLabel: t('connectors.common.remove'),
             danger: true,
             confirmDisabled: removingBusy,
           }

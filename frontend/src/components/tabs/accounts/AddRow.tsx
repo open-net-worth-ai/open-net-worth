@@ -20,6 +20,7 @@ import {
 import { Button } from '../../ui/Button'
 import { TagField } from './TagField'
 import { localIso } from '../../../utils/format'
+import { useT } from '../../../i18n'
 
 // ── AddData: what onAdd receives ──────────────────────────────────────────
 
@@ -84,6 +85,7 @@ export function AddRow({
   categories,
   onCreateCategory,
 }: AddRowProps) {
+  const t = useT()
   const today = localIso()
   const defAcct = () => selectedId || accounts[0]?.id || ''
   const blank = (keep?: FormState): FormState => ({
@@ -217,7 +219,11 @@ export function AddRow({
         {has('payee') && (
           <span className="acct-addrow-cell">
             <AddPayeeField
-              value={f.transferTo ? 'To/From ' + (xferAcct?.name || '') : f.payee}
+              value={
+                f.transferTo
+                  ? t('accounts.pickers.toFrom', { name: xferAcct?.name || '' })
+                  : f.payee
+              }
               onChange={(v, defCat) =>
                 setF((s) => {
                   const next = { ...s, payee: v, transferTo: '' }
@@ -263,7 +269,7 @@ export function AddRow({
             <input
               className="acct-addin"
               data-addfield
-              placeholder="Description"
+              placeholder={t('accounts.addRow.description')}
               value={f.description}
               onChange={(e) => set('description', e.target.value)}
               onKeyDown={keyAdvance}
@@ -275,7 +281,7 @@ export function AddRow({
             <input
               className="acct-addin"
               data-addfield
-              placeholder="Memo"
+              placeholder={t('accounts.addRow.memo')}
               value={f.memo}
               onChange={(e) => set('memo', e.target.value)}
               onKeyDown={keyAdvance}
@@ -289,7 +295,7 @@ export function AddRow({
               addField
               value={f.tags}
               onChange={(tags) => set('tags', tags)}
-              placeholder="Tags"
+              placeholder={t('accounts.addRow.tags')}
               onAdvance={(dir, el) => advance(dir, el)}
             />
           </span>
@@ -299,7 +305,9 @@ export function AddRow({
           <button
             type="button"
             className={'acct-addrow-sign ' + (f.inflow ? 'in' : 'out')}
-            title={f.inflow ? 'Inflow — click for outflow' : 'Outflow — click for inflow'}
+            title={
+              f.inflow ? t('accounts.addRow.inflowToggle') : t('accounts.addRow.outflowToggle')
+            }
             onClick={() =>
               setF((s) => {
                 const ni = !s.inflow
@@ -341,13 +349,13 @@ export function AddRow({
       <div className="acct-addrow-actions">
         <div className="acct-addrow-actions-inner">
           <Button size="sm" variant="ghost" onClick={cancel}>
-            Cancel
+            {t('accounts.addRow.cancel')}
           </Button>
           <Button size="sm" variant="secondary" disabled={!valid} onClick={() => submit(false)}>
-            Save
+            {t('accounts.addRow.save')}
           </Button>
           <Button size="sm" disabled={!valid} onClick={() => submit(true)}>
-            Save and add another
+            {t('accounts.addRow.saveAndAdd')}
           </Button>
         </div>
       </div>

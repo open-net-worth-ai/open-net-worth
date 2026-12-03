@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 
 export const CLI_DETECTION_INTERVAL = 5000
 
@@ -20,7 +21,7 @@ export function useCliDetectionPoll(refresh: () => Promise<unknown>, enabled: bo
           return value
         },
         (failure: unknown) => {
-          setError('Could not check installations. Check again.')
+          setError(t('misc.cliDetection.failed'))
           throw failure
         },
       )

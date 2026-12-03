@@ -14,6 +14,18 @@
 import { useState } from 'react'
 import type { DashboardView } from './types'
 import { X, Plus } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+
+/** The preset views are saved under their English names; while a view keeps its preset name it
+ *  reads in the interface language. A name the user typed shows as typed. */
+const PRESET_VIEW_NAME_KEYS: Record<string, string> = {
+  Overview: 'dashboard.group.overview',
+  Reports: 'dashboard.group.reports',
+}
+function viewName(t: (key: string) => string, name: string): string {
+  const key = PRESET_VIEW_NAME_KEYS[name]
+  return key ? t(key) : name
+}
 
 export interface ViewTabsProps {
   views: DashboardView[]
@@ -36,12 +48,13 @@ export function ViewTabs({
   onReorder,
   editing,
 }: ViewTabsProps) {
+  const t = useT()
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
 
   return (
-    <div className="ov-view-tabs" role="tablist" aria-label="Dashboard views">
+    <div className="ov-view-tabs" role="tablist" aria-label={t('dashboard.viewTabs.views')}>
       {views.map((v, idx) => {
         const active = v.viewId === activeViewId
         if (renamingId === v.viewId) {
@@ -94,15 +107,15 @@ export function ViewTabs({
               setDraft(v.name)
               setRenamingId(v.viewId)
             }}
-            title={active ? 'Double-click to rename • drag to reorder' : v.name}
+            title={active ? t('dashboard.viewTabs.renameHint') : viewName(t, v.name)}
           >
-            {v.name}
+            {viewName(t, v.name)}
             {active && views.length > 1 && idx !== 0 && (
               <span
                 className="ov-view-tab-close"
                 role="button"
                 tabIndex={0}
-                aria-label={`Delete view ${v.name}`}
+                aria-label={t('dashboard.viewTabs.deleteView', { name: v.name })}
                 onClick={(e) => {
                   e.stopPropagation()
                   onRequestDelete(v.viewId)
@@ -125,8 +138,8 @@ export function ViewTabs({
         <button
           type="button"
           className="ov-view-tab ov-view-tab--add"
-          aria-label="Add view"
-          onClick={() => onAdd('New view')}
+          aria-label={t('dashboard.viewTabs.addView')}
+          onClick={() => onAdd(t('dashboard.viewTabs.newView'))}
         >
           <Plus size={14} aria-hidden="true" />
         </button>

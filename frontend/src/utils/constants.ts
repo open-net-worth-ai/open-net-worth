@@ -1,3 +1,5 @@
+import { translatedRecord } from './translatedRecord'
+
 // Deterministic color for any string — consistent across renders, no hardcoded names needed
 const _PALETTE = [
   '#3b86dd',
@@ -60,23 +62,23 @@ export const ASSET_CLASS_COLOR: Record<string, string> = {
   loan: '#e2554f',
 }
 
-export const ASSET_CLASS_LABEL: Record<string, string> = {
-  equity: 'Equities',
-  bond: 'Fixed income',
-  commodity: 'Commodities',
-  crypto: 'Crypto',
-  option: 'Options',
-  untracked_holdings: 'Untracked holdings',
-  property: 'Property',
-  other_asset: 'Other assets',
-  receivable: 'Receivables',
-  cash: 'Cash on hand',
-  fixed_deposit: 'Fixed deposits',
-  settlement_cash: 'Settlement cash',
-  retirement: 'Retirement cash',
-  credit: 'Credit',
-  loan: 'Loans',
-}
+export const ASSET_CLASS_LABEL: Record<string, string> = translatedRecord({
+  equity: 'misc.assetClass.equity',
+  bond: 'misc.assetClass.bond',
+  commodity: 'misc.assetClass.commodity',
+  crypto: 'misc.assetClass.crypto',
+  option: 'misc.assetClass.option',
+  untracked_holdings: 'misc.assetClass.untrackedHoldings',
+  property: 'misc.assetClass.property',
+  other_asset: 'misc.assetClass.otherAsset',
+  receivable: 'misc.assetClass.receivable',
+  cash: 'misc.assetClass.cash',
+  fixed_deposit: 'misc.assetClass.fixedDeposit',
+  settlement_cash: 'misc.assetClass.settlementCash',
+  retirement: 'misc.assetClass.retirement',
+  credit: 'misc.assetClass.credit',
+  loan: 'misc.assetClass.loan',
+})
 
 export const ASSET_CLASS_ORDER = [
   'equity',

@@ -2,6 +2,7 @@
 // them — a faithful port of the "Price Alerts Redesign" prototype's constants and derivations.
 // Pure: no React, no DOM, no network (the fetch helpers at the bottom are the one seam).
 import { authFetch } from '../../../api/client'
+import { t, type MessageKey } from '../../../i18n'
 
 export type StoredOp = '>=' | '<=' | '>' | '<'
 export type Op = '>=' | '<='
@@ -51,25 +52,27 @@ export interface AlertDraft {
   enabled: boolean
 }
 
-export const AFTER: [AfterFire, string][] = [
-  ['off', 'Turn off'],
-  ['0', 'No cooldown'],
-  ['15', '15 min'],
-  ['30', '30 min'],
-  ['60', '1 hour'],
-  ['360', '6 hours'],
-  ['720', '12 hours'],
-  ['1440', '24 hours'],
+/** Cooldown choices; the second item is the label's catalog KEY, translated where it renders. */
+export const AFTER: [AfterFire, MessageKey][] = [
+  ['off', 'intel.priceAlerts.after.off'],
+  ['0', 'intel.priceAlerts.after.none'],
+  ['15', 'intel.priceAlerts.after.15'],
+  ['30', 'intel.priceAlerts.after.30'],
+  ['60', 'intel.priceAlerts.after.60'],
+  ['360', 'intel.priceAlerts.after.360'],
+  ['720', 'intel.priceAlerts.after.720'],
+  ['1440', 'intel.priceAlerts.after.1440'],
 ]
-export const AFTER_SHORT: Record<AfterFire, string> = {
-  '15': '15 min cooldown',
-  '30': '30 min cooldown',
-  '60': '1 hour cooldown',
-  '360': '6 hour cooldown',
-  '720': '12 hour cooldown',
-  '1440': '24 hour cooldown',
-  '0': 'No cooldown',
-  off: 'Turns off after firing',
+/** The row's short cooldown words — catalog KEYS, translated where they render. */
+export const AFTER_SHORT: Record<AfterFire, MessageKey> = {
+  '15': 'intel.priceAlerts.afterShort.15',
+  '30': 'intel.priceAlerts.afterShort.30',
+  '60': 'intel.priceAlerts.afterShort.60',
+  '360': 'intel.priceAlerts.afterShort.360',
+  '720': 'intel.priceAlerts.afterShort.720',
+  '1440': 'intel.priceAlerts.afterShort.1440',
+  '0': 'intel.priceAlerts.afterShort.none',
+  off: 'intel.priceAlerts.afterShort.off',
 }
 export const OPSYM: Record<Op, string> = { '>=': '≥', '<=': '≤' }
 /** How often a ticker's custom feeds are fetched: the hot RSS lane's fixed tick
@@ -113,8 +116,19 @@ export function rowTitle(r: AlertRecord, ccy: string): string {
   const name = (r.name || '').trim()
   if (name) return name
   const op = foldOp(r.op)
-  if (r.kind === 'move') return `${op === '>=' ? 'Rises' : 'Falls'} ${fmt(r.value)}% in a day`
-  return `${op === '>=' ? 'Rises above ' : 'Falls below '}${ccy}${fmt(r.value)}`
+  if (r.kind === 'move')
+    return t(
+      op === '>=' ? 'intel.priceAlerts.title.risesPct' : 'intel.priceAlerts.title.fallsPct',
+      {
+        value: fmt(r.value),
+      },
+    )
+  return t(
+    op === '>=' ? 'intel.priceAlerts.title.risesAbove' : 'intel.priceAlerts.title.fallsBelow',
+    {
+      price: `${ccy}${fmt(r.value)}`,
+    },
+  )
 }
 
 /** The compact list chip: `≥ $182` for a level, `↑ 5%` for a day move (raw value, no padding). */

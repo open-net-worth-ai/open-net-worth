@@ -1,22 +1,23 @@
 import type { Citation } from '../../types/assetDetail'
+import { useT, type TFunction } from '../../i18n'
 
 // Relative time for a published_at ISO string — compact form for chip label.
-function chipDate(iso: string | undefined): string {
+function chipDate(iso: string | undefined, tr: TFunction): string {
   if (!iso) return ''
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return ''
     const s = Math.floor((Date.now() - d.getTime()) / 1000)
-    if (s < 60) return 'just now'
+    if (s < 60) return tr('intel.citation.justNow')
     const m = Math.floor(s / 60)
-    if (m < 60) return `${m}m`
+    if (m < 60) return tr('intel.citation.minutes', { n: m })
     const h = Math.floor(m / 60)
-    if (h < 24) return `${h}h`
+    if (h < 24) return tr('intel.citation.hours', { n: h })
     const days = Math.floor(h / 24)
-    if (days === 1) return 'yesterday'
-    if (days < 7) return `${days}d`
-    if (days < 31) return `${Math.floor(days / 7)}w`
-    return `${Math.floor(days / 30)}mo`
+    if (days === 1) return tr('intel.citation.yesterday')
+    if (days < 7) return tr('intel.citation.days', { n: days })
+    if (days < 31) return tr('intel.citation.weeks', { n: Math.floor(days / 7) })
+    return tr('intel.citation.months', { n: Math.floor(days / 30) })
   } catch {
     return ''
   }
@@ -50,9 +51,10 @@ interface Props {
 }
 
 export function CitationChip({ source }: Props) {
+  const tr = useT()
   const { url, published_at, quote } = source
   const title = chipTitle(source)
-  const date = chipDate(published_at)
+  const date = chipDate(published_at, tr)
   const domain = faviconDomain(source)
   const faviconSrc = domain
     ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`

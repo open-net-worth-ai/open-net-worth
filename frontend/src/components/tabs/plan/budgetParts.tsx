@@ -9,6 +9,9 @@ import * as PD from './planData'
 import { Mail, Tag } from 'lucide-react'
 import { Chevron, Dots, EyeOff, X } from './icons'
 import type { LocalCat, LocalGroup, AutoPrevResult } from './useBudgetModel'
+import { autoModeLabel } from './useBudgetModel'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Button, Select } from '../../ui'
 import { PlanningModal } from './PlanningModal'
 
@@ -136,6 +139,7 @@ export type KebabItem =
   | { divider: true }
   | { header: string }
 export function Kebab({ items, label }: { items: KebabItem[]; label: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{
     left: number
@@ -214,7 +218,7 @@ export function Kebab({ items, label }: { items: KebabItem[]; label: string }) {
         ref={btnRef}
         className="pl-kebab"
         aria-label={label}
-        title="Options"
+        title={t('plan.budgetParts.options')}
         onClick={(e) => {
           e.stopPropagation()
           setOpen((o) => !o)
@@ -319,6 +323,7 @@ export function ColorDot({
   label?: string
   icon?: 'tag' | 'envelope'
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
   const [custom, setCustom] = useState(false)
@@ -415,8 +420,8 @@ export function ColorDot({
       <button
         ref={btnRef}
         className="pl-cdot--btn"
-        title="Set color"
-        aria-label={label || 'Set category color'}
+        title={t('plan.budgetParts.setColor')}
+        aria-label={label || t('plan.budgetParts.setCategoryColor')}
         onClick={(e) => {
           e.stopPropagation()
           setOpen((o) => !o)
@@ -473,8 +478,8 @@ export function ColorDot({
                 type="button"
                 className={'pl-swatch pl-swatch-custom' + (isCustom ? ' on' : '')}
                 style={isCustom ? { background: color } : undefined}
-                title="Custom color"
-                aria-label="Custom color"
+                title={t('plan.budgetParts.customColor')}
+                aria-label={t('plan.budgetParts.customColor')}
                 onClick={(e) => {
                   e.stopPropagation()
                   setHue(hexToHsv(color).h)
@@ -664,6 +669,7 @@ export function buildAutoAssignItems(b: AutoBudget): [string, ReactNode | null, 
   ]
 }
 export function AutoAssign({ onPick, b }: { onPick: (label: string) => void; b: AutoBudget }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -678,14 +684,14 @@ export function AutoAssign({ onPick, b }: { onPick: (label: string) => void; b: 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <Button variant="primary" size="dense" onClick={() => setOpen((o) => !o)}>
-        Auto-assign{' '}
+        {t('plan.budgetParts.autoAssign')}{' '}
         <span className="car">
           <Chevron dir="down" size={12} />
         </span>
       </Button>
       {open && (
         <div className="pl-menu">
-          <div className="pl-menu-lbl">Assign money automatically</div>
+          <div className="pl-menu-lbl">{t('plan.budgetParts.assignAutomatically')}</div>
           {items.map(([label, hint, danger], i) =>
             label === '__div' ? (
               <div key={i} className="pl-menu-div" />
@@ -698,7 +704,7 @@ export function AutoAssign({ onPick, b }: { onPick: (label: string) => void; b: 
                   onPick(label)
                 }}
               >
-                <span>{label}</span>
+                <span>{autoModeLabel(label)}</span>
                 {hint && <span className="hint">{hint}</span>}
               </button>
             ),
@@ -722,19 +728,19 @@ export function AutoAssignPreviewModal({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   const { label, steps, total } = prev
   return (
-    <PlanningModal onClose={onCancel} label="Auto-assign preview">
+    <PlanningModal onClose={onCancel} label={t('plan.budgetParts.autoPreview')}>
       <div className="pl-modal-head">
-        <h3>{label}</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{autoModeLabel(label)}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.budgetParts.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
-          Preview — nothing changes until you confirm. {steps.length} envelope
-          {steps.length === 1 ? '' : 's'} affected.
+          {t('plan.budgetParts.previewIntro', { count: steps.length })}
         </p>
         <div className="pl-autoprev">
           {steps.map((s) => (
@@ -756,18 +762,22 @@ export function AutoAssignPreviewModal({
       </div>
       <div className="pl-modal-foot" style={{ justifyContent: 'space-between' }}>
         <span className="pl-autoprev-total">
-          {total >= 0 ? 'Assigns ' : 'Releases '}
-          <b className="mask">{fSmart(Math.abs(total))}</b>
-          {total >= 0 ? ' from' : ' to'} Ready to Assign
+          <Trans
+            k={total >= 0 ? 'plan.budgetParts.assignsFromRta' : 'plan.budgetParts.releasesToRta'}
+            values={{
+              amount: fSmart(Math.abs(total)),
+              b: (c) => <b className="mask">{c}</b>,
+            }}
+          />
         </span>
         <span style={{ display: 'inline-flex', gap: 10 }}>
           <Button variant="secondary" size="dense" onClick={onCancel}>
-            Cancel
+            {t('plan.budgetParts.cancel')}
           </Button>
           <Button variant="primary" size="dense" onClick={onConfirm}>
             {total >= 0
-              ? `Assign ${fSmart(Math.abs(total))}`
-              : `Release ${fSmart(Math.abs(total))}`}
+              ? t('plan.budgetParts.assignAmount', { amount: fSmart(Math.abs(total)) })
+              : t('plan.budgetParts.releaseAmount', { amount: fSmart(Math.abs(total)) })}
           </Button>
         </span>
       </div>
@@ -798,6 +808,7 @@ export function HiddenRow({
   onUnhideCat: (key: string) => void
   onShowAll: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; bottom: number; root: Element } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -859,7 +870,7 @@ export function HiddenRow({
         <span className="pl-hd-eye">
           <EyeOff size={13} />
         </span>
-        <span className="pl-hd-label">Hidden envelopes</span>
+        <span className="pl-hd-label">{t('plan.budgetParts.hiddenEnvelopes')}</span>
         <Chevron dir={open ? 'down' : 'right'} size={12} />
       </button>
       {/* Portaled to the app shell: the desktop table's content carries a transform (the
@@ -873,7 +884,7 @@ export function HiddenRow({
             data-modal-escape-layer
             className="pl-hidpop"
             role="dialog"
-            aria-label="Hidden envelopes"
+            aria-label={t('plan.budgetParts.hiddenEnvelopes')}
             style={{
               position: 'fixed',
               left: pos.left + 'px',
@@ -881,7 +892,7 @@ export function HiddenRow({
               top: 'auto',
             }}
           >
-            <div className="pl-hidpop-title">Click to unhide</div>
+            <div className="pl-hidpop-title">{t('plan.budgetParts.clickToUnhide')}</div>
             <div className="pl-hidpop-scroll">
               {hiddenGroups.map((g) => (
                 <div key={g.id} className="pl-hidpop-sect">
@@ -891,10 +902,10 @@ export function HiddenRow({
                       onUnhideGroup(g.id)
                       setOpen(false)
                     }}
-                    title="Restore whole group"
+                    title={t('plan.budgetParts.restoreGroup')}
                   >
                     {g.name}
-                    <span className="pl-hidpop-grestore">Restore all</span>
+                    <span className="pl-hidpop-grestore">{t('plan.budgetParts.restoreAll')}</span>
                   </button>
                   {g.cats.map((c) => (
                     <button
@@ -934,7 +945,7 @@ export function HiddenRow({
                 setOpen(false)
               }}
             >
-              Show all hidden envelopes
+              {t('plan.budgetParts.showAllHidden')}
             </button>
           </div>,
           pos.root,
@@ -963,6 +974,7 @@ export function ReassignDeleteModal({
   onConfirm: (label: string, key: string) => void
   bullets?: ReactNode[]
 }) {
+  const t = useT()
   const [target, setTarget] = useState('')
   const label = (() => {
     for (const g of options) {
@@ -975,14 +987,14 @@ export function ReassignDeleteModal({
     <PlanningModal onClose={onCancel} label={title}>
       <div className="pl-modal-head">
         <h3>{title}</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.budgetParts.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">{intro}</p>
         <label className="pl-modal-label" htmlFor="pl-reassign-sel">
-          Reassign activity to
+          {t('plan.budgetParts.reassignTo')}
         </label>
         <div className="pl-selwrap">
           <Select
@@ -990,7 +1002,7 @@ export function ReassignDeleteModal({
             id="pl-reassign-sel"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="Select a category…"
+            placeholder={t('plan.budgetParts.selectCategory')}
             options={options.map((g) => ({
               group: g.name,
               options: g.cats.map((c) => ({ value: c.key, label: c.label })),
@@ -1000,24 +1012,27 @@ export function ReassignDeleteModal({
             <Chevron dir="down" size={13} />
           </span>
         </div>
-        <p className="pl-modal-sub">What moves to the new category:</p>
+        <p className="pl-modal-sub">{t('plan.budgetParts.whatMovesNew')}</p>
         <ul className="pl-modal-list">
           {bullets ? (
             bullets.map((b, i) => <li key={i}>{b}</li>)
           ) : (
             <>
               <li>
-                All transactions <b>{txns == null ? '…' : txns}</b>
+                <Trans
+                  k="plan.budgetParts.allTransactions"
+                  values={{ count: txns == null ? '…' : txns, b: (c) => <b>{c}</b> }}
+                />
               </li>
-              <li>All assigned amounts</li>
-              <li>Any remaining available amount</li>
+              <li>{t('plan.budgetParts.allAssigned')}</li>
+              <li>{t('plan.budgetParts.anyRemaining')}</li>
             </>
           )}
         </ul>
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.budgetParts.cancel')}
         </Button>
         <Button
           variant="danger"
@@ -1050,34 +1065,40 @@ export function ConfirmDeleteGroupModal({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useT()
   return (
-    <PlanningModal onClose={onCancel} label="Delete category group">
+    <PlanningModal onClose={onCancel} label={t('plan.budgetParts.deleteGroupTitle')}>
       <div className="pl-modal-head">
-        <h3>Delete category group</h3>
-        <button className="pl-modal-x" onClick={onCancel} aria-label="Close">
+        <h3>{t('plan.budgetParts.deleteGroupTitle')}</h3>
+        <button className="pl-modal-x" onClick={onCancel} aria-label={t('plan.budgetParts.close')}>
           <X size={16} />
         </button>
       </div>
       <div className="pl-modal-body">
         <p className="pl-modal-intro">
-          All <b>{count}</b> categor{count === 1 ? 'y' : 'ies'} in <b>{groupName}</b> will move to{' '}
-          <b>Others</b>, then the group is removed.
+          <Trans
+            k="plan.budgetParts.deleteGroupIntro"
+            values={{ count, name: groupName, b: (c) => <b>{c}</b> }}
+          />
         </p>
-        <p className="pl-modal-sub">What moves to Others:</p>
+        <p className="pl-modal-sub">{t('plan.budgetParts.whatMovesOthers')}</p>
         <ul className="pl-modal-list">
           <li>
-            All transactions <b>{txns == null ? '…' : txns}</b>
+            <Trans
+              k="plan.budgetParts.allTransactions"
+              values={{ count: txns == null ? '…' : txns, b: (c) => <b>{c}</b> }}
+            />
           </li>
-          <li>All assigned amounts</li>
-          <li>Any remaining available amount</li>
+          <li>{t('plan.budgetParts.allAssigned')}</li>
+          <li>{t('plan.budgetParts.anyRemaining')}</li>
         </ul>
       </div>
       <div className="pl-modal-foot">
         <Button variant="secondary" size="dense" onClick={onCancel}>
-          Cancel
+          {t('plan.budgetParts.cancel')}
         </Button>
         <Button variant="danger" size="dense" onClick={onConfirm}>
-          Delete group
+          {t('plan.budgetParts.deleteGroup')}
         </Button>
       </div>
     </PlanningModal>

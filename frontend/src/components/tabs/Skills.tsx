@@ -35,11 +35,12 @@ import {
   type SkillEditorSection,
 } from '../skills/SkillCompatibilityEditor'
 import '../skills/skills.css'
+import { useT } from '../../i18n'
 
 const SKILL_EDITOR_SECTIONS = [
-  { value: 'instructions' as const, label: 'Instructions' },
-  { value: 'claude' as const, label: 'Claude Code' },
-  { value: 'openai' as const, label: 'OpenAI' },
+  { value: 'instructions' as const, labelKey: 'skills.editor.sectionInstructions' },
+  { value: 'claude' as const, labelKey: 'skills.editor.sectionClaude' },
+  { value: 'openai' as const, labelKey: 'skills.editor.sectionOpenai' },
 ]
 
 interface Props {
@@ -55,6 +56,7 @@ export function buildSkillRunMessage(skill: Skill): string {
 }
 
 export function Skills({ onRunSkill }: Props) {
+  const t = useT()
   const { skills, loading, error, refresh, createSkill, updateSkill, deleteSkill } = useSkills()
 
   // ── Selection state ──────────────────────────────────────────────────────────
@@ -178,13 +180,13 @@ export function Skills({ onRunSkill }: Props) {
     setBusyToggle(skill.id)
     const res = await updateSkill(skill.id, { enabled: !skill.enabled })
     setBusyToggle(null)
-    if (!res.ok) setActionError(res.error || 'Could not update the skill.')
+    if (!res.ok) setActionError(res.error || t('skills.page.updateFailed'))
   }
 
   async function onDelete(skill: Skill) {
     setActionError(null)
     const res = await deleteSkill(skill.id)
-    if (!res.ok) setActionError(res.error || 'Could not delete the skill.')
+    if (!res.ok) setActionError(res.error || t('skills.page.deleteFailed'))
     setConfirmDelete(null)
     // If the deleted skill was selected, clear selection.
     if (selectedSkillId === skill.id) {
@@ -215,8 +217,8 @@ export function Skills({ onRunSkill }: Props) {
 
   const header = (
     <PageHeader
-      title="Skills"
-      subtitle="Reusable playbooks Lucius can run for you — one-click routines"
+      title={t('skills.page.title')}
+      subtitle={t('skills.page.subtitle')}
       actions={
         <CreateSkillMenu
           onCreateWithLucius={onCreateWithLucius}
@@ -234,7 +236,7 @@ export function Skills({ onRunSkill }: Props) {
       <Container size="wide" className="skills-page">
         <Stack gap="--space-6" className="skills-page__stack">
           {header}
-          <TabSkeleton variant="skills" label="Loading skills…" header={false} />
+          <TabSkeleton variant="skills" label={t('skills.page.loading')} header={false} />
         </Stack>
       </Container>
     )
@@ -264,7 +266,7 @@ export function Skills({ onRunSkill }: Props) {
               {actionError}
             </Text>
             <Button variant="ghost" size="sm" onClick={() => setActionError(null)}>
-              Dismiss
+              {t('skills.page.dismiss')}
             </Button>
           </Cluster>
         )}
@@ -344,22 +346,20 @@ export function Skills({ onRunSkill }: Props) {
         <Modal
           open
           size="sm"
-          title={`Delete "${confirmDelete.name}"?`}
+          title={t('skills.delete.title', { name: confirmDelete.name })}
           onClose={() => setConfirmDelete(null)}
           footer={
             <>
               <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
-                Cancel
+                {t('skills.common.cancel')}
               </Button>
               <Button variant="danger" onClick={() => onDelete(confirmDelete)}>
-                Delete
+                {t('skills.common.delete')}
               </Button>
             </>
           }
         >
-          <Text tone="muted">
-            This removes the skill permanently. Lucius will no longer be able to run it.
-          </Text>
+          <Text tone="muted">{t('skills.delete.body')}</Text>
         </Modal>
       )}
     </Container>
@@ -395,6 +395,7 @@ function SkillEditor({
     changes: Record<string, unknown>,
   ) => Promise<{ ok: boolean; error?: string }>
 }) {
+  const t = useT()
   const isNew = skill === null
   const [name, setName] = useState(skill?.name ?? '')
   const [description, setDescription] = useState(skill?.description ?? '')
@@ -408,12 +409,12 @@ function SkillEditor({
   async function onSave() {
     setFormError(null)
     if (!name.trim()) {
-      setFormError('A skill needs a name.')
+      setFormError(t('skills.editor.nameRequired'))
       return
     }
     if (!description.trim()) {
       setSection('instructions')
-      setFormError('A skill needs a description so Lucius knows when to use it.')
+      setFormError(t('skills.editor.descriptionRequired'))
       return
     }
     setSaving(true)
@@ -430,32 +431,34 @@ function SkillEditor({
     const res = isNew ? await onCreate(payload) : await onUpdate(skill!.id, payload)
     setSaving(false)
     if (res.ok) onClose()
-    else setFormError(res.error || 'Could not save the skill.')
+    else setFormError(res.error || t('skills.editor.saveFailed'))
   }
 
   return (
     <Modal
       open
       size="xl"
-      title={isNew ? 'New skill' : `Edit "${skill!.name}"`}
+      title={
+        isNew ? t('skills.editor.newTitle') : t('skills.editor.editTitle', { name: skill!.name })
+      }
       onClose={onClose}
       closeOnBackdrop={false}
       dragToDismiss={false}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Cancel
+            {t('skills.common.cancel')}
           </Button>
           <Button variant="primary" loading={saving} onClick={onSave}>
-            {isNew ? 'Create skill' : 'Save changes'}
+            {isNew ? t('skills.editor.create') : t('skills.editor.save')}
           </Button>
         </>
       }
     >
       <Stack gap="--space-6">
         <SegmentedControl
-          ariaLabel="Skill editor section"
-          options={SKILL_EDITOR_SECTIONS}
+          ariaLabel={t('skills.editor.sectionAria')}
+          options={SKILL_EDITOR_SECTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
           value={section}
           onChange={setSection}
         />
@@ -464,35 +467,33 @@ function SkillEditor({
           <Stack gap="--space-6">
             <FormField
               htmlFor="skill-name"
-              label="Name"
+              label={t('skills.editor.name')}
               required
-              help="Lowercase letters, numbers, and hyphens (e.g. monthly-close)."
+              help={t('skills.editor.nameHelp')}
             >
               <TextField
                 id="skill-name"
                 value={name}
-                placeholder="e.g. monthly-close"
+                placeholder={t('skills.editor.namePlaceholder')}
                 onChange={(e) => setName(slugifyLiveName(e.target.value))}
               />
             </FormField>
 
-            <FormField htmlFor="skill-desc" label="Description" required>
+            <FormField htmlFor="skill-desc" label={t('skills.editor.description')} required>
               <TextField
                 id="skill-desc"
                 value={description}
-                placeholder="One line — what this skill does"
+                placeholder={t('skills.editor.descriptionPlaceholder')}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </FormField>
 
-            <FormField htmlFor="skill-body" label="Instructions (markdown)">
+            <FormField htmlFor="skill-body" label={t('skills.editor.body')}>
               <TextArea
                 id="skill-body"
                 rows={9}
                 value={body}
-                placeholder={
-                  '1. Read the requested month from the conversation.\n2. Call get_spending_summary.\n3. …'
-                }
+                placeholder={t('skills.editor.bodyPlaceholder')}
                 onChange={(e) => setBody(e.target.value)}
               />
             </FormField>

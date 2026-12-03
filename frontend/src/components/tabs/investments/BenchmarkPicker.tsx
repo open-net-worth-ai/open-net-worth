@@ -13,6 +13,7 @@ import { useIsMobile } from '../../../hooks/useIsMobile'
 import { prepareBenchmark } from '../../../api/portfolio'
 import type { BenchmarkRosterItem } from '../../../types/portfolio'
 import { resolveMarket, useMarketSearch, type MarketResult } from '../automations/TickerPicker'
+import { useT, type TFunction } from '../../../i18n'
 
 const POP_W = 320
 
@@ -25,7 +26,12 @@ interface Row {
   market?: MarketResult
 }
 
-function rowsFor(query: string, roster: BenchmarkRosterItem[], market: MarketResult[]): Row[] {
+function rowsFor(
+  t: TFunction,
+  query: string,
+  roster: BenchmarkRosterItem[],
+  market: MarketResult[],
+): Row[] {
   const q = query.trim().toLocaleLowerCase()
   const own = roster
     .filter((b) => !q || b.label.toLocaleLowerCase().includes(q))
@@ -38,7 +44,7 @@ function rowsFor(query: string, roster: BenchmarkRosterItem[], market: MarketRes
       id: `m-${m.price_source}-${m.price_source_id}`,
       label: m.symbol,
       detail: [m.name, m.exchange].filter(Boolean).join(' · '),
-      group: 'Market',
+      group: t('investments.benchmarkPicker.marketGroup'),
       market: m,
     }))
   return [...own, ...fromMarket]
@@ -54,6 +60,7 @@ export function BenchmarkPicker({
   /** A roster key, or the entry of a ticker just prepared from the market search. */
   onPick: (key: string, added?: BenchmarkRosterItem) => void
 }) {
+  const t = useT()
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -64,9 +71,13 @@ export function BenchmarkPicker({
   const wrapRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const { results, loading } = useMarketSearch(query, open)
-  const rows = useMemo(() => rowsFor(query, roster, results), [query, roster, results])
+  const rows = useMemo(() => rowsFor(t, query, roster, results), [t, query, roster, results])
   const current = roster.find((b) => b.key === value)
-  const label = current ? (current.key ? `vs ${current.label}` : current.label) : `vs ${value}`
+  const label = current
+    ? current.key
+      ? t('investments.benchmarkPicker.vs', { name: current.label })
+      : current.label
+    : t('investments.benchmarkPicker.vs', { name: value })
 
   const close = () => {
     setOpen(false)
@@ -92,8 +103,8 @@ export function BenchmarkPicker({
   useEffect(() => {
     if (!open || isMobile) return
     const onDoc = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (wrapRef.current?.contains(t) || popRef.current?.contains(t)) return
+      const target = e.target as Node
+      if (wrapRef.current?.contains(target) || popRef.current?.contains(target)) return
       close()
     }
     document.addEventListener('mousedown', onDoc)
@@ -144,8 +155,8 @@ export function BenchmarkPicker({
       <TextField
         className="mk-bench-search"
         value={query}
-        placeholder="Search any index, fund or ticker"
-        aria-label="Search benchmarks"
+        placeholder={t('investments.benchmarkPicker.searchPlaceholder')}
+        aria-label={t('investments.benchmarkPicker.searchAria')}
         role="combobox"
         aria-expanded
         aria-controls="mk-bench-list"
@@ -157,7 +168,12 @@ export function BenchmarkPicker({
         }}
         onKeyDown={onKey}
       />
-      <div className="mk-bench-list" id="mk-bench-list" role="listbox" aria-label="Benchmarks">
+      <div
+        className="mk-bench-list"
+        id="mk-bench-list"
+        role="listbox"
+        aria-label={t('investments.benchmarkPicker.listAria')}
+      >
         {rows.map((row, i) => {
           const heading = row.group && row.group !== rows[i - 1]?.group ? row.group : null
           const selected = !!row.roster && row.roster.key === value
@@ -187,15 +203,23 @@ export function BenchmarkPicker({
             </div>
           )
         })}
-        {query.trim() && loading && <div className="mk-bench-status">Searching the market…</div>}
+        {query.trim() && loading && (
+          <div className="mk-bench-status">{t('investments.benchmarkPicker.searching')}</div>
+        )}
         {query.trim() && !loading && rows.length === 0 && (
-          <div className="mk-bench-status">No match for “{query.trim()}”.</div>
+          <div className="mk-bench-status">
+            {t('investments.benchmarkPicker.noMatch', { query: query.trim() })}
+          </div>
         )}
       </div>
-      {busy && <div className="mk-bench-status">Getting {busy}’s price history…</div>}
+      {busy && (
+        <div className="mk-bench-status">
+          {t('investments.benchmarkPicker.fetching', { name: busy })}
+        </div>
+      )}
       {failed && (
         <div className="mk-bench-status is-error" role="alert">
-          Couldn’t use {failed} as a benchmark — it has no market price here.
+          {t('investments.benchmarkPicker.failed', { name: failed })}
         </div>
       )}
     </>
@@ -208,7 +232,7 @@ export function BenchmarkPicker({
         className="mk-toolsel mk-bench-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Benchmark: ${label}`}
+        aria-label={t('investments.benchmarkPicker.triggerAria', { label })}
         title={label}
         onClick={() => (open ? close() : setOpen(true))}
       >
@@ -216,7 +240,7 @@ export function BenchmarkPicker({
         <ChevronDown size={12} strokeWidth={2.2} aria-hidden="true" />
       </button>
       {open && isMobile && (
-        <BottomSheet title="Compare against" onClose={close}>
+        <BottomSheet title={t('investments.benchmarkPicker.compareAgainst')} onClose={close}>
           <div className="mk-bench-sheet">{body}</div>
         </BottomSheet>
       )}
@@ -227,7 +251,7 @@ export function BenchmarkPicker({
             ref={popRef}
             className="kebab-menu kebab-menu--portal mk-bench-pop"
             role="dialog"
-            aria-label="Compare against"
+            aria-label={t('investments.benchmarkPicker.compareAgainst')}
             style={
               pos
                 ? { top: pos.top, left: pos.left, width: POP_W, maxHeight: Math.min(440, pos.maxH) }

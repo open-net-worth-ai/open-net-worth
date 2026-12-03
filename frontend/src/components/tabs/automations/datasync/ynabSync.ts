@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useRuns, type RunSummary } from '../../imports/runs'
 import { INTERVAL_LABELS, useSyncStatus, type SyncStatus } from '../../imports/sync'
 import { YNAB_APP, type BudgetAppInfo } from './budgetApps'
+import { t } from '../../../../i18n'
 
 // A budget app's data sync, seen as an Automation. It is a data sync (fixed rules, no AI model),
 // so it has no row in the Automations table: its schedule and runs live on the app's /sync and
@@ -11,7 +12,7 @@ export const YNAB_SYNC_KEY = YNAB_APP.key
 /** The feature flag the plan import and the sync ship behind (core/feature_flags.py). */
 export const YNAB_FLAG = YNAB_APP.flag
 export const YNAB_SYNC_NAME = YNAB_APP.name
-export const YNAB_SYNC_BLURB = YNAB_APP.blurb
+export const YNAB_SYNC_BLURB_KEY = YNAB_APP.blurbKey
 
 /** Where setup stands: each step needs the one before it. `enable` is imported but never turned
  * on (no plan chosen yet); `off` is turned off after that, so it keeps its plan. */
@@ -95,6 +96,6 @@ export function useBudgetSync(
 }
 
 export function scheduleLabel(status: SyncStatus | undefined): string {
-  if (!status?.enabled) return 'Off'
+  if (!status?.enabled) return t('automations.datasync.off')
   return INTERVAL_LABELS[status.interval] ?? status.interval
 }

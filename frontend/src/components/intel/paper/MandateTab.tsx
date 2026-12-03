@@ -1,5 +1,6 @@
 import { Button, EmptyState } from '../../ui'
 import type { MandateStatus } from '../../../api/paperTrading'
+import { useT } from '../../../i18n'
 
 /** A paper portfolio's mandate against the book as it stands: its goal, then each limit, kept
  *  or not. Prices move, so a limit no trade broke can still be broken now. */
@@ -10,15 +11,16 @@ export function MandateTab({
   status: MandateStatus | null
   onEdit?: () => void
 }) {
+  const t = useT()
   if (!status)
     return (
       <EmptyState
-        title="No mandate yet"
-        body="Write down what this portfolio is for and the limits every buy keeps: the most in one holding, the least cash, a stop loss. Buys that break them ask first, and Lucius trades within them."
+        title={t('intel.paper.mandate.emptyTitle')}
+        body={t('intel.paper.mandate.emptyBody')}
         action={
           onEdit && (
             <Button size="sm" variant="primary" onClick={onEdit}>
-              Set a mandate
+              {t('intel.paper.mandate.set')}
             </Button>
           )
         }
@@ -28,12 +30,12 @@ export function MandateTab({
     <div className="fol-sec paper-mandate">
       {status.goal && <p className="paper-mandate-goal">{status.goal}</p>}
       {status.rules.length > 0 && (
-        <table className="lots-table" aria-label="Mandate limits">
+        <table className="lots-table" aria-label={t('intel.paper.mandate.limitsLabel')}>
           <thead>
             <tr>
-              <th>Limit</th>
-              <th>Set to</th>
-              <th>Now</th>
+              <th>{t('intel.paper.mandate.colLimit')}</th>
+              <th>{t('intel.paper.mandate.colSetTo')}</th>
+              <th>{t('intel.paper.mandate.colNow')}</th>
             </tr>
           </thead>
           <tbody>
@@ -42,7 +44,7 @@ export function MandateTab({
                 <td>{r.label}</td>
                 <td>{r.limit}</td>
                 <td className={r.ok ? 'paper-mandate-ok' : 'paper-mandate-broken'}>
-                  {r.ok ? 'Kept' : r.detail}
+                  {r.ok ? t('intel.paper.mandate.kept') : r.detail}
                 </td>
               </tr>
             ))}
@@ -52,7 +54,7 @@ export function MandateTab({
       {onEdit && (
         <div>
           <Button size="sm" variant="secondary" onClick={onEdit}>
-            Edit mandate
+            {t('intel.paper.mandate.edit')}
           </Button>
         </div>
       )}

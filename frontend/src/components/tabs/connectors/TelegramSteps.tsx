@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Button, Stack, Text } from '../../ui'
 import { PendingApprovals, type AccessPolicy, type PendingRow } from './ChatAccessPolicy'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // The pieces of the Telegram setup that are not form fields: the numbered step frame, the
 // bot's live status, and step 3 — getting yourself (or a friend) in once the bot is up.
@@ -45,6 +47,7 @@ function botLink(username: string): string {
 }
 
 function OpenBotLink({ username }: { username: string }) {
+  const t = useT()
   if (!username) return null
   return (
     <a
@@ -53,7 +56,7 @@ function OpenBotLink({ username }: { username: string }) {
       target="_blank"
       rel="noreferrer"
     >
-      Open @{username} in Telegram ↗
+      {t('connectors.telegramSteps.openBot', { username })}
     </a>
   )
 }
@@ -81,12 +84,15 @@ function StatusLine({
 
 /** One line under the token: is the bot actually up, and as whom. */
 export function BotStatus({ connection, username }: { connection: Connection; username: string }) {
+  const t = useT()
   if (connection === 'connected') {
     // A badge, not a caption: "your bot is live" is the moment setup turns the corner.
     return (
       <StatusLine tone="good" size="sm" badge>
         <span className="tg-status__dot" aria-hidden="true" />
-        {username ? `Online as @${username}` : 'Online'}
+        {username
+          ? t('connectors.telegramSteps.onlineAs', { username })
+          : t('connectors.telegramSteps.online')}
       </StatusLine>
     )
   }
@@ -94,15 +100,11 @@ export function BotStatus({ connection, username }: { connection: Connection; us
     return (
       <StatusLine tone="muted">
         <span className="ui-btn__spinner" aria-hidden="true" />
-        Connecting to Telegram…
+        {t('connectors.telegramSteps.connecting')}
       </StatusLine>
     )
   }
-  return (
-    <StatusLine tone="warn">
-      The bot isn&apos;t running. Check the token, or restart Open Net Worth.
-    </StatusLine>
-  )
+  return <StatusLine tone="warn">{t('connectors.telegramSteps.notRunning')}</StatusLine>
 }
 
 function Waiting({ label }: { label: string }) {
@@ -123,15 +125,16 @@ export function BeforeSaveHint({
   policy: AccessPolicy
   firstSave: boolean
 }) {
+  const t = useT()
   let text: string
   if (!firstSave) {
     // Switching to Allowlist needs no line here: its step shows how to get a chat ID instead.
-    text = 'Save to switch to Pairing — anyone new who messages your bot will ask you first.'
+    text = t('connectors.telegramSteps.switchToPairing')
   } else {
     text =
       policy === 'allowlist'
-        ? 'Click Save to bring your bot online. Then send it /id in Telegram and paste the number it replies with below.'
-        : 'Click Save to bring your bot online. Then message it from Telegram and approve yourself right here — no second save.'
+        ? t('connectors.telegramSteps.firstSaveAllowlist')
+        : t('connectors.telegramSteps.firstSavePairing')
   }
   return (
     <Text size="sm" tone="faint">
@@ -153,13 +156,17 @@ export function ConnectStep({
   justApproved: { who: string; welcomed: boolean } | null
   onApproved: (row: PendingRow, welcomed: boolean) => void
 }) {
-  const bot = username ? `@${username}` : 'your bot'
+  const t = useT()
+  const bot = username ? `@${username}` : t('connectors.telegramSteps.yourBot')
   if (policy === 'allowlist') {
     return (
       <div className="tg-callout">
         <Stack gap="--space-3">
           <Text size="sm">
-            Have each person send <code>/id</code> to {bot}, then add the number it replies with.
+            <Trans
+              k="connectors.telegramSteps.allowlistHowTo"
+              values={{ bot, cmd: (c) => <code>{c}</code> }}
+            />
           </Text>
           <OpenBotLink username={username} />
         </Stack>
@@ -170,8 +177,9 @@ export function ConnectStep({
     <Stack gap="--space-3">
       {justApproved && (
         <StatusLine tone="good" size="sm">
-          ✓ {justApproved.who} can chat with Lucius now
-          {justApproved.welcomed ? ' — the bot just told them.' : '.'}
+          {justApproved.welcomed
+            ? t('connectors.telegramSteps.approvedWelcomed', { who: justApproved.who })
+            : t('connectors.telegramSteps.approved', { who: justApproved.who })}
         </StatusLine>
       )}
       <PendingApprovals
@@ -183,11 +191,11 @@ export function ConnectStep({
             <Stack gap="--space-3">
               <Text size="sm">
                 {peopleIn === 0
-                  ? `Open ${bot} and tap Start, then approve yourself here.`
-                  : `To add someone, have them open ${bot} and tap Start.`}
+                  ? t('connectors.telegramSteps.openAndStart', { bot })
+                  : t('connectors.telegramSteps.addSomeone', { bot })}
               </Text>
               <OpenBotLink username={username} />
-              {peopleIn === 0 && <Waiting label="Waiting for your first message…" />}
+              {peopleIn === 0 && <Waiting label={t('connectors.telegramSteps.waitingFirst')} />}
             </Stack>
           </div>
         }
@@ -210,13 +218,14 @@ export function SaveTokenNudge({
   saving: boolean
   onSave: () => void
 }) {
+  const t = useT()
   return (
     <div className="tg-callout">
       <Stack gap="--space-3">
         <Text size="sm">
           {switching
-            ? 'Saving switches Lucius to this new bot. Everyone approved below stays approved — they just open the new bot in Telegram and tap Start once.'
-            : 'Next: save to bring your bot online. Then you can choose who chats with it and say hi.'}
+            ? t('connectors.telegramSteps.switchingNudge')
+            : t('connectors.telegramSteps.firstNudge')}
         </Text>
         <Button
           variant="primary"
@@ -225,7 +234,9 @@ export function SaveTokenNudge({
           onClick={onSave}
           className="tg-nudge-save"
         >
-          {switching ? 'Save and switch bot' : 'Save and connect'}
+          {switching
+            ? t('connectors.telegramSteps.saveAndSwitch')
+            : t('connectors.telegramSteps.saveAndConnect')}
         </Button>
       </Stack>
     </div>

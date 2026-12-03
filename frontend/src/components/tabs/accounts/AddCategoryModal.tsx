@@ -9,43 +9,22 @@
  */
 
 import { useState, useEffect } from 'react'
-import type { ReactNode } from 'react'
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { FormField } from '../../ui/FormField'
 import { TextField } from '../../ui/TextField'
+import { Trans } from '../../../i18n/Trans'
+import { useT } from '../../../i18n'
 
 import { KIND_LABEL, KIND_ORDER, type CatKind } from './categoryKinds'
 
 export type { CatKind }
 
-const KIND_PLACEHOLDER: Record<CatKind, string> = {
-  expense: 'e.g. Pet care',
-  income: 'e.g. Bonus',
-  transfer: 'e.g. Reimbursement',
-  investment: 'e.g. Dividends',
-}
-const KIND_NOTE: Record<CatKind, ReactNode> = {
-  expense: (
-    <>
-      This is <b>money out (−)</b> — a label for spending.
-    </>
-  ),
-  income: (
-    <>
-      This is <b>money in (+)</b> — a label for income.
-    </>
-  ),
-  transfer: (
-    <>
-      This is a <b>transfer</b> label — money moved between your accounts.
-    </>
-  ),
-  investment: (
-    <>
-      This is an <b>investment</b> label — buys, sells, dividends.
-    </>
-  ),
+const KIND_NOTE_KEY: Record<CatKind, string> = {
+  expense: 'accounts.addCategory.note.expense',
+  income: 'accounts.addCategory.note.income',
+  transfer: 'accounts.addCategory.note.transfer',
+  investment: 'accounts.addCategory.note.investment',
 }
 
 export interface AddCategoryModalProps {
@@ -58,6 +37,7 @@ export interface AddCategoryModalProps {
 }
 
 export function AddCategoryModal({ open, prefill, kind, onClose, onSave }: AddCategoryModalProps) {
+  const t = useT()
   const [name, setName] = useState('')
   const [selectedKind, setSelectedKind] = useState<CatKind>(kind ?? 'expense')
 
@@ -80,24 +60,26 @@ export function AddCategoryModal({ open, prefill, kind, onClose, onSave }: AddCa
       open={open}
       onClose={onClose}
       size="sm"
-      title="Add category"
+      title={t('accounts.addCategory.title')}
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('accounts.addCategory.cancel')}
           </Button>
           <Button size="sm" variant="primary" disabled={!valid} onClick={save}>
-            Save
+            {t('accounts.addCategory.save')}
           </Button>
         </>
       }
     >
       <div className="acct-form">
         <div className="full">
-          <div className="acct-refund-note">{KIND_NOTE[selectedKind]}</div>
+          <div className="acct-refund-note">
+            <Trans k={KIND_NOTE_KEY[selectedKind]} values={{ b: (c) => <b>{c}</b> }} />
+          </div>
         </div>
         <div className="full">
-          <FormField label="Type" htmlFor="cat-kind">
+          <FormField label={t('accounts.addCategory.type')} htmlFor="cat-kind">
             <div className="acct-edit-seg">
               {KIND_ORDER.map((k) => (
                 <button
@@ -113,12 +95,12 @@ export function AddCategoryModal({ open, prefill, kind, onClose, onSave }: AddCa
           </FormField>
         </div>
         <div className="full">
-          <FormField label="Category name" htmlFor="cat-name">
+          <FormField label={t('accounts.addCategory.name')} htmlFor="cat-name">
             <TextField
               id="cat-name"
               autoFocus
               value={name}
-              placeholder={KIND_PLACEHOLDER[selectedKind]}
+              placeholder={t(`accounts.addCategory.placeholder.${selectedKind}`)}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {

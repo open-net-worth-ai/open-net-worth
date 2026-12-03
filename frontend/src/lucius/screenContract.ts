@@ -14,6 +14,7 @@ import { buildCommandManifest } from './screenCommands'
 import { parseCtxFields as _parseCtxFields } from './objectFields'
 import { sanitizeUntrusted } from './security/fence'
 import { pluralize } from '../utils/pluralize'
+import { t } from '../i18n'
 
 // ── Re-export the types we extend / consume ─────────────────────────────────
 export type { ScreenHandle, ScreenSnapshot, ScreenSnapshotWire }
@@ -582,8 +583,10 @@ export function screenSuggestions(): string[] {
   const screenEl2 = document.querySelector('[data-ctx-screen]')
   const titleEl2 = contentTitleEl2 ?? anyTitleEl2
   const title = titleEl2
-    ? (titleEl2.getAttribute('data-ctx-title') ?? titleEl2.textContent?.trim() ?? 'this screen')
-    : screenEl2?.getAttribute('data-ctx-screen') || 'this screen'
+    ? (titleEl2.getAttribute('data-ctx-title') ??
+      titleEl2.textContent?.trim() ??
+      t('misc.screenSuggestions.thisScreen'))
+    : screenEl2?.getAttribute('data-ctx-screen') || t('misc.screenSuggestions.thisScreen')
 
   const modal =
     [...document.querySelectorAll('[data-ctx-modal], [role="dialog"]')].find(
@@ -613,14 +616,18 @@ export function screenSuggestions(): string[] {
     }
   }
 
+  // The user sends these as their own message, so they read in the interface language.
   if (modalTitle) {
-    return [`Summarize what's in ${modalTitle}`, `Anything I should clean up in ${modalTitle}?`]
+    return [
+      t('misc.screenSuggestions.modalSummarize', { title: modalTitle }),
+      t('misc.screenSuggestions.modalCleanUp', { title: modalTitle }),
+    ]
   }
 
   return [
-    `What's important on the ${title} screen?`,
-    'Summarize this screen',
-    'How did my portfolio move today?',
-    "What's my net-worth trend?",
+    t('misc.screenSuggestions.important', { title }),
+    t('misc.screenSuggestions.summarize'),
+    t('misc.screenSuggestions.portfolioToday'),
+    t('misc.screenSuggestions.netWorthTrend'),
   ]
 }

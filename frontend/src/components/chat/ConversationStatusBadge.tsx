@@ -15,13 +15,14 @@
 
 import { AlertCircle, Bell } from '../../ui/icons'
 import type { ConvRowStatus } from '../../types/chat'
+import { t } from '../../i18n'
 
 const LABELS: Record<Exclude<ConvRowStatus, 'idle'>, string> = {
-  needs_you: 'Needs you',
-  working: 'Working…',
-  done: 'New reply',
-  failed: 'Failed',
-  run_failed: 'Failed',
+  needs_you: 'chat.status.needsYou',
+  working: 'chat.status.working',
+  done: 'chat.status.newReply',
+  failed: 'chat.status.failed',
+  run_failed: 'chat.status.failed',
 }
 
 const VARIANT_CLASS: Record<Exclude<ConvRowStatus, 'idle'>, string> = {
@@ -33,9 +34,10 @@ const VARIANT_CLASS: Record<Exclude<ConvRowStatus, 'idle'>, string> = {
 }
 
 /** The word a row's trailing slot shows in place of its timestamp — `null` for idle, so
- *  every caller can fall straight back to the timestamp with one `??`. */
+ *  every caller can fall straight back to the timestamp with one `??`. Called while
+ *  rendering a row whose list re-renders on a language change. */
 export function conversationStatusLabel(status: ConvRowStatus): string | null {
-  return status === 'idle' ? null : LABELS[status]
+  return status === 'idle' ? null : t(LABELS[status])
 }
 
 export function ConversationStatusBadge({ status }: { status: ConvRowStatus }) {

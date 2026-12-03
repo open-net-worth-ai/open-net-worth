@@ -3,6 +3,7 @@
 // setting. Settings' price-alert row is only the default a new alert starts from. The in-app
 // Intel story is written for every alert, so it is never a choice here.
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import { useQueryCache } from '../../../state/queryCache'
 import { notifyRoutes, visibleChannels } from '../monitoringConfig'
 import type { AlertChannel, MonitoringConfig } from '../monitoringConfig'
@@ -51,10 +52,10 @@ export function resolveRoute(ids: string[], r: AlertRouting | undefined): Route 
 }
 
 function comboLabel(ids: string[], r: AlertRouting | undefined): string {
-  if (!ids.length) return 'In-app only'
+  if (!ids.length) return t('intel.priceAlerts.route.inAppOnly')
   const { live, off } = resolveRoute(ids, r)
-  const names = [...live, ...off.map((n) => `${n} (off)`)]
-  return `In-app + ${joinNames(names)}`
+  const names = [...live, ...off.map((name) => t('intel.priceAlerts.route.offName', { name }))]
+  return t('intel.priceAlerts.route.inAppPlus', { names: joinNames(names) })
 }
 
 /** Every combination of the channels that are set up (In-app only, + Telegram, + Email,
@@ -76,7 +77,7 @@ export function notifyOptions(r: AlertRouting | undefined, saved: string[]): Not
   if (missing.length) {
     opts.push({
       value: '__setup',
-      label: `${joinNames(missing.map((c) => c.label))}: set up in Connectors`,
+      label: t('intel.priceAlerts.route.setUp', { names: joinNames(missing.map((c) => c.label)) }),
       disabled: true,
     })
   }
@@ -85,21 +86,27 @@ export function notifyOptions(r: AlertRouting | undefined, saved: string[]): Not
 
 /** One line for the field's help: what this choice does right now. */
 export function routeHelp(ids: string[], r: AlertRouting | undefined): string {
-  if (!ids.length) return 'Shows in Intel. Nothing is sent outside the app.'
+  if (!ids.length) return t('intel.priceAlerts.route.helpNone')
   const { live, off } = resolveRoute(ids, r)
   const skipped = off.length
-    ? ` ${joinNames(off)} ${off.length > 1 ? 'are' : 'is'} off in Connectors, so it's skipped.`
+    ? ' ' +
+      t(
+        off.length > 1
+          ? 'intel.priceAlerts.route.helpSkippedMany'
+          : 'intel.priceAlerts.route.helpSkippedOne',
+        { names: joinNames(off) },
+      )
     : ''
-  if (!live.length) return `Only shows in Intel for now.${skipped}`
-  return `Shows in Intel and on ${joinNames(live)}.${skipped}`
+  if (!live.length) return t('intel.priceAlerts.route.helpOnlyIntel') + skipped
+  return t('intel.priceAlerts.route.helpLive', { names: joinNames(live) }) + skipped
 }
 
 /** The alert row's summary of where it goes. */
 export function routeSummary(ids: string[], r: AlertRouting | undefined): string {
-  if (!ids.length) return 'In-app only'
+  if (!ids.length) return t('intel.priceAlerts.route.inAppOnly')
   const { live } = resolveRoute(ids, r)
-  if (!live.length) return 'In-app only · channels off'
-  return `In-app + ${joinNames(live)}`
+  if (!live.length) return t('intel.priceAlerts.route.inAppOnlyOff')
+  return t('intel.priceAlerts.route.inAppPlus', { names: joinNames(live) })
 }
 
 async function fetchRouting(): Promise<AlertRouting> {

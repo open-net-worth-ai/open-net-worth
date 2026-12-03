@@ -35,6 +35,7 @@ import { Icons, icon } from './icons'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { useSheetDragToDismiss } from '../../../hooks/useSheetDragToDismiss'
 import { X } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 // ── Btn ─────────────────────────────────────────────────────────────────────
 
@@ -148,6 +149,7 @@ export interface KebabItem {
 }
 
 export function Kebab({ items }: { items: KebabItem[] }): JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -162,7 +164,7 @@ export function Kebab({ items }: { items: KebabItem[] }): JSX.Element {
     <span className="rd-kebab" ref={ref}>
       <button
         className="rd-kebab-btn"
-        aria-label="More actions"
+        aria-label={t('connectors.primitives.moreActions')}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation()
@@ -336,6 +338,7 @@ export function Modal({
    *  one, so a click can never reach this modal's `onMouseDown` in the first place. */
   escapeDisabled?: boolean
 }): JSX.Element {
+  const t = useT()
   const cardRef = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -468,7 +471,7 @@ export function Modal({
         className={'rd-modal' + (size === 'lg' ? ' lg' : '') + (size === 'xl' ? ' xl' : '')}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : 'Connectors'}
+        aria-label={typeof title === 'string' ? title : t('connectors.primitives.dialogLabel')}
         {...dragHandlers}
       >
         <div className="ui-modal-handle-wrap">
@@ -476,7 +479,11 @@ export function Modal({
         </div>
         <div className="rd-modal-head">
           <div className="rd-modal-title">{title}</div>
-          <button className="rd-modal-x" onClick={onClose} aria-label="Close">
+          <button
+            className="rd-modal-x"
+            onClick={onClose}
+            aria-label={t('connectors.common.close')}
+          >
             <X size={18} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>

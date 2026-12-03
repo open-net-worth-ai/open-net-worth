@@ -18,6 +18,7 @@ import {
 import type { ConfirmDialogData } from '../ui'
 import { FormError } from './FormError'
 import { amountInAccount, type LotCashRow } from './cashHints'
+import { useT, type TFunction } from '../../i18n'
 
 interface AccountLite extends AccountLike {
   id: string
@@ -26,17 +27,17 @@ interface AccountLite extends AccountLike {
 }
 
 const KIND_OPTIONS = [
-  { value: 'dividend', label: 'Dividend' },
-  { value: 'interest', label: 'Interest' },
-  { value: 'distribution', label: 'Distribution' },
+  { value: 'dividend', labelKey: 'shared.dividend.kind.dividend' },
+  { value: 'interest', labelKey: 'shared.dividend.kind.interest' },
+  { value: 'distribution', labelKey: 'shared.dividend.kind.distribution' },
 ]
 
 const EMPTY: AccountLite[] = []
 
-function errorText(data: unknown, status: number): string {
+function errorText(t: TFunction, data: unknown, status: number): string {
   const body = data as { detail?: unknown; error?: string }
   if (typeof body.detail === 'string') return body.detail
-  return body.error || `Could not save it (HTTP ${status}).`
+  return body.error || t('shared.dividend.saveErrorStatus', { status })
 }
 
 /** Correct or delete a recorded dividend from a holding's Dividends table. Its cash row is
@@ -52,6 +53,7 @@ export function DividendForm({
   onDone: () => void
   onClose: () => void
 }) {
+  const t = useT()
   const [paidAt, setPaidAt] = useState(event.paid_at || '')
   const [kind, setKind] = useState<string>(event.income_kind || 'dividend')
   const [gross, setGross] = useState(String(event.gross_amount ?? ''))
@@ -112,12 +114,12 @@ export function DividendForm({
         body: JSON.stringify(body),
       })
       const out = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(errorText(out, res.status))
+      if (!res.ok) throw new Error(errorText(t, out, res.status))
       notifyPortfolioChanged()
       onDone()
       onClose()
     } catch (e) {
-      setError((e as Error).message || 'Could not save it.')
+      setError((e as Error).message || t('shared.dividend.saveError'))
     } finally {
       setSubmitting(false)
     }
@@ -125,16 +127,19 @@ export function DividendForm({
 
   function askDelete() {
     const cash = event.is_drp
-      ? ' The reinvested shares stay as a lot; remove that lot too if they should go.'
+      ? t('shared.dividend.cashNoteDrp')
       : transfer
-        ? ' Its cash is a transfer in your ledger, which stays.'
+        ? t('shared.dividend.cashNoteTransfer')
         : event.txn_id
-          ? ' Its cash transaction is removed too.'
+          ? t('shared.dividend.cashNoteRemoved')
           : ''
     setConfirm({
-      title: `Delete this ${kindLabel(event.income_kind)}?`,
-      body: `This removes the ${kindLabel(event.income_kind)} paid ${fDate(event.paid_at, 'short', 'always')} from this holding's income.${cash}`,
-      confirmLabel: 'Delete',
+      title: t(`shared.dividend.deleteTitle.${kindOf(event.income_kind)}`),
+      body: t(`shared.dividend.deleteBody.${kindOf(event.income_kind)}`, {
+        date: fDate(event.paid_at, 'short', 'always'),
+        cash,
+      }),
+      confirmLabel: t('shared.dividend.delete'),
       danger: true,
       confirmDisabled: deleting,
     })
@@ -146,14 +151,14 @@ export function DividendForm({
     try {
       const res = await authFetch(`/api/income/${event.id}?remove_cash=true`, { method: 'DELETE' })
       const out = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(errorText(out, res.status))
+      if (!res.ok) throw new Error(errorText(t, out, res.status))
       setConfirm(null)
       notifyPortfolioChanged()
       onDone()
       onClose()
     } catch (e) {
       setConfirm(null)
-      setError((e as Error).message || 'Could not delete it.')
+      setError((e as Error).message || t('shared.dividend.deleteError'))
     } finally {
       setDeleting(false)
     }
@@ -165,37 +170,41 @@ export function DividendForm({
       <Modal
         open
         onClose={onClose}
-        title={`Edit ${kindLabel(event.income_kind)}`}
+        title={t(`shared.dividend.editTitle.${kindOf(event.income_kind)}`)}
         subtitle={`${symbol} · ${fDate(event.paid_at, 'short', 'always')}`}
         footer={
           <Cluster justify="between">
             <Button variant="danger" size="sm" onClick={askDelete} disabled={submitting}>
-              Delete
+              {t('shared.dividend.delete')}
             </Button>
             <Cluster>
               <Button variant="secondary" onClick={onClose}>
-                Cancel
+                {t('shared.dividend.cancel')}
               </Button>
               <Button variant="primary" loading={submitting} disabled={!valid} onClick={save}>
-                Save
+                {t('shared.dividend.save')}
               </Button>
             </Cluster>
           </Cluster>
         }
       >
         <div className="disposal-grid acquire-lot-grid">
-          <FormField label="Paid" required htmlFor="div-paid">
+          <FormField label={t('shared.dividend.paid')} required htmlFor="div-paid">
             <DateField id="div-paid" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
           </FormField>
-          <FormField label="Kind" htmlFor="div-kind">
+          <FormField label={t('shared.dividend.kindLabel')} htmlFor="div-kind">
             <Select
               id="div-kind"
-              options={KIND_OPTIONS}
+              options={KIND_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
               value={kind}
               onChange={(e) => setKind(e.target.value)}
             />
           </FormField>
-          <FormField label={`Gross (${ccy})`} required htmlFor="div-gross">
+          <FormField
+            label={t('shared.dividend.gross', { currency: ccy })}
+            required
+            htmlFor="div-gross"
+          >
             <NumberField
               id="div-gross"
               min={0}
@@ -205,9 +214,9 @@ export function DividendForm({
             />
           </FormField>
           <FormField
-            label={`Tax withheld (${ccy})`}
+            label={t('shared.dividend.taxWithheld', { currency: ccy })}
             htmlFor="div-tax"
-            error={taxNum > grossNum ? "Can't be more than the gross amount." : undefined}
+            error={taxNum > grossNum ? t('shared.dividend.taxTooHigh') : undefined}
           >
             <NumberField
               id="div-tax"
@@ -217,7 +226,7 @@ export function DividendForm({
               onChange={(e) => setTax(e.target.value)}
             />
           </FormField>
-          <FormField label="Note" htmlFor="div-note" span="full">
+          <FormField label={t('shared.dividend.note')} htmlFor="div-note" span="full">
             <TextArea
               id="div-note"
               rows={2}
@@ -227,16 +236,13 @@ export function DividendForm({
           </FormField>
         </div>
         {event.is_drp ? (
-          <div className="muted disposal-deposit-note">
-            This dividend was reinvested, so it has no cash. Its shares are a lot: correct them in
-            the lots table.
-          </div>
+          <div className="muted disposal-deposit-note">{t('shared.dividend.reinvestedNote')}</div>
         ) : (
           <label className="disposal-deposit">
-            Paid into
+            {t('shared.dividend.paidInto')}
             <Select
               options={[
-                { value: '', label: "Don't add to an account" },
+                { value: '', label: t('shared.dividend.dontAdd') },
                 ...accounts.map((a) => ({ value: a.id, label: a.name })),
               ]}
               value={accountId}
@@ -247,38 +253,35 @@ export function DividendForm({
             />
             {transfer ? (
               <span className="disposal-deposit-hint muted">
-                This dividend's cash is a transfer in your ledger. Saving leaves that transfer as it
-                is.
+                {t('shared.dividend.cashIsTransfer')}
               </span>
             ) : accountId ? (
               net > 0 && (
                 <span className="disposal-deposit-hint muted">
-                  {amountInAccount({
-                    account,
-                    accountId,
-                    amount: net,
-                    ccy,
-                    leg: cashRow
-                      ? {
-                          accountId: cashRow.to_account_id,
-                          amount: cashRow.to_amount,
-                          currency: cashRow.to_currency,
-                        }
-                      : null,
-                    savedAmount: Math.max(event.gross_amount - (event.tax_withheld || 0), 0),
-                    fx,
-                  })}{' '}
-                  goes into {account?.name ?? 'the account'}.
+                  {t('shared.dividend.goesInto', {
+                    amount: amountInAccount({
+                      account,
+                      accountId,
+                      amount: net,
+                      ccy,
+                      leg: cashRow
+                        ? {
+                            accountId: cashRow.to_account_id,
+                            amount: cashRow.to_amount,
+                            currency: cashRow.to_currency,
+                          }
+                        : null,
+                      savedAmount: Math.max(event.gross_amount - (event.tax_withheld || 0), 0),
+                      fx,
+                    }),
+                    account: account?.name ?? t('shared.dividend.theAccount'),
+                  })}
                 </span>
               )
             ) : event.txn_id && accountTouched ? (
-              <span className="disposal-warn">
-                Saving removes this dividend's cash transaction from the ledger.
-              </span>
+              <span className="disposal-warn">{t('shared.dividend.removesCash')}</span>
             ) : (
-              <span className="disposal-deposit-hint muted">
-                No cash is recorded for this dividend.
-              </span>
+              <span className="disposal-deposit-hint muted">{t('shared.dividend.noCash')}</span>
             )}
           </label>
         )}
@@ -293,6 +296,6 @@ export function DividendForm({
   )
 }
 
-function kindLabel(kind: string): string {
+function kindOf(kind: string): 'dividend' | 'interest' | 'distribution' {
   return kind === 'interest' ? 'interest' : kind === 'distribution' ? 'distribution' : 'dividend'
 }

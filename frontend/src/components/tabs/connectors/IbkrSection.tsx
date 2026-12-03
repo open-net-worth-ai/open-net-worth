@@ -5,6 +5,8 @@ import { unrevealed, useConnectorSave, useTouched } from './formSave'
 import { revealConnectorSecret } from './secrets'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
 import { ConnectorAccountsList } from './ConnectorAccountsList'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // IBKR (Interactive Brokers) Flex Web Service connector config over /api/ibkr/*.
 // The Flex token is a secret — GET only echoes `has_token`; a blank token field leaves the
@@ -38,6 +40,7 @@ function ibkrFormOf(c: IbkrStatus): IbkrForm {
 }
 
 export function IbkrSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<IbkrStatus | null>(null)
   const [form, setForm] = useState<IbkrForm | null>(null)
   const [error, setError] = useState(false)
@@ -75,14 +78,14 @@ export function IbkrSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the settings.')
+        setSaveErr(d.detail || t('connectors.ibkrSection.saveError'))
         return false
       }
       setForm((f) => f && { ...f, flex_token: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.ibkrSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -114,14 +117,14 @@ export function IbkrSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the IBKR connector status.
+        {t('connectors.ibkrSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -132,46 +135,48 @@ export function IbkrSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        <a href="https://www.interactivebrokers.com/" target="_blank" rel="noreferrer">
-          Interactive Brokers
-        </a>{' '}
-        exports your account as a Flex Query. Set one up in Account Management (Reports → Flex
-        Queries → Activity), set <strong>Format</strong> to <strong>XML</strong>, include{' '}
-        <strong>OpenPositions</strong>, <strong>Trades</strong> and{' '}
-        <strong>CashTransactions</strong>, then paste its token and ID below.
+        <Trans
+          k="connectors.ibkrSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://www.interactivebrokers.com/" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+            b: (c) => <strong>{c}</strong>,
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.ibkrSection.pausedNote')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Flex token"
+        label={t('connectors.ibkrSection.tokenLabel')}
         htmlFor="conn-ibkr-token"
         required
-        help={
-          token.caption ||
-          'Your IBKR Flex Web Service token (from Account Management → Flex Queries → Generate Token).'
-        }
+        help={token.caption || t('connectors.ibkrSection.tokenHelp')}
         error={
           token.error ||
-          (tokenTouched.touched && !tokenValid ? 'A Flex token is required.' : undefined)
+          (tokenTouched.touched && !tokenValid
+            ? t('connectors.ibkrSection.tokenRequired')
+            : undefined)
         }
       >
         <PasswordField
           id="conn-ibkr-token"
           value={form.flex_token}
-          placeholder={cfg.has_token ? '••••••••' : 'Paste Flex token'}
+          placeholder={cfg.has_token ? '••••••••' : t('connectors.ibkrSection.tokenPlaceholder')}
           onChange={(e) => set('flex_token', e.target.value)}
           onBlur={tokenTouched.onBlur}
           {...token.fieldProps}
@@ -179,20 +184,20 @@ export function IbkrSection() {
       </FormField>
 
       <FormField
-        label="Flex query ID"
+        label={t('connectors.ibkrSection.queryIdLabel')}
         htmlFor="conn-ibkr-queryid"
         required
-        help="The numeric ID of your saved Flex Query (visible in the IBKR Flex Query list)."
+        help={t('connectors.ibkrSection.queryIdHelp')}
         error={
           flexQueryIdTouched.touched && !flexQueryIdValid
-            ? 'A Flex query ID is required.'
+            ? t('connectors.ibkrSection.queryIdRequired')
             : undefined
         }
       >
         <TextField
           id="conn-ibkr-queryid"
           value={form.flex_query_id}
-          placeholder="e.g. 123456"
+          placeholder={t('connectors.ibkrSection.queryIdPlaceholder')}
           onChange={(e) => set('flex_query_id', e.target.value)}
           onBlur={flexQueryIdTouched.onBlur}
         />
@@ -207,7 +212,7 @@ export function IbkrSection() {
       <ConnectorAccountsList provider="ibkr" providerLabel="Interactive Brokers" />
 
       <Text size="xs" tone="faint">
-        The token can only export data — it cannot place or cancel orders.
+        {t('connectors.ibkrSection.readOnlyNote')}
       </Text>
     </Stack>
   )

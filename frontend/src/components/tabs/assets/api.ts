@@ -10,6 +10,7 @@ import type { AssetHolder, AssetLoan, OwnedAsset } from '../../../types/assets'
 import { authFetch } from '../../../api/client'
 import { emitDataChanged } from '../../../lucius/bus'
 import { invalidateQueryCache } from '../../../state/queryCache'
+import { t } from '../../../i18n'
 
 /** A failed write. `status` 0 means the request never reached the server. `field` is the
  *  request key the message belongs beside — absent, the message belongs to the dialog.
@@ -54,21 +55,19 @@ export const TEXT_CAPS = {
   docNote: 1000,
 } as const
 
-const OFFLINE = "We couldn't reach the server. Check your connection and try again."
-
 // Prefixes a request-shape (pydantic) error. The client validates first, so these only
 // surface on a programmer error — the label still says which value was refused.
-const FIELD_LABELS: Record<string, string> = {
-  name: 'Name',
-  value: 'Value',
-  share_pct: 'Your share',
-  share_note: 'Shared with',
-  cost: 'Price',
-  cost_date: 'Purchase date',
-  date: 'Date',
-  proceeds: 'Proceeds',
-  initial_balance: 'Amount owed',
-}
+const FIELD_LABELS = new Set([
+  'name',
+  'value',
+  'share_pct',
+  'share_note',
+  'cost',
+  'cost_date',
+  'date',
+  'proceeds',
+  'initial_balance',
+])
 
 function text(v: unknown): string | null {
   return typeof v === 'string' && v ? v : null
@@ -81,7 +80,7 @@ function holderOf(v: unknown): AssetHolder | null {
 }
 
 function genericMessage(status: number): string {
-  return `That didn't save (error ${status}). Try again.`
+  return t('assets.api.genericError', { status })
 }
 
 /** FastAPI's request-validation body: the first entry wins, and its field is the last `loc`
@@ -91,7 +90,11 @@ function validationError(list: unknown[], status: number): AssetsApiError {
   const loc = Array.isArray(first.loc) ? [...first.loc].reverse() : []
   const field = loc.find((k): k is string => typeof k === 'string' && k !== 'body') ?? null
   const msg = text(first.msg) ?? genericMessage(status)
-  const label = field ? (FIELD_LABELS[field] ?? field.replace(/_/g, ' ')) : null
+  const label = field
+    ? FIELD_LABELS.has(field)
+      ? t(`assets.api.field.${field}`)
+      : field.replace(/_/g, ' ')
+    : null
   return new AssetsApiError(
     label ? `${label}: ${msg}` : msg,
     status,
@@ -126,7 +129,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   try {
     res = await authFetch(path, init)
   } catch {
-    throw new AssetsApiError(OFFLINE, 0, null, null, null, null)
+    throw new AssetsApiError(t('assets.api.offline'), 0, null, null, null, null)
   }
   if (!res.ok) throw await errorFrom(res)
   return res

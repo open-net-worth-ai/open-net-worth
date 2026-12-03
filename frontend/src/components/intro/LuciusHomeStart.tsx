@@ -4,29 +4,31 @@ import { useAccounts } from '../../hooks/serverState/useAccounts'
 import { LuciusHomeTour } from './LuciusTours'
 import { requestGuide } from '../../state/guideRequests'
 import type { GuideRequest } from '../../state/guideRequests'
+import { useT, type MessageKey } from '../../i18n'
 import './intro.css'
 
-const STARTS: { label: string; message: string; guide?: GuideRequest }[] = [
+// The message is what Lucius receives as the owner's first words, kept as written.
+const STARTS: { labelKey: MessageKey; message: string; guide?: GuideRequest }[] = [
   {
-    label: 'Set up my accounts',
+    labelKey: 'onboarding.homeStart.accounts',
     message:
       'Help me set up my accounts: ask which banks, cards, brokerages and loans I have, add ' +
       'them, then help me bring in their transactions. Ask me one thing at a time.',
   },
   {
-    label: 'Add what I own',
+    labelKey: 'onboarding.homeStart.assets',
     message:
       'Help me add the things I own, like a home, a car, a watch or gold, with what each is ' +
       'worth. Ask me one thing at a time.',
   },
   {
-    label: 'Log from my bank emails',
+    labelKey: 'onboarding.homeStart.emails',
     message:
       'Keep my book up to date from my bank, card and broker emails: walk me through ' +
       'connecting my email, then set up the automation that logs them.',
   },
   {
-    label: 'Send a screenshot or statement',
+    labelKey: 'onboarding.homeStart.screenshot',
     message:
       'I want to add my accounts from a screenshot or statement. Tell me what to send, then ' +
       'read it and set them up.',
@@ -35,6 +37,7 @@ const STARTS: { label: string; message: string; guide?: GuideRequest }[] = [
 ]
 
 export function LuciusHomeStart({ onSend }: { onSend: (message: string) => void }) {
+  const t = useT()
   const { data } = useAccounts()
   if (data === undefined) return null
   if (data.length > 0) return <LuciusHomeTour />
@@ -43,10 +46,10 @@ export function LuciusHomeStart({ onSend }: { onSend: (message: string) => void 
   return (
     <>
       <LuciusHomeTour />
-      <div className="fi-starts" aria-label="Ways to start">
+      <div className="fi-starts" aria-label={t('onboarding.homeStart.label')}>
         {STARTS.map((s) => (
           <button
-            key={s.label}
+            key={s.labelKey}
             type="button"
             className="fi-start"
             onClick={() => {
@@ -55,7 +58,7 @@ export function LuciusHomeStart({ onSend }: { onSend: (message: string) => void 
               if (s.guide) requestGuide(s.guide)
             }}
           >
-            {s.label}
+            {t(s.labelKey)}
           </button>
         ))}
       </div>

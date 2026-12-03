@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { authFetch } from './client'
 
 export type ScheduleType =
@@ -203,7 +204,7 @@ async function asJson<T>(response: Response): Promise<T> {
     } catch {
       message = await response.text().catch(() => '')
     }
-    throw new Error(message || `Request failed (${response.status})`)
+    throw new Error(message || t('misc.error.requestFailed', { status: response.status }))
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

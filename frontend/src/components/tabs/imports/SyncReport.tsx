@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Badge, Button, Cluster, Panel, SegmentedControl, Stack, SummaryBar, Text } from '../../ui'
+import { useT } from '../../../i18n'
 import { YNAB_APP, type BudgetAppInfo } from '../automations/datasync/budgetApps'
 import { fDate } from '../../../utils/format'
 import { ReviewCard } from './ReviewItem'
@@ -18,6 +19,7 @@ const money = (v: number | null | undefined, currency = '') =>
     : `${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`
 
 function Paged<T>(props: { items: T[]; render: (page: T[]) => React.ReactNode; hidden?: number }) {
+  const t = useT()
   const [shown, setShown] = useState(PAGE)
   const more = props.items.length - shown
   return (
@@ -26,13 +28,13 @@ function Paged<T>(props: { items: T[]; render: (page: T[]) => React.ReactNode; h
       {more > 0 && (
         <Cluster>
           <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + PAGE)}>
-            Show {Math.min(more, PAGE)} more
+            {t('imports.sync.showMore', { n: Math.min(more, PAGE) })}
           </Button>
         </Cluster>
       )}
       {!!props.hidden && (
         <Text size="xs" tone="faint">
-          +{props.hidden} more not stored
+          {t('imports.sync.notStored', { n: props.hidden })}
         </Text>
       )}
     </Stack>
@@ -40,8 +42,9 @@ function Paged<T>(props: { items: T[]; render: (page: T[]) => React.ReactNode; h
 }
 
 function ChangeCell({ change }: { change: TxnChange }) {
-  if (change.action === 'created') return <>Created</>
-  if (change.action === 'deleted') return <>Deleted</>
+  const t = useT()
+  if (change.action === 'created') return <>{t('imports.results.created')}</>
+  if (change.action === 'deleted') return <>{t('imports.review.deleted')}</>
   return (
     <Stack gap="--space-1">
       {change.fields.map((f) => (
@@ -54,29 +57,32 @@ function ChangeCell({ change }: { change: TxnChange }) {
 }
 
 function TxnTable({ changes }: { changes: TxnChange[] }) {
+  const t = useT()
   return (
     <table className="imp-table">
       <thead>
         <tr>
-          <th>Date</th>
-          <th>Payee</th>
-          <th>Account</th>
-          <th className="imp-table__num">Amount</th>
-          <th>Change</th>
+          <th>{t('imports.review.field.date')}</th>
+          <th>{t('imports.review.field.payee')}</th>
+          <th>{t('imports.pane.account')}</th>
+          <th className="imp-table__num">{t('imports.review.field.amount')}</th>
+          <th>{t('imports.sync.change')}</th>
         </tr>
       </thead>
       <tbody>
         {changes.map((c, i) => (
           <tr key={`${c.txn_id}-${i}`}>
-            <td data-label="Date">{c.date ? fDate(c.date, 'short', 'always') : ''}</td>
-            <td data-label="Payee" className="imp-table__wrap">
-              {c.payee || '(no payee)'}
+            <td data-label={t('imports.review.field.date')}>
+              {c.date ? fDate(c.date, 'short', 'always') : ''}
             </td>
-            <td data-label="Account">{c.account}</td>
-            <td data-label="Amount" className="imp-table__num">
+            <td data-label={t('imports.review.field.payee')} className="imp-table__wrap">
+              {c.payee || t('imports.common.noPayee')}
+            </td>
+            <td data-label={t('imports.pane.account')}>{c.account}</td>
+            <td data-label={t('imports.review.field.amount')} className="imp-table__num">
               {money(c.amount, c.currency)}
             </td>
-            <td data-label="Change" className="imp-table__wrap">
+            <td data-label={t('imports.sync.change')} className="imp-table__wrap">
               <ChangeCell change={c} />
             </td>
           </tr>
@@ -87,6 +93,7 @@ function TxnTable({ changes }: { changes: TxnChange[] }) {
 }
 
 function Transactions({ run }: { run: RunRecord }) {
+  const t = useT()
   const all = run.txn_changes ?? []
   const sent = all.filter((c) => c.direction === 'sent')
   const pulled = all.filter((c) => c.direction === 'pulled')
@@ -96,15 +103,18 @@ function Transactions({ run }: { run: RunRecord }) {
   if (all.length === 0) return null
   const totals = run.totals
   return (
-    <Panel title="Transactions">
+    <Panel title={t('imports.results.transactions')}>
       <Stack gap="--space-3">
         <SegmentedControl
-          ariaLabel="Direction"
+          ariaLabel={t('imports.sync.direction')}
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'sent', label: `Sent (${totals?.sent ?? sent.length})` },
-            { value: 'pulled', label: `Pulled (${totals?.pulled ?? pulled.length})` },
+            { value: 'sent', label: t('imports.sync.sentN', { n: totals?.sent ?? sent.length }) },
+            {
+              value: 'pulled',
+              label: t('imports.sync.pulledN', { n: totals?.pulled ?? pulled.length }),
+            },
           ]}
         />
         <Paged
@@ -119,28 +129,31 @@ function Transactions({ run }: { run: RunRecord }) {
 }
 
 function AssignedTable({ app, changes }: { app: BudgetAppInfo; changes: AssignedChange[] }) {
+  const t = useT()
   return (
     <table className="imp-table">
       <thead>
         <tr>
-          <th>Category</th>
-          <th>Month</th>
-          <th className="imp-table__num">Before → After</th>
-          <th>Direction</th>
+          <th>{t('imports.review.field.category')}</th>
+          <th>{t('imports.sync.month')}</th>
+          <th className="imp-table__num">{t('imports.sync.beforeAfter')}</th>
+          <th>{t('imports.sync.direction')}</th>
         </tr>
       </thead>
       <tbody>
         {changes.map((c, i) => (
           <tr key={`${c.category}-${c.month}-${i}`}>
-            <td data-label="Category" className="imp-table__wrap">
+            <td data-label={t('imports.review.field.category')} className="imp-table__wrap">
               {c.category}
             </td>
-            <td data-label="Month">{c.month}</td>
-            <td data-label="Before → After" className="imp-table__num">
+            <td data-label={t('imports.sync.month')}>{c.month}</td>
+            <td data-label={t('imports.sync.beforeAfter')} className="imp-table__num">
               {money(c.before)} → {money(c.after)}
             </td>
-            <td data-label="Direction">
-              {c.direction === 'sent' ? `Sent to ${app.name}` : 'Pulled in'}
+            <td data-label={t('imports.sync.direction')}>
+              {c.direction === 'sent'
+                ? t('imports.sync.sentTo', { name: app.name })
+                : t('imports.sync.pulledIn')}
             </td>
           </tr>
         ))}
@@ -162,6 +175,7 @@ function CategoryLines({ changes }: { changes: CategoryChange[] }) {
 }
 
 function Notes({ title, notes, hidden }: { title: string; notes: Note[]; hidden?: number }) {
+  const t = useT()
   if (notes.length === 0) return null
   return (
     <Panel title={title} badge={notes.length}>
@@ -178,7 +192,7 @@ function Notes({ title, notes, hidden }: { title: string; notes: Note[]; hidden?
         ))}
         {!!hidden && (
           <Text size="xs" tone="faint">
-            +{hidden} more not stored
+            {t('imports.sync.notStored', { n: hidden })}
           </Text>
         )}
       </Stack>
@@ -187,6 +201,7 @@ function Notes({ title, notes, hidden }: { title: string; notes: Note[]; hidden?
 }
 
 function Conflicts({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
+  const t = useT()
   const live = useSyncStatus(true, app).data
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -202,7 +217,7 @@ function Conflicts({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
   }
 
   return (
-    <Panel title="Conflicts filed" badge={filed.length}>
+    <Panel title={t('imports.sync.conflictsFiled')} badge={filed.length}>
       <Stack gap="--space-4">
         {error && (
           <Text size="sm" tone="bad">
@@ -230,13 +245,13 @@ function Conflicts({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
           ) : (
             <Cluster key={c.id} gap="--space-2">
               <Text size="sm">{c.description}</Text>
-              <Badge tone="muted">Resolved</Badge>
+              <Badge tone="muted">{t('imports.sync.resolved')}</Badge>
             </Cluster>
           ),
         )}
         {!!run.not_stored?.conflicts && (
           <Text size="xs" tone="faint">
-            +{run.not_stored.conflicts} more not stored
+            {t('imports.sync.notStored', { n: run.not_stored.conflicts })}
           </Text>
         )}
       </Stack>
@@ -245,6 +260,7 @@ function Conflicts({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
 }
 
 export function SyncSections({ app = YNAB_APP, run }: { app?: BudgetAppInfo; run: RunRecord }) {
+  const tr = useT()
   const t = run.totals
   const assigned = run.assigned_changes ?? []
   const categories = run.category_changes ?? []
@@ -253,29 +269,33 @@ export function SyncSections({ app = YNAB_APP, run }: { app?: BudgetAppInfo; run
   return (
     <>
       {quiet && run.status === 'done' ? (
-        <Panel title="Result">
-          <Text size="sm">Nothing changed.</Text>
+        <Panel title={tr('imports.sync.result')}>
+          <Text size="sm">{tr('imports.sync.nothingChanged')}</Text>
         </Panel>
       ) : (
         <SummaryBar
           cards={[
-            { label: 'Sent', value: String(t.sent) },
-            { label: 'Pulled', value: String(t.pulled) },
-            { label: 'Assigned changes', value: String(t.assigned) },
-            { label: 'Categories', value: String(t.categories ?? 0) },
+            { label: tr('imports.sync.sent'), value: String(t.sent) },
+            { label: tr('imports.sync.pulled'), value: String(t.pulled) },
+            { label: tr('imports.sync.assignedChanges'), value: String(t.assigned) },
+            { label: tr('imports.results.categories'), value: String(t.categories ?? 0) },
             {
-              label: 'Conflicts filed',
+              label: tr('imports.sync.conflictsFiled'),
               value: String(t.conflicts),
               tone: t.conflicts ? 'warn' : undefined,
             },
-            { label: 'Deferred', value: String(t.deferred) },
-            { label: 'Errors', value: String(t.errors), tone: t.errors ? 'neg' : undefined },
+            { label: tr('imports.sync.deferred'), value: String(t.deferred) },
+            {
+              label: tr('imports.sync.errors'),
+              value: String(t.errors),
+              tone: t.errors ? 'neg' : undefined,
+            },
           ]}
         />
       )}
       <Transactions run={run} />
       {assigned.length > 0 && (
-        <Panel title="Assigned">
+        <Panel title={tr('imports.sync.assigned')}>
           <Paged
             items={assigned}
             hidden={run.not_stored?.assigned_changes}
@@ -284,7 +304,7 @@ export function SyncSections({ app = YNAB_APP, run }: { app?: BudgetAppInfo; run
         </Panel>
       )}
       {categories.length > 0 && (
-        <Panel title="Categories" badge={categories.length}>
+        <Panel title={tr('imports.results.categories')} badge={categories.length}>
           <Paged
             items={categories}
             hidden={run.not_stored?.category_changes}
@@ -292,10 +312,22 @@ export function SyncSections({ app = YNAB_APP, run }: { app?: BudgetAppInfo; run
           />
         </Panel>
       )}
-      <Notes title="Worth knowing" notes={run.notes ?? []} hidden={run.not_stored?.notes} />
+      <Notes
+        title={tr('imports.sync.worthKnowing')}
+        notes={run.notes ?? []}
+        hidden={run.not_stored?.notes}
+      />
       <Conflicts app={app} run={run} />
-      <Notes title="Deferred" notes={run.deferred ?? []} hidden={run.not_stored?.deferred} />
-      <Notes title="Errors" notes={run.errors ?? []} hidden={run.not_stored?.errors} />
+      <Notes
+        title={tr('imports.sync.deferred')}
+        notes={run.deferred ?? []}
+        hidden={run.not_stored?.deferred}
+      />
+      <Notes
+        title={tr('imports.sync.errors')}
+        notes={run.errors ?? []}
+        hidden={run.not_stored?.errors}
+      />
     </>
   )
 }

@@ -11,6 +11,9 @@
 // (@/api, @/state, @/hooks). The refresh goes through the host's DataSourceAdapter
 // (refreshFromAdapter), so ONW's authFetch stays at the app boundary.
 
+import { getLocale, t as i18nT, type TFunction } from '../i18n'
+import { pluralize } from '../utils/pluralize'
+
 export interface ClientFieldSpec {
   key: string
   label: string
@@ -104,6 +107,26 @@ export function iconFor(type: string): string {
 /** Human-readable label for a type. Falls back to the raw type string. */
 export function labelFor(type: string): string {
   return _registry.get(type)?.label ?? type
+}
+
+/** The type's noun for a count, in the interface language ("3 transactions", "3 Buchungen") —
+ *  lower-case in English, as it reads mid-sentence. Display only: labelFor() stays the
+ *  registry's English label. A type with no catalog noun falls back to that label, pluralized. */
+export function entityNoun(type: string, count: number, t: TFunction = i18nT): string {
+  // Two plain keys, not an ICU plural: a one-word plural branch reads as a placeholder.
+  const key = `misc.entityNoun.${type}.${count === 1 ? 'one' : 'other'}`
+  const noun = t(key)
+  if (noun !== key) return noun
+  return pluralize(labelFor(type).replace(/_/g, ' ').toLowerCase(), count)
+}
+
+/** The type's name as a heading or tooltip shows it, in the interface language. English keeps
+ *  `labelFor` exactly; other languages use the translated singular noun. */
+export function entityTypeLabel(type: string, t: TFunction = i18nT): string {
+  if (getLocale() === 'en') return labelFor(type)
+  const key = `misc.entityNoun.${type}.one`
+  const noun = t(key)
+  return noun === key ? labelFor(type) : noun.charAt(0).toUpperCase() + noun.slice(1)
 }
 
 /** Tone token key for the type (e.g. "invest", "cash", "lucius", "neutral").

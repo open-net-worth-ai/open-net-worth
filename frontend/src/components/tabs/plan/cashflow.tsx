@@ -24,6 +24,8 @@ import { useIsMobile } from '../../../hooks/useIsMobile'
 import { thisMonth } from '../../../hooks/useBudget'
 import { MoneyFlowModal } from './moneyFlowModal'
 import type { RegisterFilter } from './budget'
+import { t as tNow, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -34,15 +36,25 @@ const CAT_COLOR: Record<string, string> = {
   Expenses: 'var(--warn)',
 }
 
+// Display names of the server's event categories (the values themselves are data).
+const CAT_KEY: Record<string, string> = {
+  Commitment: 'plan.cashflow.cat.commitment',
+  Funding: 'plan.cashflow.cat.funding',
+  Income: 'plan.cashflow.cat.income',
+  Expenses: 'plan.cashflow.cat.expenses',
+}
+
 /** " · 4 days left" for the in-progress month, so its prorated recurring figure reads as a
- *  partial month rather than an unexplained shortfall. Empty for any other month. */
+ *  partial month rather than an unexplained shortfall. Empty for any other month.
+ *  English (plan.cashflow.daysLeft): " • 4 days left of ${inMonth}". Called during render, so
+ *  the module-level translator reads the current language. */
 function daysLeftLabel(ym: string): string {
   const [y, m] = ym.split('-').map(Number)
   const today = new Date()
   if (!y || !m || y !== today.getFullYear() || m !== today.getMonth() + 1) return ''
   const inMonth = new Date(y, m, 0).getDate()
   const left = Math.max(inMonth - today.getDate(), 0)
-  return ` • ${left} ${left === 1 ? 'day' : 'days'} left of ${inMonth}`
+  return tNow('plan.cashflow.daysLeft', { count: left, total: inMonth })
 }
 
 const HIST_VISIBLE = 3
@@ -63,6 +75,8 @@ function BalanceChart({
   minBal: number
   floor: number
 }) {
+  // `tr`, not `t`: the zone/zero-crossing math below uses a local `t`.
+  const tr = useT()
   const LOW_T = floor
   const W = 680,
     H = 132,
@@ -222,7 +236,7 @@ function BalanceChart({
                     transform: `translate(${lblTX}, ${lblTY})`,
                   }}
                 >
-                  Low • <b className="mask">{fCF(minBal)}</b>
+                  {tr('plan.cashflow.chart.low')} <b className="mask">{fCF(minBal)}</b>
                 </span>
               </>
             )
@@ -258,7 +272,7 @@ function BalanceChart({
                 className="cfx-lbl cfx-lbl-zero"
                 style={{ left: zpct + '%', top: zy + 'px', transform: `translate(${lblTX}, 11px)` }}
               >
-                Runs dry • {months[zi]!.label}
+                {tr('plan.cashflow.chart.runsDry', { month: months[zi]!.label })}
               </span>
             </>
           )
@@ -280,12 +294,12 @@ function BalanceChart({
             >
               <span className="cfx-tip-m">
                 {hm.label}
-                {hm.isCurrent ? ' • Today' : ''}
+                {hm.isCurrent ? tr('plan.cashflow.chart.todaySuffix') : ''}
               </span>
               <span className={'cfx-tip-b mask ' + hTone}>{fCF(hm.balance)}</span>
               <span className={'cfx-tip-n mask ' + (hm.net >= 0 ? 'pos' : 'neg')}>
                 {hm.net >= 0 ? '+' : '−'}
-                {fCF(Math.abs(hm.net))} net
+                {tr('plan.cashflow.chart.net', { amount: fCF(Math.abs(hm.net)) })}
               </span>
             </span>
           </>
@@ -294,7 +308,7 @@ function BalanceChart({
       <div className="cfx-chart-axis">
         <span>{months[0]!.label}</span>
         <span className="cfx-thr-key">
-          Safety floor <span className="mask">{fCF(LOW_T)}</span>
+          {tr('plan.cashflow.safetyFloor')} <span className="mask">{fCF(LOW_T)}</span>
         </span>
         <span>{months[n - 1]!.label}</span>
       </div>
@@ -335,12 +349,14 @@ function LedgerRow({
   /** Actual months and the current one (month to date) — a future month has no transactions. */
   onOpenFlow?: (ym: string) => void
 }) {
+  const t = useT()
+  const grossNote = t('plan.cashflow.grossNote')
   const flowBtn = onOpenFlow && (row.isHistory || row.isCurrent) && (
     <button
       type="button"
       className="cfx-flow-btn"
-      aria-label={`See money flow for ${row.label}`}
-      title="Money flow"
+      aria-label={t('plan.cashflow.seeFlowFor', { month: row.label })}
+      title={t('plan.cashflow.moneyFlow')}
       onClick={(e) => {
         e.stopPropagation()
         onOpenFlow(row.ym)
@@ -398,8 +414,10 @@ function LedgerRow({
               <span className="cfx-m-name">
                 {row.mName} <span className="cfx-m-yr">'{String(row.year).slice(2)}</span>
               </span>
-              {row.isCurrent && <span className="cfx-tag today">Today</span>}
-              {row.isHistory && !row.isCurrent && <span className="cfx-tag hist">Actual</span>}
+              {row.isCurrent && <span className="cfx-tag today">{t('plan.cashflow.today')}</span>}
+              {row.isHistory && !row.isCurrent && (
+                <span className="cfx-tag hist">{t('plan.cashflow.actual')}</span>
+              )}
               {flowBtn}
             </span>
             <span className={'cfx-balv mask cfx-mcard-bal' + (balTone ? ' ' + balTone : '')}>
@@ -409,19 +427,19 @@ function LedgerRow({
           <div className="pl-mcard-div" />
           <div className="pl-mcard-nums">
             <div className="pl-mnum">
-              <span className="pl-mnum-lbl" title={GROSS_NOTE}>
-                In
+              <span className="pl-mnum-lbl" title={grossNote}>
+                {t('plan.cashflow.in')}
               </span>
               <span className="cfx-mnum-v mask pos">+{fCF(row.total_in)}</span>
             </div>
             <div className="pl-mnum">
-              <span className="pl-mnum-lbl" title={GROSS_NOTE}>
-                Out
+              <span className="pl-mnum-lbl" title={grossNote}>
+                {t('plan.cashflow.out')}
               </span>
               <span className="cfx-mnum-v mask">−{fCF(row.total_out)}</span>
             </div>
             <div className="pl-mnum">
-              <span className="pl-mnum-lbl">Net</span>
+              <span className="pl-mnum-lbl">{t('plan.cashflow.net')}</span>
               <span className={'cfx-mnum-v mask ' + (row.net >= 0 ? 'pos' : 'neg')}>
                 {row.net >= 0 ? '+' : '−'}
                 {fCF(Math.abs(row.net))}
@@ -430,7 +448,7 @@ function LedgerRow({
           </div>
           {hasEvents && (
             <span className={'cfx-tag evt' + (expanded ? ' open' : '')}>
-              {row.events.length} event{row.events.length > 1 ? 's' : ''}
+              {t('plan.cashflow.events', { count: row.events.length })}
               <EventsChevron />
             </span>
           )}
@@ -454,11 +472,13 @@ function LedgerRow({
           <span className="cfx-m-name">
             {row.mName} <span className="cfx-m-yr">'{String(row.year).slice(2)}</span>
           </span>
-          {row.isCurrent && <span className="cfx-tag today">Today</span>}
-          {row.isHistory && !row.isCurrent && <span className="cfx-tag hist">Actual</span>}
+          {row.isCurrent && <span className="cfx-tag today">{t('plan.cashflow.today')}</span>}
+          {row.isHistory && !row.isCurrent && (
+            <span className="cfx-tag hist">{t('plan.cashflow.actual')}</span>
+          )}
           {hasEvents && (
             <span className={'cfx-tag evt' + (expanded ? ' open' : '')}>
-              {row.events.length} event{row.events.length > 1 ? 's' : ''}
+              {t('plan.cashflow.events', { count: row.events.length })}
               <EventsChevron />
             </span>
           )}
@@ -481,24 +501,24 @@ function LedgerRow({
   )
 }
 
-/** What In and Out count. Reports nets a refund against its category, so the same month reads
- *  smaller there (persona QA 2026-10-14: about S$5K apart on each side, and the owner doubted
- *  both). */
-const GROSS_NOTE =
-  'In and Out are gross: a refund or reimbursement counts as money in, and the purchase it undoes still counts as money out. Reports nets refunds against their categories, so the same month looks smaller there.'
+// What In and Out count (plan.cashflow.grossNote). Reports nets a refund against its category,
+// so the same month reads smaller there (persona QA 2026-10-14: about S$5K apart on each side,
+// and the owner doubted both).
 
 /** A month-end balance, or "Before tracking" for a past month earlier than any cash account's
  *  Starting Balance, where nothing was counted yet (it is not zero). */
 function RowBalance({ row }: { row: MappedRow }) {
+  const t = useT()
   if (row.balanceKnown) return <>{fCF(row.balance)}</>
   return (
-    <span className="cfx-bal-none" title="Before any of your cash accounts were tracked">
-      Before tracking
+    <span className="cfx-bal-none" title={t('plan.cashflow.beforeTrackingTitle')}>
+      {t('plan.cashflow.beforeTracking')}
     </span>
   )
 }
 
 function LedgerRowDetail({ row }: { row: MappedRow }) {
+  const t = useT()
   return (
     <div className="cfx-detail">
       <div className="cfx-events">
@@ -510,13 +530,18 @@ function LedgerRowDetail({ row }: { row: MappedRow }) {
                 this, nothing is scheduled here though"). The CURRENT month is also prorated
                 to the days still remaining — the elapsed days are already in its real
                 transactions — so it says how many days that is rather than leaving a
-                mysteriously small figure. */}
+                mysteriously small figure. In English (plan.cashflow.detail.*):
+                "What happened this month",
+                "Rest of this month • … recurring in • … recurring out" plus daysLeftLabel,
+                "Expected this month • … recurring in • … recurring out",
+                and the trailing "Variable • averaged" group. */}
         <div className="cfx-events-h">
           {row.isHistory
-            ? 'What happened this month'
+            ? t('plan.cashflow.detail.happened')
             : row.isCurrent
-              ? `Rest of this month • ${fCF(row.recIn)} recurring in • ${fCF(row.recOut)} recurring out${daysLeftLabel(row.ym)}`
-              : `Expected this month • ${fCF(row.recIn)} recurring in • ${fCF(row.recOut)} recurring out`}
+              ? t('plan.cashflow.detail.rest', { in: fCF(row.recIn), out: fCF(row.recOut) }) +
+                daysLeftLabel(row.ym)
+              : t('plan.cashflow.detail.expected', { in: fCF(row.recIn), out: fCF(row.recOut) })}
         </div>
         {row.events.map((ev, i) => {
           // Events are ordered one-offs first, recurring last. Mark the boundary so a
@@ -538,15 +563,19 @@ function LedgerRowDetail({ row }: { row: MappedRow }) {
                       "INCOME"). A sibling in the flex column just works. */}
               {startsRecurring && (
                 <div className="cfx-events-h cfx-ev-group">
-                  Recurring{row.isCurrent ? ' • rest of month' : ''}
+                  {row.isCurrent
+                    ? t('plan.cashflow.detail.recurringRest')
+                    : t('plan.cashflow.detail.recurring')}
                 </div>
               )}
               {startsVariable && (
-                <div className="cfx-events-h cfx-ev-group">Variable • averaged</div>
+                <div className="cfx-events-h cfx-ev-group">
+                  {t('plan.cashflow.detail.variable')}
+                </div>
               )}
               <div className={'cfx-ev' + (ev.recurring ? ' recurring' : '')}>
                 <span className="cfx-ev-cat" style={{ color: CAT_COLOR[ev.cat] || 'var(--faint)' }}>
-                  {ev.cat}
+                  {CAT_KEY[ev.cat] ? t(CAT_KEY[ev.cat]!) : ev.cat}
                 </span>
                 <span className={'cfx-ev-amt mask ' + (ev.dir === 'in' ? 'pos' : 'neg')}>
                   {ev.dir === 'in' ? '+' : '−'}
@@ -586,6 +615,7 @@ function hasProjectionInputs(data: ReturnType<typeof useCashflowData>['data']): 
 
 export function CashFlowTab(props: CashFlowTabProps) {
   const { toast } = props
+  const t = useT()
 
   const {
     data,
@@ -717,10 +747,10 @@ export function CashFlowTab(props: CashFlowTabProps) {
   }, onCashFlowTab)
   useRegisterScreenPrompts(
     () => [
-      'How long will my cash last?',
-      'What if I cut my spending by 10%?',
-      'When does my balance dip below the safety floor?',
-      'What if I draw on my investments?',
+      t('plan.cashflow.prompt.cashLast'),
+      t('plan.cashflow.prompt.cutSpending'),
+      t('plan.cashflow.prompt.belowFloor'),
+      t('plan.cashflow.prompt.drawInvestments'),
     ],
     onCashFlowTab,
   )
@@ -728,7 +758,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
   if (loading && !data) {
     return (
       <div className="pl-sub cfx" style={{ gap: 0, marginTop: 16 }}>
-        <TabSkeleton variant="cashflow" label="Loading cash flow…" header={false} />
+        <TabSkeleton variant="cashflow" label={t('plan.cashflow.loading')} header={false} />
       </div>
     )
   }
@@ -747,12 +777,12 @@ export function CashFlowTab(props: CashFlowTabProps) {
       <EmptyState
         fill
         icon={<ChartArea size={28} strokeWidth={1.5} aria-hidden="true" />}
-        title="No cash flow to project yet"
-        body="Add monthly income and spending, or a future commitment to build a projection."
+        title={t('plan.cashflow.empty.title')}
+        body={t('plan.cashflow.empty.body')}
         action={
           <Cluster gap="--space-3" justify="center">
             <LuciusCta
-              label="Set up with Lucius"
+              label={t('plan.cashflow.empty.setUp')}
               message={SCREEN_INTROS['plan-cashflow'].lucius}
               onAskLucius={props.onAskLucius}
             />
@@ -798,9 +828,9 @@ export function CashFlowTab(props: CashFlowTabProps) {
   })
 
   const FILTERS: [string, string][] = [
-    ['all', 'All months'],
-    ['events', 'Has events'],
-    ['tight', 'Tight only'],
+    ['all', t('plan.cashflow.filter.all')],
+    ['events', t('plan.cashflow.filter.events')],
+    ['tight', t('plan.cashflow.filter.tight')],
   ]
   const filterCounts: Record<string, number> = {
     all: months.length,
@@ -863,7 +893,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     // permanently in scenario mode. The inputs show BASE_IN/BASE_OUT as placeholders.
     {
       key: 'baseline',
-      label: 'Baseline',
+      label: t('plan.cashflow.scenario.baseline'),
       incomeVal: '',
       expenseVal: '',
       expGrowth: '3',
@@ -875,7 +905,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     // rather than growth applied to the current baseline.
     {
       key: 'raise',
-      label: 'Pay raise',
+      label: t('plan.cashflow.scenario.raise'),
       incomeVal: '',
       expenseVal: '',
       expGrowth: '3',
@@ -883,7 +913,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     },
     {
       key: 'lean',
-      label: 'Lean spending',
+      label: t('plan.cashflow.scenario.lean'),
       incomeVal: '',
       expenseVal: LEAN,
       expGrowth: '3',
@@ -891,7 +921,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     },
     {
       key: 'inflation',
-      label: 'High inflation',
+      label: t('plan.cashflow.scenario.inflation'),
       incomeVal: '',
       expenseVal: '',
       expGrowth: '8',
@@ -899,7 +929,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     },
     {
       key: 'lose',
-      label: 'Lose income',
+      label: t('plan.cashflow.scenario.lose'),
       incomeVal: '0',
       expenseVal: '',
       expGrowth: '3',
@@ -962,7 +992,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('Exported cashflow-projection.csv')
+    toast(t('plan.cashflow.exported'))
   }
 
   return (
@@ -974,54 +1004,66 @@ export function CashFlowTab(props: CashFlowTabProps) {
             <div className="cfx-hero-head">
               {/* Real spendable cash NOW (the same number runway divides) — NOT the current
                   month's projected end balance, which adds a full month of future net on top. */}
-              <div className="cfx-eyebrow">Cash on hand • today</div>
+              <div className="cfx-eyebrow">{t('plan.cashflow.hero.cashToday')}</div>
               <div className="cfx-hero-bal mask">{fBase(data.liquid_balance_base)}</div>
               <div className="cfx-hero-sub">
                 <span className="up">
-                  +<span className="mask">{fCF(inc)}</span>/mo in
+                  <Trans
+                    k="plan.cashflow.hero.perMonthIn"
+                    values={{ amount: <span className="mask">{fCF(inc)}</span> }}
+                  />
                 </span>
                 <span className="cfx-sub-sep">•</span>
                 <span>
-                  <span className="mask">−{fCF(exp)}</span>/mo out
+                  <Trans
+                    k="plan.cashflow.hero.perMonthOut"
+                    values={{ amount: <span className="mask">−{fCF(exp)}</span> }}
+                  />
                 </span>
               </div>
             </div>
             <div className="cfx-hero-div" />
             <div className="cfx-hero-head">
-              <div className="cfx-eyebrow">Financial runway</div>
+              <div className="cfx-eyebrow">{t('plan.cashflow.hero.runway')}</div>
               <div className={'cfx-hero-bal cfx-runway ' + rwyTone}>
                 {runway}
-                <span className="u">mo</span>
+                <span className="u">{t('plan.cashflow.mo')}</span>
               </div>
               <div className="cfx-hero-sub">
-                if income stopped, at <span className="mask">{fCF(exp)}</span>/mo burn
+                <Trans
+                  k="plan.cashflow.hero.ifStopped"
+                  values={{ amount: <span className="mask">{fCF(exp)}</span> }}
+                />
                 {assetBoost > 0 && (
                   <span className="cfx-sub-note">
-                    incl. <span className="mask">{fCF(assetBoost)}</span> positions
+                    <Trans
+                      k="plan.cashflow.hero.inclPositions"
+                      values={{ amount: <span className="mask">{fCF(assetBoost)}</span> }}
+                    />
                   </span>
                 )}
               </div>
             </div>
           </div>
           <div className="cfx-hero-actions">
-            {simActive && <span className="cfx-sim">What-if active</span>}
+            {simActive && <span className="cfx-sim">{t('plan.cashflow.whatIfActive')}</span>}
             <div className="cfx-hero-btns">
               <Button
                 variant="secondary"
                 size="dense"
                 onClick={() => setFlowMonth(thisMonth())}
-                aria-label="Money flow"
-                title="Money flow — where this month's income has gone so far"
+                aria-label={t('plan.cashflow.moneyFlow')}
+                title={t('plan.cashflow.moneyFlowTitle')}
               >
                 <FlowIcon />
-                {!isMobile && 'Money flow'}
+                {!isMobile && t('plan.cashflow.moneyFlow')}
               </Button>
               <Button
                 variant={simActive ? 'primary' : 'secondary'}
                 size="dense"
                 onClick={() => setSettingsOpen(true)}
               >
-                {simActive ? 'Adjust scenario' : 'What-if'}
+                {simActive ? t('plan.cashflow.adjustScenario') : t('plan.cashflow.whatIf')}
               </Button>
             </div>
           </div>
@@ -1038,33 +1080,39 @@ export function CashFlowTab(props: CashFlowTabProps) {
 
         <div className="cfx-stats">
           <div className="cfx-stat">
-            <span className="k">Avg net / mo</span>
-            <span className={'v mask ' + (avgNet >= 0 ? 'pos' : 'neg')}>
+            <span className="k">{t('plan.cashflow.stat.avgNet')}</span>
+            <span
+              // i18n-ignore — a className, not text
+              className={'v mask ' + (avgNet >= 0 ? 'pos' : 'neg')}
+            >
               {avgNet >= 0 ? '+' : '−'}
               {fCF(Math.abs(avgNet))}
             </span>
           </div>
           <div className="cfx-stat">
-            <span
-              className="k"
-              title="The projected months ahead on average: net change divided by projected income. The Dashboard shows last month's actual rate and the last 3 months' average, and Budget this month's pace, so they differ."
-            >
-              Savings rate
+            <span className="k" title={t('plan.cashflow.stat.savingsRateTitle')}>
+              {t('plan.cashflow.stat.savingsRate')}
             </span>
-            <span className={'v mask ' + (savingPct >= 0 ? 'pos' : 'neg')}>
+            <span
+              // i18n-ignore — a className, not text
+              className={'v mask ' + (savingPct >= 0 ? 'pos' : 'neg')}
+            >
               {savingPct > 0 ? '+' : ''}
               {savingPct}%
             </span>
           </div>
           <div className="cfx-stat">
-            <span className="k">Net • {future.length} mo</span>
-            <span className={'v mask ' + (totalNet >= 0 ? 'pos' : 'neg')}>
+            <span className="k">{t('plan.cashflow.stat.netMonths', { count: future.length })}</span>
+            <span
+              // i18n-ignore — a className, not text
+              className={'v mask ' + (totalNet >= 0 ? 'pos' : 'neg')}
+            >
               {totalNet >= 0 ? '+' : ''}
               {fCF(totalNet)}
             </span>
           </div>
           <div className="cfx-stat">
-            <span className="k">Projected balance</span>
+            <span className="k">{t('plan.cashflow.stat.projected')}</span>
             <span className="v mask">{fCF(endBal)}</span>
           </div>
         </div>
@@ -1075,12 +1123,13 @@ export function CashFlowTab(props: CashFlowTabProps) {
         {!isMobile && (
           <div className="cfx-outlook">
             <span>
-              Lowest point <b className={'mask ' + (minBal < floor ? 'warn' : '')}>{fCF(minBal)}</b>
+              {t('plan.cashflow.lowestPoint')}{' '}
+              <b className={'mask ' + (minBal < floor ? 'warn' : '')}>{fCF(minBal)}</b>
               {minMonth ? ` • ${minMonth.label}` : ''}
             </span>
             <span className="cfx-dot" />
             <span>
-              Tight months <b className={tightN > 0 ? 'warn' : ''}>{tightN}</b>
+              {t('plan.cashflow.tightMonths')} <b className={tightN > 0 ? 'warn' : ''}>{tightN}</b>
             </span>
           </div>
         )}
@@ -1093,24 +1142,28 @@ export function CashFlowTab(props: CashFlowTabProps) {
               onChange={(v) => setFilter((v ?? 'all') as 'all' | 'events' | 'tight')}
             />
             <ActionMenu
-              label="Cash flow actions"
+              label={t('plan.cashflow.actions')}
               items={[
                 ...(canCollapse
                   ? [
                       {
                         label: showHist
-                          ? 'Hide earlier months'
-                          : `Show ${earlierActuals.length - HIST_VISIBLE} earlier months`,
+                          ? t('plan.cashflow.hideEarlierMonths')
+                          : t('plan.cashflow.showEarlierMonths', {
+                              count: earlierActuals.length - HIST_VISIBLE,
+                            }),
                         onSelect: () => setShowHist((h) => !h),
                       },
                     ]
                   : []),
                 {
-                  label: allCollapsed ? 'Expand all' : 'Collapse all',
+                  label: allCollapsed
+                    ? t('plan.cashflow.expandAll')
+                    : t('plan.cashflow.collapseAll'),
                   onSelect: toggleAllYears,
                 },
-                { label: 'Export CSV', onSelect: exportCSV },
-                { label: 'Jump to today', onSelect: jumpToToday },
+                { label: t('plan.cashflow.exportCsv'), onSelect: exportCSV },
+                { label: t('plan.cashflow.jumpToday'), onSelect: jumpToToday },
               ]}
             />
           </div>
@@ -1138,12 +1191,12 @@ export function CashFlowTab(props: CashFlowTabProps) {
                   <polyline points="7 17 12 12 17 17" />
                 )}
               </svg>
-              {allCollapsed ? 'Expand all' : 'Collapse all'}
+              {allCollapsed ? t('plan.cashflow.expandAll') : t('plan.cashflow.collapseAll')}
             </button>
             <button
               className="cfx-barbtn"
               onClick={exportCSV}
-              title="Download the projection as CSV"
+              title={t('plan.cashflow.exportTitle')}
             >
               <svg
                 width="13"
@@ -1159,12 +1212,12 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              Export
+              {t('plan.cashflow.export')}
             </button>
             <button
               className="cfx-barbtn"
               onClick={jumpToToday}
-              title="Scroll to the current month"
+              title={t('plan.cashflow.todayTitle')}
             >
               <svg
                 width="13"
@@ -1179,7 +1232,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 <circle cx="12" cy="12" r="9" />
                 <polyline points="12 7 12 12 15 14" />
               </svg>
-              Today
+              {t('plan.cashflow.today')}
             </button>
             <div className="cfx-seg">
               {FILTERS.map(([k, l]) => (
@@ -1231,20 +1284,22 @@ export function CashFlowTab(props: CashFlowTabProps) {
                       <polyline points="6 9 12 15 18 9" />
                     </svg>
                     {g.year}
-                    <span className="cfx-year-count">{g.rows.length} mo</span>
+                    <span className="cfx-year-count">
+                      {t('plan.cashflow.monthsShort', { count: g.rows.length })}
+                    </span>
                   </span>
                   <span className="cfx-year-figs">
                     <span
                       className={'cfx-year-net ' + ((yearNet[g.year] ?? 0) >= 0 ? 'pos' : 'neg')}
                     >
-                      <span className="cfx-year-figlbl">Net</span>
+                      <span className="cfx-year-figlbl">{t('plan.cashflow.net')}</span>
                       <span className="mask">
                         {(yearNet[g.year] ?? 0) >= 0 ? '+' : '−'}
                         {fCF(Math.abs(yearNet[g.year] ?? 0))}
                       </span>
                     </span>
                     <span className="cfx-year-bal">
-                      <span className="cfx-year-figlbl">Balance</span>
+                      <span className="cfx-year-figlbl">{t('plan.cashflow.balance')}</span>
                       <span className="mask">
                         <RowBalance row={g.rows[g.rows.length - 1]!} />
                       </span>
@@ -1268,7 +1323,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
               </div>
             )
           })}
-          {visible.length === 0 && <div className="cfx-empty">No months match this filter.</div>}
+          {visible.length === 0 && <div className="cfx-empty">{t('plan.cashflow.noMatch')}</div>}
         </div>
       ) : (
         <div className="cfx-ledger">
@@ -1276,15 +1331,15 @@ export function CashFlowTab(props: CashFlowTabProps) {
             <div className="cfx-thead-clip">
               <div className="cfx-thead-inner" ref={cfxHeadRef}>
                 <div className="cfx-colhead">
-                  <span>Month</span>
-                  <span className="r" title={GROSS_NOTE}>
-                    In
+                  <span>{t('plan.cashflow.month')}</span>
+                  <span className="r" title={t('plan.cashflow.grossNote')}>
+                    {t('plan.cashflow.in')}
                   </span>
-                  <span className="r" title={GROSS_NOTE}>
-                    Out
+                  <span className="r" title={t('plan.cashflow.grossNote')}>
+                    {t('plan.cashflow.out')}
                   </span>
-                  <span className="r">Net</span>
-                  <span className="r">Balance</span>
+                  <span className="r">{t('plan.cashflow.net')}</span>
+                  <span className="r">{t('plan.cashflow.balance')}</span>
                 </div>
               </div>
             </div>
@@ -1309,8 +1364,10 @@ export function CashFlowTab(props: CashFlowTabProps) {
                     <polyline points="18 15 12 9 6 15" />
                   </svg>
                   {showHist
-                    ? 'Hide earlier actuals'
-                    : `Show ${earlierActuals.length - HIST_VISIBLE} earlier ${earlierActuals.length - HIST_VISIBLE === 1 ? 'month' : 'months'}`}
+                    ? t('plan.cashflow.hideEarlierActuals')
+                    : t('plan.cashflow.showEarlier', {
+                        count: earlierActuals.length - HIST_VISIBLE,
+                      })}
                 </button>
               )}
 
@@ -1346,7 +1403,9 @@ export function CashFlowTab(props: CashFlowTabProps) {
                           <polyline points="6 9 12 15 18 9" />
                         </svg>
                         {g.year}
-                        <span className="cfx-year-count">{g.rows.length} mo</span>
+                        <span className="cfx-year-count">
+                          {t('plan.cashflow.monthsShort', { count: g.rows.length })}
+                        </span>
                       </span>
                       <span></span>
                       <span></span>
@@ -1376,7 +1435,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 )
               })}
               {visible.length === 0 && (
-                <div className="cfx-empty">No months match this filter.</div>
+                <div className="cfx-empty">{t('plan.cashflow.noMatch')}</div>
               )}
             </div>
           </div>
@@ -1384,10 +1443,9 @@ export function CashFlowTab(props: CashFlowTabProps) {
       )}
 
       <p className="pl-foot" style={{ marginTop: 14 }}>
-        Tap any month with events for its breakdown. Actuals are settled months — real cash may
-        differ from prior balance + net due to transfers and investments.
+        {t('plan.cashflow.foot')}
       </p>
-      <p className="pl-foot">{GROSS_NOTE}</p>
+      <p className="pl-foot">{t('plan.cashflow.grossNote')}</p>
 
       {flowMonth && (
         <MoneyFlowModal
@@ -1401,7 +1459,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
       {settingsOpen && (
         <PlanningModal
           onClose={() => setSettingsOpen(false)}
-          label="Projection settings"
+          label={t('plan.cashflow.settings.title')}
           className="cfx-modal"
           style={{
             width: 540,
@@ -1411,11 +1469,11 @@ export function CashFlowTab(props: CashFlowTabProps) {
           }}
         >
           <div className="pl-modal-head">
-            <h3>Projection settings</h3>
+            <h3>{t('plan.cashflow.settings.title')}</h3>
             <button
               className="pl-modal-x"
               onClick={() => setSettingsOpen(false)}
-              aria-label="Close"
+              aria-label={t('plan.cashflow.close')}
             >
               <X />
             </button>
@@ -1425,10 +1483,8 @@ export function CashFlowTab(props: CashFlowTabProps) {
             style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}
           >
             <div className="cfx-mgroup" style={{ marginTop: 0 }}>
-              <div className="cfx-mgroup-h">Quick scenarios</div>
-              <div className="cfx-mdesc">
-                Apply a preset, then fine-tune below. Each sets income, expenses and growth.
-              </div>
+              <div className="cfx-mgroup-h">{t('plan.cashflow.settings.quick')}</div>
+              <div className="cfx-mdesc">{t('plan.cashflow.settings.quickDesc')}</div>
               <div className="cfx-scenarios">
                 {SCENARIOS.map((s) => (
                   <button
@@ -1445,11 +1501,11 @@ export function CashFlowTab(props: CashFlowTabProps) {
             </div>
 
             <div className="cfx-mgroup">
-              <div className="cfx-mgroup-h">Monthly cash flow</div>
+              <div className="cfx-mgroup-h">{t('plan.cashflow.settings.monthly')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 16px' }}>
                 <div>
                   <label className="pl-modal-label" htmlFor="cf-inc">
-                    Monthly income
+                    {t('plan.cashflow.settings.income')}
                   </label>
                   <input
                     id="cf-inc"
@@ -1475,7 +1531,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 </div>
                 <div>
                   <label className="pl-modal-label" htmlFor="cf-exp">
-                    Monthly expenses
+                    {t('plan.cashflow.settings.expenses')}
                   </label>
                   <input
                     id="cf-exp"
@@ -1501,7 +1557,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 </div>
                 <div>
                   <label className="pl-modal-label" htmlFor="cf-incg">
-                    Income growth %
+                    {t('plan.cashflow.settings.incomeGrowth')}
                   </label>
                   <input
                     id="cf-incg"
@@ -1527,7 +1583,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 </div>
                 <div>
                   <label className="pl-modal-label" htmlFor="cf-expg">
-                    Expense growth %
+                    {t('plan.cashflow.settings.expenseGrowth')}
                   </label>
                   <input
                     id="cf-expg"
@@ -1552,20 +1608,14 @@ export function CashFlowTab(props: CashFlowTabProps) {
                   />
                 </div>
               </div>
-              <div className="cfx-mnote">
-                Growth compounds monthly — income growth models raises, expense growth models
-                inflation.
-              </div>
+              <div className="cfx-mnote">{t('plan.cashflow.settings.growthNote')}</div>
             </div>
 
             <div className="cfx-mgroup">
-              <div className="cfx-mgroup-h">Runway &amp; safety</div>
+              <div className="cfx-mgroup-h">{t('plan.cashflow.settings.runwaySafety')}</div>
 
-              <div className="cfx-mtitle">Asset scope</div>
-              <div className="cfx-mdesc">
-                Cash on hand is always included. Add what you&apos;d sell or break to survive
-                longer.
-              </div>
+              <div className="cfx-mtitle">{t('plan.cashflow.settings.assetScope')}</div>
+              <div className="cfx-mdesc">{t('plan.cashflow.settings.assetScopeDesc')}</div>
               <div className="cfx-assets">
                 <button
                   className={'cfx-asset' + (includeFixedDeposits ? ' on' : '')}
@@ -1585,7 +1635,9 @@ export function CashFlowTab(props: CashFlowTabProps) {
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   </span>
-                  <span className="cfx-asset-label">Fixed deposits</span>
+                  <span className="cfx-asset-label">
+                    {t('plan.cashflow.settings.fixedDeposits')}
+                  </span>
                   <span className="cfx-asset-val mask">{fBase(data.fixed_deposit_base)}</span>
                 </button>
                 <button
@@ -1606,22 +1658,19 @@ export function CashFlowTab(props: CashFlowTabProps) {
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   </span>
-                  <span className="cfx-asset-label">Investments (net of settlement cash)</span>
+                  <span className="cfx-asset-label">{t('plan.cashflow.settings.investments')}</span>
                   <span className="cfx-asset-val mask">{fBase(data.investments_base)}</span>
                 </button>
               </div>
 
               <div className="cfx-mtitle" style={{ marginTop: 18 }}>
-                Safety floor
+                {t('plan.cashflow.safetyFloor')}
               </div>
-              <div className="cfx-mdesc">
-                The minimum cash cushion to keep. Months below it count as tight; the balance curve
-                turns amber under this line (red below zero).
-              </div>
+              <div className="cfx-mdesc">{t('plan.cashflow.settings.floorDesc')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 16px' }}>
                 <div>
                   <label className="pl-modal-label" htmlFor="cf-floor">
-                    Floor amount ({getCurrencySymbol()})
+                    {t('plan.cashflow.settings.floorAmount', { symbol: getCurrencySymbol() })}
                   </label>
                   <input
                     id="cf-floor"
@@ -1641,11 +1690,8 @@ export function CashFlowTab(props: CashFlowTabProps) {
             </div>
 
             <div className="cfx-mgroup">
-              <div className="cfx-mgroup-h">Commitments</div>
-              <div className="cfx-mdesc">
-                Overlay committed installments and funding draws. Turn off to see the plan without
-                them.
-              </div>
+              <div className="cfx-mgroup-h">{t('plan.cashflow.settings.commitments')}</div>
+              <div className="cfx-mdesc">{t('plan.cashflow.settings.commitmentsDesc')}</div>
               <button
                 className="cfx-toggle-row"
                 onClick={() => {
@@ -1663,7 +1709,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
                 }}
                 aria-pressed={includeCommitments}
               >
-                <span className="lbl">Include commitment payments &amp; funding</span>
+                <span className="lbl">{t('plan.cashflow.settings.includeCommitments')}</span>
                 <span className={'pl-tgt-switch' + (includeCommitments ? ' on' : '')}>
                   <span />
                 </span>
@@ -1672,7 +1718,7 @@ export function CashFlowTab(props: CashFlowTabProps) {
           </div>
           <div className="pl-modal-foot">
             <Button variant="secondary" size="dense" onClick={resetSettings}>
-              Reset all
+              {t('plan.cashflow.settings.reset')}
             </Button>
             <Button
               variant="primary"
@@ -1680,10 +1726,10 @@ export function CashFlowTab(props: CashFlowTabProps) {
               onClick={() => {
                 void saveFloorToProfile(floorVal)
                 setSettingsOpen(false)
-                toast('Projection updated')
+                toast(t('plan.cashflow.settings.updated'))
               }}
             >
-              Apply
+              {t('plan.cashflow.settings.apply')}
             </Button>
           </div>
         </PlanningModal>

@@ -4,6 +4,7 @@ import { authFetch } from '../../api/client'
 import { ACCOUNTS_KEY, fetchJson } from '../../hooks/serverState'
 import { fetchCachedQuery } from '../../state/queryCache'
 import { fDate } from '../../utils/format'
+import { useT } from '../../i18n'
 
 interface Props {
   duplicates: PotentialDuplicate[]
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function DuplicateReview({ duplicates, onSendMessage }: Props) {
+  const t = useT()
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [status, setStatus] = useState<'idle' | 'deleting' | 'done'>('idle')
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set())
@@ -75,29 +77,29 @@ export function DuplicateReview({ duplicates, onSendMessage }: Props) {
     const deleted = ids.length - failed.length
     if (deleted > 0) {
       onSendMessage(
-        `Deleted ${deleted} duplicate transaction${deleted > 1 ? 's' : ''}${failed.length ? ` (${failed.length} failed)` : ''}.`,
+        failed.length
+          ? t('chat.dup.deletedMsgWithFailed', { count: deleted, failed: failed.length })
+          : t('chat.dup.deletedMsg', { count: deleted }),
       )
     }
   }
 
   function keepAll() {
     setStatus('done')
-    onSendMessage('Keeping all flagged transactions — they are intentional.')
+    onSendMessage(t('chat.dup.keepAllMsg'))
   }
 
   const visible = duplicates.filter((d) => !deletedIds.has(d.id))
 
   if (status === 'done' && visible.length === 0) {
-    return <div className="dup-review dup-review--done">✓ Duplicate review complete</div>
+    return <div className="dup-review dup-review--done">{t('chat.dup.complete')}</div>
   }
 
   return (
     <div className="dup-review">
       <div className="dup-review-header">
-        <span className="dup-review-title">⚠ Potential duplicates — {visible.length} flagged</span>
-        <span className="dup-review-hint">
-          These were inserted but match existing transactions. Select any to delete.
-        </span>
+        <span className="dup-review-title">{t('chat.dup.title', { count: visible.length })}</span>
+        <span className="dup-review-hint">{t('chat.dup.hint')}</span>
       </div>
 
       <div className="dup-review-table-wrap">
@@ -111,13 +113,13 @@ export function DuplicateReview({ duplicates, onSendMessage }: Props) {
                   onChange={toggleAll}
                 />
               </th>
-              <th>Date</th>
-              <th>Description</th>
-              <th>Amount</th>
-              <th>From</th>
-              <th>To</th>
-              <th>ID</th>
-              <th>Copies</th>
+              <th>{t('chat.dup.colDate')}</th>
+              <th>{t('chat.dup.colDescription')}</th>
+              <th>{t('chat.dup.colAmount')}</th>
+              <th>{t('chat.dup.colFrom')}</th>
+              <th>{t('chat.dup.colTo')}</th>
+              <th>{t('chat.dup.colId')}</th>
+              <th>{t('chat.dup.colCopies')}</th>
             </tr>
           </thead>
           <tbody>
@@ -152,7 +154,7 @@ export function DuplicateReview({ duplicates, onSendMessage }: Props) {
       </div>
 
       {status === 'done' && visible.length > 0 && (
-        <div className="dup-review-partial">✓ Some deleted — remaining entries kept.</div>
+        <div className="dup-review-partial">{t('chat.dup.partial')}</div>
       )}
 
       <div className="dup-review-actions">
@@ -161,10 +163,12 @@ export function DuplicateReview({ duplicates, onSendMessage }: Props) {
           onClick={deleteSelected}
           disabled={checked.size === 0 || status === 'deleting'}
         >
-          {status === 'deleting' ? 'Deleting…' : `Delete selected (${checked.size})`}
+          {status === 'deleting'
+            ? t('chat.dup.deleting')
+            : t('chat.dup.deleteSelected', { count: checked.size })}
         </button>
         <button className="dup-keep-btn" onClick={keepAll} disabled={status === 'deleting'}>
-          Keep all
+          {t('chat.dup.keepAll')}
         </button>
       </div>
     </div>

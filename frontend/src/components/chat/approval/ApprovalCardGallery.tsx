@@ -1,5 +1,6 @@
 import { ChangePreview } from '../ChangePreview'
 import type { CardFixture } from './fixtures/types'
+import { useT } from '../../../i18n'
 
 // Dev-only: every approval card from approval/fixtures/*.ts on one screen, at the chat
 // panel's width, so the whole card vocabulary can be reviewed (and screenshotted) at once.
@@ -18,9 +19,10 @@ function allFixtures(): Array<{ group: string; fixtures: CardFixture[] }> {
 }
 
 export function ApprovalCardGallery() {
+  const t = useT()
   return (
     <div className="ui-gallery">
-      <h1>Approval cards</h1>
+      <h1>{t('chat.approval.gallery.title')}</h1>
       {allFixtures().map(({ group, fixtures }) => (
         <section className="ui-gallery__section" key={group}>
           <h2>{group}</h2>

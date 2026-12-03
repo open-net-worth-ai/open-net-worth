@@ -84,6 +84,7 @@ import { applyScrollbarGutter } from '../../utils/scrollbarGutter'
 import { composerDensity } from './composerDensity'
 import { usePointerResize } from '../../hooks/usePointerResize'
 import { lazyChunk } from '../../lazyChunk'
+import { t, useT } from '../../i18n'
 
 // Documents from the side panel on any tab — loaded only when opened, so the chat that every
 // tab carries doesn't carry the document viewer too.
@@ -214,19 +215,19 @@ export function conversationGroups(conversations: ConversationMeta[]) {
   return [
     {
       key: 'chat' as const,
-      label: 'Chats',
+      label: t('chat.groups.chats'),
       items: [...chats].sort(byRecency),
       total: chats.length,
     },
     {
       key: 'automation' as const,
-      label: 'Automation runs',
+      label: t('chat.groups.automationRuns'),
       items: [...runs].sort(byRecency),
       total: runs.length,
     },
     {
       key: 'capture' as const,
-      label: 'Captures',
+      label: t('chat.groups.captures'),
       items: [...captures].sort(byRecency),
       total: captures.length,
     },
@@ -301,22 +302,22 @@ export function homeGreeting(date: Date, name: string | undefined): string {
   // "Still up?" takes the question mark AFTER the name, not after a bare period label like
   // every other bucket — handled as its own early return rather than forcing it through the
   // uniform "period, name" template below.
-  if (hour < 5) return name ? `Still up, ${name}?` : 'Still up?'
+  if (hour < 5) return name ? t('chat.greeting.stillUpName', { name }) : t('chat.greeting.stillUp')
 
   // "Winding down for the night" is already the longest phrase here on its own — appending a
   // name read as cramped/run-on (owner: keep the sentence+name combo from getting too long).
   // No name variant for this one bucket; every other bucket's phrase is short enough to carry
   // one.
-  if (hour >= 21 && !isWeekend) return 'Winding down for the night'
+  if (hour >= 21 && !isWeekend) return t('chat.greeting.windingDown')
 
   let period: string
-  if (hour < 8) period = 'Rise and shine'
-  else if (hour < 12) period = 'Good morning'
-  else if (hour < 17) period = 'Good afternoon'
-  else if (hour < 21) period = 'Good evening'
-  else period = 'Happy weekend'
+  if (hour < 8) period = t('chat.greeting.riseAndShine')
+  else if (hour < 12) period = t('chat.greeting.morning')
+  else if (hour < 17) period = t('chat.greeting.afternoon')
+  else if (hour < 21) period = t('chat.greeting.evening')
+  else period = t('chat.greeting.weekend')
 
-  return name ? `${period}, ${name}` : period
+  return name ? t('chat.greeting.withName', { period, name }) : period
 }
 
 export function ChatPanel({
@@ -335,6 +336,7 @@ export function ChatPanel({
   hideActivityPanel = false,
   dismissKeyboardOnSend = false,
 }: Props) {
+  const tr = useT()
   const setOpen = onOpenChange
 
   const composerRef = useRef<LuciusComposerHandle>(null)
@@ -1146,7 +1148,10 @@ export function ChatPanel({
                 {/* No session-cost figure on a real phone — less room, less reason to see it at
                   a glance (owner). Desktop keeps it. */}
                 {density.showCost && !isMobile && sessionCost > 0 && (
-                  <span className="chat-session-cost" title={`Session cost: ${fUsd(sessionCost)}`}>
+                  <span
+                    className="chat-session-cost"
+                    title={tr('chat.panel.sessionCost', { cost: fUsd(sessionCost) })}
+                  >
                     {fUsd(sessionCost)}
                   </span>
                 )}
@@ -1158,11 +1163,11 @@ export function ChatPanel({
                 {density.showModel && (
                   <ModelPicker
                     className="chat-model-picker"
-                    label="Chat model"
+                    label={tr('chat.panel.chatModel')}
                     size="sm"
                     models={modelInfo.models}
                     value={activeModel}
-                    defaultLabel="Default"
+                    defaultLabel={tr('chat.panel.defaultModel')}
                     defaultModelId={modelInfo.defaultModel}
                     onChange={(next) => setConversationModel(activeId, next)}
                     // The trigger shows just the model name on a phone — no effort trailing
@@ -1177,7 +1182,7 @@ export function ChatPanel({
                         ? [
                             {
                               key: 'effort',
-                              label: 'Effort',
+                              label: tr('chat.panel.effort'),
                               value: effortChoiceLabel(clampEffortChoice(effort, effortChoices)),
                               content: (close) => (
                                 <EffortChoices
@@ -1204,7 +1209,7 @@ export function ChatPanel({
             sendBlocked={(streaming || sending) && !multiTurnEnabled}
             onStop={stopStreaming}
             onSend={handleSend}
-            placeholder="Ask Lucius anything — @ to mention, / for skills…"
+            placeholder={tr('chat.panel.placeholder')}
             autoFocus={open && shouldAutoFocusComposer}
             visibleIds={visibleIds}
             screenId="lucius-side"
@@ -1241,7 +1246,7 @@ export function ChatPanel({
         <div
           className="lx-side-resizer"
           onPointerDown={onResizePointerDown}
-          title="Drag to resize"
+          title={tr('chat.panel.dragToResize')}
         />
       )}
 
@@ -1287,8 +1292,8 @@ export function ChatPanel({
             type="button"
             className="lx-side-burger"
             onClick={() => setMenuOpen(true)}
-            aria-label="Conversations"
-            title="Conversations"
+            aria-label={tr('chat.panel.conversations')}
+            title={tr('chat.panel.conversations')}
           >
             <Menu size={17} />
           </button>
@@ -1306,13 +1311,14 @@ export function ChatPanel({
             <Spark size={17} />
             <span className="lx-side-t">
               <span className="lx-side-t-inner">
+                {/* i18n-ignore */}
                 <span className="lx-label-txt">Lucius</span>
               </span>
             </span>
 
             <div className="conv-switcher-wrap">
               <span className="conv-switcher-title">
-                {activeConversation?.title ?? 'New conversation'}
+                {activeConversation?.title ?? tr('chat.panel.newConversation')}
               </span>
             </div>
           </div>
@@ -1322,22 +1328,27 @@ export function ChatPanel({
             <button
               className="lx-side-x"
               onClick={() => setDocumentsOpen(true)}
-              title="Documents"
-              aria-label="Documents"
+              title={tr('chat.panel.documents')}
+              aria-label={tr('chat.panel.documents')}
               data-tour="lucius-documents"
             >
               <FolderLock size={15} />
             </button>
 
-            <button className="lx-side-x" onClick={memory.show} title="Memory" aria-label="Memory">
+            <button
+              className="lx-side-x"
+              onClick={memory.show}
+              title={tr('chat.panel.memory')}
+              aria-label={tr('chat.panel.memory')}
+            >
               <Brain size={15} />
             </button>
 
             <button
               className="lx-side-x"
               onClick={handleNewConversation}
-              title="New conversation"
-              aria-label="New conversation"
+              title={tr('chat.panel.newConversation')}
+              aria-label={tr('chat.panel.newConversation')}
             >
               <SquarePen size={15} />
             </button>
@@ -1345,8 +1356,8 @@ export function ChatPanel({
             <button
               className="lx-side-x"
               onClick={() => setOpen(false)}
-              aria-label="Collapse"
-              title="Collapse"
+              aria-label={tr('chat.panel.collapse')}
+              title={tr('chat.panel.collapse')}
             >
               <ChevronRight size={18} />
             </button>
@@ -1410,10 +1421,7 @@ export function ChatPanel({
                   )}
                 </div>
                 {!homeMode && (
-                  <div className="lx-side-empty-hint">
-                    Use @, or drag anything on screen in, to add context with accounts,
-                    transactions, and more. Use / for skills.
-                  </div>
+                  <div className="lx-side-empty-hint">{tr('chat.panel.emptyHint')}</div>
                 )}
               </div>
               {/* Composer sits right under the greeting on the empty landing screen — "pushed
@@ -1463,10 +1471,8 @@ export function ChatPanel({
                   disabled={loadingEarlier}
                 >
                   {loadingEarlier
-                    ? 'Loading earlier messages…'
-                    : `Show ${hiddenTranscript + serverEarlier} earlier message${
-                        hiddenTranscript + serverEarlier === 1 ? '' : 's'
-                      }`}
+                    ? tr('chat.panel.loadingEarlier')
+                    : tr('chat.panel.showEarlier', { count: hiddenTranscript + serverEarlier })}
                 </button>
               )}
               {visibleDelivered.map((msg, i) => {
@@ -1487,7 +1493,9 @@ export function ChatPanel({
                     onClick={() => openRun(brief)}
                   >
                     <Spark size={13} />
-                    <span className="lx-run-brief-t">Ran {brief.name}</span>
+                    <span className="lx-run-brief-t">
+                      {tr('chat.panel.ranAutomation', { name: brief.name })}
+                    </span>
                     {brief.automationId && <ChevronRight size={14} />}
                   </button>
                 ) : (

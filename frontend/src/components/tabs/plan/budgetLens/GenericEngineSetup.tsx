@@ -17,6 +17,7 @@ import { Button, Loading } from '../../../ui'
 import { Spark } from '../../../../lucius/identity'
 import { MethodExplainer } from './MethodExplainer'
 import type { BudgetEngineDescriptor } from './types'
+import { useT } from '../../../../i18n'
 
 export interface GenericEngineSetupProps {
   descriptor: BudgetEngineDescriptor
@@ -40,11 +41,14 @@ export function GenericEngineSetup({
   onStartBlank,
   onAskLucius,
 }: GenericEngineSetupProps) {
-  if (drafting) return <Loading label={`Drafting your ${descriptor.name} setup…`} />
+  const t = useT()
+  if (drafting) return <Loading label={t('plan.lens.setup.drafting', { name: descriptor.name })} />
   return (
     <div className="bgl-setup">
       <div className="bgl-setup__head">
-        <h2 className="bgl-setup__title">Set up {descriptor.name}</h2>
+        <h2 className="bgl-setup__title">
+          {t('plan.lens.setup.setUpName', { name: descriptor.name })}
+        </h2>
         <p className="bgl-setup__sub">{descriptor.description}</p>
       </div>
 
@@ -67,16 +71,16 @@ export function GenericEngineSetup({
               )
             }
           >
-            Set up with Lucius
+            {t('plan.lens.setup.withLucius')}
           </Button>
         )}
         {canSetUp && (
           <div className="bgl-setup__actions">
             <Button variant="secondary" size="dense" onClick={onDraft}>
-              Suggest from my spending
+              {t('plan.lens.setup.suggest')}
             </Button>
             <Button variant="secondary" size="dense" onClick={onStartBlank}>
-              Set up manually
+              {t('plan.lens.setup.manually')}
             </Button>
           </div>
         )}

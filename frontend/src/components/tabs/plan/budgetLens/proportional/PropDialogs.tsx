@@ -21,6 +21,8 @@ import {
 import { mergeEnvelopes } from './propEdits'
 import { fmt } from './propMath'
 import type { PropEnvelope, PropMonth } from './propApi'
+import { useT } from '../../../../../i18n'
+import { Trans } from '../../../../../i18n/Trans'
 
 export type PropDialog =
   | { kind: 'delete'; env: PropEnvelope }
@@ -57,6 +59,7 @@ export function PropDialogs({
   captureUndo: (label: string, inverse: () => Promise<void>) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   if (!dialog) return null
   const run = async (fn: () => Promise<void>) => {
@@ -65,7 +68,7 @@ export function PropDialogs({
       await fn()
       onClose()
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Something went wrong — try again.')
+      toast(e instanceof Error ? e.message : t('plan.lens.table.genericError'))
     } finally {
       setBusy(false)
     }
@@ -85,7 +88,12 @@ export function PropDialogs({
           void run(async () => {
             const id = await createEnvelope(name, color, dialog.groupId)
             for (const c of categoryIds) await addCategory(id, c)
-            toast(`“${name}” is in ${dialog.groupName ?? 'Others'}`)
+            toast(
+              t('plan.lens.dialogs.created', {
+                name,
+                group: dialog.groupName ?? t('plan.lens.dialogs.others'),
+              }),
+            )
           })
         }
       />
@@ -101,7 +109,11 @@ export function PropDialogs({
         categoryLabels={env.category_ids.map(catLabel)}
         notes={
           env.cap
-            ? [`Its ${fmt(env.cap)} cap stops counting toward ${env.group || 'its group'}`]
+            ? [
+                env.group
+                  ? t('plan.lens.dialogs.capStops', { amount: fmt(env.cap), group: env.group })
+                  : t('plan.lens.dialogs.capStopsOwnGroup', { amount: fmt(env.cap) }),
+              ]
             : []
         }
         busy={busy}
@@ -110,10 +122,14 @@ export function PropDialogs({
           void run(async () => {
             const { undoToken, deltaRta } = await deleteEnvelope(env.id, ym)
             toast(
-              `Envelope “${env.label}” deleted` +
-                (deltaRta > 0.005 ? ` — ${fmt(deltaRta)} returned to Ready to Assign` : ''),
+              deltaRta > 0.005
+                ? t('plan.lens.dialogs.deletedReturned', {
+                    name: env.label,
+                    amount: fmt(deltaRta),
+                  })
+                : t('plan.lens.dialogs.deleted', { name: env.label }),
             )
-            captureUndo('Envelope deleted', () => undoDeleteEnvelope(undoToken))
+            captureUndo(t('plan.lens.dialogs.undoDeleted'), () => undoDeleteEnvelope(undoToken))
           })
         }
       />
@@ -131,11 +147,12 @@ export function PropDialogs({
         allGroups={groups}
         moneyLine={(dest) =>
           env.cap && !capsLocked ? (
-            <>
-              Its <b>{fmt(env.cap)}</b> cap adds to {dest}&rsquo;s, from {monthLabel} on
-            </>
+            <Trans
+              k="plan.lens.dialogs.mergeCap"
+              values={{ amount: <b>{fmt(env.cap)}</b>, dest, month: monthLabel }}
+            />
           ) : (
-            <>{dest} keeps its own cap</>
+            <Trans k="plan.lens.dialogs.mergeKeeps" values={{ dest }} />
           )
         }
         onCancel={onClose}
@@ -144,7 +161,7 @@ export function PropDialogs({
           if (!to) return
           void run(async () => {
             await mergeEnvelopes(env, to, { ym, capsLocked })
-            toast(`Merged “${env.label}” into “${targetName}”`)
+            toast(t('plan.lens.dialogs.merged', { from: env.label, to: targetName }))
           })
         }}
       />
@@ -157,18 +174,17 @@ export function PropDialogs({
       envelopeName={env.label}
       categoryLabel={label}
       sole={env.category_ids.length === 1}
-      whereLine={
-        <>
-          {label}&rsquo;s spending will then be in no envelope. It reduces your savings until you
-          put it in one
-        </>
+      whereLine={t('plan.lens.dialogs.whereLine', { name: label })}
+      keepsLine={
+        env.cap
+          ? t('plan.lens.dialogs.keepsCap', { name: env.label, amount: fmt(env.cap) })
+          : t('plan.lens.dialogs.staysPut', { name: env.label })
       }
-      keepsLine={env.cap ? `${env.label} keeps its ${fmt(env.cap)} cap` : `${env.label} stays put`}
       onCancel={onClose}
       onConfirm={() =>
         void run(async () => {
           await removeCategory(env.id, dialog.categoryId)
-          toast(`${label} removed from ${env.label}`)
+          toast(t('plan.lens.dialogs.removed', { category: label, envelope: env.label }))
         })
       }
     />

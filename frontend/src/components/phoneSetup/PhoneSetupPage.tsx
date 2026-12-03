@@ -23,16 +23,16 @@ import {
 } from '../ui'
 import { iosMajor } from '../tabs/settings/sections/phoneShortcuts'
 import { loadSetup, type SetupData, type SetupShortcut } from './setupData'
+import { t as translateNow, useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 type Load =
   | { state: 'loading' }
   | { state: 'gone'; message: string }
   | { state: 'ready'; data: SetupData }
 
-const GONE =
-  'This setup link expired, or was already opened on another device. Make a new one in Settings → Phone shortcuts.'
-
 export function PhoneSetupPage() {
+  const t = useT()
   const brand = useBrand()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
 
@@ -43,10 +43,12 @@ export function PhoneSetupPage() {
     meta.content = 'no-referrer'
     document.head.appendChild(meta)
     let live = true
-    const t = new URLSearchParams(window.location.search).get('t') ?? ''
-    loadSetup(t)
+    const ticket = new URLSearchParams(window.location.search).get('t') ?? ''
+    loadSetup(ticket)
       .then((data) => live && setLoad({ state: 'ready', data }))
-      .catch(() => live && setLoad({ state: 'gone', message: GONE }))
+      .catch(
+        () => live && setLoad({ state: 'gone', message: translateNow('shell.phoneSetup.gone') }),
+      )
     return () => {
       live = false
       meta.remove()
@@ -61,16 +63,18 @@ export function PhoneSetupPage() {
             {brand.app_name.toUpperCase()}
           </Text>
           <PageHeader
-            title="Phone shortcuts"
+            title={t('shell.phoneSetup.title')}
             subtitle={
               load.state === 'ready'
-                ? `This link works on this phone for ${Math.round(load.data.expires_in / 60)} minutes.`
+                ? t('shell.phoneSetup.expires', {
+                    minutes: Math.round(load.data.expires_in / 60),
+                  })
                 : undefined
             }
           />
-          {load.state === 'loading' ? <Loading label="Opening setup…" /> : null}
+          {load.state === 'loading' ? <Loading label={t('shell.phoneSetup.opening')} /> : null}
           {load.state === 'gone' ? (
-            <ErrorState title="Link no longer works" message={load.message} />
+            <ErrorState title={t('shell.phoneSetup.goneTitle')} message={load.message} />
           ) : null}
           {load.state === 'ready' ? <Steps data={load.data} /> : null}
         </Stack>
@@ -81,8 +85,8 @@ export function PhoneSetupPage() {
 
 type Ios = '27' | '26'
 const IOS_OPTIONS = [
-  { value: '27' as const, label: 'iOS 27+' },
-  { value: '26' as const, label: 'iOS 26 or earlier' },
+  { value: '27' as const, labelKey: 'shell.phoneSetup.ios27' },
+  { value: '26' as const, labelKey: 'shell.phoneSetup.ios26' },
 ]
 
 /** The version the QR was made for (``?ios=``), else this phone's own, else iOS 27. */
@@ -94,6 +98,7 @@ function initialIos(): Ios {
 }
 
 function Steps({ data }: { data: SetupData }) {
+  const t = useT()
   const [ios, setIos] = useState<Ios>(initialIos)
   const applePay = data.shortcuts.find(
     (s) => s.slug === (ios === '27' ? 'log-apple-pay' : 'log-apple-pay-ios26'),
@@ -102,32 +107,24 @@ function Steps({ data }: { data: SetupData }) {
   return (
     <>
       <SegmentedControl
-        ariaLabel="iOS version"
-        options={IOS_OPTIONS}
+        ariaLabel={t('shell.phoneSetup.iosVersion')}
+        options={IOS_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         value={ios}
         onChange={setIos}
       />
-      <Panel
-        title="Setup code"
-        subtitle="Your address and API token. Each shortcut asks for it once."
-      >
+      <Panel title={t('shell.phoneSetup.setupCode')} subtitle={t('shell.phoneSetup.setupCodeSub')}>
         <CopyCode code={data.setup_code} />
       </Panel>
       {applePay ? (
         <OptionPanel
-          title="Apple Pay taps"
-          what="Amount, merchant and card, as you tap"
+          title={t('shell.phoneSetup.applePayTitle')}
+          what={t('shell.phoneSetup.applePayWhat')}
           shortcut={applePay}
           trigger={
             ios === '27' ? (
-              <>
-                <strong>Search → Automation → Wallet</strong> → your cards
-              </>
+              <Trans k="shell.phoneSetup.applePayTrigger27" values={{ b: bold }} />
             ) : (
-              <>
-                <strong>Automation → + → Wallet</strong> → your cards →{' '}
-                <strong>Run Immediately</strong>
-              </>
+              <Trans k="shell.phoneSetup.applePayTrigger26" values={{ b: bold }} />
             )
           }
         />
@@ -135,20 +132,18 @@ function Steps({ data }: { data: SetupData }) {
       {ios === '27' && notifications ? (
         <>
           <OptionPanel
-            title="Finance notifications"
-            what="Bank, wallet, broker and crypto alerts"
+            title={t('shell.phoneSetup.notificationsTitle')}
+            what={t('shell.phoneSetup.notificationsWhat')}
             shortcut={notifications}
-            trigger={
-              <>
-                <strong>Search → Automation → Notification → App</strong> → your apps
-              </>
-            }
+            trigger={<Trans k="shell.phoneSetup.notificationsTrigger" values={{ b: bold }} />}
           />
         </>
       ) : null}
     </>
   )
 }
+
+const bold = (c: React.ReactNode) => <strong>{c}</strong>
 
 /** One way to log — what it catches, Install, then its two steps after installing. */
 function OptionPanel({
@@ -162,12 +157,13 @@ function OptionPanel({
   shortcut: SetupShortcut
   trigger: React.ReactNode
 }) {
+  const t = useT()
   return (
     <Panel title={title} subtitle={what}>
       <Stack gap="--space-5">
-        <Install shortcut={shortcut} label="Install" />
+        <Install shortcut={shortcut} label={t('shell.phoneSetup.install')} />
         <List ordered>
-          <li>Open the download, install the shortcut, paste your setup code</li>
+          <li>{t('shell.phoneSetup.step1')}</li>
           <li>{trigger}</li>
         </List>
       </Stack>
@@ -176,6 +172,7 @@ function OptionPanel({
 }
 
 function CopyCode({ code }: { code: string }) {
+  const t = useT()
   const [copied, setCopied] = useState<boolean | null>(null)
 
   async function copy() {
@@ -200,11 +197,15 @@ function CopyCode({ code }: { code: string }) {
         readOnly
         rows={3}
         value={code}
-        aria-label="Setup code"
+        aria-label={t('shell.phoneSetup.setupCode')}
         onFocus={(e) => e.currentTarget.select()}
       />
       <Button variant="secondary" fullWidth className="tap-target" onClick={() => void copy()}>
-        {copied === null ? 'Copy' : copied ? 'Copied' : 'Select the code above and copy it'}
+        {copied === null
+          ? t('shell.phoneSetup.copy')
+          : copied
+            ? t('shell.phoneSetup.copied')
+            : t('shell.phoneSetup.copyManual')}
       </Button>
     </Stack>
   )
@@ -219,11 +220,12 @@ function Install({
   secondary?: boolean
   label?: string
 }) {
+  const t = useT()
   if (!shortcut.install_url) {
     return (
       <Text as="p" size="md" tone="muted">
-        <Badge tone="warn">Not signed</Badge> {shortcut.name} isn’t signed in this build, so iOS
-        would refuse it. Build it by hand — see “Log a spend from your phone” in Help.
+        <Badge tone="warn">{t('shell.phoneSetup.notSigned')}</Badge>{' '}
+        {t('shell.phoneSetup.notSignedBody', { name: shortcut.name })}
       </Text>
     )
   }
@@ -235,7 +237,7 @@ function Install({
       className="tap-target"
       onClick={() => openShortcutInstall(href)}
     >
-      {label ?? `Install “${shortcut.name}”`}
+      {label ?? t('shell.phoneSetup.installNamed', { name: shortcut.name })}
     </Button>
   )
 }

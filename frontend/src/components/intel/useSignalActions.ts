@@ -5,6 +5,7 @@ import { INTEL_SIGNALS_KEY } from '../../hooks/useIntelStoryIndex'
 import type { ConfirmSpec } from './ConfirmDialog'
 import { storyHeadline } from './storyMeta'
 import type { StoryArc } from './storyMeta'
+import { t } from '../../i18n'
 
 const patchStories = (fn: (prev: StoryArc[]) => StoryArc[]) =>
   setCachedQueryData<StoryArc[]>(INTEL_SIGNALS_KEY, (prev) => fn(prev ?? []))
@@ -50,9 +51,11 @@ export function useSignalActions(
     (id: string) => {
       const s = stories.find((x) => x.id === id)
       setConfirm({
-        title: 'Delete this signal permanently?',
-        body: `“${s ? storyHeadline(s) : 'This signal'}” will be removed from your history for good. This can't be undone.`,
-        confirmLabel: 'Delete forever',
+        title: t('intel.signal.deleteTitle'),
+        body: t('intel.signal.deleteBody', {
+          headline: s ? storyHeadline(s) : t('intel.signal.thisSignal'),
+        }),
+        confirmLabel: t('intel.signal.deleteForever'),
         onConfirm: async () => {
           patchStories((prev) => prev.filter((x) => x.id !== id))
           setConfirm(null)

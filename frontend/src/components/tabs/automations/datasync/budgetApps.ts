@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { t, type MessageKey } from '../../../../i18n'
 import { ActualMark } from './ActualMark'
 import { YnabMark } from './YnabMark'
 
@@ -11,16 +12,20 @@ export interface BudgetAppInfo {
   name: string
   apiPrefix: string
   flag: string
-  blurb: string
+  blurbKey: MessageKey
+  /** The blurb for a budget in tracking mode, which syncs everything but Assigned. */
+  blurbTrackingKey: MessageKey
   Mark: ComponentType
   tokenNoun: string
   planWord: string
   /** The word with its article: "a YNAB", "an Actual". */
   aName: string
-  setupLine: string
-  savedLine: string
-  saveFirst: string
-  categoryColumn: string
+  setupLineKey: MessageKey
+  savedLineKey: MessageKey
+  /** "YNAB plan" / "Actual budget": the heading over the one the sync pairs with. */
+  planHeadingKey: MessageKey
+  saveFirstKey: MessageKey
+  categoryColumnKey: MessageKey
   signInSaved: (status: Record<string, unknown>) => boolean
   /** The budget the connector remembers, if the app has one worth starting from. */
   savedPlanId: (status: Record<string, unknown>) => string | null
@@ -51,15 +56,17 @@ export const YNAB_APP: BudgetAppInfo = {
   name: 'YNAB',
   apiPrefix: `${API}/ynab`,
   flag: 'ynab_import_and_sync',
-  blurb: 'Transactions and each month’s Assigned, in step with your YNAB plan.',
+  blurbKey: 'automations.datasync.app.ynab.blurb',
+  blurbTrackingKey: 'automations.datasync.app.ynab.blurbTracking',
   Mark: YnabMark,
   tokenNoun: 'token',
   planWord: 'plan',
   aName: 'a YNAB',
-  setupLine: 'Add your YNAB personal access token.',
-  savedLine: 'Token saved',
-  saveFirst: 'Save your YNAB access token on the YNAB connector first.',
-  categoryColumn: 'YNAB category',
+  setupLineKey: 'automations.datasync.app.ynab.setupLine',
+  savedLineKey: 'automations.datasync.app.ynab.savedLine',
+  planHeadingKey: 'automations.datasync.app.ynab.planHeading',
+  saveFirstKey: 'automations.datasync.app.ynab.saveFirst',
+  categoryColumnKey: 'automations.datasync.app.ynab.categoryColumn',
   signInSaved: (status) => !!status.has_access_token,
   savedPlanId: () => null,
   asksTypeAndCurrency: false,
@@ -77,15 +84,17 @@ export const ACTUAL_APP: BudgetAppInfo = {
   name: 'Actual',
   apiPrefix: `${API}/actual-budget`,
   flag: 'actual_budget_sync',
-  blurb: 'Transactions and each month’s Assigned, in step with your Actual budget.',
+  blurbKey: 'automations.datasync.app.actual.blurb',
+  blurbTrackingKey: 'automations.datasync.app.actual.blurbTracking',
   Mark: ActualMark,
   tokenNoun: 'sign-in',
   planWord: 'budget',
   aName: 'an Actual',
-  setupLine: 'Add your Actual server address and sign-in.',
-  savedLine: 'Sign-in saved',
-  saveFirst: 'Save your Actual server address and sign-in on the Actual connector first.',
-  categoryColumn: 'Category in Actual',
+  setupLineKey: 'automations.datasync.app.actual.setupLine',
+  savedLineKey: 'automations.datasync.app.actual.savedLine',
+  planHeadingKey: 'automations.datasync.app.actual.planHeading',
+  saveFirstKey: 'automations.datasync.app.actual.saveFirst',
+  categoryColumnKey: 'automations.datasync.app.actual.categoryColumn',
   signInSaved: (status) => !!status.configured,
   savedPlanId: (status) => (status.budget_id as string | null | undefined) ?? null,
   asksTypeAndCurrency: true,
@@ -106,9 +115,7 @@ export const appForProvider = (provider: string) =>
 
 /** What the app's sync covers. A budget in tracking mode syncs everything but Assigned. */
 export const appBlurb = (app: BudgetAppInfo, tracking: boolean) =>
-  tracking
-    ? `Transactions and categories, in step with your ${app.name} ${app.planWord}.`
-    : app.blurb
+  t(tracking ? app.blurbTrackingKey : app.blurbKey)
 
 /** The sync's one line on what moves which way. */
 export function flowLine(
@@ -116,19 +123,22 @@ export function flowLine(
   direction: 'both' | 'from_ynab' | 'to_ynab',
   tracking: boolean,
 ) {
-  const what = tracking ? 'transactions and categories' : 'transactions, categories and Assigned'
-  const name = app.name
+  const vars = { app: app.name }
   if (direction === 'from_ynab')
-    return `${name}’s ${what} come here. Nothing is written to ${name}.`
-  if (direction === 'to_ynab') return `This book’s ${what} go to ${name}. Nothing comes back.`
-  return `${what[0]!.toUpperCase()}${what.slice(1)} changed on either side are copied to the other.`
+    return tracking
+      ? t('automations.datasync.flow.fromAppTracking', vars)
+      : t('automations.datasync.flow.fromApp', vars)
+  if (direction === 'to_ynab')
+    return tracking
+      ? t('automations.datasync.flow.toAppTracking', vars)
+      : t('automations.datasync.flow.toApp', vars)
+  return tracking
+    ? t('automations.datasync.flow.bothTracking')
+    : t('automations.datasync.flow.both')
 }
 
 /** What a sync's writes leave behind in the app, so they can be spotted there. */
 export function trailRule(app: BudgetAppInfo, tracking: boolean) {
-  if (app.flagTrail)
-    return `What it adds or changes in ${app.name} gets ${app.name}'s red flag, so you can spot it there.`
-  return tracking
-    ? null
-    : `Each Assigned change it makes in ${app.name} leaves a line in that category’s note, so you can spot it there.`
+  if (app.flagTrail) return t('automations.datasync.trail.flag', { app: app.name })
+  return tracking ? null : t('automations.datasync.trail.note', { app: app.name })
 }

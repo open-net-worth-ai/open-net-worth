@@ -2,8 +2,7 @@
 // title and the two reasons it is worth using; per screen, what the Lucius button asks.
 // Assets has its own (assetsIntro.tsx), because its "Set up myself" also runs a tour.
 import type { ReactNode } from 'react'
-import type { IntroPoint, IntroStep } from './FeatureIntro'
-import type { TourStep } from './PageTour'
+import type { MessageKey } from '../../i18n'
 import {
   AccountsPreview,
   AutomationsPreview,
@@ -31,27 +30,46 @@ export type IntroScreen =
   | 'skills'
   | 'connectors'
 
+/** Interface text here is catalog KEYS, translated where the intro renders (ScreenIntro). */
+export interface KeyedPoint {
+  titleKey: MessageKey
+  bodyKey: MessageKey
+}
+
+export interface KeyedIntroStep {
+  titleKey: MessageKey
+  hero?: ReactNode
+  points: KeyedPoint[]
+}
+
+export interface KeyedTourStep {
+  target: string
+  titleKey: MessageKey
+  bodyKey: MessageKey
+}
+
 export interface ScreenIntroConfig {
-  /** What the user calls the screen, for "Walk me through my … screen". */
+  /** What the user calls the screen, for "Walk me through my … screen" (a message to Lucius,
+   *  so it stays as written). */
   name: string
-  steps: IntroStep[]
+  steps: KeyedIntroStep[]
   /** The message the Lucius button opens the chat with. */
   lucius: string
   /** The Lucius button's label, when "Set up with Lucius" doesn't fit (nothing to set up). */
-  luciusLabel?: string
+  luciusLabelKey?: MessageKey
   /** The other button's label, when "Set up myself" doesn't fit. */
-  secondaryLabel?: string
+  secondaryLabelKey?: MessageKey
   /** Where "Set up myself" points on an EMPTY screen: its own way to add the first thing. A
    *  screen with nothing to add has none, and its other button just closes ("Got it"). */
-  start?: TourStep
+  start?: KeyedTourStep
   /** On a screen that already holds data the buttons are "Got it" and "Walk me through it";
    *  a screen with something worth pointing at then names it here instead of "Got it". */
-  filled?: { label: string; start: TourStep }
+  filled?: { labelKey: MessageKey; start: KeyedTourStep }
 }
 
 // The picture is a small copy of the screen itself, so the title sits under it.
-function screen(title: string, hero: ReactNode, points: IntroPoint[]): IntroStep {
-  return { title, hero, points }
+function screen(titleKey: MessageKey, hero: ReactNode, points: KeyedPoint[]): KeyedIntroStep {
+  return { titleKey, hero, points }
 }
 
 /** Intros the owner turned off because the screen already says what they say (launch review
@@ -66,18 +84,18 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Accounts',
     start: {
       target: 'setup-accounts',
-      title: 'Add your first account',
-      body: 'A bank account, card, brokerage or loan. Then bring its transactions in.',
+      titleKey: 'onboarding.intro.accounts.start.title',
+      bodyKey: 'onboarding.intro.accounts.start.body',
     },
     steps: [
-      screen('Every account, in one ledger', <AccountsPreview />, [
+      screen('onboarding.intro.accounts.title', <AccountsPreview />, [
         {
-          title: 'Bring transactions in.',
-          body: 'Import a statement, or let Lucius log them from your bank emails as they arrive.',
+          titleKey: 'onboarding.intro.accounts.p1.title',
+          bodyKey: 'onboarding.intro.accounts.p1.body',
         },
         {
-          title: 'Lucius keeps it tidy.',
-          body: 'It sorts categories, catches duplicates and flags anything odd.',
+          titleKey: 'onboarding.intro.accounts.p2.title',
+          bodyKey: 'onboarding.intro.accounts.p2.body',
         },
       ]),
     ],
@@ -92,18 +110,18 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Budget',
     start: {
       target: 'setup-plan',
-      title: 'Pick how you budget',
-      body: 'Choose a method here. You can switch any time.',
+      titleKey: 'onboarding.intro.plan.start.title',
+      bodyKey: 'onboarding.intro.plan.start.body',
     },
     steps: [
-      screen('Budget your way', <BudgetPreview />, [
+      screen('onboarding.intro.plan.title', <BudgetPreview />, [
         {
-          title: 'A quick check.',
-          body: '50/30/20 splits your income into needs, wants and savings. Nothing to maintain.',
+          titleKey: 'onboarding.intro.plan.p1.title',
+          bodyKey: 'onboarding.intro.plan.p1.body',
         },
         {
-          title: 'Or zero-based.',
-          body: 'Zero-based assigns each dollar, and you move money when a category runs over.',
+          titleKey: 'onboarding.intro.plan.p2.title',
+          bodyKey: 'onboarding.intro.plan.p2.body',
         },
       ]),
     ],
@@ -114,12 +132,15 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
   'plan-cashflow': {
     name: 'Cash Flow',
     steps: [
-      screen('The weeks ahead', <CashFlowPreview />, [
+      screen('onboarding.intro.planCashflow.title', <CashFlowPreview />, [
         {
-          title: 'Cash flow, forward.',
-          body: 'Your balance day by day, with bills and paydays already on it.',
+          titleKey: 'onboarding.intro.planCashflow.p1.title',
+          bodyKey: 'onboarding.intro.planCashflow.p1.body',
         },
-        { title: 'No surprises.', body: 'Spot a low point before it happens, not after.' },
+        {
+          titleKey: 'onboarding.intro.planCashflow.p2.title',
+          bodyKey: 'onboarding.intro.planCashflow.p2.body',
+        },
       ]),
     ],
     lucius:
@@ -130,23 +151,23 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Outlook',
     start: {
       target: 'setup-outlook',
-      title: 'Try a what-if',
-      body: 'Drag a lever, or ask Lucius and he moves them for you.',
+      titleKey: 'onboarding.intro.planOutlook.start.title',
+      bodyKey: 'onboarding.intro.planOutlook.start.body',
     },
     steps: [
-      screen('Will your money last?', <OutlookPreview />, [
+      screen('onboarding.intro.planOutlook.title', <OutlookPreview />, [
         {
-          title: 'Your outlook.',
-          body: 'See when you could retire, and how likely your plan is to hold up.',
+          titleKey: 'onboarding.intro.planOutlook.p1.title',
+          bodyKey: 'onboarding.intro.planOutlook.p1.body',
         },
         {
-          title: 'Try what-ifs.',
-          body: 'A new job, a child, a downturn: see the effect before it happens.',
+          titleKey: 'onboarding.intro.planOutlook.p2.title',
+          bodyKey: 'onboarding.intro.planOutlook.p2.body',
         },
       ]),
     ],
-    luciusLabel: 'Try a what-if with Lucius',
-    secondaryLabel: 'Try it myself',
+    luciusLabelKey: 'onboarding.intro.planOutlook.luciusLabel',
+    secondaryLabelKey: 'onboarding.intro.planOutlook.secondaryLabel',
     lucius:
       'On my Outlook, walk me through where I stand, then show me what retiring five years ' +
       'earlier would do. Move the sliders so I can see it.',
@@ -155,18 +176,18 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Investments',
     start: {
       target: 'setup-investments',
-      title: 'Add a holding',
-      body: 'A stock, fund or coin, with how many you hold and where.',
+      titleKey: 'onboarding.intro.investments.start.title',
+      bodyKey: 'onboarding.intro.investments.start.body',
     },
     steps: [
-      screen('All your investments, one view', <InvestmentsPreview />, [
+      screen('onboarding.intro.investments.title', <InvestmentsPreview />, [
         {
-          title: 'Every broker together.',
-          body: 'Holdings, returns, dividends and options in one place.',
+          titleKey: 'onboarding.intro.investments.p1.title',
+          bodyKey: 'onboarding.intro.investments.p1.body',
         },
         {
-          title: 'Lucius watches your mix.',
-          body: 'It flags concentration and drift before they cost you.',
+          titleKey: 'onboarding.intro.investments.p2.title',
+          bodyKey: 'onboarding.intro.investments.p2.body',
         },
       ]),
     ],
@@ -179,16 +200,16 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Intelligence',
     start: {
       target: 'setup-intel',
-      title: 'Watch a ticker',
-      body: 'Add something to watch. Lucius tells you when it moves.',
+      titleKey: 'onboarding.intro.intel.start.title',
+      bodyKey: 'onboarding.intro.intel.start.body',
     },
     steps: [
-      screen('Know when something moves your money', <IntelPreview />, [
+      screen('onboarding.intro.intel.title', <IntelPreview />, [
         {
-          title: 'Watch what matters.',
-          body: 'Tickers and topics, with alerts that tell Lucius what to do.',
+          titleKey: 'onboarding.intro.intel.p1.title',
+          bodyKey: 'onboarding.intro.intel.p1.body',
         },
-        { title: 'Signals, not noise.', body: 'Only the news that touches what you hold.' },
+        { titleKey: 'onboarding.intro.intel.p2.title', bodyKey: 'onboarding.intro.intel.p2.body' },
       ]),
     ],
     lucius:
@@ -199,18 +220,18 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Commitments',
     start: {
       target: 'setup-commitments',
-      title: 'Add a big date',
-      body: 'A purchase, a loan or a goal, with its date and amount.',
+      titleKey: 'onboarding.intro.commitments.start.title',
+      bodyKey: 'onboarding.intro.commitments.start.body',
     },
     steps: [
-      screen('Big dates, funded on time', <CommitmentsPreview />, [
+      screen('onboarding.intro.commitments.title', <CommitmentsPreview />, [
         {
-          title: 'Plan the big ones.',
-          body: 'A car, a wedding, a loan, each with its date and amount.',
+          titleKey: 'onboarding.intro.commitments.p1.title',
+          bodyKey: 'onboarding.intro.commitments.p1.body',
         },
         {
-          title: 'Know how you will pay.',
-          body: 'See where the money comes from, month by month.',
+          titleKey: 'onboarding.intro.commitments.p2.title',
+          bodyKey: 'onboarding.intro.commitments.p2.body',
         },
       ]),
     ],
@@ -223,20 +244,23 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Dashboard',
     // Empty, there is nothing to arrange yet: Lucius sets up the accounts that fill it.
     filled: {
-      label: 'Customize it',
+      labelKey: 'onboarding.intro.dashboard.filled.label',
       start: {
         target: 'setup-dashboard',
-        title: 'Make it yours',
-        body: 'Add, remove and arrange widgets here.',
+        titleKey: 'onboarding.intro.dashboard.filled.start.title',
+        bodyKey: 'onboarding.intro.dashboard.filled.start.body',
       },
     },
     steps: [
-      screen('Your money at a glance', <DashboardPreview />, [
+      screen('onboarding.intro.dashboard.title', <DashboardPreview />, [
         {
-          title: 'Pick what you see.',
-          body: 'Net worth, cash flow and spending, as widgets you arrange.',
+          titleKey: 'onboarding.intro.dashboard.p1.title',
+          bodyKey: 'onboarding.intro.dashboard.p1.body',
         },
-        { title: 'Ask about any number.', body: 'Lucius explains what changed and why.' },
+        {
+          titleKey: 'onboarding.intro.dashboard.p2.title',
+          bodyKey: 'onboarding.intro.dashboard.p2.body',
+        },
       ]),
     ],
     lucius:
@@ -246,16 +270,16 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
   automations: {
     name: 'Automations',
     // Its add button leads the header; pointing at it would only state the obvious.
-    secondaryLabel: 'Set up myself',
+    secondaryLabelKey: 'onboarding.intro.setUpMyself',
     steps: [
-      screen('Lucius works while you are away', <AutomationsPreview />, [
+      screen('onboarding.intro.automations.title', <AutomationsPreview />, [
         {
-          title: 'On a schedule or a trigger.',
-          body: 'Every month, when a price hits, or when a bill email lands.',
+          titleKey: 'onboarding.intro.automations.p1.title',
+          bodyKey: 'onboarding.intro.automations.p1.body',
         },
         {
-          title: 'You stay in control.',
-          body: 'Choose what needs your OK first. Every run is a conversation you can reopen.',
+          titleKey: 'onboarding.intro.automations.p2.title',
+          bodyKey: 'onboarding.intro.automations.p2.body',
         },
       ]),
     ],
@@ -267,19 +291,19 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
     name: 'Skills',
     // Its add button leads the header; pointing at it would only state the obvious.
     steps: [
-      screen('Teach Lucius how you do things', <SkillsPreview />, [
+      screen('onboarding.intro.skills.title', <SkillsPreview />, [
         {
-          title: 'Your way, every time.',
-          body: 'A skill is a playbook Lucius follows step by step.',
+          titleKey: 'onboarding.intro.skills.p1.title',
+          bodyKey: 'onboarding.intro.skills.p1.body',
         },
         {
-          title: 'Type / to run one.',
-          body: 'Or ask Lucius to save what he just did as a skill.',
+          titleKey: 'onboarding.intro.skills.p2.title',
+          bodyKey: 'onboarding.intro.skills.p2.body',
         },
       ]),
     ],
-    luciusLabel: 'Make one with Lucius',
-    secondaryLabel: 'Write one myself',
+    luciusLabelKey: 'onboarding.intro.skills.luciusLabel',
+    secondaryLabelKey: 'onboarding.intro.skills.secondaryLabel',
     lucius:
       'Help me make my first skill: ask what I do often that you should do my way, then write ' +
       'it as a skill. Ask me one thing at a time.',
@@ -287,16 +311,16 @@ export const SCREEN_INTROS: Record<IntroScreen, ScreenIntroConfig> = {
   connectors: {
     name: 'Connectors',
     // Its add button leads the header; pointing at it would only state the obvious.
-    secondaryLabel: 'Set up myself',
+    secondaryLabelKey: 'onboarding.intro.setUpMyself',
     steps: [
-      screen('Extend what Lucius can do', <ConnectorsPreview />, [
+      screen('onboarding.intro.connectors.title', <ConnectorsPreview />, [
         {
-          title: 'Data, channels and tools.',
-          body: 'Bank feeds, Telegram, web search, or any MCP server.',
+          titleKey: 'onboarding.intro.connectors.p1.title',
+          bodyKey: 'onboarding.intro.connectors.p1.body',
         },
         {
-          title: 'You decide what he may use.',
-          body: 'Each connector has its own permissions.',
+          titleKey: 'onboarding.intro.connectors.p2.title',
+          bodyKey: 'onboarding.intro.connectors.p2.body',
         },
       ]),
     ],

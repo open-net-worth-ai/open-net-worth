@@ -30,6 +30,11 @@ import {
   type TxnCondition,
 } from './txnConditions'
 import { Plus, X } from '../../../ui/icons'
+import { useT, type TFunction } from '../../../i18n'
+
+/** Option tuples hold a label KEY (txnConditions); the controls get the words. */
+const labelled = (options: ReadonlyArray<readonly [string, string]>, t: TFunction) =>
+  options.map(([value, key]) => [value, t(key)] as const)
 
 export function TransactionConditionFields({
   when,
@@ -54,6 +59,7 @@ export function TransactionConditionFields({
   layout?: 'rows' | 'inline'
   onChange: (patch: Record<string, unknown>, path: string) => void
 }) {
+  const t = useT()
   // Given by the Rule editor; otherwise read here, so a Lucius trigger offers them too.
   const loaded = useConditionChoices()
   const categoryChoices = categories ?? loaded.categories
@@ -72,7 +78,7 @@ export function TransactionConditionFields({
   const account = conditionAccount(conditions)
   const amountCurrency =
     (account ? accounts.find((a) => a.id === account)?.currency : baseCurrency) ?? ''
-  const conflicts = match === 'any' ? [] : conditionConflicts(conditions)
+  const conflicts = match === 'any' ? [] : conditionConflicts(conditions, t)
   const addButton = (
     <button
       id="automation-add-condition"
@@ -81,7 +87,7 @@ export function TransactionConditionFields({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => write([...conditions, newCondition('payee')])}
     >
-      <Plus size={13} aria-hidden="true" /> Add condition
+      <Plus size={13} aria-hidden="true" /> {t('automations.condition.add')}
     </button>
   )
   return (
@@ -106,12 +112,15 @@ export function TransactionConditionFields({
       {layout === 'inline' ? (
         <>
           {conditions.length === 0 && (
-            <p className="a3-muted rl-empty">Add what a transaction must match.</p>
+            <p className="a3-muted rl-empty">{t('automations.condition.emptyInline')}</p>
           )}
           {addButton}
         </>
       ) : (
-        <Row label={conditions.length ? '' : 'Conditions'} htmlFor="automation-add-condition">
+        <Row
+          label={conditions.length ? '' : t('automations.trigger.conditions')}
+          htmlFor="automation-add-condition"
+        >
           {addButton}
         </Row>
       )}
@@ -146,16 +155,17 @@ function ConditionRows({
   onChange: (next: TxnCondition) => void
   onRemove: () => void
 }) {
+  const t = useT()
   const id = `automation-condition-${index}`
   const setValue = (value: TxnCondition['value']) => onChange({ ...condition, value })
   const several = takesSeveral(condition)
-  const options = pickOptions(condition.field, accounts, payees, categories, tags)
-  const fields = CONDITION_FIELDS
+  const options = pickOptions(condition.field, accounts, payees, categories, tags, t)
+  const fields = labelled(CONDITION_FIELDS, t)
   const picked = several ? conditionValues(condition.value) : []
   const below = (
     <>
       {(condition.op === 'contains' || condition.op === 'not_contains') && (
-        <span className="a3-muted">Separate several with commas — any of them counts.</span>
+        <span className="a3-muted">{t('automations.condition.commaHint')}</span>
       )}
       {picked.length > 0 && (
         <Cluster gap="--space-2">
@@ -164,7 +174,7 @@ function ConditionRows({
             return (
               <Tag
                 key={value}
-                removeLabel={`Remove ${label}`}
+                removeLabel={t('automations.condition.removeValue', { label })}
                 onRemove={() => setValue(storedValues(picked.filter((v) => v !== value)))}
               >
                 {label}
@@ -197,7 +207,7 @@ function ConditionRows({
     <Select
       id={`${id}-op`}
       value={condition.op}
-      options={opsFor(condition.field, picked.length > 1)}
+      options={labelled(opsFor(condition.field, picked.length > 1), t)}
       onChange={(op) => onChange({ ...condition, op, value: reshapeValue(condition, op) })}
     />
   )
@@ -209,7 +219,7 @@ function ConditionRows({
         multiple
         value={picked}
         options={options}
-        placeholder={pickPlaceholder(condition.field, false)}
+        placeholder={pickPlaceholder(condition.field, false, t)}
         colors={condition.field === 'category' ? colorsOf(categories) : undefined}
         onChangeMany={(values) => setValue(storedValues(values))}
         onCreate={condition.field === 'tags' ? async (name) => slugTag(name) || null : undefined}
@@ -219,7 +229,7 @@ function ConditionRows({
         id={`${id}-value`}
         value=""
         options={options.filter(([key]) => !picked.includes(key))}
-        placeholder={pickPlaceholder(condition.field, picked.length > 0)}
+        placeholder={pickPlaceholder(condition.field, picked.length > 0, t)}
         onChange={(value) => value && setValue(storedValues([...picked, value]))}
       />
     ) : (
@@ -231,7 +241,7 @@ function ConditionRows({
       condition.op === 'contains' || condition.op === 'not_contains' || warnings.length ? (
         <>
           {(condition.op === 'contains' || condition.op === 'not_contains') && (
-            <span className="a3-muted">Separate several with commas — any of them counts.</span>
+            <span className="a3-muted">{t('automations.condition.commaHint')}</span>
           )}
           {warnings.map((warning) => (
             <span key={warning} className="a3-inline-error" role="status">
@@ -241,7 +251,11 @@ function ConditionRows({
         </>
       ) : null
     return (
-      <div className="rl-cond" role="group" aria-label={`Condition ${index + 1}`}>
+      <div
+        className="rl-cond"
+        role="group"
+        aria-label={t('automations.condition.groupAria', { n: index + 1 })}
+      >
         <div className="rl-cond-line">
           {fieldSelect}
           {opSelect}
@@ -254,7 +268,7 @@ function ConditionRows({
           <button
             type="button"
             className="rl-icon-btn"
-            aria-label={`Remove condition ${index + 1}`}
+            aria-label={t('automations.condition.removeAria', { n: index + 1 })}
             onClick={onRemove}
           >
             <X size={14} aria-hidden="true" />
@@ -266,13 +280,22 @@ function ConditionRows({
   }
   return (
     <>
-      <Row label={index === 0 ? 'Where' : match === 'any' ? 'or' : 'and'} htmlFor={`${id}-field`}>
+      <Row
+        label={
+          index === 0
+            ? t('automations.condition.where')
+            : match === 'any'
+              ? t('automations.condition.or')
+              : t('automations.condition.and')
+        }
+        htmlFor={`${id}-field`}
+      >
         <div className="a3-cond-pair">
           {fieldSelect}
           {opSelect}
         </div>
         <button type="button" className="a3-linkbtn" onClick={onRemove}>
-          Remove
+          {t('automations.condition.remove')}
         </button>
       </Row>
       <Row
@@ -313,17 +336,11 @@ function reshapeAmount(condition: TxnCondition, op: string): TxnCondition['value
   return Array.isArray(stored) ? betweenBounds(stored)[0] : stored
 }
 
-const NOUN: Partial<Record<ConditionField, string>> = {
-  account: 'an account',
-  kind: 'a kind',
-  payee: 'a payee',
-  category: 'a category',
-  tags: 'a tag',
-}
+const PICKABLE = new Set<ConditionField>(['account', 'kind', 'payee', 'category', 'tags'])
 
-function pickPlaceholder(field: ConditionField, more: boolean) {
-  const noun = NOUN[field] ?? 'a value'
-  return more ? `Or ${noun.replace(/^an? /, 'another ')}…` : `Choose ${noun}`
+function pickPlaceholder(field: ConditionField, more: boolean, t: TFunction) {
+  const noun = PICKABLE.has(field) ? field : 'value'
+  return more ? t(`automations.condition.more.${noun}`) : t(`automations.condition.choose.${noun}`)
 }
 
 function pickOptions(
@@ -332,12 +349,13 @@ function pickOptions(
   payees: AutomationOption[],
   categories: AutomationOption[] = [],
   tags: string[] = [],
+  t: TFunction,
 ): ReadonlyArray<readonly [string, string]> {
-  if (field === 'kind') return KIND_OPTIONS
+  if (field === 'kind') return labelled(KIND_OPTIONS, t)
   if (field === 'tags') return tags.map((tag) => [tag, tag] as const)
   if (field === 'category') {
     return [
-      [UNCATEGORIZED, 'Uncategorized'] as const,
+      [UNCATEGORIZED, t('automations.condition.uncategorized')] as const,
       ...categories.map((option) => [option.id, option.label] as const),
     ]
   }
@@ -354,6 +372,7 @@ function ConditionValue({
   condition: TxnCondition
   onChange: (value: TxnCondition['value']) => void
 }) {
+  const t = useT()
   if (condition.field === 'amount' && condition.op === 'between') {
     const [low, high] = betweenBounds(condition.value)
     const set = (next: [number | '', number | '']) => onChange(next)
@@ -365,16 +384,16 @@ function ConditionValue({
           type="number"
           min={0}
           value={low}
-          placeholder="From"
+          placeholder={t('automations.condition.from')}
           onChange={(value) => set([num(value), high])}
         />
-        <span className="a3-muted">to</span>
+        <span className="a3-muted">{t('automations.condition.to')}</span>
         <Input
           id={id}
           type="number"
           min={0}
           value={high}
-          placeholder="To"
+          placeholder={t('automations.condition.toPlaceholder')}
           onChange={(value) => set([low, num(value)])}
         />
       </span>
@@ -395,7 +414,7 @@ function ConditionValue({
     <Input
       id={id}
       value={conditionValueText(condition.value)}
-      placeholder={condition.op === 'regex' ? '^GRAB\\*' : 'grabfood, ubereats'}
+      placeholder={condition.op === 'regex' ? '^GRAB\\*' : 'grabfood, ubereats'} // i18n-ignore
       onChange={onChange}
     />
   )

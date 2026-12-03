@@ -4,6 +4,7 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { useSheetDragToDismiss } from '../../hooks/useSheetDragToDismiss'
 import { X, MoreHorizontal } from '../../ui/icons'
 import { swallowNextClick } from '../../utils/swallowNextClick'
+import { useT } from '../../i18n'
 
 export interface ActionMenuItem {
   label: string
@@ -38,7 +39,7 @@ export interface ActionMenuProps {
 
 export function ActionMenu({
   items,
-  label = 'More actions',
+  label: labelProp,
   title,
   trigger = <MoreHorizontal size={16} aria-hidden="true" />,
   className,
@@ -46,6 +47,8 @@ export function ActionMenu({
   placement = 'auto',
   onOpenChange,
 }: ActionMenuProps) {
+  const t = useT()
+  const label = labelProp ?? t('ui.actionMenu.moreActions')
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -190,7 +193,7 @@ export function ActionMenu({
             <button
               type="button"
               className="kebab-sheet-x"
-              aria-label="Close"
+              aria-label={t('ui.close')}
               onClick={() => close(true)}
             >
               <X size={18} strokeWidth={1.6} aria-hidden="true" />

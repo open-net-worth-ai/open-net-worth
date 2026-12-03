@@ -4,6 +4,7 @@ import { setCachedQueryData } from '../../state/queryCache'
 import { INTEL_SIGNALS_KEY } from '../../hooks/useIntelStoryIndex'
 import type { ScanState } from './ScanToast'
 import type { StoryArc } from './storyMeta'
+import { t } from '../../i18n'
 
 /** A manual intelligence scan: confirm (it spends web-search quota), run, then report how many
  *  signals it auto-resolved — or that it is still processing (a parked batch), or that it failed. */
@@ -24,7 +25,7 @@ export function useIntelScan(stories: StoryArc[], reloadWatchlist: () => Promise
       if (scanResponse.status === 202 && scanResult?.pending === true) {
         setScan({
           phase: 'pending',
-          msg: 'Analysis will appear in the feed when processing finishes.',
+          msg: t('intel.scan.pendingMsg'),
         })
         return
       }
@@ -35,14 +36,14 @@ export function useIntelScan(stories: StoryArc[], reloadWatchlist: () => Promise
       setCachedQueryData(INTEL_SIGNALS_KEY, next)
       const newlyResolved = next.filter((s) => s.resolved && !wasResolved.has(s.id)).length
       const msg = newlyResolved
-        ? `Up to date • ${newlyResolved} signal${newlyResolved === 1 ? '' : 's'} auto-resolved.`
-        : 'Up to date • nothing new, your feed is current.'
+        ? t('intel.scan.doneResolved', { count: newlyResolved })
+        : t('intel.scan.doneNothingNew')
       setScan({ phase: 'done', msg })
       window.setTimeout(() => setScan((s) => (s?.phase === 'done' ? null : s)), 4200)
     } catch {
       setScan({
         phase: 'error',
-        msg: 'Could not complete the scan. Check your connection and try again.',
+        msg: t('intel.scan.errorMsg'),
       })
     }
   }

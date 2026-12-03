@@ -51,6 +51,7 @@ import { resolveChipMeta } from '../../lucius/chipMeta'
 import { isSafeCssColor } from '../../utils/mentionable'
 import { fTime } from '../../utils/format'
 import { repairStrayFences } from '../../utils/strayFences'
+import { t, useT } from '../../i18n'
 
 /** Hostname for display/favicon. `url` comes from a search provider, so a malformed value
  *  is possible — an unguarded `new URL()` throws during render and blanks the whole
@@ -66,27 +67,29 @@ function safeHost(url: string): string {
 // Humanize a mention type for the read-only chip label when no carried label is present.
 // Used only as a stale-detection sentinel: if the type is unknown and no label was carried,
 // the chip shows as stale ("(deleted)").
-function mentionTypeLabel(type: string): string {
-  const map: Record<string, string> = {
-    net_worth: 'Net worth',
-    holding: 'Holding',
-    instrument: 'Instrument',
-    account: 'Account',
-    transaction: 'Transaction',
-    category: 'Category',
-    budget_month: 'Budget',
-    target: 'Target',
-    allocation_slice: 'Allocation',
-    returns: 'Returns',
-    payee: 'Payee',
-    watchlist: 'Watchlist',
-    rule: 'Rule',
-    scheduled_task: 'Task',
-    automation: 'Automation',
-    agent: 'Agent',
-    skill: 'Skill',
-  }
-  return map[type] ?? type
+const MENTION_TYPE_KEYS: Record<string, string> = {
+  net_worth: 'chat.mention.netWorth',
+  holding: 'chat.mention.holding',
+  instrument: 'chat.mention.instrument',
+  account: 'chat.mention.account',
+  transaction: 'chat.mention.transaction',
+  category: 'chat.mention.category',
+  budget_month: 'chat.mention.budget',
+  target: 'chat.mention.target',
+  allocation_slice: 'chat.mention.allocation',
+  returns: 'chat.mention.returns',
+  payee: 'chat.mention.payee',
+  watchlist: 'chat.mention.watchlist',
+  rule: 'chat.mention.rule',
+  scheduled_task: 'chat.mention.task',
+  automation: 'chat.mention.automation',
+  agent: 'chat.mention.agent',
+  skill: 'chat.mention.skill',
+}
+
+function mentionTypeLabel(type: string, tr: (k: string) => string): string {
+  const key = MENTION_TYPE_KEYS[type]
+  return key ? tr(key) : type
 }
 
 // The per-provider web-search label table and READING_TOOL_NAMES lived here to drive an
@@ -98,6 +101,7 @@ function mentionTypeLabel(type: string): string {
 // Chip components (identical to the composer chips, no × button). Clicking a chip opens
 // the MentionDetail popover; clicking the same chip again closes it.
 function MentionText({ text }: { text: string }) {
+  const t = useT()
   const [detail, setDetail] = useState<MentionDetailData | null>(null)
 
   // Use a fresh regex instance per render — the /g flag is stateful (lastIndex) and a shared
@@ -112,9 +116,9 @@ function MentionText({ text }: { text: string }) {
     const type = m[1] ?? ''
     const ref = (m[2] ?? '').trim()
     const carriedLabel = (m[3] ?? '').trim()
-    const display = carriedLabel || mentionTypeLabel(type)
+    const display = carriedLabel || mentionTypeLabel(type, t)
     // Stale ONLY for a truly unparseable token: unknown type AND no carried label.
-    const stale = !carriedLabel && mentionTypeLabel(type) === type
+    const stale = !carriedLabel && !MENTION_TYPE_KEYS[type]
 
     // Resolve the entity from the live DOM (same path MentionDetail uses). When the entity
     // is on screen its data-ctx-fields carry date/amount/color that we can use to render the
@@ -146,7 +150,7 @@ function MentionText({ text }: { text: string }) {
     const mention: MentionRef = {
       type: type as MentionType,
       ref,
-      label: stale ? '(deleted)' : display,
+      label: stale ? t('chat.mention.deleted') : display,
       ...(chipDate !== undefined && { chipDate }),
       ...(chipAmt !== undefined && { chipAmt }),
       ...(chipAmtNeg !== undefined && { chipAmtNeg }),
@@ -215,6 +219,7 @@ interface Props {
 }
 
 function SearchCallItem({ s }: { s: SearchCall }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return (
     <div className="msg-search-item">
@@ -233,7 +238,7 @@ function SearchCallItem({ s }: { s: SearchCall }) {
         <span className="msg-search-query">{s.query}</span>
         {!s.loading && s.results.length > 0 && (
           <span className="msg-search-count">
-            {s.results.length} sources{' '}
+            {t('chat.search.sources', { count: s.results.length })}{' '}
             {open ? (
               <ChevronUp size={11} aria-hidden="true" />
             ) : (
@@ -464,12 +469,12 @@ function renderGroupedBlock(
   // A positioned `thinking` block never reaches here: `groupBlocks` folds it into the
   // `actions` run it happened inside, so it draws as a row on that group's rail.
   if (block.type === 'skill') {
-    const prefix =
+    const skillLabel =
       block.status === 'loading'
-        ? 'Loading'
+        ? t('chat.skill.loading', { name: block.name })
         : block.status === 'loaded'
-          ? 'Loaded'
-          : 'Could not load'
+          ? t('chat.skill.loaded', { name: block.name })
+          : t('chat.skill.failed', { name: block.name })
     return (
       <div
         key={i}
@@ -485,7 +490,7 @@ function renderGroupedBlock(
       >
         <div className="msg-skill-activity__line">
           <FileText size={13} strokeWidth={1.5} aria-hidden="true" />
-          <span>{`${prefix} ${block.name} skill`}</span>
+          <span>{skillLabel}</span>
         </div>
         {block.status === 'failed' && block.error && (
           <span className="msg-skill-activity__error">{block.error}</span>
@@ -573,6 +578,7 @@ function messageText(m: Message): string {
 }
 
 function CopyButton({ text }: { text: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
 
   async function copy() {
@@ -586,16 +592,20 @@ function CopyButton({ text }: { text: string }) {
   }
 
   return (
-    <button className="msg-copy-btn" onClick={copy} title={copied ? 'Copied' : 'Copy message'}>
+    <button
+      className="msg-copy-btn"
+      onClick={copy}
+      title={copied ? t('chat.copy.copied') : t('chat.copy.message')}
+    >
       {copied ? (
         <>
           <Check size={11} strokeWidth={1.6} aria-hidden="true" />
-          Copied
+          {t('chat.copy.copied')}
         </>
       ) : (
         <>
           <Copy size={11} strokeWidth={1.4} aria-hidden="true" />
-          Copy
+          {t('chat.copy.copy')}
         </>
       )}
     </button>
@@ -623,6 +633,7 @@ export function CostChip({ usage }: { usage: TurnUsage }) {
   // Nothing until the preference is KNOWN — rendering on a guess and then hiding it is the
   // flash-and-collapse this exists to avoid. Known from the first render when the profile is
   // cached, which is every open after the first load.
+  const t = useT()
   const { visible, loaded } = useChatCostVisible()
   if (!visible || !loaded) return null
 
@@ -632,16 +643,16 @@ export function CostChip({ usage }: { usage: TurnUsage }) {
   const out = usage.output_tokens ?? 0
   const cost =
     usage.price_known === false
-      ? 'price unknown'
+      ? t('chat.cost.priceUnknown')
       : usage.cost_usd < 0.001
         ? '<$0.001'
         : `~$${usage.cost_usd.toFixed(3)}`
 
   const parts: string[] = []
-  if (inp) parts.push(`${inp.toLocaleString()} in`)
+  if (inp) parts.push(t('chat.cost.in', { n: inp.toLocaleString() }))
   if (cWrite) parts.push(`${cWrite.toLocaleString()} cache↑`)
   if (cRead) parts.push(`${cRead.toLocaleString()} cache↓`)
-  if (out) parts.push(`${out.toLocaleString()} out`)
+  if (out) parts.push(t('chat.cost.out', { n: out.toLocaleString() }))
 
   // Show which model answered on EVERY turn (short name, no provider prefix or date
   // suffix — "claude-haiku-4-5-20251001" → "haiku-4-5"); "(auto)" marks a routed turn.
@@ -666,19 +677,16 @@ export function CostChip({ usage }: { usage: TurnUsage }) {
  *  nothing is retrying, the message is exactly where it should be.
  *  concurrent-conversations-ui-spec.md §5.3. */
 function PendingChip() {
+  const t = useT()
   const [stale, setStale] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setStale(true), 30_000)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setStale(true), 30_000)
+    return () => clearTimeout(timer)
   }, [])
   return (
     <div className="msg-pending-chip" role="status" aria-live="polite">
       <Clock size={11} strokeWidth={1.6} aria-hidden="true" />
-      <span>
-        {stale
-          ? 'Still queued — Lucius hasn’t reached it yet'
-          : 'Queued — Lucius will read this at its next step'}
-      </span>
+      <span>{stale ? t('chat.pending.stillQueued') : t('chat.pending.queued')}</span>
     </div>
   )
 }
@@ -686,12 +694,13 @@ function PendingChip() {
 /** A queued message the server never confirmed — and no finished transcript has named
  *  since. Says so, with Retry, instead of "Still queued" forever (live report 2026-11-18). */
 function FailedSendChip({ onRetry }: { onRetry?: () => void }) {
+  const t = useT()
   return (
     <div className="msg-pending-chip msg-pending-chip--failed" role="status" aria-live="polite">
-      <span>Not delivered — Lucius never read this</span>
+      <span>{t('chat.pending.notDelivered')}</span>
       {onRetry && (
         <button className="msg-retry-btn" onClick={onRetry}>
-          <RotateCcw size={12} aria-hidden="true" /> Retry
+          <RotateCcw size={12} aria-hidden="true" /> {t('chat.retry')}
         </button>
       )}
     </div>
@@ -699,51 +708,50 @@ function FailedSendChip({ onRetry }: { onRetry?: () => void }) {
 }
 
 const FILE_LABELS: Record<string, string> = {
-  'transactions.json': 'transactions',
-  'accounts.json': 'accounts',
-  'profile.json': 'profile',
-  'positions.json': 'positions',
-  'instruments.json': 'instruments',
-  'actions.json': 'actions',
-  'watchlist.json': 'watchlist',
-  'intel_signals.json': 'intel signals',
-  'import_batches.json': 'import batches',
-  'statements.json': 'statements',
-  'memory.json': 'assistant memory',
+  'transactions.json': 'chat.restore.file.transactions',
+  'accounts.json': 'chat.restore.file.accounts',
+  'profile.json': 'chat.restore.file.profile',
+  'positions.json': 'chat.restore.file.positions',
+  'instruments.json': 'chat.restore.file.instruments',
+  'actions.json': 'chat.restore.file.actions',
+  'watchlist.json': 'chat.restore.file.watchlist',
+  'intel_signals.json': 'chat.restore.file.intelSignals',
+  'import_batches.json': 'chat.restore.file.importBatches',
+  'statements.json': 'chat.restore.file.statements',
+  'memory.json': 'chat.restore.file.memory',
 }
 
 // DB-backed stores preview as `db:<table>`. Names a person would not recognise get a
 // readable one; every other table reads as its name with spaces ("import batches").
 const TABLE_LABELS: Record<string, string> = {
-  automation_runs: 'Automation run history',
-  transaction_external_refs: 'transaction references',
-  connector_snapshots: 'connection snapshots',
-  intel_stories: 'intel stories',
-  memory: 'assistant memory',
+  automation_runs: 'chat.restore.table.automationRuns',
+  transaction_external_refs: 'chat.restore.table.transactionRefs',
+  connector_snapshots: 'chat.restore.table.connectorSnapshots',
+  intel_stories: 'chat.restore.table.intelStories',
+  memory: 'chat.restore.file.memory',
 }
 
 function previewLabel(file: string): string {
-  if (FILE_LABELS[file]) return FILE_LABELS[file]
+  const fileKey = FILE_LABELS[file]
+  if (fileKey) return t(fileKey)
   if (!file.startsWith('db:')) return file
   const table = file.slice(3)
-  return TABLE_LABELS[table] ?? table.replace(/_/g, ' ')
+  const tableKey = TABLE_LABELS[table]
+  return tableKey ? t(tableKey) : table.replace(/_/g, ' ')
 }
 
+// Runs at event time (the preview fetch resolves), so the module-level `t` is current.
 function summarisePreview(changes: CheckpointFileChange[]): string {
   const parts: string[] = []
   for (const c of changes) {
     const label = previewLabel(c.file)
-    if (c.delta > 0) parts.push(`restore ${c.delta} ${label}`)
-    else if (c.delta < 0) parts.push(`remove ${-c.delta} ${label}`)
-    else parts.push(`revert ${label}`)
+    if (c.delta > 0) parts.push(t('chat.restore.partRestore', { n: c.delta, label }))
+    else if (c.delta < 0) parts.push(t('chat.restore.partRemove', { n: -c.delta, label }))
+    else parts.push(t('chat.restore.partRevert', { label }))
   }
-  if (parts.length === 0) return 'No changes to restore.'
-  return parts.join(', ') + '.'
+  if (parts.length === 0) return t('chat.restore.noChanges')
+  return t('chat.restore.summary', { parts: parts.join(', ') })
 }
-
-// Restore is point-in-time: it rewinds to before this message, undoing this turn
-// AND every change made after it. Make that explicit so totals aren't surprising.
-const RESTORE_LEAD = 'Rewinds to before this message — undoes this and any later changes:'
 
 function RestoreControl({
   message: m,
@@ -756,8 +764,10 @@ function RestoreControl({
   onPreview?: (id: string) => Promise<PreviewResult>
   onRestore?: (id: string, mode?: RestoreMode) => Promise<unknown>
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
+  const [previewFailed, setPreviewFailed] = useState(false)
   const [cross, setCross] = useState<CrossSessionChange[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -801,13 +811,14 @@ function RestoreControl({
         const res = await onPreview(cpId)
         if ('gone' in res) {
           setGone(true)
-          setPreview('This checkpoint is no longer available.')
+          setPreview(t('chat.restore.gone'))
         } else {
           setPreview(summarisePreview(res.changes || []))
           setCross(res.cross_session_changes || [])
         }
       } catch {
-        setPreview('Could not load preview.')
+        setPreviewFailed(true)
+        setPreview(t('chat.restore.previewFailed'))
       }
     }
   }
@@ -822,9 +833,9 @@ function RestoreControl({
     } catch (e) {
       if ((e as Error).message === 'CHECKPOINT_GONE') {
         setGone(true)
-        setPreview('This checkpoint is no longer available.')
+        setPreview(t('chat.restore.gone'))
       } else {
-        setErr((e as Error).message || 'Restore failed')
+        setErr((e as Error).message || t('chat.restore.failed'))
       }
     } finally {
       setBusy(false)
@@ -838,7 +849,7 @@ function RestoreControl({
     try {
       await onRestore(m.undoCheckpointId, 'data')
     } catch (e) {
-      setErr((e as Error).message || 'Undo failed')
+      setErr((e as Error).message || t('chat.restore.undoFailed'))
     } finally {
       setBusy(false)
     }
@@ -847,10 +858,10 @@ function RestoreControl({
   if (m.restored) {
     return (
       <div className="msg-restore-done">
-        <span>✓ Restored to before this message</span>
+        <span>{t('chat.restore.done')}</span>
         {m.undoCheckpointId && onRestore && (
           <button className="msg-restore-undo" disabled={busy} onClick={undoRestore}>
-            {busy ? 'Undoing…' : 'Undo'}
+            {busy ? t('chat.restore.undoing') : t('chat.restore.undo')}
           </button>
         )}
         {err && <span className="msg-restore-err">{err}</span>}
@@ -866,10 +877,10 @@ function RestoreControl({
         data-tour={guide ? 'lucius-restore' : undefined}
         aria-expanded={open}
         onClick={toggle}
-        title="Restore data to before this message"
+        title={t('chat.restore.triggerTitle')}
       >
         <RotateCcw size={11} strokeWidth={1.4} aria-hidden="true" />
-        Restore
+        {t('chat.restore.trigger')}
       </button>
       {open &&
         createPortal(
@@ -884,14 +895,16 @@ function RestoreControl({
                 : { top: 0, left: 0, visibility: 'hidden' }
             }
           >
-            {!gone && preview !== null && preview !== 'Could not load preview.' && (
-              <div className="msg-restore-lead">{RESTORE_LEAD}</div>
+            {!gone && preview !== null && !previewFailed && (
+              <div className="msg-restore-lead">{t('chat.restore.lead')}</div>
             )}
-            <div className="msg-restore-preview">{preview ?? 'Checking impact…'}</div>
+            <div className="msg-restore-preview">{preview ?? t('chat.restore.checking')}</div>
             {!gone && cross.length > 0 && (
               <div className="msg-restore-warn">
-                ⚠ Also undoes {cross.length} later change{cross.length > 1 ? 's' : ''} from{' '}
-                {[...new Set(cross.map((c) => c.session_label))].join(', ')}:
+                {t('chat.restore.alsoUndoes', {
+                  count: cross.length,
+                  sessions: [...new Set(cross.map((c) => c.session_label))].join(', '),
+                })}
                 <ul>
                   {cross.map((c, i) => (
                     <li key={i}>
@@ -907,27 +920,27 @@ function RestoreControl({
             {gone ? (
               <div className="msg-restore-actions">
                 <button className="msg-restore-cancel" onClick={() => setOpen(false)}>
-                  Close
+                  {t('chat.close')}
                 </button>
               </div>
             ) : (
               <>
                 <div className="msg-restore-actions">
                   <button disabled={busy} onClick={() => doRestore('data')}>
-                    Restore data
+                    {t('chat.restore.data')}
                   </button>
                   <button disabled={busy} onClick={() => doRestore('both')}>
-                    Restore data &amp; rewind chat
+                    {t('chat.restore.dataAndChat')}
                   </button>
                   <button
                     disabled={busy}
                     className="msg-restore-cancel"
                     onClick={() => setOpen(false)}
                   >
-                    Cancel
+                    {t('chat.cancel')}
                   </button>
                 </div>
-                <div className="msg-restore-hint">This restore can itself be undone.</div>
+                <div className="msg-restore-hint">{t('chat.restore.hint')}</div>
               </>
             )}
           </div>,
@@ -969,6 +982,7 @@ export function MessageBubble({
   onRestoreCheckpoint,
   restoreGuide = false,
 }: Props) {
+  const t = useT()
   const isUser = m.role === 'user'
   const [lightboxAtt, setLightboxAtt] = useState<Attachment | null>(null)
   // Settings -> AI -> Chat. Default OFF: reasoning is drawn where it happened.
@@ -992,9 +1006,7 @@ export function MessageBubble({
 
   return (
     <div className={`msg-bubble ${isUser ? 'msg-user' : 'msg-assistant'}`}>
-      {!isUser && m.unheard && (
-        <div className="msg-unheard">Not read aloud, as you started talking first</div>
-      )}
+      {!isUser && m.unheard && <div className="msg-unheard">{t('chat.bubble.unheard')}</div>}
       {/* The "still working" indicator is NOT here any more — it lives above the composer
           (TurnActivity), where it cannot scroll away mid-turn and sits next to Stop. */}
       {/* One merged block above the turn, in two cases: the reader asked for it (Settings →
@@ -1016,7 +1028,7 @@ export function MessageBubble({
                 className="msg-attachment-pill msg-attachment-download"
                 href={`/api/uploads/${a.ref_id}/file`}
                 download
-                title={`Download ${a.summary}`}
+                title={t('chat.bubble.downloadFile', { name: a.summary })}
               >
                 📄 {a.summary}
               </a>
@@ -1181,7 +1193,7 @@ export function MessageBubble({
             {m.error}
             {onOpenAiSettings && (
               <Button variant="ghost" size="dense" onClick={onOpenAiSettings}>
-                Open AI settings
+                {t('chat.bubble.openAiSettings')}
               </Button>
             )}
           </span>
@@ -1193,12 +1205,12 @@ export function MessageBubble({
           <span className="msg-error-text">{m.error}</span>
           {onOpenAiSettings && (
             <Button variant="ghost" size="dense" onClick={onOpenAiSettings}>
-              Open AI settings
+              {t('chat.bubble.openAiSettings')}
             </Button>
           )}
           {onRetry && (
             <button className="msg-retry-btn" onClick={onRetry}>
-              <RotateCcw size={12} aria-hidden="true" /> Retry
+              <RotateCcw size={12} aria-hidden="true" /> {t('chat.retry')}
             </button>
           )}
         </div>

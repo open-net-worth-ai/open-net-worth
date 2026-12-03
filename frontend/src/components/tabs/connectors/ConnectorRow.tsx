@@ -9,6 +9,8 @@
 // list, the name alone did not say what each was for.
 
 import type { JSX, KeyboardEvent } from 'react'
+import { useT } from '../../../i18n'
+import { fixLabelText, statusLabel, tagLabel } from './adapter'
 import { EntityRow } from '../../../lucius/EntityRow'
 import { Badge, Btn, Mono } from './primitives'
 import { Icons } from './icons'
@@ -31,6 +33,8 @@ export function ConnectorRow({
   onReconnect,
   reconnecting = false,
 }: ConnectorRowProps): JSX.Element {
+  const t = useT()
+  const status = statusLabel(t, entry.statusText)
   // The prototype marks the row `role="button"` and `tabIndex={0}` but wires no key
   // handler, so a keyboard user can focus a control that does nothing. Activating on
   // Enter/Space is additive — it changes no markup and no pixel.
@@ -74,7 +78,7 @@ export function ConnectorRow({
       <div className="cn-main">
         <div className="cn-name">
           <b>{entry.name}</b>
-          {entry.tag ? <span className="cn-tag">{entry.tag}</span> : null}
+          {entry.tag ? <span className="cn-tag">{tagLabel(t, entry.tag)}</span> : null}
           {entry.categories?.length ? <CategoryChips categories={entry.categories} /> : null}
         </div>
         {/* The sub-line's one exception: a connector that is failing says why without a hover.
@@ -92,23 +96,20 @@ export function ConnectorRow({
       </div>
       <div className="cn-meta">
         {entry.tone === 'good' ? (
-          <span className="cn-statusgood" title={entry.statusText}>
-            <Icons.checkcircle /> <span className="cn-statusgood-label">{entry.statusText}</span>
+          <span className="cn-statusgood" title={status}>
+            <Icons.checkcircle /> <span className="cn-statusgood-label">{status}</span>
           </span>
         ) : entry.tone === 'bad' || entry.tone === 'warn' ? (
-          <span
-            className={entry.tone === 'warn' ? 'cn-statuswarn' : 'cn-statusbad'}
-            title={entry.statusText}
-          >
-            <Icons.warn /> <span className="cn-statusbad-label">{entry.statusText}</span>
+          <span className={entry.tone === 'warn' ? 'cn-statuswarn' : 'cn-statusbad'} title={status}>
+            <Icons.warn /> <span className="cn-statusbad-label">{status}</span>
           </span>
         ) : (
-          <Badge tone={entry.tone}>{entry.statusText}</Badge>
+          <Badge tone={entry.tone}>{status}</Badge>
         )}
         {entry.attention ? (
           <span onClick={(e) => e.stopPropagation()}>
             <Btn size="xs" variant="primary" busy={reconnecting} onClick={() => onReconnect(entry)}>
-              {entry.fixLabel}
+              {fixLabelText(t, entry.fixLabel)}
             </Btn>
           </span>
         ) : null}

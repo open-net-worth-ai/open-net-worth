@@ -39,6 +39,8 @@ import type { Breakdown, RangeStats } from '../../../../types/aggregates'
 import { vizOf } from '../vizModel'
 import { ChartToggleMenu } from '../ChartToggleMenu'
 import { DEFAULT_NET_WORTH_RANGE, NET_WORTH_RANGES } from './netWorthRanges'
+import { useT, type TFunction } from '../../../../i18n'
+import { settingOptionLabel } from '../optionLabel'
 
 const RANGE_KEYS = NET_WORTH_RANGES
 const DEFAULT_RANGE = DEFAULT_NET_WORTH_RANGE
@@ -51,14 +53,14 @@ function rangeKey(range: string): string {
 
 /** What the headline's change covers: "over 3 months", "this year", or — when the history is
  *  shorter than the range, or the range is All — "since Mar 2025". */
-function attribLabel(range: string, stats: RangeStats): string {
-  const since = `since ${monthYearLabel(stats.from_date)}`
-  if (stats.clamped) return `${since}, when your history starts`
-  if (range === 'All') return since
-  if (range === 'YTD') return 'this year'
+function attribLabel(t: TFunction, range: string, stats: RangeStats): string {
+  const month = monthYearLabel(stats.from_date)
+  if (stats.clamped) return t('dashboard.widgets.netWorth.sinceClamped', { month })
+  if (range === 'All') return t('dashboard.widgets.netWorth.since', { month })
+  if (range === 'YTD') return t('dashboard.widgets.netWorth.thisYear')
   const m = stats.span_months
-  if (m % 12 === 0) return `over ${m / 12} ${m === 12 ? 'year' : 'years'}`
-  return `over ${m} ${m === 1 ? 'month' : 'months'}`
+  if (m % 12 === 0) return t('dashboard.widgets.netWorth.overYears', { count: m / 12 })
+  return t('dashboard.widgets.netWorth.overMonths', { count: m })
 }
 
 function fSigned(n: number): string {
@@ -112,6 +114,7 @@ function Headline({
   // portfolio rows. That duplicate drifted and shipped a S$120,000 headline against a true
   // S$98,000 (ADR 2026-07-31-single-source-net-worth).
   const { netWorth, loading: portfolioLoading, error: portfolioError } = useAnalytics()
+  const t = useT()
   const comp = useCompStats()
   const trend = useRangeStats(range)
 
@@ -120,7 +123,7 @@ function Headline({
     return inline ? <div className="ov-hero-figure">{skeleton}</div> : skeleton
   }
   if (portfolioError && netWorth == null) {
-    const errorBody = <WidgetPlaceholder detail="Couldn't load your net worth — try reloading." />
+    const errorBody = <WidgetPlaceholder detail={t('dashboard.widgets.netWorth.netWorthError')} />
     return inline ? <div className="ov-hero-figure">{errorBody}</div> : errorBody
   }
 
@@ -139,7 +142,7 @@ function Headline({
           {pos ? '↑' : '↓'} {fPct(comp.pct)}
         </span>
         <span className="ov-hero-attrib">
-          since {comp.sinceLabel} — assets by class, net worth is the line
+          {t('dashboard.widgets.netWorth.compAttrib', { since: comp.sinceLabel })}
         </span>
       </>
     )
@@ -151,7 +154,7 @@ function Headline({
           {pos ? '↑' : '↓'} {fPct(trend.pct != null ? Math.abs(trend.pct) : 0)}
         </span>
         <span className="ov-hero-attrib">
-          <Money as="span">{fSigned(trend.delta)}</Money> {attribLabel(range, trend)}
+          <Money as="span">{fSigned(trend.delta)}</Money> {attribLabel(t, range, trend)}
         </span>
       </>
     )
@@ -176,6 +179,7 @@ function Headline({
 // ── composition legend (item 4) ─────────────────────────────────────────────
 
 function CompLegend({ present, hasLiab }: { present: string[]; hasLiab: boolean }) {
+  const t = useT()
   return (
     <div className="ov-bars-legend">
       {present.map((c) => (
@@ -187,12 +191,12 @@ function CompLegend({ present, hasLiab }: { present: string[]; hasLiab: boolean 
       {hasLiab && (
         <span className="ov-leg-item">
           <i style={{ background: 'var(--bad)' }} />
-          Liabilities
+          {t('dashboard.widgets.netWorth.liabilities')}
         </span>
       )}
       <span className="ov-leg-item">
         <i className="ov-leg-line" />
-        Net worth
+        {t('dashboard.widgets.netWorth.netWorth')}
       </span>
     </div>
   )
@@ -219,7 +223,7 @@ const EMPTY_KPIS = {
 }
 
 // Cash on hand is bank and wallet cash by design; a new investor's broker cash is not in it.
-const CASH_HINT = 'Bank and wallet cash. Cash in investment accounts is under Investments.'
+const CASH_HINT_KEY = 'dashboard.widgets.netWorth.cashHint'
 
 function useKpiFigures() {
   const { analytics: portfolio, netWorth, loading } = useAnalytics()
@@ -268,6 +272,7 @@ function Kpi({
 
 function KpiStrip({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const k = useKpiFigures()
+  const t = useT()
   // Zeros under the headline while the figures load would read as real values.
   if (k.loading) return null
   if (!k.has_market && !k.showCash) return null
@@ -275,7 +280,7 @@ function KpiStrip({ onNavigate }: { onNavigate?: (tab: string) => void }) {
     <div className="ov-kpis">
       {k.has_market && (
         <Kpi
-          label="Today"
+          label={t('dashboard.widgets.netWorth.today')}
           value={fSigned(k.today)}
           tone={k.today >= 0 ? 'pos' : 'neg'}
           onClick={onNavigate ? () => onNavigate('investments') : undefined}
@@ -283,9 +288,9 @@ function KpiStrip({ onNavigate }: { onNavigate?: (tab: string) => void }) {
       )}
       {k.showCash && (
         <Kpi
-          label="Cash on hand"
+          label={t('dashboard.widgets.netWorth.cashOnHand')}
           value={fBase(k.cash)}
-          hint={CASH_HINT}
+          hint={t(CASH_HINT_KEY)}
           onClick={onNavigate ? () => onNavigate('accounts') : undefined}
         />
       )}
@@ -328,6 +333,7 @@ function NumsCell({
 
 function NumsGrid({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const k = useKpiFigures()
+  const t = useT()
   // Zeros under the headline while the figures load would read as real values.
   if (k.loading) return null
   if (!k.has_market && !k.showCash) return null
@@ -335,7 +341,7 @@ function NumsGrid({ onNavigate }: { onNavigate?: (tab: string) => void }) {
     <div className="ov-nums-grid">
       {k.has_market && (
         <NumsCell
-          label="Today"
+          label={t('dashboard.widgets.netWorth.today')}
           value={fSigned(k.today)}
           tone={k.today >= 0 ? 'pos' : 'neg'}
           onClick={onNavigate ? () => onNavigate('investments') : undefined}
@@ -343,9 +349,9 @@ function NumsGrid({ onNavigate }: { onNavigate?: (tab: string) => void }) {
       )}
       {k.showCash && (
         <NumsCell
-          label="Cash on hand"
+          label={t('dashboard.widgets.netWorth.cashOnHand')}
           value={fBase(k.cash)}
-          hint={CASH_HINT}
+          hint={t(CASH_HINT_KEY)}
           onClick={onNavigate ? () => onNavigate('accounts') : undefined}
         />
       )}
@@ -359,11 +365,12 @@ function NumsGrid({ onNavigate }: { onNavigate?: (tab: string) => void }) {
 function NetWorthChartBody({ mode, range }: { mode: 'trend' | 'comp'; range: string }) {
   const { stats: networth, history, loading: historyLoading } = useNetWorthSeries()
   const rangeStats = useRangeStats(range)
+  const t = useT()
   if (historyLoading) return <div className="ov-chart-skeleton" aria-hidden />
   if (history.length < 2) {
     return (
       <Text as="p" size="sm" tone="faint">
-        Net worth history builds up as your account balances are tracked over time.
+        {t('dashboard.widgets.netWorth.noHistory')}
       </Text>
     )
   }
@@ -390,7 +397,7 @@ function NetWorthChartBody({ mode, range }: { mode: 'trend' | 'comp'; range: str
     if (hasLiab) {
       datasets.push({
         type: 'bar' as const,
-        label: 'Liabilities',
+        label: t('dashboard.widgets.netWorth.liabilities'),
         data: history.map((p) => Math.abs(p.liabilities || 0)),
         // Softened: at full strength the liabilities stack visually outweighs the asset bars
         // it sits beside, reading as the headline of the chart rather than the counterweight.
@@ -404,7 +411,7 @@ function NetWorthChartBody({ mode, range }: { mode: 'trend' | 'comp'; range: str
     }
     datasets.push({
       type: 'line' as const,
-      label: 'Net worth',
+      label: t('dashboard.widgets.netWorth.netWorth'),
       data: history.map((p) => p.net_worth),
       borderColor: resolveColor('var(--ink)'),
       backgroundColor: 'transparent',
@@ -478,7 +485,7 @@ function NetWorthChartBody({ mode, range }: { mode: 'trend' | 'comp'; range: str
           labels: slice.map((p) => (long ? monthYearLabel(p.date) : fDate(p.date))),
           datasets: [
             {
-              label: 'Net worth',
+              label: t('dashboard.widgets.netWorth.netWorth'),
               data: slice.map((p) => p.net_worth),
               borderColor: color,
               backgroundColor: areaFill(color, '3a'),
@@ -535,12 +542,13 @@ function RangePicker({
 }) {
   // `ov-header-compact`: small enough to stay on the title's row on a phone, where a wider
   // header control drops to a row of its own.
+  const t = useT()
   return (
     <span className="ov-header-compact">
       <ChartToggleMenu
-        ariaLabel="Range"
+        ariaLabel={t('dashboard.widgets.netWorth.range')}
         value={range}
-        options={RANGE_KEYS.map((k) => ({ value: k, label: k }))}
+        options={RANGE_KEYS.map((k) => ({ value: k, label: settingOptionLabel(t, k) }))}
         onChange={(next) => onPatch({ config: { ...instance.config, range: next } })}
       />
     </span>
@@ -632,37 +640,38 @@ function useAllocRows(): BreakdownRows {
   }
 }
 
-const REACH_META: Record<string, { label: string; color: string; tip: string }> = {
+const REACH_META: Record<string, { labelKey: string; color: string; tipKey: string }> = {
   liquid: {
-    label: 'Liquid now',
+    labelKey: 'dashboard.widgets.netWorth.liquid',
     color: 'var(--liquid)',
-    tip: 'Cash and freely sellable holdings — reachable this week.',
+    tipKey: 'dashboard.widgets.netWorth.liquidTip',
   },
   semi_liquid: {
-    label: 'Delayed',
+    labelKey: 'dashboard.widgets.netWorth.delayed',
     color: 'var(--contingent)',
-    tip: 'Yours, but not reachable yet — e.g. vested shares your employer has not delivered.',
+    tipKey: 'dashboard.widgets.netWorth.delayedTip',
   },
   illiquid: {
-    label: 'Illiquid',
+    labelKey: 'dashboard.widgets.netWorth.illiquid',
     color: 'var(--locked)',
-    tip: 'Property, CPF, fixed deposits before maturity, money owed to you.',
+    tipKey: 'dashboard.widgets.netWorth.illiquidTip',
   },
 }
 
 function useReachRows(): { rows: BreakdownRow[]; total: number } {
   const { analytics: portfolio } = useAnalytics()
+  const t = useT()
   const reach = portfolio?.reach ?? EMPTY_BREAKDOWN
   return {
     rows: reach.rows
       .filter((r) => r.value > 0)
       .map((r) => ({
         key: r.key,
-        label: REACH_META[r.key]?.label ?? r.key,
+        label: REACH_META[r.key] ? t(REACH_META[r.key]!.labelKey) : r.key,
         value: r.value,
         pct: r.pct,
         color: REACH_META[r.key]?.color ?? 'var(--accent)',
-        tip: REACH_META[r.key]?.tip,
+        tip: REACH_META[r.key] ? t(REACH_META[r.key]!.tipKey) : undefined,
       })),
     total: reach.total,
   }
@@ -690,17 +699,18 @@ function useVenueRows(): { rows: BreakdownRow[]; total: number } {
 // What each total ADDS UP, in the reader's words. Three cards that sit side by side quote three
 // different totals (net worth, gross assets, assets by institution); unlabelled they read as
 // three answers to one question.
-const BASIS = {
-  alloc: 'Each class as a share of your assets. Debts are listed apart.',
-  reach: 'Everything you own, before debts, owned assets included.',
-  venues: 'By institution, each net of its own debts. Owned assets are not held at one.',
+const BASIS_KEY = {
+  alloc: 'dashboard.widgets.netWorth.basisAlloc',
+  reach: 'dashboard.widgets.netWorth.basisReach',
+  venues: 'dashboard.widgets.netWorth.basisVenues',
 }
 
 function makeBreakdownWidget(
   useRows: () => BreakdownRows,
-  basis: string,
+  basisKey: string,
 ): ComponentType<WidgetContentProps> {
   return ({ instance, def, onPatch }) => {
+    const t = useT()
     const { rows, total, owed } = useRows()
     const { loading } = useAnalytics()
     const viz = vizOf(instance, def) || 'list'
@@ -714,9 +724,7 @@ function makeBreakdownWidget(
     if (!rows.length) {
       return (
         <WidgetShell title={instance.title} base={def.title}>
-          <WidgetPlaceholder
-            detail={<>Nothing to show yet — add accounts or holdings and this fills in.</>}
-          />
+          <WidgetPlaceholder detail={<>{t('dashboard.widgets.netWorth.nothingYet')}</>} />
         </WidgetShell>
       )
     }
@@ -724,14 +732,14 @@ function makeBreakdownWidget(
       <WidgetShell
         title={instance.title}
         base={def.title}
-        subtitle={basis}
+        subtitle={t(basisKey)}
         fill={viz !== 'list'}
         chart={{
           value: viz,
           options: [
-            { value: 'list', label: 'List' },
-            { value: 'bar', label: 'Bar' },
-            { value: 'pie', label: 'Pie' },
+            { value: 'list', label: t('dashboard.widgets.reports.vizList') },
+            { value: 'bar', label: t('dashboard.widgets.reports.vizBar') },
+            { value: 'pie', label: t('dashboard.widgets.reports.vizPie') },
           ],
           onChange: (v) => onPatch({ config: { ...instance.config, viz: v } }),
         }}
@@ -739,7 +747,7 @@ function makeBreakdownWidget(
         <BreakdownBody rows={rows} total={total} viz={viz} limit={rowCap(instance, def)} />
         {!!owed && (
           <div className="ov-breakdown-owed">
-            <span className="ov-breakdown-label">Debts</span>
+            <span className="ov-breakdown-label">{t('dashboard.widgets.netWorth.debts')}</span>
             <span className="ov-breakdown-value money">
               <Money as="span">{fBase(owed)}</Money>
             </span>
@@ -754,7 +762,7 @@ export const netWorthWidgetComponents: Record<string, ComponentType<WidgetConten
   hero: Hero,
   'networth-nums': NetWorthNumbers,
   'networth-chart': NetWorthChart,
-  alloc: makeBreakdownWidget(useAllocRows, BASIS.alloc),
-  reach: makeBreakdownWidget(useReachRows, BASIS.reach),
-  venues: makeBreakdownWidget(useVenueRows, BASIS.venues),
+  alloc: makeBreakdownWidget(useAllocRows, BASIS_KEY.alloc),
+  reach: makeBreakdownWidget(useReachRows, BASIS_KEY.reach),
+  venues: makeBreakdownWidget(useVenueRows, BASIS_KEY.venues),
 }

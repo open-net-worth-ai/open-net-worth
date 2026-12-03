@@ -5,6 +5,7 @@
 
 import { parseDate } from '../../../utils/format'
 import { fCur } from './data'
+import { t } from '../../../i18n'
 
 export const RECONCILE_EVERY_DAYS = 30
 
@@ -38,8 +39,11 @@ export function reconcileToastMessage(
   clearedBalance: number,
   currency: string,
 ): string {
-  if (!adjustment) return `Reconciled at ${fCur(clearedBalance, currency, { cents: true })}`
+  if (!adjustment)
+    return t('accounts.reconcileCadence.reconciledAt', {
+      amount: fCur(clearedBalance, currency, { cents: true }),
+    })
   const delta = adjustmentDelta(adjustment)
   const signed = (delta > 0 ? '+' : '-') + fCur(Math.abs(delta), currency, { cents: true })
-  return `Reconciled with a ${signed} adjustment`
+  return t('accounts.reconcileCadence.reconciledWith', { amount: signed })
 }

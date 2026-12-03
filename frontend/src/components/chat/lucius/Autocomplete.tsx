@@ -29,8 +29,9 @@ import {
   renderMaskableSublabel,
   isMaskableAmountOrQuantity,
 } from '../../../utils/mentionable'
-import { labelFor } from '../../../lucius/entityRegistry'
+import { entityTypeLabel } from '../../../lucius/entityRegistry'
 import { Plus } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export interface AutocompleteProps {
   mode: '@' | '/'
@@ -97,6 +98,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
   },
   ref,
 ) {
+  const t = useT()
   const [hi, setHi] = useState(0)
   const kbdNav = useRef(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -240,14 +242,19 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         .filter((r) => r.onScreen && !alreadyChosen(r) && matchQ(r) && show('screen', r))
         .sort((a, b) => Number(a.type === 'transaction') - Number(b.type === 'transaction'))
       if (onScreen.length) {
-        rows.push({ kind: 'head', label: 'On this screen', key: 'screen', eye: true })
+        rows.push({ kind: 'head', label: t('chat.lucius.ac.onScreen'), key: 'screen', eye: true })
         onScreen.forEach((r) => push(r))
       }
 
       // Deeper sources (screen handles)
       const srcRows = handleRows.filter((r) => !alreadyChosen(r) && show('sources', r))
       if (srcRows.length) {
-        rows.push({ kind: 'head', label: 'Deeper sources', key: 'sources', src: true })
+        rows.push({
+          kind: 'head',
+          label: t('chat.lucius.ac.deeperSources'),
+          key: 'sources',
+          src: true,
+        })
         srcRows.forEach((r) => push(r))
       }
 
@@ -256,7 +263,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         (r) => r.surface === 'agent' && !alreadyChosen(r) && matchQ(r) && show('agents', r),
       )
       if (agents.length) {
-        rows.push({ kind: 'head', label: 'Talk to', key: 'agents', spark: true })
+        rows.push({ kind: 'head', label: t('chat.lucius.ac.talkTo'), key: 'agents', spark: true })
         agents.forEach((r) => push(r, true))
       }
 
@@ -280,7 +287,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         byType[r.type]!.push(r)
       })
       Object.entries(byType).forEach(([type, typeRows]) => {
-        rows.push({ kind: 'head', label: labelFor(type), key: `type:${type}` })
+        rows.push({ kind: 'head', label: entityTypeLabel(type), key: `type:${type}` })
         typeRows.forEach((r) => push(r))
       })
 
@@ -299,7 +306,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         everywhereByType[r.type]!.push(r)
       })
       Object.entries(everywhereByType).forEach(([type, typeRows]) => {
-        rows.push({ kind: 'head', label: labelFor(type), key: `type:${type}`, remote: true })
+        rows.push({ kind: 'head', label: entityTypeLabel(type), key: `type:${type}`, remote: true })
         typeRows.forEach((r) => push(r))
       })
     } else {
@@ -314,7 +321,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
     }
 
     return { groupRows: rows, items }
-  }, [mode, nq, query, backendItems, handleRows, chosenIds, remoteItems, scope, scopeType])
+  }, [mode, nq, query, backendItems, handleRows, chosenIds, remoteItems, scope, scopeType, t])
 
   // Section tabs — one per group present for this query (owner request 2026-08-11), keyed so
   // a type's local and "everywhere" groups share one tab. A tab FILTERS the list to its
@@ -406,7 +413,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
     else if (b > sc.scrollTop + sc.clientHeight) sc.scrollTop = b - sc.clientHeight + 4
   }, [hi])
 
-  const modeHint = mode === '@' ? 'Mention accounts, transactions, holdings, …' : 'Run a skill'
+  const modeHint = mode === '@' ? t('chat.lucius.ac.hintMention') : t('chat.lucius.ac.hintSkill')
 
   const popup = (
     <div
@@ -428,8 +435,8 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
       ref={popRef}
     >
       {mode === '@' && tabs.length > 1 && (
-        <div className="ac-tabs" role="tablist" aria-label="Result sections">
-          {[{ key: null, label: 'All' }, ...tabs].map((s) => (
+        <div className="ac-tabs" role="tablist" aria-label={t('chat.lucius.ac.sectionsAria')}>
+          {[{ key: null, label: t('chat.lucius.ac.all') }, ...tabs].map((s) => (
             <button
               key={s.key ?? 'all'}
               type="button"
@@ -516,19 +523,19 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
                     e.stopPropagation()
                     onContext(row)
                   }}
-                  title="Attach as context instead of routing"
+                  title={t('chat.lucius.ac.asContextTitle')}
                 >
-                  <Plus size={11} aria-hidden="true" /> as context
+                  <Plus size={11} aria-hidden="true" /> {t('chat.lucius.ac.asContext')}
                 </button>
               )}
               {mode === '@' && row.type !== 'agent' && row.type !== 'source' && (
                 <span className="ac-item-tt">
                   {visibleIds.has(row.id) && (
-                    <span className="ac-onscreen" title="Visible on screen">
+                    <span className="ac-onscreen" title={t('chat.lucius.ac.visibleOnScreen')}>
                       ◉
                     </span>
                   )}
-                  {labelFor(row.type)}
+                  {entityTypeLabel(row.type)}
                 </span>
               )}
               {/* Show `value` only when it's a meaningful selector (e.g. "1Y", "asset_class:equity"),
@@ -554,20 +561,20 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         {mode === '@' && loading && (
           <div className={'ac-searching' + (items.length === 0 ? ' ac-searching--empty' : '')}>
             <span className="ac-spin" />
-            Searching everywhere…
+            {t('chat.lucius.ac.searching')}
           </div>
         )}
         {/* Error + retry — shown when backend fetch failed. */}
         {mode === '@' && query && error && !loading && (
           <div className={'ac-error' + (items.length === 0 ? ' ac-error--empty' : '')}>
             <span className="x">⚠</span>
-            Couldn't reach search.
+            {t('chat.lucius.ac.error')}
             <button
               className="ac-retry"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => retry()}
             >
-              Retry
+              {t('chat.lucius.ac.retry')}
             </button>
           </div>
         )}
@@ -576,7 +583,7 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
               .ac-searching/.ac-error above it needs no conditional variant — always centered. */}
         {items.length === 0 && !loading && !error && (
           <div className="ac-empty">
-            {query ? <>No matches for "{query}".</> : 'Start typing to search.'}
+            {query ? t('chat.lucius.ac.noMatches', { query }) : t('chat.lucius.ac.startTyping')}
           </div>
         )}
       </div>
@@ -584,7 +591,8 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
         <span className="ac-foot-hint">{modeHint}</span>
         <span className="ac-foot-keys">
           <span>
-            <span className="mx-kbd">↑↓</span>navigate
+            <span className="mx-kbd">↑↓</span>
+            {t('chat.lucius.ac.navigate')}
           </span>
           {mode === '@' && tabs.length > 1 && (
             // The section-switch shortcut has NO other affordance — it's a modifier
@@ -593,14 +601,18 @@ export const Autocomplete = forwardRef<AutocompleteHandle, AutocompleteProps>(fu
             // hardcoded ⌘ convention already used for ⌘K / ⌘/ elsewhere in this app
             // (RouterShell.tsx) — not platform-branched to "Ctrl" on Windows/Linux.
             <span>
-              <span className="mx-kbd">⌘←→</span>sections
+              <span className="mx-kbd">⌘←→</span>
+              {t('chat.lucius.ac.sections')}
             </span>
           )}
           <span>
-            <span className="mx-kbd">↵</span>select
+            <span className="mx-kbd">↵</span>
+            {t('chat.lucius.ac.select')}
           </span>
           <span>
-            <span className="mx-kbd">esc</span>dismiss
+            {/* i18n-ignore */}
+            <span className="mx-kbd">esc</span>
+            {t('chat.lucius.ac.dismiss')}
           </span>
         </span>
       </div>

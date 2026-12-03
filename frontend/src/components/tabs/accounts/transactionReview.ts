@@ -2,8 +2,18 @@ import type { Account, TransactionUpdate, Txn } from './types'
 import { CURRENCY_OPTIONS } from '../../firstrun/currencies'
 import { ZERO_DEC } from './format'
 import { fDate } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 const SUPPORTED_CURRENCIES = new Set(CURRENCY_OPTIONS.map((option) => option.value))
+
+/** A label map whose values are translated on every read (an enumerable getter per key). */
+function labelsFromKeys(keys: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [name, key] of Object.entries(keys)) {
+    Object.defineProperty(out, name, { enumerable: true, get: () => t(key) })
+  }
+  return out
+}
 
 export interface ReviewDraft {
   kind: Txn['kind']
@@ -67,40 +77,42 @@ export function validateReviewDraft(
   draft: ReviewDraft,
   accounts: Account[],
 ): string | null {
-  if (!draft.date) return 'Choose a date.'
-  if (!(draft.amount > 0)) return 'Enter a valid amount.'
-  if (!selectableAccount(txn, accounts, draft.accountId)) return 'Choose an active account.'
+  if (!draft.date) return t('accounts.transactionReview.error.chooseDate')
+  if (!(draft.amount > 0)) return t('accounts.transactionReview.error.validAmount')
+  if (!selectableAccount(txn, accounts, draft.accountId))
+    return t('accounts.transactionReview.error.activeAccount')
   if (
     txn.splits.length > 0 &&
     (draft.kind !== txn.kind || draft.accountId !== (txn.fromAccountId ?? txn.toAccountId))
   ) {
-    return 'Use Edit all details to change type, account, or split lines.'
+    return t('accounts.transactionReview.error.useEditAll')
   }
   if (draft.kind === 'transfer') {
     if (!selectableAccount(txn, accounts, draft.toAccountId))
-      return 'Choose an active destination account.'
-    if (draft.accountId === draft.toAccountId) return 'Transfers need two different accounts.'
-    if (!(draft.toAmount > 0)) return 'Enter the received amount.'
+      return t('accounts.transactionReview.error.activeDestination')
+    if (draft.accountId === draft.toAccountId)
+      return t('accounts.transactionReview.error.twoAccounts')
+    if (!(draft.toAmount > 0)) return t('accounts.transactionReview.error.receivedAmount')
   }
   if (draft.kind === 'investment' && !draft.investmentDirection) {
-    return 'Choose whether this investment is a buy or sell.'
+    return t('accounts.transactionReview.error.buyOrSell')
   }
   const originalAmount = draft.originalAmount.trim()
   const originalCurrency = draft.originalCurrency.trim().toUpperCase()
   const hasOriginalAmount = originalAmount !== ''
   const hasOriginalCurrency = originalCurrency !== ''
   if (draft.kind !== 'transfer' && hasOriginalAmount !== hasOriginalCurrency) {
-    return 'Original charge needs both an amount and currency.'
+    return t('accounts.transactionReview.error.originalBoth')
   }
   if (hasOriginalAmount && !(Number(originalAmount) > 0)) {
-    return 'Enter a valid original charge amount.'
+    return t('accounts.transactionReview.error.originalAmount')
   }
   if (hasOriginalCurrency && !SUPPORTED_CURRENCIES.has(originalCurrency)) {
-    return 'Choose a supported original currency.'
+    return t('accounts.transactionReview.error.originalCurrency')
   }
   const ledgerCurrency = account(accounts, draft.accountId)?.currency
   if (hasOriginalCurrency && originalCurrency === ledgerCurrency) {
-    return 'Original currency must differ from the account currency.'
+    return t('accounts.transactionReview.error.originalDiffers')
   }
   return null
 }
@@ -207,23 +219,26 @@ export function reviewDraftSeed(
  *  iOS Shortcut, Telegram — qualifies the writer ("Added by Lucius via iOS Shortcut"); the
  *  automation id tells the two apart. No `via`: the writer's label. */
 export function sourceLine(txn: Pick<Txn, 'source' | 'via' | 'automationId'>): string {
-  const label = SOURCE_LABEL[txn.source] ?? 'New transaction'
+  const label = SOURCE_LABEL[txn.source] ?? t('accounts.transactionReview.source.new')
   if (!txn.via) return label
-  return txn.automationId ? `Added by ${txn.via}` : `${label} via ${txn.via}`
+  return txn.automationId
+    ? t('accounts.transactionReview.source.addedBy', { via: txn.via })
+    : t('accounts.transactionReview.source.labelVia', { label, via: txn.via })
 }
 
 /** How a row entered the ledger, as the review surfaces word it. */
-export const SOURCE_LABEL: Record<string, string> = {
-  ai: 'Added by Lucius',
-  agent: 'Added by an agent',
-  automation: 'Added by automation',
-  bank: 'Bank sync',
-  email: 'Added from email',
-  import: 'Imported',
-  manual: 'Added manually',
-  opening: 'Starting balance',
-  reconcile: 'Reconciliation',
-}
+// Getters: each read translates in the language of the moment (never frozen at module load).
+export const SOURCE_LABEL: Record<string, string> = labelsFromKeys({
+  ai: 'accounts.transactionReview.source.ai',
+  agent: 'accounts.transactionReview.source.agent',
+  automation: 'accounts.transactionReview.source.automation',
+  bank: 'accounts.transactionReview.source.bank',
+  email: 'accounts.transactionReview.source.email',
+  import: 'accounts.transactionReview.source.import',
+  manual: 'accounts.transactionReview.source.manual',
+  opening: 'accounts.transactionReview.source.opening',
+  reconcile: 'accounts.transactionReview.source.reconcile',
+})
 
 export function isInflow(draft: ReviewDraft): boolean {
   return (
@@ -255,13 +270,13 @@ export function reviewAmount(value: number, currency: string): string {
 /** How each stored kind is named to the reader. ONE vocabulary for the whole tab — the review
  *  card used to invent "Investment purchase"/"Investment sale" from a direction it inferred,
  *  which no other surface says. The amount's sign already tells a buy from a sell. */
-export const KIND_LABEL: Record<string, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  transfer: 'Transfer',
-  investment: 'Investment',
-  adjustment: 'Balance adjustment',
-}
+export const KIND_LABEL: Record<string, string> = labelsFromKeys({
+  expense: 'accounts.transactionReview.kind.expense',
+  income: 'accounts.transactionReview.kind.income',
+  transfer: 'accounts.transactionReview.kind.transfer',
+  investment: 'accounts.transactionReview.kind.investment',
+  adjustment: 'accounts.transactionReview.kind.adjustment',
+})
 
 export function typeLabel(draft: ReviewDraft): string {
   return KIND_LABEL[draft.kind] ?? draft.kind.charAt(0).toUpperCase() + draft.kind.slice(1)
@@ -275,7 +290,9 @@ export function typeLabel(draft: ReviewDraft): string {
 export function summaryTitle(draft: ReviewDraft, accounts: Account[], description = ''): string {
   if (draft.kind === 'transfer') {
     const destination = accounts.find((item) => item.id === draft.toAccountId)
-    return `Transfer to ${destination?.name ?? 'another account'}`
+    return t('accounts.transactionReview.transferTo', {
+      name: destination?.name ?? t('accounts.transactionReview.anotherAccount'),
+    })
   }
   if (draft.kind === 'investment' && !draft.payee) return description.trim()
   return draft.payee

@@ -11,6 +11,7 @@ import { TextField } from '../../ui'
 import { useIsCoarsePointer } from '../../../hooks/useIsCoarsePointer'
 import { slugTag } from './categories'
 import { tagItems, useTransactionTags } from './tagOptions'
+import { useT } from '../../../i18n'
 
 /** How many of your tags the cloud offers before you search. */
 const CLOUD_LIMIT = 10
@@ -31,6 +32,7 @@ export function ReviewTags({
   onOpenChange: (open: boolean) => void
   recentTags?: string[]
 }) {
+  const tr = useT()
   const setOpen = onOpenChange
   const remove = (tag: string) => onChange(tags.filter((t) => t !== tag))
   const chosen = tags.map((tag) => (
@@ -38,7 +40,7 @@ export function ReviewTags({
       key={tag}
       type="button"
       className="acct-review-tag is-chosen"
-      aria-label={`Remove tag ${tag}`}
+      aria-label={tr('accounts.reviewTags.remove', { tag })}
       onClick={() => remove(tag)}
     >
       {tag}
@@ -48,7 +50,7 @@ export function ReviewTags({
   if (!open) {
     return (
       <div className="acct-review-tags-block">
-        <span className="acct-review-category-caption">Tags</span>
+        <span className="acct-review-category-caption">{tr('accounts.reviewCard.tags')}</span>
         <div className="acct-review-tags">
           {chosen}
           <button
@@ -58,7 +60,7 @@ export function ReviewTags({
             onClick={() => setOpen(true)}
           >
             <Plus size={12} aria-hidden="true" />
-            Tag
+            {tr('accounts.reviewCard.tag')}
           </button>
         </div>
       </div>
@@ -89,6 +91,7 @@ function TagCloud({
   onChange: (tags: string[]) => void
   onDone: () => void
 }) {
+  const tr = useT()
   const fetched = useTransactionTags()
   // This review's tags first — even before the refetch has them — then the rest by use.
   const known = useMemo(
@@ -113,8 +116,8 @@ function TagCloud({
       <div className="acct-review-category-search-row">
         <TextField
           className="acct-review-tags-search"
-          aria-label="Find or create a tag"
-          placeholder="Find or create a tag…"
+          aria-label={tr('accounts.reviewTags.searchLabel')}
+          placeholder={tr('accounts.reviewTags.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -132,7 +135,7 @@ function TagCloud({
         <button
           type="button"
           className="acct-review-category-search-close"
-          aria-label="Done"
+          aria-label={tr('accounts.reviewTags.done')}
           aria-expanded="true"
           onClick={() => {
             if (query.trim()) add(query)
@@ -143,7 +146,11 @@ function TagCloud({
         </button>
       </div>
       {tags.length > 0 && <div className="acct-review-tags">{chosen}</div>}
-      <div className="acct-review-tags" aria-label="Your tags" role="group">
+      <div
+        className="acct-review-tags"
+        aria-label={tr('accounts.reviewTags.yourTags')}
+        role="group"
+      >
         {cloud.map((it) => (
           <button
             key={it.tag}
@@ -161,12 +168,12 @@ function TagCloud({
             onClick={() => add(create.tag)}
           >
             <Plus size={12} aria-hidden="true" />
-            Create “{create.tag}”
+            {tr('accounts.reviewTags.create', { tag: create.tag })}
           </button>
         )}
         {!cloud.length && !create && (
           <span className="acct-review-tags-hint">
-            {known.length ? 'No other tags match' : 'Type a name to create your first tag'}
+            {known.length ? tr('accounts.reviewTags.noMatch') : tr('accounts.reviewTags.firstTag')}
           </span>
         )}
       </div>

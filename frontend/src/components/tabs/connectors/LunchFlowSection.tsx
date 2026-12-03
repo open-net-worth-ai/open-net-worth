@@ -20,6 +20,8 @@ import {
 import { startLunchFlowOAuth, type LunchFlowOAuthHandle } from './lunchFlowOAuth'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
 import { ConnectorAccountsList } from './ConnectorAccountsList'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Lunch Flow connector config over /api/lunch-flow/* — mirrors PlaidSection's shape more than
 // a paste-a-token form (SimpleFinSection/LunchMoneySection), since Lunch Flow is an OAuth
@@ -51,6 +53,7 @@ function lunchFlowFormOf(c: LunchFlowStatus): LunchFlowForm {
 }
 
 export function LunchFlowSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<LunchFlowStatus | null>(null)
   const [form, setForm] = useState<LunchFlowForm | null>(null)
   const [error, setError] = useState(false)
@@ -101,7 +104,7 @@ export function LunchFlowSection() {
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.lunchFlowSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -116,7 +119,7 @@ export function LunchFlowSection() {
       oauthHandleRef.current = null
       setConnecting(false)
       if (!outcome.ok) {
-        setConnectErr(outcome.error || 'Sign-in did not complete.')
+        setConnectErr(outcome.error || t('connectors.lunchFlowSection.signInIncomplete'))
         return
       }
       load()
@@ -134,13 +137,8 @@ export function LunchFlowSection() {
     // (the vendor unlinks the institution; imported transactions stay in the ledger either
     // way). Every other irreversible control in this app confirms first (e.g.
     // StatementsSection's delete), so this does too.
-    const label = institutionName || 'this bank'
-    if (
-      !window.confirm(
-        `Disconnect ${label}? This unlinks it at Lunch Flow — you'll need to reconnect it ` +
-          `there to sync again. Transactions already imported stay in your ledger.`,
-      )
-    ) {
+    const label = institutionName || t('connectors.lunchFlowSection.thisBank')
+    if (!window.confirm(t('connectors.lunchFlowSection.disconnectConfirm', { label }))) {
       return
     }
     setDisconnectingId(connectionId)
@@ -183,14 +181,14 @@ export function LunchFlowSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Lunch Flow connector status.
+        {t('connectors.lunchFlowSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -201,41 +199,43 @@ export function LunchFlowSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Add your{' '}
-        <a href="https://lunchflow.app/developer" target="_blank" rel="noreferrer">
-          Lunch Flow
-        </a>{' '}
-        developer client ID and secret, then connect a bank — you&apos;ll sign in at Lunch
-        Flow&apos;s own hosted page in a new window and link your bank there. Fetching and booking
-        transactions is Lucius's job — automate it with a template below.
+        <Trans
+          k="connectors.lunchFlowSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://lunchflow.app/developer" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.lunchFlowSection.pausedNote')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
       {/* Always rendered regardless of last_status — a caution about the amount sign must
           stay visible even on a technically-"ok" fetch, or it goes unseen (security review). */}
       {cfg.last_caution && (
         <Text size="xs" tone="warn">
-          Caution: {cfg.last_caution}
+          {t('connectors.lunchFlowSection.caution', { caution: cfg.last_caution })}
         </Text>
       )}
 
       <FormField
-        label="Client ID"
+        label={t('connectors.lunchFlowSection.clientIdLabel')}
         htmlFor="conn-lunchflow-id"
         required
-        help="Your Lunch Flow client_id (from the Lunch Flow developer dashboard)."
+        help={t('connectors.lunchFlowSection.clientIdHelp')}
       >
         <TextField
           id="conn-lunchflow-id"
@@ -246,21 +246,23 @@ export function LunchFlowSection() {
       </FormField>
 
       <FormField
-        label="Client secret"
+        label={t('connectors.lunchFlowSection.secretLabel')}
         htmlFor="conn-lunchflow-secret"
         required
-        help={secret.caption || 'Your Lunch Flow client_secret for that same app.'}
+        help={secret.caption || t('connectors.lunchFlowSection.secretHelp')}
         error={
           secret.error ||
           (clientSecretTouched.touched && !clientSecretValid
-            ? 'A client secret is required.'
+            ? t('connectors.lunchFlowSection.secretRequired')
             : undefined)
         }
       >
         <PasswordField
           id="conn-lunchflow-secret"
           value={form.client_secret}
-          placeholder={cfg.has_credentials ? '••••••••' : 'client secret'}
+          placeholder={
+            cfg.has_credentials ? '••••••••' : t('connectors.lunchFlowSection.secretPlaceholder')
+          }
           onChange={(e) => set('client_secret', e.target.value)}
           onBlur={clientSecretTouched.onBlur}
           {...secret.fieldProps}
@@ -268,9 +270,9 @@ export function LunchFlowSection() {
       </FormField>
 
       <FormField
-        label="Email"
+        label={t('connectors.lunchFlowSection.emailLabel')}
         htmlFor="conn-lunchflow-email"
-        help="Optional — pre-fills your email on Lunch Flow's sign-in page."
+        help={t('connectors.lunchFlowSection.emailHelp')}
       >
         <TextField
           id="conn-lunchflow-email"
@@ -290,24 +292,28 @@ export function LunchFlowSection() {
       {/* ── Bank link flow (Lunch Flow hosted sign-in, popup + poll) ── */}
       <Stack gap="--space-3">
         <Text size="sm" tone="ink">
-          {cfg.has_link ? 'Linked bank' : 'Connect a bank'}
+          {cfg.has_link
+            ? t('connectors.lunchFlowSection.linkedBank')
+            : t('connectors.lunchFlowSection.connectABank')}
         </Text>
         {connecting ? (
           <Cluster gap="--space-3" align="center">
             <Text size="xs" tone="faint">
-              Waiting for sign-in…
+              {t('connectors.lunchFlowSection.waitingForSignIn')}
             </Text>
             <Button size="sm" variant="secondary" onClick={cancelConnect}>
-              Cancel
+              {t('connectors.common.cancel')}
             </Button>
           </Cluster>
         ) : (
           <Cluster gap="--space-3" align="center" wrap>
             <Button size="sm" disabled={!cfg.has_credentials} onClick={connectBank}>
-              {cfg.has_link ? 'Reconnect bank' : 'Connect bank'}
+              {cfg.has_link
+                ? t('connectors.lunchFlowSection.reconnectBank')
+                : t('connectors.lunchFlowSection.connectBank')}
             </Button>
             <Text size="xs" tone="faint">
-              Opens Lunch Flow's hosted sign-in in a new window.
+              {t('connectors.lunchFlowSection.opensHostedSignIn')}
             </Text>
           </Cluster>
         )}
@@ -323,13 +329,16 @@ export function LunchFlowSection() {
       {cfg.connections.length > 0 && (
         <Stack gap="--space-2">
           <Text size="sm" tone="ink">
-            Linked institutions
+            {t('connectors.lunchFlowSection.linkedInstitutions')}
           </Text>
           {cfg.connections.map((conn) => (
             <Cluster key={conn.connection_id} gap="--space-3" align="center" wrap justify="between">
               <Text size="xs" tone="faint">
-                {conn.institution_name || `Connection ${conn.connection_id}`} •{' '}
-                {conn.accounts.length} account{conn.accounts.length !== 1 ? 's' : ''}
+                {conn.institution_name ||
+                  t('connectors.lunchFlowSection.connectionFallback', {
+                    id: conn.connection_id,
+                  })}{' '}
+                • {t('connectors.lunchFlowSection.accountCount', { count: conn.accounts.length })}
               </Text>
               <Button
                 size="sm"
@@ -337,7 +346,7 @@ export function LunchFlowSection() {
                 loading={disconnectingId === conn.connection_id}
                 onClick={() => disconnect(conn.connection_id, conn.institution_name)}
               >
-                Disconnect
+                {t('connectors.lunchFlowSection.disconnect')}
               </Button>
             </Cluster>
           ))}

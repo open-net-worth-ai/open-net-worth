@@ -23,16 +23,17 @@ import { Eye, EyeOff, Check, Plus } from '../../../ui/icons'
 import { getScreenSnapshot } from '../../../lucius/screenContract'
 import { hSvg } from '../../../lucius/identity'
 import { useScreenSnapshot } from '../../../state/screenSnapshot'
+import { useT } from '../../../i18n'
 
 const PEEK_VIEWPORT_EDGE = 4
 const PEEK_ANCHOR_GAP = 6
 const NOTICE_GAP = 14
 const PEEK_MAX_HEIGHT = 244
 const NOTICE_MS = 4500
-const NOTICE_ON = 'Sent with every message — can use more tokens.'
-const NOTICE_OFF = 'Lucius can still look when you ask.'
-const OFF_SUB = 'Lucius can still look when you ask'
-const OFF_TOOLTIP = 'Always send screen context is off — Lucius can still look when you ask.'
+const NOTICE_ON = 'chat.lucius.scope.noticeOn'
+const NOTICE_OFF = 'chat.lucius.scope.noticeOff'
+const OFF_SUB = 'chat.lucius.scope.offSub'
+const OFF_TOOLTIP = 'chat.lucius.scope.offTooltip'
 
 export interface ScreenContextBarProps {
   visibleIds: Set<string>
@@ -57,6 +58,7 @@ export function ScreenContextBar({
   composing,
   active = true,
 }: ScreenContextBarProps) {
+  const t = useT()
   const { enabled, setEnabled, pinnedHandleIds, togglePin } = useScreenSnapshot()
   const [peek, setPeek] = useState(false)
   const [tick, setTick] = useState(0)
@@ -88,7 +90,7 @@ export function ScreenContextBar({
     const anchor = anchorRef.current?.getBoundingClientRect()
     if (!anchor) return
     setNotice({
-      message: next ? NOTICE_ON : NOTICE_OFF,
+      message: t(next ? NOTICE_ON : NOTICE_OFF),
       left: anchor.left,
       width: anchor.width,
       bottom: window.innerHeight - anchor.top + NOTICE_GAP,
@@ -253,14 +255,13 @@ export function ScreenContextBar({
   }, [compact, showPeek])
 
   const tooltip = enabled
-    ? 'Always send screen context — ' +
-      snap.title +
+    ? t('chat.lucius.scope.tooltipOn', { title: snap.title }) +
       (inView ? ' • ' + inView[1] : '') +
-      (handles.length ? ' • ' + handles.length + ' sources' : '')
-    : OFF_TOOLTIP
+      (handles.length ? ' • ' + t('chat.lucius.scope.sources', { count: handles.length }) : '')
+    : t(OFF_TOOLTIP)
   const peekTitle = enabled
-    ? "Preview exactly what's shared this turn"
-    : 'Preview what Lucius would read if he looks'
+    ? t('chat.lucius.scope.peekTitleOn')
+    : t('chat.lucius.scope.peekTitleOff')
 
   const onPeekTriggerKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== 'Tab' || e.shiftKey || !showPeek) return
@@ -299,8 +300,8 @@ export function ScreenContextBar({
                 on/off state deserves a control that LOOKS like one. */}
             <span className="lx-aw-toggle">
               <span className="lx-aw-dot" aria-hidden="true" />
-              <span className="lx-aw-label">Always send screen context</span>
-              <span className="lx-aw-sub">• {enabled ? snap.title : OFF_SUB}</span>
+              <span className="lx-aw-label">{t('chat.lucius.scope.label')}</span>
+              <span className="lx-aw-sub">• {enabled ? snap.title : t(OFF_SUB)}</span>
             </span>
             {!collapsed && (
               <button
@@ -308,14 +309,14 @@ export function ScreenContextBar({
                 className={'lx-aw-peek' + (peek ? ' open' : '')}
                 aria-expanded={peek}
                 aria-controls={peekId}
-                aria-label="Preview what's shared with Lucius"
+                aria-label={t('chat.lucius.scope.peekAria')}
                 title={peekTitle}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setPeek((p) => !p)}
                 onKeyDown={onPeekTriggerKeyDown}
               >
                 {peek ? <EyeOff size={12} /> : <Eye size={12} />}
-                {peek ? 'Hide' : 'Peek'}
+                {peek ? t('chat.lucius.scope.hide') : t('chat.lucius.scope.peek')}
               </button>
             )}
             <button
@@ -324,13 +325,9 @@ export function ScreenContextBar({
               role="switch"
               aria-checked={enabled}
               aria-label={
-                enabled
-                  ? 'Always send screen context is on — click to stop sending this screen with each message'
-                  : 'Always send screen context is off — click to send this screen with each message'
+                enabled ? t('chat.lucius.scope.switchOnAria') : t('chat.lucius.scope.switchOffAria')
               }
-              title={
-                enabled ? 'Always sent with your message' : 'Lucius can still look when you ask'
-              }
+              title={enabled ? t('chat.lucius.scope.switchOnTitle') : t(OFF_SUB)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={flip}
             >
@@ -342,16 +339,18 @@ export function ScreenContextBar({
         <div className="lx-scope-row">
           <span className="lx-scope-ic" aria-hidden="true" />
           <span className="lx-scope-txt">
-            <b>Always send screen context</b>
+            <b>{t('chat.lucius.scope.label')}</b>
             <span className="lx-scope-sub">
               {enabled ? (
                 <>
                   {snap.title}
                   {inView ? ' • ' + inView[1] : ''}
-                  {handles.length ? ' • ' + handles.length + ' sources' : ''}
+                  {handles.length
+                    ? ' • ' + t('chat.lucius.scope.sources', { count: handles.length })
+                    : ''}
                 </>
               ) : (
-                OFF_SUB
+                t(OFF_SUB)
               )}
             </span>
           </span>
@@ -361,7 +360,7 @@ export function ScreenContextBar({
               className={'lx-scope-peek' + (peek ? ' open' : '')}
               aria-expanded={peek}
               aria-controls={peekId}
-              aria-label="Preview what's shared with Lucius"
+              aria-label={t('chat.lucius.scope.peekAria')}
               title={peekTitle}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setPeek((p) => !p)}
@@ -388,7 +387,7 @@ export function ScreenContextBar({
                 <path d="M2 2l20 20" />
                 <path d="M6.7 6.7C4 8.5 2 12 2 12s3.5 7 10 7c2 0 3.7-.5 5.3-1.3M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.4 3.2M9.9 9.9a3 3 0 0 0 4.2 4.2" />
               </svg>
-              {peek ? 'Hide' : 'Peek'}
+              {peek ? t('chat.lucius.scope.hide') : t('chat.lucius.scope.peek')}
             </button>
           )}
           <button
@@ -398,7 +397,7 @@ export function ScreenContextBar({
             aria-checked={enabled}
             onMouseDown={(e) => e.preventDefault()}
             onClick={flip}
-            title={enabled ? 'Always sent with your message' : 'Lucius can still look when you ask'}
+            title={enabled ? t('chat.lucius.scope.switchOnTitle') : t(OFF_SUB)}
           >
             <span className="lx-switch-knob" />
           </button>
@@ -407,7 +406,7 @@ export function ScreenContextBar({
 
       {pinnedHandles.length > 0 && (
         <div className="lx-scope-attached">
-          <span className="lx-scope-attached-l">Pinned</span>
+          <span className="lx-scope-attached-l">{t('chat.lucius.scope.pinned')}</span>
           {pinnedHandles.map((h) => (
             <span key={h.id} className="lx-handle-chip">
               <span className="ic" dangerouslySetInnerHTML={{ __html: hSvg(h.type) }} />
@@ -415,7 +414,7 @@ export function ScreenContextBar({
               <button
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => togglePin(h.id)}
-                aria-label="Unpin"
+                aria-label={t('chat.lucius.scope.unpin')}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -469,7 +468,7 @@ export function ScreenContextBar({
             }
           >
             <div className="lx-scope-peek-h" id={peekHeadingId}>
-              {enabled ? 'Visible now — passed to Lucius' : 'Visible now — read only if he looks'}
+              {enabled ? t('chat.lucius.scope.visibleOn') : t('chat.lucius.scope.visibleOff')}
             </div>
             {snap.facts.map(([k, v], i) => (
               <div className="lx-scope-fact" key={i}>
@@ -477,18 +476,15 @@ export function ScreenContextBar({
                 <span className="v">{v}</span>
               </div>
             ))}
-            <div className="lx-scope-raw">
-              + the full visible text — labels, % deltas and figures that aren't @-mentionable.
-            </div>
+            <div className="lx-scope-raw">{t('chat.lucius.scope.fullText')}</div>
 
             {handles.length > 0 && (
               <>
                 <div className="lx-scope-peek-h" style={{ marginTop: 9 }}>
-                  Also on this screen — fetched only if needed
+                  {t('chat.lucius.scope.alsoHeading')}
                 </div>
                 <div className="lx-scope-raw" style={{ marginTop: 0, marginBottom: 4 }}>
-                  Lucius knows these exist but hasn't read them. Pin to keep across the chat,
-                  @-mention for one message, or leave it to fetch on demand.
+                  {t('chat.lucius.scope.alsoHelp')}
                 </div>
                 <div className="lx-handle-list">
                   {handles.map((h) => {
@@ -509,18 +505,23 @@ export function ScreenContextBar({
                         <span className="lx-handle-main">
                           <span className="lx-handle-l">
                             {h.label}
-                            {h.type === 'view' && <span className="lx-handle-badge">not open</span>}
+                            {h.type === 'view' && (
+                              <span className="lx-handle-badge">
+                                {t('chat.lucius.scope.notOpen')}
+                              </span>
+                            )}
                           </span>
                           <span className="lx-handle-d">{h.descriptor}</span>
                         </span>
                         <span className="lx-handle-act">
                           {pinned ? (
                             <>
-                              <Check size={12} aria-hidden="true" /> pinned
+                              <Check size={12} aria-hidden="true" />{' '}
+                              {t('chat.lucius.scope.pinnedAct')}
                             </>
                           ) : (
                             <>
-                              <Plus size={12} aria-hidden="true" /> pin
+                              <Plus size={12} aria-hidden="true" /> {t('chat.lucius.scope.pinAct')}
                             </>
                           )}
                         </span>

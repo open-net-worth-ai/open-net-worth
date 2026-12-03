@@ -10,6 +10,7 @@
 
 import { fCur } from './format'
 import { fMonthDay } from '../../../utils/format'
+import { t } from '../../../i18n'
 
 // ── Format detection ──────────────────────────────────────────────────────
 
@@ -733,28 +734,28 @@ export function crossCurrencyAmounts(d: {
   if (!r?.other_leg) return ''
   const printed = fCur(Math.abs(d.amount), d.currency, { cents: true })
   const estimate = fCur(Math.abs(r.other_leg.amount), r.other_leg.currency, { cents: true })
-  const from = r.from_account_name || 'The other account'
-  const to = r.to_account_name || 'The other account'
+  const from = r.from_account_name || t('accounts.import.fx.otherAccount')
+  const to = r.to_account_name || t('accounts.import.fx.otherAccount')
   return d.amount < 0
-    ? `${from} sends ${printed} • ${to} receives about ${estimate}`
-    : `${from} sends about ${estimate} • ${to} receives ${printed}`
+    ? t('accounts.import.fx.sendsReceivesAbout', { from, to, sent: printed, received: estimate })
+    : t('accounts.import.fx.sendsAboutReceives', { from, to, sent: estimate, received: printed })
 }
 
 // ── Row-flag display labels ───────────────────────────────────────────────
 
 export const FLAG_LABEL: Record<string, string> = {
-  near_duplicate: 'Already in your account?',
+  near_duplicate: 'accounts.import.flag.nearDuplicate',
   // Formation, not fact (owner decision 2026-07-16): no transfer exists yet — two single-leg
   // rows COULD form one. 'Matches an existing transfer' was a lie for this case; that copy is
   // reserved for transfer_leg_echo below, where a real transfer really does already exist.
-  transfer_pair: 'Opposite legs — one transfer?',
-  transfer_leg_echo: 'Already booked as a transfer',
-  intra_batch_duplicate: 'Repeated in file',
-  amount_anomaly: 'Unusual amount',
-  no_account_for_currency: 'No account in this currency',
-  transfer_no_rate: 'Not a transfer — no exchange rate for that account',
-  fx_transfer_pair: 'Transfer between your accounts',
-  fx_transfer_leg: 'Second leg — folds into the transfer',
+  transfer_pair: 'accounts.import.flag.transferPair',
+  transfer_leg_echo: 'accounts.import.flag.transferLegEcho',
+  intra_batch_duplicate: 'accounts.import.flag.intraBatchDuplicate',
+  amount_anomaly: 'accounts.import.flag.amountAnomaly',
+  no_account_for_currency: 'accounts.import.flag.noAccountForCurrency',
+  transfer_no_rate: 'accounts.import.flag.transferNoRate',
+  fx_transfer_pair: 'accounts.import.flag.fxTransferPair',
+  fx_transfer_leg: 'accounts.import.flag.fxTransferLeg',
 }
 
 // ── Existing-transaction match line (SI-50) ────────────────────────────────
@@ -765,10 +766,10 @@ export const FLAG_LABEL: Record<string, string> = {
  * (csv_import/qif_import/api/bank syncs/reconcile/...) has already collapsed onto the handful
  * this switches on. */
 export function existingSourcePhrase(source?: string | null): string {
-  if (source === 'ai') return 'via Lucius'
-  if (source === 'agent') return 'via agent'
-  if (source === 'import') return 'from an earlier import'
-  return 'added by you'
+  if (source === 'ai') return t('accounts.import.source.lucius')
+  if (source === 'agent') return t('accounts.import.source.agent')
+  if (source === 'import') return t('accounts.import.source.import')
+  return t('accounts.import.source.you')
 }
 
 // ── Transfer identity (owner complaint 2026-07-17) ────────────────────────────────────
@@ -830,11 +831,19 @@ export function transferLine(
       const counter = out
         ? accountName(r.to_account_id, r.to_account_name, accounts)
         : accountName(r.from_account_id, r.from_account_name, accounts)
-      return withCat(counter ? `Transfer ${out ? '→' : '←'} ${counter}` : 'Transfer')
+      return withCat(
+        counter
+          ? t('accounts.import.transfer.counter', { arrow: out ? '→' : '←', counter })
+          : t('accounts.import.kind.transfer'),
+      )
     }
     const from = accountName(r.from_account_id, r.from_account_name, accounts)
     const to = accountName(r.to_account_id, r.to_account_name, accounts)
-    return withCat(from && to ? `Transfer • ${from} → ${to}` : 'Transfer')
+    return withCat(
+      from && to
+        ? t('accounts.import.transfer.legs', { from, to })
+        : t('accounts.import.kind.transfer'),
+    )
   }
   if (subject.kind !== 'transfer') return null
   const from = accountName(subject.account_id, null, accounts)
@@ -854,9 +863,17 @@ export function transferLine(
     // — which is always nameable. Same "never fabricate an arrow" honesty as the legs form.
     const anchorIsFrom = !!opts.anchorAccountId && subject.account_id === opts.anchorAccountId
     const counter = anchorIsFrom ? to : from
-    return withCat(counter ? `Transfer ${anchorIsFrom ? '→' : '←'} ${counter}` : 'Transfer')
+    return withCat(
+      counter
+        ? t('accounts.import.transfer.counter', { arrow: anchorIsFrom ? '→' : '←', counter })
+        : t('accounts.import.kind.transfer'),
+    )
   }
-  return withCat(from && to ? `Transfer • ${from} → ${to}` : 'Transfer')
+  return withCat(
+    from && to
+      ? t('accounts.import.transfer.legs', { from, to })
+      : t('accounts.import.kind.transfer'),
+  )
 }
 
 /** The existing transaction's own quiet, one-line summary rendered under a match headline
@@ -904,7 +921,9 @@ export function existingTxnLine(
   } else {
     if (acct) parts.push(acct.name)
     parts.push(
-      existing.category ? catMap[existing.category]?.label || existing.category : 'Uncategorized',
+      existing.category
+        ? catMap[existing.category]?.label || existing.category
+        : t('accounts.import.uncategorized'),
     )
   }
   parts.push(existingSourcePhrase(existing.source))
@@ -990,7 +1009,9 @@ export function driftPhrase(
 ): string | null {
   const pct = driftPct(statementAmount, ledgerAmount)
   if (pct == null) return null
-  return sameFigure(statementAmount, ledgerAmount) ? 'same amount' : `${pct.toFixed(1)}% off`
+  return sameFigure(statementAmount, ledgerAmount)
+    ? t('accounts.import.drift.same')
+    : t('accounts.import.drift.off', { pct: pct.toFixed(1) })
 }
 
 /** One match-picker option line: `MM-DD · note · amount (same amount | X.X% off)`.
@@ -1223,9 +1244,8 @@ export function offByTitle(r: VerdictRowInput): string | null {
     r.existingKept != null ? r.currency : r.existing?.currency || r.currency,
     { cents: true },
   )
-  if (r.effect === 'skip')
-    return `Skipped — yours stays ${yours}; the statement’s ${stmt} is not adopted.`
-  return `Statement settled ${stmt} • yours says ${yours} — this merge links them but keeps your figure (its legs/kind stay as booked).`
+  if (r.effect === 'skip') return t('accounts.import.offByTitle.skip', { yours, stmt })
+  return t('accounts.import.offByTitle.merge', { yours, stmt })
 }
 
 /** Question 2 — "would the amounts match?" Projects each REPRESENTED row's post-commit
@@ -1338,7 +1358,8 @@ export function afterImportProjection(args: {
 }): AfterProjection {
   const { action, draft, existing, flagType, catMap, accounts = [], anchorAccountId } = args
   const fmt = (v: number, ccy?: string | null) => fCur(v, ccy || draft.currency, { cents: true })
-  const catLabel = (key?: string | null) => (key ? catMap[key]?.label || key : 'Uncategorized')
+  const catLabel = (key?: string | null) =>
+    key ? catMap[key]?.label || key : t('accounts.import.uncategorized')
   // Transfer identity for the category slot: an existing kind=transfer record (the routed
   // draft's own to-leg is the counter hint when the from-leg IS the anchor) and a routed
   // draft's NEW record both name their legs; "Uncategorized" never applies to a transfer.
@@ -1367,7 +1388,10 @@ export function afterImportProjection(args: {
     badges: [],
   }
   if (action === 'skip')
-    return { records: [{ ...existingRecord, badges: ['yours stays as-is'] }], count: null }
+    return {
+      records: [{ ...existingRecord, badges: [t('accounts.import.badge.yoursStays')] }],
+      count: null,
+    }
   if (action === 'new') {
     const oa = draft.original_amount ?? draft.origAmount
     const oc = draft.original_currency ?? draft.origCurrency
@@ -1382,7 +1406,7 @@ export function afterImportProjection(args: {
         : {}),
       badges: [],
     }
-    return { records: [existingRecord, newRecord], count: '2 records' }
+    return { records: [existingRecord, newRecord], count: t('accounts.import.badge.twoRecords') }
   }
   // merge — kind-gate mirror of apply_import_merge: a transfer target keeps its legs whole.
   if (flagType === 'transfer_leg_echo' || existing.kind === 'transfer') {
@@ -1409,7 +1433,7 @@ export function afterImportProjection(args: {
           },
         }
       : existingRecord
-    return { records: [{ ...record, badges: ['linked ✓'] }], count: null }
+    return { records: [{ ...record, badges: [t('accounts.import.badge.linked')] }], count: null }
   }
   // transfer_pair: NEITHER side is a transfer yet — apply_import_transfer_pair_merge builds
   // ONE, direction-aware (backend/services/ledger.py). Mirror that here rather than falling
@@ -1454,7 +1478,7 @@ export function afterImportProjection(args: {
               ? fmt(debitAmt, debitCcy)
               : `${fmt(debitAmt, debitCcy)} → ${fmt(creditAmt, creditCcy)}`,
           },
-          badges: ['becomes a transfer', 'cleared ✓'],
+          badges: [t('accounts.import.badge.becomesTransfer'), t('accounts.import.badge.cleared')],
         },
       ],
       count: null,
@@ -1468,7 +1492,13 @@ export function afterImportProjection(args: {
     : {}
   if (!mergeAdoptsStatementFacts(draft.kind, existing.kind, flagType)) {
     return {
-      records: [{ ...existingRecord, ...gapFilled, badges: ['cleared ✓', 'reference linked'] }],
+      records: [
+        {
+          ...existingRecord,
+          ...gapFilled,
+          badges: [t('accounts.import.badge.cleared'), t('accounts.import.badge.referenceLinked')],
+        },
+      ],
       count: null,
     }
   }
@@ -1490,7 +1520,7 @@ export function afterImportProjection(args: {
           ...(amountChanged ? { old: fmt(existing.amount!, existing.currency) } : {}),
         },
         ...(addsOriginal ? gapFilled : exOriginal ? { original: exOriginal } : {}),
-        badges: ['cleared ✓', 'reference attached'],
+        badges: [t('accounts.import.badge.cleared'), t('accounts.import.badge.referenceAttached')],
       },
     ],
     count: null,
@@ -1619,21 +1649,23 @@ export function progressPhaseLabel(
 ): string {
   switch (stage as ProgressStage) {
     case 'render':
-      return 'Rendering the pages'
+      return t('accounts.import.phase.rendering')
     case 'read':
-      return page && pages ? `Reading page ${page} of ${pages}` : 'Reading the statement'
+      return page && pages
+        ? t('accounts.import.phase.readingPage', { page, pages })
+        : t('accounts.import.phase.reading')
     case 'reconcile':
-      return 'Checking the statement against its own balances'
+      return t('accounts.import.phase.checkingBalances')
     case 'match':
-      return 'Checking every row against your ledger'
+      return t('accounts.import.phase.checkingLedger')
     case 'lucius':
-      return 'Lucius is reviewing the read'
+      return t('accounts.import.phase.luciusReviewing')
     case 'categorise':
-      return 'Sorting rows into categories'
+      return t('accounts.import.phase.categorising')
     case 'ledger_check':
-      return 'Comparing against what’s already booked'
+      return t('accounts.import.phase.comparing')
     default:
-      return fallbackLabel || 'Reading the statement'
+      return fallbackLabel || t('accounts.import.phase.reading')
   }
 }
 

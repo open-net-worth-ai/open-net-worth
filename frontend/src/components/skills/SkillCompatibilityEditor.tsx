@@ -16,6 +16,7 @@ import {
   TextArea,
   TextField,
 } from '../ui'
+import { useT } from '../../i18n'
 
 export type SkillEditorSection = 'instructions' | 'claude' | 'openai'
 
@@ -45,25 +46,24 @@ export function ClaudeCompatibilityFields({
   value: ClaudeSkillMetadata
   onChange: (next: ClaudeSkillMetadata) => void
 }) {
+  const t = useT()
   const patch = (changes: Partial<ClaudeSkillMetadata>) => onChange({ ...value, ...changes })
   const mode = invocationMode(value)
 
   return (
     <Stack gap="--space-5">
       <Text tone="muted" size="sm">
-        These fields make the exported folder native to Claude Code. ONW honors invocation
-        visibility and arguments; Claude-only model, fork, hook, path, and shell runtime behavior
-        remains compatibility metadata here.
+        {t('skills.claude.intro')}
       </Text>
-      <Panel title="Invocation" className="skill-compat-panel">
+      <Panel title={t('skills.compat.invocation')} className="skill-compat-panel">
         <Stack gap="--space-4">
           <SegmentedControl
-            ariaLabel="Claude invocation"
+            ariaLabel={t('skills.claude.invocationAria')}
             value={mode}
             options={[
-              { value: 'both', label: 'Both' },
-              { value: 'manual', label: 'Manual only' },
-              { value: 'model', label: 'Model only' },
+              { value: 'both', label: t('skills.claude.invocationBoth') },
+              { value: 'manual', label: t('skills.claude.invocationManual') },
+              { value: 'model', label: t('skills.claude.invocationModel') },
             ]}
             onChange={(next) =>
               patch({
@@ -72,37 +72,37 @@ export function ClaudeCompatibilityFields({
               })
             }
           />
-          <FormField htmlFor="skill-when-to-use" label="When to use">
+          <FormField htmlFor="skill-when-to-use" label={t('skills.claude.whenToUse')}>
             <TextArea
               id="skill-when-to-use"
               rows={3}
               value={value.when_to_use ?? ''}
-              placeholder="Trigger phrases and situations Claude should recognize"
+              placeholder={t('skills.claude.whenToUsePlaceholder')}
               onChange={(event) => patch({ when_to_use: event.target.value })}
             />
           </FormField>
           <Grid min={260} gap="--space-4">
             <FormField
               htmlFor="skill-argument-hint"
-              label="Argument hint"
-              help="Shown in Claude Code autocomplete, for example [pr-number] [format]."
+              label={t('skills.claude.argumentHint')}
+              help={t('skills.claude.argumentHintHelp')}
             >
               <TextField
                 id="skill-argument-hint"
                 value={value.argument_hint ?? ''}
-                placeholder="[account] [date-range]"
+                placeholder="[account] [date-range]" // i18n-ignore
                 onChange={(event) => patch({ argument_hint: event.target.value })}
               />
             </FormField>
             <FormField
               htmlFor="skill-named-arguments"
-              label="Named arguments"
-              help="Space-separated names for $name placeholders; $ARGUMENTS and $0, $1 also work."
+              label={t('skills.claude.namedArguments')}
+              help={t('skills.claude.namedArgumentsHelp')}
             >
               <TextField
                 id="skill-named-arguments"
                 value={(value.arguments ?? []).join(' ')}
-                placeholder="account date_range"
+                placeholder="account date_range" // i18n-ignore
                 onChange={(event) =>
                   patch({ arguments: event.target.value.split(/\s+/).filter(Boolean) })
                 }
@@ -113,9 +113,9 @@ export function ClaudeCompatibilityFields({
       </Panel>
 
       <Grid min={300} gap="--space-4">
-        <Panel title="Execution" className="skill-compat-panel">
+        <Panel title={t('skills.claude.execution')} className="skill-compat-panel">
           <Stack gap="--space-4">
-            <FormField htmlFor="skill-claude-model" label="Model">
+            <FormField htmlFor="skill-claude-model" label={t('skills.claude.model')}>
               <TextField
                 id="skill-claude-model"
                 value={value.model ?? ''}
@@ -123,35 +123,35 @@ export function ClaudeCompatibilityFields({
                 onChange={(event) => patch({ model: event.target.value })}
               />
             </FormField>
-            <FormField htmlFor="skill-claude-effort" label="Effort">
+            <FormField htmlFor="skill-claude-effort" label={t('skills.claude.effort')}>
               <Select
                 id="skill-claude-effort"
                 value={value.effort ?? ''}
                 options={[
-                  { value: '', label: 'Inherit' },
-                  { value: 'low', label: 'Low' },
-                  { value: 'medium', label: 'Medium' },
-                  { value: 'high', label: 'High' },
-                  { value: 'xhigh', label: 'Extra high' },
-                  { value: 'max', label: 'Maximum' },
+                  { value: '', label: t('skills.claude.effortInherit') },
+                  { value: 'low', label: t('skills.claude.effortLow') },
+                  { value: 'medium', label: t('skills.claude.effortMedium') },
+                  { value: 'high', label: t('skills.claude.effortHigh') },
+                  { value: 'xhigh', label: t('skills.claude.effortXhigh') },
+                  { value: 'max', label: t('skills.claude.effortMax') },
                 ]}
                 onChange={(event) => patch({ effort: event.target.value })}
               />
             </FormField>
-            <FormField htmlFor="skill-claude-context" label="Context">
+            <FormField htmlFor="skill-claude-context" label={t('skills.claude.context')}>
               <Select
                 id="skill-claude-context"
                 value={value.context ?? ''}
                 options={[
-                  { value: '', label: 'Inline' },
-                  { value: 'fork', label: 'Forked subagent' },
+                  { value: '', label: t('skills.claude.contextInline') },
+                  { value: 'fork', label: t('skills.claude.contextFork') },
                 ]}
                 onChange={(event) => patch({ context: event.target.value })}
               />
             </FormField>
             {value.context === 'fork' && (
               <>
-                <FormField htmlFor="skill-claude-agent" label="Agent">
+                <FormField htmlFor="skill-claude-agent" label={t('skills.claude.agent')}>
                   <TextField
                     id="skill-claude-agent"
                     value={value.agent ?? ''}
@@ -161,7 +161,7 @@ export function ClaudeCompatibilityFields({
                 </FormField>
                 <Checkbox
                   id="skill-claude-background"
-                  label="Run in background"
+                  label={t('skills.claude.background')}
                   checked={value.background !== false}
                   onChange={(event) => patch({ background: event.target.checked })}
                 />
@@ -170,36 +170,35 @@ export function ClaudeCompatibilityFields({
           </Stack>
         </Panel>
 
-        <Panel title="Environment" className="skill-compat-panel">
+        <Panel title={t('skills.claude.environment')} className="skill-compat-panel">
           <Stack gap="--space-4">
             <FormField
               htmlFor="skill-claude-paths"
-              label="Allowed paths"
-              help="One Claude path glob per line. This limits automatic activation in Claude Code."
+              label={t('skills.claude.paths')}
+              help={t('skills.claude.pathsHelp')}
             >
               <TextArea
                 id="skill-claude-paths"
                 rows={4}
                 value={lines(value.paths)}
-                placeholder={'backend/**\ntests/**'}
+                placeholder={'backend/**\ntests/**'} // i18n-ignore
                 onChange={(event) => patch({ paths: parseLines(event.target.value) })}
               />
             </FormField>
-            <FormField htmlFor="skill-claude-shell" label="Dynamic-context shell">
+            <FormField htmlFor="skill-claude-shell" label={t('skills.claude.shell')}>
               <Select
                 id="skill-claude-shell"
                 value={value.shell ?? ''}
                 options={[
-                  { value: '', label: 'Bash (default)' },
-                  { value: 'bash', label: 'Bash' },
-                  { value: 'powershell', label: 'PowerShell' },
+                  { value: '', label: t('skills.claude.shellDefault') },
+                  { value: 'bash', label: 'Bash' }, // i18n-ignore
+                  { value: 'powershell', label: 'PowerShell' }, // i18n-ignore
                 ]}
                 onChange={(event) => patch({ shell: event.target.value })}
               />
             </FormField>
             <Text tone="faint" size="xs">
-              ONW preserves Claude dynamic-context syntax but never executes host-shell commands
-              while loading or saving a skill.
+              {t('skills.claude.shellNote')}
             </Text>
           </Stack>
         </Panel>
@@ -223,6 +222,7 @@ export function OpenAICompatibilityFields({
   value: OpenAISkillMetadata
   onChange: (next: OpenAISkillMetadata) => void
 }) {
+  const t = useT()
   const ui = value.interface ?? {}
   const dependencies = value.dependencies?.tools ?? []
   const setInterface = (patch: Record<string, string>) =>
@@ -235,11 +235,11 @@ export function OpenAICompatibilityFields({
 
   return (
     <Stack gap="--space-5">
-      <Panel title="Invocation" className="skill-compat-panel">
+      <Panel title={t('skills.compat.invocation')} className="skill-compat-panel">
         <Checkbox
           id="skill-openai-implicit"
-          label="Allow implicit invocation"
-          description="Codex may select this skill when the user request matches its description."
+          label={t('skills.openai.implicit')}
+          description={t('skills.openai.implicitHelp')}
           checked={value.policy?.allow_implicit_invocation !== false}
           onChange={(event) =>
             onChange({
@@ -250,23 +250,26 @@ export function OpenAICompatibilityFields({
         />
       </Panel>
 
-      <Panel title="Interface" className="skill-compat-panel">
+      <Panel title={t('skills.openai.interface')} className="skill-compat-panel">
         <Grid min={260} gap="--space-4">
-          <FormField htmlFor="skill-openai-display-name" label="Display name">
+          <FormField htmlFor="skill-openai-display-name" label={t('skills.openai.displayName')}>
             <TextField
               id="skill-openai-display-name"
               value={String(ui.display_name ?? '')}
               onChange={(event) => setInterface({ display_name: event.target.value })}
             />
           </FormField>
-          <FormField htmlFor="skill-openai-short-description" label="Short description">
+          <FormField
+            htmlFor="skill-openai-short-description"
+            label={t('skills.openai.shortDescription')}
+          >
             <TextField
               id="skill-openai-short-description"
               value={String(ui.short_description ?? '')}
               onChange={(event) => setInterface({ short_description: event.target.value })}
             />
           </FormField>
-          <FormField htmlFor="skill-openai-icon-small" label="Small icon path">
+          <FormField htmlFor="skill-openai-icon-small" label={t('skills.openai.iconSmall')}>
             <TextField
               id="skill-openai-icon-small"
               value={String(ui.icon_small ?? '')}
@@ -274,7 +277,7 @@ export function OpenAICompatibilityFields({
               onChange={(event) => setInterface({ icon_small: event.target.value })}
             />
           </FormField>
-          <FormField htmlFor="skill-openai-icon-large" label="Large icon path">
+          <FormField htmlFor="skill-openai-icon-large" label={t('skills.openai.iconLarge')}>
             <TextField
               id="skill-openai-icon-large"
               value={String(ui.icon_large ?? '')}
@@ -282,7 +285,7 @@ export function OpenAICompatibilityFields({
               onChange={(event) => setInterface({ icon_large: event.target.value })}
             />
           </FormField>
-          <FormField htmlFor="skill-openai-brand-color" label="Brand color">
+          <FormField htmlFor="skill-openai-brand-color" label={t('skills.openai.brandColor')}>
             <TextField
               id="skill-openai-brand-color"
               value={String(ui.brand_color ?? '')}
@@ -291,7 +294,7 @@ export function OpenAICompatibilityFields({
             />
           </FormField>
         </Grid>
-        <FormField htmlFor="skill-openai-default-prompt" label="Default prompt">
+        <FormField htmlFor="skill-openai-default-prompt" label={t('skills.openai.defaultPrompt')}>
           <TextArea
             id="skill-openai-default-prompt"
             rows={3}
@@ -302,32 +305,34 @@ export function OpenAICompatibilityFields({
       </Panel>
 
       <Panel
-        title="Dependencies"
+        title={t('skills.openai.dependencies')}
         actions={
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setDependencies([...dependencies, { type: 'mcp', value: '' }])}
           >
-            Add dependency
+            {t('skills.openai.addDependency')}
           </Button>
         }
         className="skill-compat-panel"
       >
         <Text tone="muted" size="xs">
-          Declared for Codex and ChatGPT hosts. ONW preserves these entries but does not install or
-          connect dependencies automatically.
+          {t('skills.openai.dependenciesNote')}
         </Text>
         {dependencies.length === 0 ? (
           <Text tone="faint" size="sm">
-            No OpenAI dependencies declared.
+            {t('skills.openai.noDependencies')}
           </Text>
         ) : (
           <Stack gap="--space-4">
             {dependencies.map((dependency, index) => (
               <div className="skill-dependency-row" key={index}>
                 <Grid min={190} gap="--space-3">
-                  <FormField htmlFor={`skill-dependency-type-${index}`} label="Type">
+                  <FormField
+                    htmlFor={`skill-dependency-type-${index}`}
+                    label={t('skills.openai.type')}
+                  >
                     <TextField
                       id={`skill-dependency-type-${index}`}
                       value={dependency.type}
@@ -338,7 +343,10 @@ export function OpenAICompatibilityFields({
                       }
                     />
                   </FormField>
-                  <FormField htmlFor={`skill-dependency-value-${index}`} label="Identifier">
+                  <FormField
+                    htmlFor={`skill-dependency-value-${index}`}
+                    label={t('skills.openai.identifier')}
+                  >
                     <TextField
                       id={`skill-dependency-value-${index}`}
                       value={dependency.value}
@@ -349,7 +357,10 @@ export function OpenAICompatibilityFields({
                       }
                     />
                   </FormField>
-                  <FormField htmlFor={`skill-dependency-description-${index}`} label="Description">
+                  <FormField
+                    htmlFor={`skill-dependency-description-${index}`}
+                    label={t('skills.editor.description')}
+                  >
                     <TextField
                       id={`skill-dependency-description-${index}`}
                       value={dependency.description ?? ''}
@@ -362,7 +373,10 @@ export function OpenAICompatibilityFields({
                       }
                     />
                   </FormField>
-                  <FormField htmlFor={`skill-dependency-transport-${index}`} label="Transport">
+                  <FormField
+                    htmlFor={`skill-dependency-transport-${index}`}
+                    label={t('skills.openai.transport')}
+                  >
                     <TextField
                       id={`skill-dependency-transport-${index}`}
                       value={dependency.transport ?? ''}
@@ -393,7 +407,7 @@ export function OpenAICompatibilityFields({
                     setDependencies(dependencies.filter((_row, rowIndex) => rowIndex !== index))
                   }
                 >
-                  Remove
+                  {t('skills.openai.remove')}
                 </Button>
               </div>
             ))}

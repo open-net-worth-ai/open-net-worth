@@ -39,6 +39,7 @@ import type { Message } from '../../../types/chat'
 import { useFlag } from '../../../hooks/useFlag'
 import { hasOpenCard } from '../../../utils/chatStore'
 import { useVoiceCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ function LuciusLabel({ size = 14 }: { size?: number }) {
   return (
     <span className="lx-dock-head-t">
       <Spark size={size} />
+      {/* i18n-ignore */}
       <span className="lx-label-txt">Lucius</span>
     </span>
   )
@@ -75,6 +77,7 @@ function LuciusLabel({ size = 14 }: { size?: number }) {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export function LuciusDock({ onExpand, onSetUpAi }: Props) {
+  const t = useT()
   // "Ask Lucius" on an instance with no provider is a promise the app cannot keep — a dead end
   // for anyone who declined the model step during first run. Hiding it would be worse: it is
   // the only visible route back to configuring him. So the pill stays and tells the truth.
@@ -345,7 +348,7 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
       className={'lx-dock' + (open ? '' : ' lx-collapsed')}
       data-dropzone="dock"
       role="complementary"
-      aria-label="Ask Lucius"
+      aria-label={t('chat.lucius.dock.ask')}
     >
       {/* Collapsed pill — with voice calls on, Call sits in it and the call happens there. */}
       {voiceOn && !needsSetup ? (
@@ -376,9 +379,9 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
             setOpen(true)
             requestAnimationFrame(() => composerRef.current?.focus())
           }}
-          aria-label={needsSetup ? 'Set up Lucius' : 'Ask Lucius'}
+          aria-label={needsSetup ? t('chat.lucius.dock.setUp') : t('chat.lucius.dock.ask')}
         >
-          {needsSetup ? 'Set up Lucius' : 'Ask Lucius'}
+          {needsSetup ? t('chat.lucius.dock.setUp') : t('chat.lucius.dock.ask')}
         </button>
       )}
 
@@ -411,8 +414,8 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
                   // messages.length > 0, so the conversation being left is always a real one.
                   createConversation()
                 }}
-                aria-label="New conversation"
-                title="New conversation"
+                aria-label={t('chat.lucius.dock.newConversation')}
+                title={t('chat.lucius.dock.newConversation')}
               >
                 <SquarePen size={14} />
               </button>
@@ -420,16 +423,16 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
             <button
               className="lx-dock-collapse"
               onClick={handleExpand}
-              aria-label="Open in side panel"
-              title="Open in side panel"
+              aria-label={t('chat.lucius.dock.openSide')}
+              title={t('chat.lucius.dock.openSide')}
             >
               <PanelRight size={15} />
             </button>
             <button
               className="lx-dock-collapse"
               onClick={() => setOpen(false)}
-              aria-label="Collapse"
-              title="Collapse"
+              aria-label={t('chat.lucius.dock.collapse')}
+              title={t('chat.lucius.dock.collapse')}
             >
               <ChevronDown size={15} />
             </button>
@@ -562,7 +565,7 @@ export function LuciusDock({ onExpand, onSetUpAi }: Props) {
               sendBlocked={((streaming && !following) || sending) && !multiTurnEnabled}
               onStop={stopStreaming}
               onSend={handleSend}
-              placeholder="Ask Lucius — type @ to mention, / for skills…"
+              placeholder={t('chat.lucius.dock.placeholder')}
               visibleIds={visibleIds}
               screenBar="compact"
               screenId="lucius-dock"

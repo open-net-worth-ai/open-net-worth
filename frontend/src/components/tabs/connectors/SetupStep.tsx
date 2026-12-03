@@ -3,6 +3,7 @@
 // order a new user has to follow is visible at a glance.
 import type { ReactNode } from 'react'
 import { Check } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 export type SetupStepState = 'todo' | 'current' | 'done'
 
@@ -20,14 +21,18 @@ export function SetupStep({
   aside?: ReactNode
   children: ReactNode
 }) {
+  const t = useT()
   return (
-    <section className={`setup-step setup-step--${state}`} aria-label={`Step ${n}: ${title}`}>
+    <section
+      className={`setup-step setup-step--${state}`}
+      aria-label={t('connectors.setupStep.stepLabel', { n, title })}
+    >
       <div className="setup-step-head">
         <span className="setup-step-n" aria-hidden="true">
           {state === 'done' ? <Check size={13} /> : n}
         </span>
         <h4 className="setup-step-title">{title}</h4>
-        {state === 'done' && <span className="sr-only">(done)</span>}
+        {state === 'done' && <span className="sr-only">{t('connectors.setupStep.done')}</span>}
         {aside && <div className="setup-step-aside">{aside}</div>}
       </div>
       <div className="setup-step-body">{children}</div>

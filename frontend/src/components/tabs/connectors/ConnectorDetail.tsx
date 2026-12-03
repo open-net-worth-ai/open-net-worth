@@ -34,6 +34,10 @@
 
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+import { catalogText } from './catalogText'
+import { fixLabelText, promptLabel, statusLabel, tagLabel } from './adapter'
 import { ArrowRight, ChevronDown } from '../../../ui/icons'
 import { ActionMenu } from '../../ui'
 import { useBankAutomateChoices } from '../automations/datasync/bankAutomate'
@@ -170,8 +174,13 @@ export function ConnectorDetail({
   onConfigClosed,
   onSaved,
 }: ConnectorDetailProps): JSX.Element {
+  const t = useT()
   // permissions_v2 names the level Ask; the dialog below must use the word the ladder shows.
-  const askLabel = useFlag('permissions_v2') === true ? 'Ask' : 'Needs approval'
+  const askLabel = t(
+    useFlag('permissions_v2') === true
+      ? 'connectors.modelV2.levelAsk'
+      : 'connectors.model.levelNeedsApproval',
+  )
   // Optimistic mirror of the saved levels: the ladder must respond to a click without
   // waiting for a round trip. Reseeded whenever a different connector is shown, and
   // whenever the server's own view of the levels changes underneath us.
@@ -327,9 +336,17 @@ export function ConnectorDetail({
           ...(bankChoices
             ? bankChoices.map((c) => ({ label: c.label, onClick: c.onSelect }))
             : automateKey
-              ? [{ label: 'Automate', onClick: () => openTemplate(automateKey) }]
+              ? [
+                  {
+                    label: t('connectors.connectorDetail.automate'),
+                    onClick: () => openTemplate(automateKey),
+                  },
+                ]
               : []),
-          { label: 'Pause connector', onClick: () => setConfirmingPause(true) },
+          {
+            label: t('connectors.connectorDetail.pauseConnector'),
+            onClick: () => setConfirmingPause(true),
+          },
         ]
       : []
   const kebabItems: KebabItem[] = [
@@ -337,16 +354,25 @@ export function ConnectorDetail({
     // A directory landing page, which a REST API the owner added does not have: the directory
     // lists only the entry that adds one, so this opened a plain Browse & add (owner,
     // 2026-11-11). Its own page already shows everything about it.
-    ...(entry.kind === 'rest' ? [] : [{ label: 'View details', onClick: onViewDetails }]),
+    ...(entry.kind === 'rest'
+      ? []
+      : [{ label: t('connectors.connectorDetail.viewDetails'), onClick: onViewDetails }]),
     ...(configForm
-      ? [{ label: 'Edit configuration', onClick: () => setConfiguringId(entry.id) }]
+      ? [
+          {
+            label: t('connectors.connectorDetail.editConfiguration'),
+            onClick: () => setConfiguringId(entry.id),
+          },
+        ]
       : entry.mcp
-        ? [{ label: 'Edit configuration', onClick: onEditConnection }]
+        ? [{ label: t('connectors.connectorDetail.editConfiguration'), onClick: onEditConnection }]
         : []),
-    ...(onAddAnother ? [{ label: 'Add another', onClick: onAddAnother }] : []),
-    { label: 'Refresh tools list', onClick: onRefreshTools },
+    ...(onAddAnother
+      ? [{ label: t('connectors.connectorDetail.addAnother'), onClick: onAddAnother }]
+      : []),
+    { label: t('connectors.connectorDetail.refreshTools'), onClick: onRefreshTools },
     {
-      label: 'Remove connector',
+      label: t('connectors.connectorDetail.removeConnector'),
       danger: true,
       onClick: removable ? () => setConfirmingRemove(true) : onRemove,
     },
@@ -370,9 +396,9 @@ export function ConnectorDetail({
       onClose={() => setConfirmingRemove(false)}
       footer={
         <>
-          <Btn onClick={() => setConfirmingRemove(false)}>Cancel</Btn>
+          <Btn onClick={() => setConfirmingRemove(false)}>{t('connectors.common.cancel')}</Btn>
           <Btn variant="danger" disabled={removing} onClick={remove}>
-            {removing ? 'Removing…' : 'Remove'}
+            {removing ? t('connectors.common.removing') : t('connectors.common.remove')}
           </Btn>
         </>
       }
@@ -388,23 +414,26 @@ export function ConnectorDetail({
           }}
         >
           {entry.mcp ? (
-            <>
-              Remove <strong>{entry.name}</strong>? Lucius loses{' '}
-              {entry.tools.length > 0
-                ? `the ${entry.tools.length} tool${entry.tools.length === 1 ? '' : 's'} it offers`
-                : 'access to it'}
-              , and every permission level you set for them is forgotten — so adding this server
-              again starts it back at {askLabel} rather than inheriting what you allowed before.
-              Nothing else on this instance is touched. This can&apos;t be undone. If you just want
-              to pause it without losing your saved credentials, use Pause instead.
-            </>
+            <Trans
+              k={
+                entry.tools.length > 0
+                  ? 'connectors.connectorDetail.removeMcpTools'
+                  : 'connectors.connectorDetail.removeMcpNoTools'
+              }
+              values={{
+                name: <strong>{entry.name}</strong>,
+                count: entry.tools.length,
+                level: askLabel,
+              }}
+            />
           ) : (
-            <>
-              Remove <strong>{entry.name}</strong>? This clears your saved credentials and resets
-              its settings — you&apos;ll need to set it up again from scratch to use it again. This
-              can&apos;t be undone. {removeProviderRevokeNote(entry)}If you just want to pause it
-              without losing your saved credentials, use Pause instead.
-            </>
+            <Trans
+              k="connectors.connectorDetail.removeNative"
+              values={{
+                name: <strong>{entry.name}</strong>,
+                revoke: removeProviderRevokeNote(t, entry),
+              }}
+            />
           )}
         </p>
       </div>
@@ -420,9 +449,9 @@ export function ConnectorDetail({
       onClose={() => setConfirmingPause(false)}
       footer={
         <>
-          <Btn onClick={() => setConfirmingPause(false)}>Cancel</Btn>
+          <Btn onClick={() => setConfirmingPause(false)}>{t('connectors.common.cancel')}</Btn>
           <Btn variant="danger" disabled={pausing} onClick={pause}>
-            {pausing ? 'Pausing…' : 'Pause'}
+            {pausing ? t('connectors.connectorDetail.pausing') : t('connectors.common.pause')}
           </Btn>
         </>
       }
@@ -437,9 +466,10 @@ export function ConnectorDetail({
             margin: 0,
           }}
         >
-          Pause <strong>{entry.name}</strong>? {pauseVerb(entry)} until you resume. Your saved
-          credentials and settings stay put — resuming won&apos;t ask for them again. To clear your
-          saved credentials instead, use Remove connector from the menu.
+          <Trans
+            k="connectors.connectorDetail.pauseConfirm"
+            values={{ name: <strong>{entry.name}</strong>, effect: pauseEffect(t, entry) }}
+          />
         </p>
       </div>
     </Modal>
@@ -459,7 +489,7 @@ export function ConnectorDetail({
           // nothing to lose; a never-saved form keeps Save, so Done can't read as "set up".
           save && !save.dirty && !save.saving && entry.configured ? (
             <Btn variant="primary" onClick={leaveConfig}>
-              Done
+              {t('connectors.common.done')}
             </Btn>
           ) : save ? (
             // Something on screen only takes effect on Save: say so beside it, where the eye
@@ -467,18 +497,18 @@ export function ConnectorDetail({
             <>
               {save.dirty && !save.saving && (
                 <span className="cn-foot-hint" role="status">
-                  Save so your changes take effect
+                  {t('connectors.connectorDetail.saveHint')}
                 </span>
               )}
               <Btn variant="primary" disabled={!save.dirty || save.saving} onClick={saveConfig}>
-                {save.saving ? 'Saving…' : 'Save'}
+                {save.saving ? t('connectors.common.saving') : t('connectors.common.save')}
               </Btn>
             </>
           ) : (
             // A form that publishes no save (still loading, or failed to load) gets the
             // plain dismiss — offering Save over a form with nothing in it would be a lie.
             <Btn variant="primary" onClick={leaveConfig}>
-              Done
+              {t('connectors.common.done')}
             </Btn>
           )
         }
@@ -506,35 +536,35 @@ export function ConnectorDetail({
       // credentials, so this opens the same config view "Edit configuration"
       // does, rather than routing through `onReconnect`'s enable-flip/OAuth path.
       <Btn size="lg" variant="primary" onClick={() => setConfiguringId(entry.id)}>
-        Reconnect
+        {fixLabelText(t, 'Reconnect')}
       </Btn>
     ) : onCancelSignIn ? (
       <>
         <Btn size="lg" variant="ghost" onClick={onCancelSignIn}>
-          Cancel
+          {t('connectors.common.cancel')}
         </Btn>
         <Btn size="lg" variant="primary" onClick={onRestartSignIn ?? onReconnect}>
-          Open sign-in again
+          {t('connectors.connectorDetail.openSignInAgain')}
         </Btn>
       </>
     ) : (
       <Btn size="lg" variant="primary" busy={reconnecting} onClick={onReconnect}>
         {!reconnecting
-          ? entry.fixLabel
-          : entry.fixLabel === 'Authenticate'
-            ? 'Authenticating…'
-            : 'Reconnecting…'}
+          ? fixLabelText(t, entry.fixLabel)
+          : entry.fixLabel === 'Authenticate' // i18n-ignore
+            ? t('connectors.connectorDetail.authenticating')
+            : t('connectors.connectorDetail.reconnecting')}
       </Btn>
     )
   ) : entry.enabled ? (
     <>
       {bankChoices ? (
         <ActionMenu
-          label="Automate"
+          label={t('connectors.connectorDetail.automate')}
           items={bankChoices.map((c) => ({ label: c.label, onSelect: c.onSelect }))}
           trigger={
             <>
-              Automate
+              {t('connectors.connectorDetail.automate')}
               <ChevronDown size={14} aria-hidden="true" />
             </>
           }
@@ -544,16 +574,18 @@ export function ConnectorDetail({
         // Puts the connector to work: opens its Automation template (logging from
         // the mailbox, a bank or broker sync) as an unsaved draft.
         <Btn size="lg" onClick={() => openTemplate(automateKey)}>
-          Automate
+          {t('connectors.connectorDetail.automate')}
         </Btn>
       ) : null}
       <Btn size="lg" variant="danger" onClick={() => setConfirmingPause(true)}>
-        Pause
+        {t('connectors.common.pause')}
       </Btn>
     </>
   ) : (
     <Btn size="lg" variant="primary" onClick={connect}>
-      {setupPending || entry.neverConnected ? 'Connect' : 'Resume'}
+      {setupPending || entry.neverConnected
+        ? t('connectors.common.connect')
+        : t('connectors.common.resume')}
     </Btn>
   )
   const phoneFix = isMobile && !running ? stateAction : null
@@ -561,7 +593,7 @@ export function ConnectorDetail({
   return (
     <>
       <Modal
-        title={<BackTitle label="Connectors" onClick={onClose} />}
+        title={<BackTitle label={t('connectors.connectorDetail.backToList')} onClick={onClose} />}
         onClose={onClose}
         size="lg"
         escapeDisabled={confirmingRemove || confirmingPause}
@@ -572,7 +604,7 @@ export function ConnectorDetail({
               variant={phoneFix ? 'secondary' : 'primary'}
               onClick={onClose}
             >
-              Done
+              {t('connectors.common.done')}
             </Btn>
             {phoneFix}
           </>
@@ -605,11 +637,11 @@ export function ConnectorDetail({
               <div className="cn-errorbox-text">{entry.lastError}</div>
               {entry.mcp ? (
                 <div className="cn-errorbox-note">
-                  {entry.fixLabel === 'Authenticate'
-                    ? 'Lucius can’t use these tools until you sign in with Authenticate.'
+                  {entry.fixLabel === 'Authenticate' // i18n-ignore
+                    ? t('connectors.connectorDetail.errorNoteAuthenticate')
                     : entry.tone === 'warn'
-                      ? 'Lucius can’t use these tools until you reconnect.'
-                      : 'Lucius can’t use these tools until this connects again. Open Net Worth tries again by itself every hour; Reconnect tries now.'}
+                      ? t('connectors.connectorDetail.errorNoteReconnect')
+                      : t('connectors.connectorDetail.errorNoteRetry')}
                 </div>
               ) : null}
             </div>
@@ -624,7 +656,14 @@ export function ConnectorDetail({
                 margin: 0,
               }}
             >
-              <LinkedDesc desc={entry.desc} service={entry.service} />
+              <LinkedDesc
+                desc={
+                  entry.catalogId && entry.descFromCatalog
+                    ? catalogText(t, entry.catalogId, 'desc', entry.desc)
+                    : entry.desc
+                }
+                service={entry.service}
+              />
             </p>
           ) : null}
 
@@ -650,23 +689,29 @@ export function ConnectorDetail({
             line just answers one question cleanly: did WE build this. */}
           {entry.developer ? (
             <div style={{ fontSize: 'var(--text-base)', fontWeight: 400, color: 'var(--ink)' }}>
-              Developed by{' '}
-              {entry.mcp ? (
-                entry.developerUrl ? (
-                  <ExternalLink href={entry.developerUrl}>{entry.developer}</ExternalLink>
-                ) : (
-                  entry.developer
-                )
-              ) : (
-                <ExternalLink href={FIRST_PARTY_URL}>{FIRST_PARTY_PUBLISHER}</ExternalLink>
-              )}
+              <Trans
+                k="connectors.connectorDetail.developedBy"
+                values={{
+                  publisher: entry.mcp ? (
+                    entry.developerUrl ? (
+                      <ExternalLink href={entry.developerUrl}>{entry.developer}</ExternalLink>
+                    ) : (
+                      entry.developer
+                    )
+                  ) : (
+                    <ExternalLink href={FIRST_PARTY_URL}>{FIRST_PARTY_PUBLISHER}</ExternalLink>
+                  ),
+                }}
+              />
             </div>
           ) : null}
 
           {instructions ? (
             <details className="cn-fold">
               <summary>
-                {restSlug ? 'Instructions for Lucius' : 'The server\u2019s instructions for AI'}
+                {restSlug
+                  ? t('connectors.connectorDetail.instructionsLucius')
+                  : t('connectors.connectorDetail.instructionsServer')}
               </summary>
               <p>{instructions}</p>
             </details>
@@ -693,7 +738,7 @@ export function ConnectorDetail({
           {entry.prompts.length > 0 ? (
             <div>
               <div className="cn-sublabel" style={{ marginBottom: 8 }}>
-                Prompt suggestions
+                {t('connectors.connectorDetail.promptSuggestions')}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
                 {entry.prompts.map((p) => (
@@ -701,9 +746,9 @@ export function ConnectorDetail({
                     key={p}
                     type="button"
                     className="cn-tagchip cn-promptchip"
-                    onClick={() => onUsePrompt(p)}
+                    onClick={() => onUsePrompt(promptLabel(t, p))}
                   >
-                    {p}
+                    {promptLabel(t, p)}
                     <ArrowRight size={12} aria-hidden="true" className="cn-promptchip-arrow" />
                   </button>
                 ))}
@@ -713,12 +758,12 @@ export function ConnectorDetail({
 
           <div>
             <div className="cn-sublabel" style={{ marginBottom: 4 }}>
-              Tool permissions
+              {t('connectors.connectorDetail.toolPermissions')}
             </div>
             {entry.toolGroups.length > 0 ? (
               <>
                 <div className="rd-help" style={{ marginBottom: 8, fontSize: 12.5 }}>
-                  Choose when Lucius is allowed to use these tools.
+                  {t('connectors.connectorDetail.toolPermissionsHelp')}
                 </div>
                 <PermissionLadderSwitch
                   groups={entry.toolGroups}
@@ -735,8 +780,8 @@ export function ConnectorDetail({
               </>
             ) : (
               <div className="rd-help" style={{ fontSize: 12.5 }}>
-                This connector gives Lucius no tools yet, so there is nothing to set here.
-                {entry.mcp ? ' Use Refresh tools list once the server is reachable.' : ''}
+                {t('connectors.connectorDetail.noTools')}
+                {entry.mcp ? ` ${t('connectors.connectorDetail.noToolsRefreshHint')}` : ''}
               </div>
             )}
           </div>
@@ -765,6 +810,11 @@ function Identity({
   /** Phone layout: the only action is the ⋮, kept inline at the top right. */
   compact?: boolean
 }): JSX.Element {
+  const t = useT()
+  const sub =
+    entry.catalogId && entry.subFromCatalog
+      ? catalogText(t, entry.catalogId, 'sub', entry.sub)
+      : entry.sub
   return (
     <div className={compact ? 'cn-idhead cn-idhead-compact' : 'cn-idhead'}>
       <Mono icon={entry.icon} hue={entry.hue} logo={entry.logo} letter={entry.letter} size="lg" />
@@ -774,10 +824,10 @@ function Identity({
           {entry.version ? (
             <span className="cn-version">v{entry.version.replace(/^v/i, '')}</span>
           ) : null}
-          {entry.tag ? <span className="cn-tag">{entry.tag}</span> : null}
-          <Badge tone={entry.tone}>{entry.statusText}</Badge>
+          {entry.tag ? <span className="cn-tag">{tagLabel(t, entry.tag)}</span> : null}
+          <Badge tone={entry.tone}>{statusLabel(t, entry.statusText)}</Badge>
         </div>
-        <div className="cn-idhead-sub">{entry.sub}</div>
+        <div className="cn-idhead-sub">{sub}</div>
       </div>
       {actions ? <div className="cn-idhead-actions">{actions}</div> : null}
     </div>
@@ -788,19 +838,19 @@ function Identity({
  *  across the Pause confirmation's otherwise-fixed copy (credentials kept, Remove is the
  *  alternative). A data-aggregation connector "syncs"; Telegram, email and webhook do not,
  *  so each gets its own verb rather than a stretched "syncing" that would be wrong for them. */
-function pauseVerb(entry: ConnectorDetailEntry): string {
-  if (entry.mcp) return 'Lucius loses access to its tools'
+function pauseEffect(t: TFunction, entry: ConnectorDetailEntry): string {
+  if (entry.mcp) return t('connectors.connectorDetail.pauseMcp')
   switch (entry.id) {
     case 'telegram':
-      return 'It stops responding to messages and sending alerts'
+      return t('connectors.connectorDetail.pauseTelegram')
     case 'email':
-      return 'It stops checking for mail and sending'
+      return t('connectors.connectorDetail.pauseEmail')
     case 'webhook':
-      return 'It stops sending notifications'
+      return t('connectors.connectorDetail.pauseWebhook')
     default:
       return entry.id.startsWith('web_search:')
-        ? 'Lucius stops being able to search with it'
-        : 'Scheduled syncing stops'
+        ? t('connectors.connectorDetail.pauseWebSearch')
+        : t('connectors.connectorDetail.pauseSync')
   }
 }
 
@@ -811,14 +861,14 @@ function pauseVerb(entry: ConnectorDetailEntry): string {
  *  2026-08-17 security review (finding 3). Returns '' (no note) for every other connector,
  *  including Lunch Flow itself. Trailing space included so the caller can splice it inline
  *  with no extra whitespace bookkeeping. */
-function removeProviderRevokeNote(entry: ConnectorDetailEntry): string {
-  const providerLabel: Record<string, string> = {
-    plaid: 'Plaid',
-    enable_banking: 'bank',
-    yodlee: 'Yodlee',
+function removeProviderRevokeNote(t: TFunction, entry: ConnectorDetailEntry): string {
+  const noteKey: Record<string, string> = {
+    plaid: 'connectors.connectorDetail.revokePlaid',
+    enable_banking: 'connectors.connectorDetail.revokeBank',
+    yodlee: 'connectors.connectorDetail.revokeYodlee',
   }
-  const label = providerLabel[entry.id]
-  return label ? `You may also want to revoke access from your ${label} account directly. ` : ''
+  const key = noteKey[entry.id]
+  return key ? `${t(key)} ` : ''
 }
 
 /** The description, its outside service's name (its first mention) linked to it. */

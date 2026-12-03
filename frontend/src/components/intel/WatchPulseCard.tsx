@@ -10,14 +10,12 @@ import { OpinionLine } from './OpinionLine'
 import { watchBrief } from './watchBrief'
 import type { BriefLevel } from './watchBrief'
 import type { WatchPulseRow } from '../../types/watchPulse'
+import { useT } from '../../i18n'
 
 // A watchlist tab's card: the Watchlist pulse header and its one-line brief, then the list's
 // tickers — watched ones from the watched pulse, owned ones from the held pulse — handed to
 // `renderBody` (a TickerDesk that sorts them and folds each ticker's stories under its row).
 // Every figure is computed server-side by the same rules that raise the feed's stories.
-
-const ASK_WATCHLIST =
-  'Walk me through my watchlist today — what moved and why, what’s ahead or behind its sector, and what’s coming up.'
 
 interface Props {
   /** The watchlist this tab is. `tickerCount` = every ticker on it, owned ones included, so
@@ -56,15 +54,16 @@ export function WatchPulseCard({
   const { data, loading, error, refetch } = useWatchPulse('watched')
   const [period] = usePulsePeriod()
   const narrated = useWatchBrief(scope.id, period, verbosity === 5)
+  const t = useT()
 
   const head = (updatedAt?: string) => (
     <IntelCardHead
       icon={<Eye size={13} />}
-      title="Watchlist pulse"
+      title={t('intel.pulse.card.title')}
       ask={
         onChatSuggest && {
-          label: 'Ask Lucius about this watchlist',
-          onAsk: () => onChatSuggest(ASK_WATCHLIST),
+          label: t('intel.pulse.card.ask'),
+          onAsk: () => onChatSuggest(t('intel.pulse.card.askPrompt')),
         }
       }
       updatedAt={updatedAt}
@@ -88,8 +87,8 @@ export function WatchPulseCard({
         {head()}
         <EmptyState
           icon={<Eye size={28} strokeWidth={1.5} aria-hidden="true" />}
-          title={`“${scope.name}” has no tickers yet`}
-          body="Add one to see its trend, moves and news here."
+          title={t('intel.pulse.card.emptyTitle', { name: scope.name })}
+          body={t('intel.pulse.card.emptyBody')}
           action={
             <Cluster gap="--space-3" justify="center">
               {onAddToWatchlist && (
@@ -99,12 +98,12 @@ export function WatchPulseCard({
                   onClick={onAddToWatchlist}
                   data-tour="setup-intel"
                 >
-                  Add a ticker
+                  {t('intel.pulse.card.addTicker')}
                 </Button>
               )}
               <LuciusCta
-                label="Add with Lucius"
-                message={`Help me add tickers to my “${scope.name}” watchlist. Ask which companies, funds or coins I want to follow.`}
+                label={t('intel.pulse.card.addWithLucius')}
+                message={t('intel.pulse.card.addWithLuciusPrompt', { name: scope.name })}
                 onAskLucius={onChatSuggest}
               />
             </Cluster>
@@ -119,9 +118,9 @@ export function WatchPulseCard({
       <section className="intel-brief-card intel-pulse-card">
         {head()}
         <div className="intel-pulse-note">
-          Prices are unavailable right now — the news below is still current.{' '}
+          {t('intel.pulse.card.pricesUnavailable')}{' '}
           <button type="button" className="intel-pulse-story" onClick={refetch}>
-            Retry
+            {t('intel.pulse.card.retry')}
           </button>
         </div>
         {renderBody(ownedRows, scope.tickerCount - ownedRows.length)}

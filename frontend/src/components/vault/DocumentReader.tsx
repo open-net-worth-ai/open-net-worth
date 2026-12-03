@@ -3,6 +3,7 @@ import { DRAG_IGNORE_PROPS } from '../../hooks/useSheetDragToDismiss'
 import { usePinchZoom } from '../../hooks/usePinchZoom'
 import { ChevronLeft, ChevronRight } from '../../ui/icons'
 import { usePageImage } from './usePageImage'
+import { useT } from '../../i18n'
 
 // The full-size reader: every page of a PDF stacked and scrolled (or swiped) through like any
 // document viewer, each page loading as it nears the view. A floating "‹ 2 / 4 ›" pill stays in
@@ -28,11 +29,12 @@ function PageImage({
   title: string
   onRatio?: (ratio: number) => void
 }) {
+  const t = useT()
   const shown = usePageImage(itemId, page)
   if (shown.error)
     return (
       <p className="vault-pages-error">
-        Can't show page {page}: {shown.error}
+        {t('vault.reader.cantShowPage', { page, error: shown.error })}
       </p>
     )
   if (!shown.url) return null
@@ -40,7 +42,7 @@ function PageImage({
     <img
       className="vault-reader-img"
       src={shown.url}
-      alt={`${title}, page ${page} of ${count}`}
+      alt={t('vault.pages.alt', { title, page, count })}
       onLoad={(e) => onRatio?.(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
     />
   )
@@ -96,6 +98,7 @@ export function DocumentReader({
   /** The element that scrolls the pages — the modal body, or the import's file pane. */
   scroller?: string
 }) {
+  const t = useT()
   const first = usePageImage(itemId, 1) // tells us how many pages there are
   const count = first.count ?? 1
   const [ratio, setRatio] = useState(A4)
@@ -126,7 +129,7 @@ export function DocumentReader({
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   if (first.error)
-    return <p className="vault-pages-error">Can't show this document here: {first.error}</p>
+    return <p className="vault-pages-error">{t('vault.pages.cantShow', { error: first.error })}</p>
   return (
     <div className="vault-reader" ref={rootRef}>
       <div
@@ -150,11 +153,11 @@ export function DocumentReader({
       </div>
       {/* Zoomed in, the pages pan sideways past it; a double-tap goes back to the whole page. */}
       {count > 1 && zoom === 1 && (
-        <div className="vault-reader-bar" role="group" aria-label="Pages">
+        <div className="vault-reader-bar" role="group" aria-label={t('vault.reader.pages')}>
           <button
             type="button"
             className="vault-icon-btn"
-            aria-label="Previous page"
+            aria-label={t('vault.pages.previous')}
             disabled={current <= 1}
             onClick={() => jump(current - 1)}
           >
@@ -166,7 +169,7 @@ export function DocumentReader({
           <button
             type="button"
             className="vault-icon-btn"
-            aria-label="Next page"
+            aria-label={t('vault.pages.next')}
             disabled={current >= count}
             onClick={() => jump(current + 1)}
           >

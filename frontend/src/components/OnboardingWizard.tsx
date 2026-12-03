@@ -1,3 +1,5 @@
+/* i18n-ignore-file — nothing imports this component (first run is components/firstrun/), so
+   none of its text reaches a screen. Delete it rather than translate it. */
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { authFetch } from '../api/client'

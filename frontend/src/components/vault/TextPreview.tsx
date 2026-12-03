@@ -4,6 +4,7 @@ import type { VaultItem } from '../../api/vault'
 import { NoPreview } from './NoPreview'
 import { PreviewLoading } from './PreviewLoading'
 import { formatSize } from './vaultFormat'
+import { useT } from '../../i18n'
 
 // A text file shown as itself — a note, a bill of sale, a bank's OFX/QIF export (owner: "why txt
 // file can't be previewed?"). The same preview-sized frame as a PDF's or a sheet's, scrolling
@@ -25,6 +26,7 @@ function decode(bytes: Uint8Array): string {
 }
 
 export function TextPreview({ item }: { item: VaultItem }) {
+  const t = useT()
   const [shown, setShown] = useState<Shown>('loading')
   const url = item.file_url
   useEffect(() => {
@@ -46,8 +48,7 @@ export function TextPreview({ item }: { item: VaultItem }) {
     }
   }, [url])
 
-  if (shown === 'error')
-    return <NoPreview item={item} reason="Couldn't read it here — download it" />
+  if (shown === 'error') return <NoPreview item={item} reason={t('vault.preview.textFailed')} />
   if (shown === 'loading')
     return (
       <div className="vault-preview vault-preview--text">
@@ -58,9 +59,7 @@ export function TextPreview({ item }: { item: VaultItem }) {
     <div className="vault-preview vault-preview--text">
       <pre className="vault-text">{shown.text}</pre>
       {shown.cut && (
-        <p className="vault-text-cut">
-          Showing the first {formatSize(LIMIT)} — download it for the rest.
-        </p>
+        <p className="vault-text-cut">{t('vault.preview.textCut', { size: formatSize(LIMIT) })}</p>
       )}
     </div>
   )

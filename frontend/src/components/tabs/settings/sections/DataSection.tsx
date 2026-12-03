@@ -16,6 +16,8 @@ import type { SectionProps } from '../ds'
 import { UploadedFileRow } from './UploadedFileRow'
 import { fmtSize } from './uploadFiles'
 import type { UploadRow } from './uploadFiles'
+import { useT, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 interface BackupRow {
   name: string
@@ -30,7 +32,7 @@ interface BackupSettings {
   retention_days: number
 }
 
-function fmtWhen(iso: string): string {
+function fmtWhen(iso: string, t: TFunction): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   const today = new Date()
@@ -42,25 +44,29 @@ function fmtWhen(iso: string): string {
     minute: '2-digit',
     hour12: false,
   })
-  if (sameDay(d, today)) return `Today, ${time}`
-  if (sameDay(d, yesterday)) return `Yesterday, ${time}`
-  return `${fDate(d)}, ${time}`
+  if (sameDay(d, today)) return t('settings.data.when.today', { time })
+  if (sameDay(d, yesterday)) return t('settings.data.when.yesterday', { time })
+  return t('settings.data.when.date', { date: fDate(d), time })
 }
 
 /** Download a blob response through a header'd fetch — a top-level navigation cannot set the
  *  CSRF header these endpoints require. */
-async function downloadFrom(path: string, fallbackName: string): Promise<string | null> {
+async function downloadFrom(
+  path: string,
+  fallbackName: string,
+  t: TFunction,
+): Promise<string | null> {
   let res: Response
   try {
     res = await authFetch(path, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
   } catch {
     // Every other handler here catches; without this a dropped connection was an unhandled
     // rejection AND a silent no-op — the button just did nothing.
-    return 'Could not reach the server. Try again.'
+    return t('settings.data.unreachable')
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: string } | null
-    return body?.detail || `Download failed (HTTP ${res.status})`
+    return body?.detail || t('settings.data.downloadFailed', { status: res.status })
   }
   let filename = fallbackName
   const match = (res.headers.get('Content-Disposition') || '').match(/filename="?([^"]+)"?/i)
@@ -77,6 +83,7 @@ async function downloadFrom(path: string, fallbackName: string): Promise<string 
 }
 
 export function DataSection({ toast }: SectionProps) {
+  const t = useT()
   const backups = useCachedFetchState<{ backups: BackupRow[]; last_backup_at: string | null }>(
     '/api/backup',
     async () => {
@@ -131,14 +138,14 @@ export function DataSection({ toast }: SectionProps) {
         body: JSON.stringify(patch),
       })
       if (!r.ok) {
-        toast(`Could not save (HTTP ${r.status})`)
+        toast(t('settings.data.saveFailed', { status: r.status }))
         void settings.refresh()
         return
       }
       void settings.refresh()
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.data.unreachable'))
     }
   }
 
@@ -147,14 +154,14 @@ export function DataSection({ toast }: SectionProps) {
     if (bridge) {
       try {
         const result = await bridge.saveExport()
-        if (!result.cancelled) toast('Backup exported')
+        if (!result.cancelled) toast(t('settings.data.exported'))
       } catch {
-        toast('Could not export your book. Try again.')
+        toast(t('settings.data.exportFailed'))
       }
       return
     }
-    const err = await downloadFrom('/api/data/export', 'open-net-worth-export.zip')
-    toast(err || 'Backup exported')
+    const err = await downloadFrom('/api/data/export', 'open-net-worth-export.zip', t)
+    toast(err || t('settings.data.exported'))
   }
 
   async function backupNow() {
@@ -162,14 +169,18 @@ export function DataSection({ toast }: SectionProps) {
     try {
       const r = await authFetch('/api/backup/run-now', { method: 'POST' })
       if (!r.ok) {
-        toast(`Backup failed (HTTP ${r.status})`)
+        toast(t('settings.data.backupFailed', { status: r.status }))
         return
       }
       const data = (await r.json()) as { size_bytes?: number }
       void backups.refresh()
-      toast('Backing up… done' + (data.size_bytes ? ` • ${fmtSize(data.size_bytes)}` : ''))
+      toast(
+        data.size_bytes
+          ? t('settings.data.backupDoneSize', { size: fmtSize(data.size_bytes) })
+          : t('settings.data.backupDone'),
+      )
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.data.unreachable'))
     } finally {
       setBusy(false)
     }
@@ -189,13 +200,13 @@ export function DataSection({ toast }: SectionProps) {
       })
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { detail?: string } | null
-        failed(body?.detail || `Restore failed (HTTP ${r.status})`)
+        failed(body?.detail || t('settings.data.restoreFailed', { status: r.status }))
         return
       }
-      toast('Restored — reloading')
+      toast(t('settings.data.restored'))
       setTimeout(() => window.location.reload(), 1200)
     } catch {
-      failed('Could not reach the server. Try again.')
+      failed(t('settings.data.unreachable'))
     } finally {
       setBusy(false)
     }
@@ -211,13 +222,13 @@ export function DataSection({ toast }: SectionProps) {
       const r = await authFetch('/api/data/import', { method: 'POST', body: fd })
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { detail?: string } | null
-        failed(body?.detail || `Import failed (HTTP ${r.status})`)
+        failed(body?.detail || t('settings.data.importFailedHttp', { status: r.status }))
         return
       }
-      toast('Imported — reloading')
+      toast(t('settings.data.imported'))
       setTimeout(() => window.location.reload(), 1200)
     } catch {
-      failed('Import failed.')
+      failed(t('settings.data.importFailed'))
     } finally {
       setBusy(false)
     }
@@ -227,13 +238,13 @@ export function DataSection({ toast }: SectionProps) {
     try {
       const r = await authFetch(`/api/uploads/${encodeURIComponent(u.id)}`, { method: 'DELETE' })
       if (!r.ok) {
-        toast(`Could not delete (HTTP ${r.status})`)
+        toast(t('settings.data.deleteFailed', { status: r.status }))
         return
       }
       void uploads.refresh()
-      toast('Deleted — future chat turns can no longer read this file')
+      toast(t('settings.data.uploadDeleted'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.data.unreachable'))
     }
   }
 
@@ -244,7 +255,7 @@ export function DataSection({ toast }: SectionProps) {
       localStorage.clear()
       window.location.reload()
     } catch {
-      toast('Reset failed.')
+      toast(t('settings.data.resetFailed'))
       setBusy(false)
     }
   }
@@ -264,54 +275,49 @@ export function DataSection({ toast }: SectionProps) {
       />
 
       {dataFailure && (
-        <Panel title="That didn’t work">
+        <Panel title={t('settings.data.failure.title')}>
           {row(
-            'The restore or import did not finish',
+            t('settings.data.failure.row'),
             dataFailure,
             <Btn onClick={() => openReportProblem({ error: dataFailure })}>
-              Report this problem
+              {t('settings.data.failure.report')}
             </Btn>,
           )}
         </Panel>
       )}
 
-      <Panel
-        title="Backup & restore"
-        sub="Your data is yours. Export a full bundle — a single .zip of every store: accounts, transactions, holdings, history, memory, and chat sessions."
-      >
+      <Panel title={t('settings.data.backup.title')} sub={t('settings.data.backup.sub')}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Btn variant="primary" onClick={() => void exportBackup()}>
-            Export backup (.zip)
+            {t('settings.data.backup.export')}
           </Btn>
           <Btn disabled={busy} onClick={() => fileRef.current?.click()}>
-            Choose import file…
+            {t('settings.data.backup.chooseImport')}
           </Btn>
         </div>
         <span className="rd-help">
-          Import <b>replaces all current data</b>; a checkpoint is saved first so you can undo it. A
-          downloaded backup carries your data, never your password, API token or connector
-          credentials.
+          <Trans k="settings.data.backup.importHelp" values={{ b: (c) => <b>{c}</b> }} />
         </span>
       </Panel>
 
-      <Panel
-        title="Automatic backups"
-        sub="A full copy of your data is saved automatically once a day, independent of any chat session — so a mistake (yours, Lucius's, or a bug) is always recoverable to within a day, not just for the last ~50 AI turns."
-      >
+      <Panel title={t('settings.data.auto.title')} sub={t('settings.data.auto.sub')}>
         {row(
-          'Back up daily',
-          'Runs at 03:00 to the local backups folder.',
+          t('settings.data.auto.daily'),
+          t('settings.data.auto.dailyHelp'),
           <Toggle
             on={settings.data?.enabled ?? true}
             disabled={!settings.data}
             onChange={(v) =>
-              void patchSettings({ enabled: v }, v ? 'Daily backups on' : 'Daily backups off')
+              void patchSettings(
+                { enabled: v },
+                v ? t('settings.data.auto.on') : t('settings.data.auto.off'),
+              )
             }
-            label="Daily backup"
+            label={t('settings.data.auto.toggle')}
           />,
         )}
         <div className="rd-formgrid">
-          <Field label="Keep for (days)" help="Older backups are deleted automatically.">
+          <Field label={t('settings.data.auto.keep')} help={t('settings.data.auto.keepHelp')}>
             <input
               className="rd-input"
               type="number"
@@ -323,7 +329,10 @@ export function DataSection({ toast }: SectionProps) {
                 const next = Number(e.target.value)
                 if (!Number.isFinite(next) || next < 1 || next === settings.data?.retention_days)
                   return
-                void patchSettings({ retention_days: next }, 'Retention updated')
+                void patchSettings(
+                  { retention_days: next },
+                  t('settings.data.auto.retentionUpdated'),
+                )
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
@@ -333,23 +342,21 @@ export function DataSection({ toast }: SectionProps) {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <Btn size="xs" disabled={busy} onClick={() => void backupNow()}>
-            Back up now
+            {t('settings.data.auto.now')}
           </Btn>
           <span className="rd-help">
-            {lastBackup ? `Last backup: ${fmtWhen(lastBackup)}` : 'No backup yet'} • {rows.length}{' '}
-            kept, listed below
+            {lastBackup
+              ? t('settings.data.auto.last', { when: fmtWhen(lastBackup, t) })
+              : t('settings.data.auto.none')}{' '}
+            • {t('settings.data.auto.kept', { count: rows.length })}
           </span>
         </div>
         <span className="rd-help">
-          Local backups include your credentials, unencrypted. <b>Download</b> strips them.
+          <Trans k="settings.data.auto.credentials" values={{ b: (c) => <b>{c}</b> }} />
         </span>
       </Panel>
 
-      <Panel
-        title="Restore from a backup"
-        sub="Restoring replaces all current data — a checkpoint is saved first, so it can be undone"
-        flush
-      >
+      <Panel title={t('settings.data.restore.title')} sub={t('settings.data.restore.sub')} flush>
         {rows.length ? (
           rows.map((b) => (
             <div className="rd-row" key={b.name}>
@@ -358,15 +365,15 @@ export function DataSection({ toast }: SectionProps) {
               </span>
               <div className="rd-row-main">
                 <div className="rd-row-title">
-                  {fmtWhen(b.created_at)}{' '}
+                  {fmtWhen(b.created_at, t)}{' '}
                   {b.trigger === 'manual' ? (
-                    <Badge tone="accent">Manual</Badge>
+                    <Badge tone="accent">{t('settings.data.restore.manual')}</Badge>
                   ) : (
-                    <Badge>Automatic</Badge>
+                    <Badge>{t('settings.data.restore.automatic')}</Badge>
                   )}
                 </div>
                 <div className="rd-row-meta">
-                  <span>{b.file_count} files</span>
+                  <span>{t('settings.data.restore.files', { count: b.file_count })}</span>
                   <span>{fmtSize(b.size_bytes)}</span>
                 </div>
               </div>
@@ -378,47 +385,47 @@ export function DataSection({ toast }: SectionProps) {
                     void downloadFrom(
                       `/api/backup/${encodeURIComponent(b.name)}/download`,
                       `open-net-worth-backup-${b.name}.zip`,
+                      t,
                     )
-                      .then((err) => toast(err || 'Downloading ' + fmtWhen(b.created_at)))
-                      .catch(() => toast('Could not reach the server. Try again.'))
+                      .then((err) =>
+                        toast(
+                          err ||
+                            t('settings.data.restore.downloading', {
+                              when: fmtWhen(b.created_at, t),
+                            }),
+                        ),
+                      )
+                      .catch(() => toast(t('settings.data.unreachable')))
                   }
                 >
-                  Download
+                  {t('settings.data.restore.download')}
                 </Btn>
                 <Btn size="xs" onClick={() => setConfirmRestore(b)}>
-                  Restore…
+                  {t('settings.data.restore.restore')}
                 </Btn>
               </div>
             </div>
           ))
         ) : (
           <div style={{ padding: '14px 18px' }}>
-            <span className="rd-help">
-              No backups yet — run one above and it will show up here.
-            </span>
+            <span className="rd-help">{t('settings.data.restore.empty')}</span>
           </div>
         )}
         <div style={{ padding: '10px 18px' }}>
           <Btn size="xs" variant="ghost" disabled={busy} onClick={() => fileRef.current?.click()}>
-            Restore from a file instead…
+            {t('settings.data.restore.fromFile')}
           </Btn>
         </div>
       </Panel>
 
-      <Panel
-        title="Uploaded files"
-        sub="Files you attach in chat are stored here (so retries and old conversations keep working) until you delete them"
-        flush
-      >
+      <Panel title={t('settings.data.uploads.title')} sub={t('settings.data.uploads.sub')} flush>
         {uploadRows.length ? (
           uploadRows.map((u) => (
             <UploadedFileRow key={u.id} upload={u} onDelete={(row) => void deleteUpload(row)} />
           ))
         ) : (
           <div style={{ padding: '14px 18px' }}>
-            <span className="rd-help">
-              Nothing stored yet — attach a file in chat and it will show up here.
-            </span>
+            <span className="rd-help">{t('settings.data.uploads.empty')}</span>
           </div>
         )}
       </Panel>
@@ -434,13 +441,13 @@ export function DataSection({ toast }: SectionProps) {
               textTransform: 'uppercase',
             }}
           >
-            Danger zone
+            {t('settings.data.danger.title')}
           </div>
         </div>
         <div className="rd-panel-body">
           {row(
-            'Reset instance / clear all data',
-            'Permanently deletes all data on this instance — accounts, transactions, positions, conversations, memory, and profile. Your password and sign-in settings are kept. This cannot be undone (export a backup first).',
+            t('settings.data.danger.reset'),
+            t('settings.data.danger.resetHelp'),
             <Btn
               variant="danger"
               onClick={() => {
@@ -448,7 +455,7 @@ export function DataSection({ toast }: SectionProps) {
                 setConfirmReset(true)
               }}
             >
-              Reset instance…
+              {t('settings.data.danger.resetButton')}
             </Btn>,
           )}
         </div>
@@ -456,11 +463,13 @@ export function DataSection({ toast }: SectionProps) {
 
       {confirmRestore && (
         <Modal
-          title={'Restore the backup from ' + fmtWhen(confirmRestore.created_at) + '?'}
+          title={t('settings.data.restoreModal.title', {
+            when: fmtWhen(confirmRestore.created_at, t),
+          })}
           onClose={() => setConfirmRestore(null)}
           footer={
             <>
-              <Btn onClick={() => setConfirmRestore(null)}>Cancel</Btn>
+              <Btn onClick={() => setConfirmRestore(null)}>{t('settings.data.cancel')}</Btn>
               <Btn
                 variant="danger-solid"
                 disabled={busy}
@@ -470,58 +479,64 @@ export function DataSection({ toast }: SectionProps) {
                   void restore(b)
                 }}
               >
-                Restore this backup
+                {t('settings.data.restoreModal.confirm')}
               </Btn>
             </>
           }
         >
           <p style={{ margin: 0 }}>
-            Everything currently on this instance is replaced by the contents of this backup —
-            accounts, transactions, holdings, memory, and chat history. Anything added since{' '}
-            {fmtWhen(confirmRestore.created_at)} is lost.
+            {t('settings.data.restoreModal.body', {
+              when: fmtWhen(confirmRestore.created_at, t),
+            })}
           </p>
-          <span className="rd-help">
-            A fresh backup is written first, so the restore can itself be undone. Your password and
-            API token are left alone.
-          </span>
+          <span className="rd-help">{t('settings.data.restoreModal.help')}</span>
         </Modal>
       )}
 
       <p className="rd-setfoot">
-        Price charts are rendered with{' '}
-        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">
-          TradingView Lightweight Charts™
-        </a>
-        . Copyright © 2025 TradingView, Inc.
+        <Trans
+          k="settings.data.tradingview"
+          values={{
+            link: (c) => (
+              <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </p>
 
       {confirmReset && (
         <Modal
-          title="Reset this instance?"
+          title={t('settings.data.resetModal.title')}
           onClose={() => setConfirmReset(false)}
           footer={
             <>
-              <Btn onClick={() => setConfirmReset(false)}>Cancel</Btn>
+              <Btn onClick={() => setConfirmReset(false)}>{t('settings.data.cancel')}</Btn>
               <Btn
                 variant="danger-solid"
                 disabled={busy || resetTyped.trim() !== 'RESET'}
                 onClick={() => void resetInstance()}
               >
-                I understand — reset
+                {t('settings.data.resetModal.confirm')}
               </Btn>
             </>
           }
         >
           <p style={{ margin: 0 }}>
-            Everything is deleted: accounts, transactions, rules, tasks, skills, connector config,
-            and app settings. Your password and sign-in settings are kept. An automatic backup is
-            written first, but restoring it is on you. Type <b className="rd-mono">RESET</b> to
-            confirm.
+            <Trans
+              k="settings.data.resetModal.body"
+              values={{
+                // i18n-ignore — the literal word the user must type
+                word: <b className="rd-mono">RESET</b>,
+              }}
+            />
           </p>
           <input
             className="rd-input"
+            // i18n-ignore — the literal word the user must type
             placeholder="RESET"
-            aria-label="Type RESET to confirm"
+            aria-label={t('settings.data.resetModal.inputLabel')}
             value={resetTyped}
             onChange={(e) => setResetTyped(e.target.value)}
           />

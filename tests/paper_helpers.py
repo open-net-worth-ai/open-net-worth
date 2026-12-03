@@ -121,6 +121,11 @@ def paper_db(db_isolated, monkeypatch):
     from backend.services.paper_trading import autopilot_run
 
     monkeypatch.setattr(autopilot_run, "_now", lambda: NOW)
+    # The news window is "the last two weeks": on the real clock the fixed headline dates
+    # aged out of it (2026-12-02) and both news tests went red on every branch.
+    from backend.services.paper_trading import news
+
+    monkeypatch.setattr(news, "_now", lambda: NOW)
     # Each test starts with no last-seen prices or rates (valuation's fallback memory).
     from backend.services.paper_trading import valuation
 

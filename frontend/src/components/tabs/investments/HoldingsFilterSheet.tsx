@@ -7,6 +7,7 @@
 
 import { FilterSheet } from './FilterSheet'
 import type { FilterOption } from './FilterSheet'
+import { useT } from '../../../i18n'
 
 export type { FilterOption } from './FilterSheet'
 
@@ -36,17 +37,18 @@ export function HoldingsFilterSheet({
   accountValue,
   onAccountChange,
 }: Props) {
+  const t = useT()
   return (
     <FilterSheet
       className={className}
       presentation={presentation}
-      title="Filter holdings"
+      title={t('investments.holdingsFilterSheet.title')}
       active={isFiltered(classValue, accountValue)}
       groups={[
         ...(classOptions && onClassChange
           ? [
               {
-                title: 'Type',
+                title: t('investments.holdingsFilterSheet.type'),
                 options: classOptions,
                 value: classValue ?? 'all',
                 onChange: onClassChange,
@@ -54,7 +56,7 @@ export function HoldingsFilterSheet({
             ]
           : []),
         {
-          title: 'Account',
+          title: t('investments.holdingsFilterSheet.account'),
           options: accountOptions,
           value: accountValue,
           onChange: onAccountChange,

@@ -1,4 +1,6 @@
 import { useState, type JSX } from 'react'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { ConfirmDialog, SwipeActions, useSwipeRows } from '../../ui'
 import { Pencil, Trash2 } from '../../../ui/icons'
 import { useFlag } from '../../../hooks/useFlag'
@@ -22,9 +24,15 @@ function newEndpoint(): RestEndpoint {
   return { method: 'GET', path: '', description: '', params: [] }
 }
 
-function summaryOf(endpoint: RestEndpoint): string {
+// The groups' names are ids (model.ts); what is shown for each is translated here.
+const GROUP_LABEL_KEY: Record<string, string> = {
+  [READ_GROUP]: 'connectors.restEndpointsEditor.readGroup',
+  [WRITE_GROUP]: 'connectors.restEndpointsEditor.writeGroup',
+}
+
+function summaryOf(endpoint: RestEndpoint, t: TFunction): string {
   const count = endpoint.params.length
-  const params = count ? `${count} parameter${count === 1 ? '' : 's'}` : ''
+  const params = count ? t('connectors.restEndpointsEditor.paramCount', { count }) : ''
   return [endpoint.description, params].filter(Boolean).join(' · ')
 }
 
@@ -46,21 +54,23 @@ interface RowProps {
  *  hover; on a touch screen the row swipes left onto them, as Memory's rows do. Either way
  *  the endpoint itself opens its editor. */
 function EndpointRow({ endpoint, level, onLevel, onEdit, onRemove }: RowProps): JSX.Element {
+  const t = useT()
   const levels = usePermissionLevels()
   const swipes = useSwipeRows()
   const what = `${endpoint.method} ${endpoint.path}`
+  const summary = summaryOf(endpoint, t)
   return (
     <SwipeActions
       actions={[
         {
-          label: 'Edit',
-          ariaLabel: `Edit ${what}`,
+          label: t('connectors.common.edit'),
+          ariaLabel: t('connectors.restEndpointsEditor.editWhat', { what }),
           onClick: onEdit,
           icon: <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />,
         },
         {
-          label: 'Remove',
-          ariaLabel: `Remove ${what}`,
+          label: t('connectors.common.remove'),
+          ariaLabel: t('connectors.restEndpointsEditor.removeWhat', { what }),
           onClick: onRemove,
           tone: 'danger',
           icon: <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />,
@@ -71,8 +81,8 @@ function EndpointRow({ endpoint, level, onLevel, onEdit, onRemove }: RowProps): 
         <button
           type="button"
           className="rest-ep-rowbtn"
-          title="Edit"
-          aria-label={`Open ${what}`}
+          title={t('connectors.common.edit')}
+          aria-label={t('connectors.restEndpointsEditor.openWhat', { what })}
           onClick={onEdit}
         >
           <span className={`rest-method rest-method--${endpoint.method.toLowerCase()}`}>
@@ -80,9 +90,9 @@ function EndpointRow({ endpoint, level, onLevel, onEdit, onRemove }: RowProps): 
           </span>
           <span className="rest-ep-text">
             <span className="conn-acct-name rest-path" title={endpoint.path}>
-              {endpoint.path || 'New endpoint'}
+              {endpoint.path || t('connectors.restEndpointsEditor.newEndpoint')}
             </span>
-            {summaryOf(endpoint) && <span className="conn-acct-sub">{summaryOf(endpoint)}</span>}
+            {summary && <span className="conn-acct-sub">{summary}</span>}
           </span>
         </button>
         {!swipes && (
@@ -90,8 +100,8 @@ function EndpointRow({ endpoint, level, onLevel, onEdit, onRemove }: RowProps): 
             <button
               type="button"
               className="rest-ep-icon"
-              title="Edit"
-              aria-label={`Edit ${what}`}
+              title={t('connectors.common.edit')}
+              aria-label={t('connectors.restEndpointsEditor.editWhat', { what })}
               onClick={onEdit}
             >
               <Pencil size={15} aria-hidden />
@@ -99,8 +109,8 @@ function EndpointRow({ endpoint, level, onLevel, onEdit, onRemove }: RowProps): 
             <button
               type="button"
               className="rest-ep-icon rest-ep-icon--remove"
-              title="Remove"
-              aria-label={`Remove ${what}`}
+              title={t('connectors.common.remove')}
+              aria-label={t('connectors.restEndpointsEditor.removeWhat', { what })}
               onClick={onRemove}
             >
               <Trash2 size={15} aria-hidden />
@@ -119,6 +129,7 @@ export interface RestEndpointsEditorProps {
 }
 
 export function RestEndpointsEditor({ endpoints, onChange }: RestEndpointsEditorProps) {
+  const t = useT()
   const [open, setOpen] = useState<number | null>(null)
   // The endpoint a Remove is waiting on a yes for, by its place in the list.
   const [removing, setRemoving] = useState<number | null>(null)
@@ -168,7 +179,7 @@ export function RestEndpointsEditor({ endpoints, onChange }: RestEndpointsEditor
               >
                 <Icons.chev />
               </span>
-              {group.name} <Badge>{group.rows.length}</Badge>
+              {t(GROUP_LABEL_KEY[group.name]!)} <Badge>{group.rows.length}</Badge>
             </button>
             {levels && (
               <GroupLevelMenu
@@ -181,7 +192,7 @@ export function RestEndpointsEditor({ endpoints, onChange }: RestEndpointsEditor
           <div
             className="conn-acct-group"
             role="list"
-            aria-label={group.name}
+            aria-label={t(GROUP_LABEL_KEY[group.name]!)}
             hidden={collapsed[group.name]}
           >
             {group.rows.map((i) =>
@@ -211,24 +222,27 @@ export function RestEndpointsEditor({ endpoints, onChange }: RestEndpointsEditor
       ))}
       <div>
         <Btn onClick={add}>
-          <Icons.plus /> Add an endpoint
+          <Icons.plus /> {t('connectors.restEndpointsEditor.addEndpoint')}
         </Btn>
       </div>
       <ConfirmDialog
         data={
           leaving
             ? {
-                title: 'Remove this endpoint?',
+                title: t('connectors.restEndpointsEditor.removeTitle'),
                 body: (
-                  <>
-                    <code className="rest-path">
-                      {leaving.method} {leaving.path}
-                    </code>{' '}
-                    will stop being a tool Lucius can call once you save. An Automation that uses it
-                    will report an unknown tool.
-                  </>
+                  <Trans
+                    k="connectors.restEndpointsEditor.removeBody"
+                    values={{
+                      endpoint: (
+                        <code className="rest-path">
+                          {leaving.method} {leaving.path}
+                        </code>
+                      ),
+                    }}
+                  />
                 ),
-                confirmLabel: 'Remove',
+                confirmLabel: t('connectors.common.remove'),
                 danger: true,
               }
             : null

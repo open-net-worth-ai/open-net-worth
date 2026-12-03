@@ -12,7 +12,9 @@
 // Assignments a fresh start cleared do NOT come back that way — the copy says so.
 import { authFetch } from '../../../api/client'
 import { monthLabel } from '../../../hooks/useBudget'
+import { monthWord } from '../../../utils/format'
 import { buildRtaLines, type RtaLine } from './rtaLines'
+import { t } from '../../../i18n'
 
 export const BUDGET_CONFIG_URL = '/api/planning/budget-config'
 
@@ -71,7 +73,7 @@ export interface FreshStartHandle {
 
 async function readJson<T>(response: Response): Promise<T> {
   if (response.ok) return (await response.json()) as T
-  let detail = `Request failed (${response.status})`
+  let detail = t('plan.freshStart.requestFailed', { status: response.status })
   try {
     const body = await response.json()
     if (body?.detail) detail = String(body.detail)
@@ -133,32 +135,24 @@ export async function postFreshStartUndo(token: string): Promise<void> {
 
 /** "September 2026" → "Sep 2026" (the compact form the state line uses). */
 export function shortMonthLabel(ym: string): string {
-  const [name, year] = monthLabel(ym).split(' ')
-  return year ? `${(name ?? '').slice(0, 3)} ${year}` : monthLabel(ym)
+  const word = monthWord(Number(ym.slice(5, 7)), 'short')
+  return word ? `${word} ${ym.slice(0, 4)}` : monthLabel(ym)
 }
 
 /** "September" — the month name on its own, for the dialog's copy. */
 export function monthName(ym: string): string {
-  return monthLabel(ym).split(' ')[0] ?? ym
+  return monthWord(Number(ym.slice(5, 7))) || ym
 }
 
 /** The closing paragraph — every consequence of confirming, in one breath. */
 export function freshStartConsequencesLabel(ym: string): string {
-  return (
-    `Envelopes start over from ${monthName(ym)} — this month's assignments are cleared. ` +
-    "This month's spending still shows in its envelopes. Earlier months hide until you " +
-    'resume history. No transactions change — undo any time.'
-  )
+  return t('plan.freshStart.consequences', { month: monthName(ym) })
 }
 
 /** The inverse action's body. It restores the floor and NOTHING else, which the user has to be
  *  told: Undo (7s, right after confirming) is what brings cleared assignments back. */
 export function resumeHistoryLabel(ym: string): string {
-  return (
-    `Envelopes carry their balances from before ${monthLabel(ym)} again and Ready to Assign ` +
-    'is recomputed — no transactions change. Assignments cleared by the fresh start are not ' +
-    'restored.'
-  )
+  return t('plan.freshStart.resumeHistory', { month: monthLabel(ym) })
 }
 
 /** The promised Ready to Assign showing its own arithmetic, through the SAME builder the RTA
@@ -195,14 +189,14 @@ export function freshStartLedger(p: FreshStartPreview): RtaLine[] {
  *  dialog behind it offers the inverse, "Resume earlier history"). */
 export function freshStartMenuLabel(ym: string, rolloverStart: string | null): string {
   return rolloverStart === ym
-    ? `Started fresh from ${monthLabel(ym)}`
-    : `Start fresh from ${monthLabel(ym)}…`
+    ? t('plan.freshStart.menuStarted', { month: monthLabel(ym) })
+    : t('plan.freshStart.menuStart', { month: monthLabel(ym) })
 }
 
 /** The undo pill's message — the full sentence in both directions (owner decision: the pill
  *  widens on a phone rather than the copy shrinking; see `.pl-undo` in plan.css). */
 export function freshStartToastLabel(ym: string, rolloverStart: string | null): string {
   return rolloverStart === null
-    ? 'Carrying earlier history again'
-    : `Budget starts fresh from ${monthLabel(ym)}`
+    ? t('plan.freshStart.toastResumed')
+    : t('plan.freshStart.toastStarted', { month: monthLabel(ym) })
 }

@@ -1,49 +1,57 @@
 // Lucius's guides: no popup, just the spotlight tour over his own controls. The home tour
 // runs the first time the empty Lucius home is shown; the screen tip the first time his
 // screen-awareness bar appears beside another screen. Each runs once per user.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { onGuideRequest } from '../../state/guideRequests'
 import type { GuideRequest } from '../../state/guideRequests'
 import { PageTour } from './PageTour'
 import { findTarget, guidedThisVisit, guidesHeld, inFirstRun, modalOpen } from './tourTarget'
 import type { TourStep } from './PageTour'
 import { useSeenIntro } from './useSeenIntro'
+import { useT, type MessageKey } from '../../i18n'
 
-const LUCIUS_HOME_TOUR: TourStep[] = [
+/** A tour step whose words are catalog keys, translated when the tour runs. */
+interface KeyedStep {
+  target: string
+  titleKey: MessageKey
+  bodyKey: MessageKey
+}
+
+const LUCIUS_HOME_TOUR: KeyedStep[] = [
   {
     target: 'lucius-mention',
-    title: 'Point at something',
-    body: 'Type @ to bring in an account, transaction or holding, then say what to do with it.',
+    titleKey: 'onboarding.luciusTour.mention.title',
+    bodyKey: 'onboarding.luciusTour.mention.body',
   },
   {
     target: 'lucius-skills',
-    title: 'Run a skill',
-    body: 'Type / for saved playbooks, like a monthly report.',
+    titleKey: 'onboarding.luciusTour.skills.title',
+    bodyKey: 'onboarding.luciusTour.skills.body',
   },
   {
     target: 'lucius-documents',
-    title: 'Documents',
-    body: 'Your files and saved reports in one place. Mark one Private and Lucius never reads it.',
+    titleKey: 'onboarding.luciusTour.documents.title',
+    bodyKey: 'onboarding.luciusTour.documents.body',
   },
 ]
 
-const LUCIUS_SCREEN_TIP: TourStep[] = [
+const LUCIUS_SCREEN_TIP: KeyedStep[] = [
   {
     target: 'lucius-screen',
-    title: 'Lucius sees this screen',
-    body: 'He knows what you are looking at and can act on it for you. Switch it off here any time.',
+    titleKey: 'onboarding.luciusTour.screen.title',
+    bodyKey: 'onboarding.luciusTour.screen.body',
   },
 ]
 
 // Pointed at a real transaction row on screen, never at the composer: a Dashboard widget is not
 // draggable, so a general "drag anything" claim misled there. Dropping works on the open panel
 // and on the collapsed "Ask Lucius" pill alike (both are drop zones; the pill opens itself).
-const LUCIUS_DRAG_TIP: TourStep[] = [
+const LUCIUS_DRAG_TIP: KeyedStep[] = [
   {
     // Never the account's Starting Balance row: it can't be recategorized, split or edited.
     target: '[data-entity-id^="transaction:"][draggable="true"]:not([data-opening])',
-    title: 'Hand Lucius any transaction',
-    body: 'Drag it onto Lucius. He can explain it, recategorize it, split it or fix it.',
+    titleKey: 'onboarding.luciusTour.drag.title',
+    bodyKey: 'onboarding.luciusTour.drag.body',
   },
 ]
 
@@ -56,14 +64,19 @@ let tourRunning = false
  *  layout hides some). `requires` is a further condition, checked with the rest. */
 function OnceTour({
   seenKey,
-  steps,
+  steps: keyed,
   requires,
 }: {
   seenKey: string
-  steps: TourStep[]
+  steps: KeyedStep[]
   /** A further condition to wait for, checked with the rest. */
   requires?: () => boolean
 }) {
+  const t = useT()
+  const steps = useMemo<TourStep[]>(
+    () => keyed.map((s) => ({ target: s.target, title: t(s.titleKey), body: t(s.bodyKey) })),
+    [keyed, t],
+  )
   const { unseen, markSeen } = useSeenIntro(seenKey)
   const [shown, setShown] = useState<TourStep[] | null>(null)
   useEffect(() => {
@@ -120,11 +133,11 @@ export function LuciusDragTip() {
 // Shown after Lucius's first-ever change, on the Restore of the message that caused it. Like
 // every guide it is the only one in its visit: during onboarding the paperclip guide usually
 // took this visit, so this one waits for the next.
-const LUCIUS_RESTORE_TIP: TourStep[] = [
+const LUCIUS_RESTORE_TIP: KeyedStep[] = [
   {
     target: 'lucius-restore',
-    title: 'Undo anything Lucius changes',
-    body: 'Restore puts your data back as it was before this message. The restore can be undone too.',
+    titleKey: 'onboarding.luciusTour.restore.title',
+    bodyKey: 'onboarding.luciusTour.restore.body',
   },
 ]
 
@@ -132,11 +145,11 @@ export function LuciusRestoreTip() {
   return <OnceTour seenKey="lucius-restore" steps={LUCIUS_RESTORE_TIP} />
 }
 
-const LUCIUS_ATTACH_TIP: TourStep[] = [
+const LUCIUS_ATTACH_TIP: KeyedStep[] = [
   {
     target: 'lucius-attach',
-    title: 'Send it here',
-    body: 'Attach a statement, screenshot or photo, or drag the file in. Lucius reads it for you.',
+    titleKey: 'onboarding.luciusTour.attach.title',
+    bodyKey: 'onboarding.luciusTour.attach.body',
   },
 ]
 

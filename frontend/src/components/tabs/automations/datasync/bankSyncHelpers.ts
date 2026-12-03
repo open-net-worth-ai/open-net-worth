@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fScheduleWhen } from '../../../../utils/format'
+import { t } from '../../../../i18n'
 import type { BankSyncStatus } from './bankSync'
 
 // The bank sync's shared non-component pieces (ADR 2026-11-13): the one-write-at-a-time action
@@ -17,7 +18,7 @@ export function useAct() {
     try {
       return await run()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That didn’t work.')
+      setError(e instanceof Error ? e.message : t('automations.datasync.didntWork'))
       return null
     } finally {
       setBusy(null)
@@ -29,17 +30,17 @@ export function useAct() {
 export function nextRunLine(status: BankSyncStatus): string {
   // Due (or overdue): the scheduler checks every 60 seconds, so a past time would only mislead.
   if (!status.next_run_at || Date.parse(status.next_run_at) <= Date.now())
-    return 'Next sync: within a minute'
-  return `Next sync: ${fScheduleWhen(status.next_run_at)}`
+    return t('automations.datasync.nextSyncSoon')
+  return t('automations.datasync.nextSync', { when: fScheduleWhen(status.next_run_at) })
 }
 
 /** "Every hour" / "Every 6 hours" / "Once a day" / "Every 2 days" / "Once a week". */
 export function everyLabel(hours: number): string {
-  if (hours === 1) return 'Every hour'
-  if (hours === 24) return 'Once a day'
-  if (hours === 168) return 'Once a week'
-  if (hours % 24 === 0) return `Every ${hours / 24} days`
-  return `Every ${hours} hours`
+  if (hours === 1) return t('automations.datasync.every.hour')
+  if (hours === 24) return t('automations.datasync.every.day')
+  if (hours === 168) return t('automations.datasync.every.week')
+  if (hours % 24 === 0) return t('automations.datasync.every.days', { n: hours / 24 })
+  return t('automations.datasync.every.hours', { n: hours })
 }
 
 /** Every ticked account has used today's bank reads. */

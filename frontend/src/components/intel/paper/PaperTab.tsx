@@ -14,10 +14,7 @@ import { NewPortfolioDialog } from './NewPortfolioDialog'
 import { PaperCard } from './PaperCard'
 import { PaperPortfolioPage } from './PaperPortfolioPage'
 import { usePaperList } from './usePaper'
-
-const LUCIUS_PROMPT =
-  'Set up a paper portfolio with me. Ask what idea I want to test, suggest the ' +
-  'starting cash and the first trades, then create it.'
+import { useT } from '../../../i18n'
 
 /** A portfolio matches when its name, idea, source, benchmark or a holding's symbol does. */
 function matches(p: Card, needle: string): boolean {
@@ -31,6 +28,8 @@ function matches(p: Card, needle: string): boolean {
 
 /** Intelligence › Paper Trading: your paper portfolios as cards; open one to trade on paper. */
 export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void }) {
+  const t = useT()
+  const LUCIUS_PROMPT = t('intel.paper.tab.luciusPrompt')
   const list = usePaperList()
   // The open portfolio lives in the address (`?paper=<id>`), as Copy Trading's does: a reload
   // or a shared link opens it again, and Back returns to the list. Copy Trading's Paper-copy
@@ -61,12 +60,12 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
       />
     )
   if (list.initialLoading)
-    return <TabSkeleton variant="holdings" label="Loading paper portfolios" header={false} />
+    return <TabSkeleton variant="holdings" label={t('intel.paper.tab.loading')} header={false} />
   if (!list.data)
     return (
       <ErrorState
-        title="Paper portfolios didn't load"
-        message="Check that the app is running, then try again."
+        title={t('intel.paper.tab.loadFailed')}
+        message={t('intel.paper.tab.loadFailedHint')}
         onRetry={() => void list.refresh()}
       />
     )
@@ -81,7 +80,7 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
       iconLeft={<Spark size={15} ariaHidden />}
       onClick={() => onAskLucius(LUCIUS_PROMPT)}
     >
-      Create with Lucius
+      {t('intel.paper.tab.createWithLucius')}
     </Button>
   )
   const dialog = (
@@ -100,13 +99,13 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
       <div className="fol-page">
         <EmptyState
           fill
-          title="Try an idea before you put money in"
-          body="Trade with pretend money at real prices. Never in your net worth."
+          title={t('intel.paper.tab.emptyTitle')}
+          body={t('intel.paper.tab.emptyBody')}
           action={
             <div className="paper-actions">
               {withLucius}
               <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-                Create manually
+                {t('intel.paper.tab.createManually')}
               </Button>
             </div>
           }
@@ -119,24 +118,24 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
   const shown = (showArchived ? archived : portfolios).filter((p) => matches(p, needle))
   return (
     <div className="fol-page">
-      <section className="fol-sec" aria-label="Paper portfolios">
+      <section className="fol-sec" aria-label={t('intel.paper.tab.sectionLabel')}>
         {/* Copy Trading's toolbar row (Investments' search, filling the row; it keeps itself
             above a phone's keyboard) with the Automations page's New menu beside it. */}
         <div className="fol-discover-bar">
           <SearchBox
             value={query}
             onChange={setQuery}
-            label="Search paper portfolios"
-            placeholder="Search paper portfolios…"
+            label={t('intel.paper.tab.search')}
+            placeholder={t('intel.paper.tab.searchPlaceholder')}
           />
           <AutomationMenu
             triggerClassName="a3-new-button"
             popoverClassName="a3-new-pop"
-            label="New paper portfolio"
+            label={t('intel.paper.new.title')}
             trigger={
               <>
                 <Plus className="a3-toolbar-ic" size={14} aria-hidden="true" />
-                <span className="a3-toolbar-label">New paper portfolio</span>
+                <span className="a3-toolbar-label">{t('intel.paper.new.title')}</span>
                 <ChevronDown
                   className="a3-toolbar-chevron"
                   size={12}
@@ -149,7 +148,7 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
               ...(onAskLucius
                 ? [
                     {
-                      label: 'Create with Lucius',
+                      label: t('intel.paper.tab.createWithLucius'),
                       icon: (
                         <span className="a3-menu-ic lucius">
                           <LuciusMark size={13} aria-hidden="true" />
@@ -160,7 +159,7 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
                   ]
                 : []),
               {
-                label: 'Create manually',
+                label: t('intel.paper.tab.createManually'),
                 icon: (
                   <span className="a3-menu-ic">
                     <Wrench size={14} aria-hidden="true" />
@@ -180,13 +179,15 @@ export function PaperTab({ onAskLucius }: { onAskLucius?: (text: string) => void
         ) : (
           <p className="fol-by">
             {needle
-              ? `No paper portfolio matches “${query.trim()}”.`
-              : 'No active paper portfolios'}
+              ? t('intel.paper.tab.noMatch', { query: query.trim() })
+              : t('intel.paper.tab.noActive')}
           </p>
         )}
         {archived.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => setShowArchived((v) => !v)}>
-            {showArchived ? 'Back to active' : `Archived runs (${archived.length})`}
+            {showArchived
+              ? t('intel.paper.tab.backToActive')
+              : t('intel.paper.tab.archived', { n: archived.length })}
           </Button>
         )}
       </section>

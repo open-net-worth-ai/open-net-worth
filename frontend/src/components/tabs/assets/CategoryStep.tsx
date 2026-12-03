@@ -8,6 +8,8 @@ import { Button, Text, TextField } from '../../ui'
 import { getCurrencySymbol } from '../../../utils/format'
 import { AssetsApiError, TEXT_CAPS } from './api'
 import { Icons } from './icons'
+import { Trans } from '../../../i18n/Trans'
+import { useT } from '../../../i18n'
 
 const otherIcon = Icons.other!
 const plusIcon = Icons.plus!
@@ -28,6 +30,7 @@ export function CategoryStep({
   onPick,
   onCreateCategory,
 }: CategoryStepProps) {
+  const t = useT()
   const [open, setOpen] = useState(newCatLabel !== '')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
@@ -49,7 +52,7 @@ export function CategoryStep({
       setOpen(false)
       onPick(created.key)
     } catch (err) {
-      setError(err instanceof AssetsApiError ? err.message : "That didn't save — try again.")
+      setError(err instanceof AssetsApiError ? err.message : t('assets.common.saveFailed'))
     } finally {
       setCreating(false)
     }
@@ -73,7 +76,7 @@ export function CategoryStep({
           onClick={() => (open ? close() : setOpen(true))}
         >
           {plusIcon({ width: 24, height: 24 })}
-          New category
+          {t('assets.category.new')}
         </button>
       </div>
       {open && (
@@ -83,8 +86,8 @@ export function CategoryStep({
               autoFocus
               value={newCatLabel}
               maxLength={TEXT_CAPS.categoryLabel}
-              placeholder="e.g. Boats, Wine collection"
-              aria-label="New category name"
+              placeholder={t('assets.category.newPlaceholder')}
+              aria-label={t('assets.category.newAria')}
               onChange={(e) => onNewCatLabel(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void create()
@@ -95,10 +98,10 @@ export function CategoryStep({
               disabled={!newCatLabel.trim() || creating}
               onClick={() => void create()}
             >
-              Create
+              {t('assets.category.create')}
             </Button>
             <Button variant="ghost" onClick={close}>
-              Cancel
+              {t('assets.common.cancel')}
             </Button>
           </div>
           {error && (
@@ -117,8 +120,9 @@ export function CategoryStep({
 /** Step 1's footer: hand the whole job to Lucius instead — a card of its own, tinted with
  *  Lucius's colour, showing what to say rather than describing it (owner, 2026-09-28). */
 export function DescribeToLucius({ onAsk }: { onAsk(): void }) {
+  const t = useT()
   const id = useId()
-  const example = `my 2019 Rolex, bought for ${getCurrencySymbol()}9,000`
+  const example = t('assets.category.luciusExample', { symbol: getCurrencySymbol() })
   return (
     <button
       type="button"
@@ -132,10 +136,10 @@ export function DescribeToLucius({ onAsk }: { onAsk(): void }) {
       </span>
       <span className="as-lucius-cta-text">
         <span id={`${id}-title`} className="as-lucius-cta-title">
-          Describe it to Lucius
+          {t('assets.category.describeToLucius')}
         </span>
         <span id={`${id}-sub`} className="as-lucius-cta-sub">
-          Say it in your own words, like “{example}”. Lucius adds it after you confirm.
+          <Trans k="assets.category.describeHint" values={{ example }} />
         </span>
       </span>
     </button>

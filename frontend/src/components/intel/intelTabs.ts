@@ -1,6 +1,7 @@
 import { storyScope } from './intelScope'
 import type { StoryArc } from './storyMeta'
 import type { Watchlist, WatchlistItem } from './WatchlistsSection'
+import { t } from '../../i18n'
 
 // Intel's tabs: My holdings · each watchlist of yours · Topics & macro. Split by KIND (ADR
 // 2026-09-27-topics-are-followed-not-listed): a watchlist holds tickers, so a list tab is that
@@ -22,18 +23,28 @@ export interface IntelTab {
   listId?: string
 }
 
-export const TOPICS_TAB_LABEL = 'Topics & macro'
+// The fixed tabs' labels are getters: read at render, so they follow the interface language.
 
 /** Copy Trading, the portfolios you follow (flag `followed_portfolios`): a screen of its own, not a story
  *  feed, so no story is ever partitioned onto it. Intel appends it after the feed tabs. */
-export const FOLLOWING_TAB: IntelTab = { key: 'copy-trading', label: 'Copy Trading' }
+export const FOLLOWING_TAB: IntelTab = {
+  key: 'copy-trading',
+  get label() {
+    return t('intel.tabs.copyTrading')
+  },
+}
 
 /** Its old key, from before the rename to Copy Trading (owner, 2026-11-14): a saved link or a
  *  remembered tab still opens it. */
 const LEGACY_FOLLOWING_KEY = 'portfolios'
 
 /** Paper Trading (PROTOTYPE branch): your paper portfolios, right after Copy Trading. */
-export const PAPER_TAB: IntelTab = { key: 'paper-trading', label: 'Paper Trading' }
+export const PAPER_TAB: IntelTab = {
+  key: 'paper-trading',
+  get label() {
+    return t('intel.tabs.paperTrading')
+  },
+}
 
 export const listTabKey = (id: string): IntelTabKey => `list:${id}`
 
@@ -48,8 +59,18 @@ const ownLists = (watchlists: Watchlist[]) =>
  *  (owner, 2026-11-12); Copy Trading, behind its flag, goes in right after My holdings. */
 export function buildTabs(watchlists: Watchlist[]): IntelTab[] {
   return [
-    { key: 'holdings', label: 'My holdings' },
-    { key: 'macro', label: TOPICS_TAB_LABEL },
+    {
+      key: 'holdings',
+      get label() {
+        return t('intel.tabs.holdings')
+      },
+    },
+    {
+      key: 'macro',
+      get label() {
+        return t('intel.tabs.macro')
+      },
+    },
     ...ownLists(watchlists).map((w) => ({ key: listTabKey(w.id), label: w.name, listId: w.id })),
   ]
 }

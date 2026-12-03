@@ -4,6 +4,7 @@ import { authFetch } from '../../api/client'
 import { Badge, InfoPopover, Panel, SegmentedControl, Skeleton, Text } from '../ui'
 import type { BadgeTone } from '../ui'
 import { TechnicalsMiniChart, type TechOverlays } from './TechnicalsMiniChart'
+import { useT } from '../../i18n'
 
 export interface TechnRow {
   id: string
@@ -55,14 +56,15 @@ function leanTone(lean: Lean): BadgeTone {
   return 'warn'
 }
 
-function leanText(lean: Lean): string {
-  if (lean === 'leans_buy') return 'Leans buy'
-  if (lean === 'leans_sell') return 'Leans sell'
-  return 'Mixed'
+function leanKey(lean: Lean): string {
+  if (lean === 'leans_buy') return 'intel.technicals.leansBuy'
+  if (lean === 'leans_sell') return 'intel.technicals.leansSell'
+  return 'intel.technicals.mixed'
 }
 
 /** Analysis Technicals widget — compact chart, six bipolar rows, hash-gated AI blurb. */
 export function TechnicalsWidget({ instrumentId }: Props) {
+  const tr = useT()
   const [tf, setTf] = useState<TechTf>('1Y')
   const [data, setData] = useState<TechnResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -107,7 +109,7 @@ export function TechnicalsWidget({ instrumentId }: Props) {
     return (
       <Panel>
         <div className="asd-section-head">
-          <span className="asd-section-title">Technical Analysis</span>
+          <span className="asd-section-title">{tr('intel.technicals.title')}</span>
         </div>
         <Skeleton height={160} />
         <div className="asd-skel-stack" style={{ marginTop: 12 }}>
@@ -127,12 +129,12 @@ export function TechnicalsWidget({ instrumentId }: Props) {
   return (
     <Panel>
       <div className="asd-section-head asd-tech-head">
-        <span className="asd-section-title">Technical Analysis</span>
+        <span className="asd-section-title">{tr('intel.technicals.title')}</span>
         <SegmentedControl
           value={tf}
           onChange={(v) => setTf(v as TechTf)}
           options={TF_OPTS}
-          ariaLabel="Technical Analysis chart timeframe"
+          ariaLabel={tr('intel.technicals.timeframeAria')}
         />
       </div>
 
@@ -144,24 +146,24 @@ export function TechnicalsWidget({ instrumentId }: Props) {
         <div className="asd-scale-block">
           {lean && (
             <div className="asd-tech-lean">
-              <Badge tone={leanTone(lean)}>{leanText(lean)}</Badge>
+              <Badge tone={leanTone(lean)}>{tr(leanKey(lean))}</Badge>
             </div>
           )}
           <div className="asd-scale-axis" aria-hidden="true">
-            <span>Strong sell</span>
-            <span>Sell</span>
-            <span>Neutral</span>
-            <span>Buy</span>
-            <span>Strong buy</span>
+            <span>{tr('intel.technicals.strongSell')}</span>
+            <span>{tr('intel.technicals.sell')}</span>
+            <span>{tr('intel.technicals.neutral')}</span>
+            <span>{tr('intel.technicals.buy')}</span>
+            <span>{tr('intel.technicals.strongBuy')}</span>
           </div>
           <div className="asd-scale-cols-head" aria-hidden="true">
             <span className="asd-scale-cols-spacer" />
             <span className="asd-scale-cols-track-spacer" />
             <div className="asd-scale-nums asd-scale-nums--head">
-              <span>Sell</span>
-              <span>Neutral</span>
-              <span>Buy</span>
-              <span>Now</span>
+              <span>{tr('intel.technicals.sell')}</span>
+              <span>{tr('intel.technicals.neutral')}</span>
+              <span>{tr('intel.technicals.buy')}</span>
+              <span>{tr('intel.technicals.now')}</span>
             </div>
           </div>
           {rows.map((row) => (
@@ -173,26 +175,29 @@ export function TechnicalsWidget({ instrumentId }: Props) {
               <div
                 className="asd-scale-track"
                 role="img"
-                aria-label={`${row.label} score ${row.score}`}
+                aria-label={tr('intel.technicals.scoreAria', {
+                  label: row.label,
+                  score: row.score,
+                })}
               >
                 <span className="asd-scale-track-line" />
                 <span className="asd-scale-marker" style={{ left: `${scoreToPct(row.score)}%` }} />
               </div>
               <div className="asd-scale-nums">
                 <span className="asd-scale-num">
-                  <span className="asd-scale-num-label">Sell</span>
+                  <span className="asd-scale-num-label">{tr('intel.technicals.sell')}</span>
                   {row.scale_sell_display ?? '—'}
                 </span>
                 <span className="asd-scale-num">
-                  <span className="asd-scale-num-label">Neutral</span>
+                  <span className="asd-scale-num-label">{tr('intel.technicals.neutral')}</span>
                   {row.scale_neutral_display ?? '—'}
                 </span>
                 <span className="asd-scale-num">
-                  <span className="asd-scale-num-label">Buy</span>
+                  <span className="asd-scale-num-label">{tr('intel.technicals.buy')}</span>
                   {row.scale_buy_display ?? '—'}
                 </span>
                 <span className="asd-scale-num asd-scale-num--ticker">
-                  <span className="asd-scale-num-label">Now</span>
+                  <span className="asd-scale-num-label">{tr('intel.technicals.now')}</span>
                   {row.raw_display}
                 </span>
               </div>
@@ -206,23 +211,27 @@ export function TechnicalsWidget({ instrumentId }: Props) {
           <div className="asd-pi-wrap">
             <div className="asd-pi-head">
               <p className="asd-pi-label">
-                Technical Analysis <LuciusMark size="1em" aria-hidden="true" />
+                {tr('intel.technicals.title')} <LuciusMark size="1em" aria-hidden="true" />
               </p>
               {narrating && (
                 <span
                   className="asd-pi-updating"
                   role="status"
-                  aria-label="Technical Analysis narrative is generating"
+                  aria-label={tr('intel.technicals.narrativeGeneratingAria')}
                 >
                   <span className="ui-btn__spinner" aria-hidden="true" />
-                  Generating
+                  {tr('intel.technicals.generating')}
                 </span>
               )}
             </div>
             {data?.narrative ? (
               <p className="asd-pi-body">{data.narrative}</p>
             ) : (
-              <div className="asd-pi-body-skeleton" role="status" aria-label="Generating">
+              <div
+                className="asd-pi-body-skeleton"
+                role="status"
+                aria-label={tr('intel.technicals.generating')}
+              >
                 <Skeleton height={13} width="92%" />
                 <Skeleton height={13} width="78%" />
               </div>
@@ -230,7 +239,7 @@ export function TechnicalsWidget({ instrumentId }: Props) {
           </div>
         )}
         <Text size="xs" tone="faint" className="asd-tech-caption">
-          Lean from indicator scores · daily series · via Yahoo/CoinGecko · not personal advice.
+          {tr('intel.technicals.caption')}
         </Text>
       </div>
     </Panel>

@@ -3,10 +3,23 @@ import { Button, SegmentedControl } from '../../../ui'
 import { YnabImport } from '../../imports/YnabImport'
 import type { RunSummary } from '../../imports/runs'
 import { directionLabels, type SyncDirection } from '../../imports/sync'
+import { useT } from '../../../../i18n'
 import type { BudgetAppInfo } from './budgetApps'
 import type { YnabSyncStage } from './ynabSync'
 
 // A data sync's page before it is set up: connect, then review and import, then turn on.
+
+/** The lines that name the app's own word for what it syncs (a YNAB plan, an Actual budget). */
+const PLAN_LINES: Record<BudgetAppInfo['key'], { bringInKey: string; reviewKey: string }> = {
+  ynab: {
+    bringInKey: 'automations.datasync.setup.ynab.bringIn',
+    reviewKey: 'automations.datasync.setup.ynab.review',
+  },
+  actual_budget: {
+    bringInKey: 'automations.datasync.setup.actual.bringIn',
+    reviewKey: 'automations.datasync.setup.actual.review',
+  },
+}
 
 /** Which way changes flow. A change on both sides is asked about in every direction. */
 function DirectionPicker({
@@ -20,9 +33,10 @@ function DirectionPicker({
   disabled: boolean
   onChange: (direction: SyncDirection) => void
 }) {
+  const t = useT()
   return (
     <SegmentedControl
-      ariaLabel="Sync direction"
+      ariaLabel={t('automations.datasync.syncDirection')}
       options={(Object.keys(directionLabels(app)) as SyncDirection[]).map((d) => ({
         value: d,
         label: directionLabels(app)[d],
@@ -62,33 +76,39 @@ export function SetupSteps({
 }) {
   // Two steps: the import is reviewed, then booked with the sync turned on, in one window. An
   // import that left the sync off (chosen, or it could not turn on) offers it here.
+  const t = useT()
   const reached = { connect: 1, import: 2, enable: 2, off: 3, on: 3 }[stage]
+  const plan = PLAN_LINES[app.key]
   return (
     <ol className="a3-steps" data-od-id="ynab-sync-setup">
-      <Step n={1} reached={reached} title={`Connect ${app.name}`}>
+      <Step
+        n={1}
+        reached={reached}
+        title={t('automations.datasync.setup.connect', { name: app.name })}
+      >
         {reached === 1 ? (
           <>
-            <p>{app.setupLine}</p>
+            <p>{t(app.setupLineKey)}</p>
             <div>
               <Button size="sm" variant="primary" onClick={onConnect}>
-                {`Connect ${app.name}…`}
+                {t('automations.datasync.setup.connectButton', { name: app.name })}
               </Button>
             </div>
           </>
         ) : (
           // A wrong or revoked token shows up as an error in step 2; fix it from here.
           <p>
-            {`${app.savedLine} ·`}{' '}
+            {`${t(app.savedLineKey)} ·`}{' '}
             <button type="button" className="a3-linkbtn" onClick={onConnect}>
-              Change
+              {t('automations.datasync.setup.change')}
             </button>
           </p>
         )}
       </Step>
-      <Step n={2} reached={reached} title={`Bring your ${app.planWord} in and keep it in sync`}>
+      <Step n={2} reached={reached} title={t(plan.bringInKey)}>
         {stage === 'import' ? (
           <>
-            <p>{`Review what your ${app.planWord} holds, then import it. Safe to run again.`}</p>
+            <p>{t(plan.reviewKey)}</p>
             <YnabImport
               app={app}
               runs={runs}
@@ -99,7 +119,7 @@ export function SetupSteps({
           </>
         ) : stage === 'enable' ? (
           <>
-            <p>Imported. Turn on the sync to keep the two in step.</p>
+            <p>{t('automations.datasync.setup.imported')}</p>
             <DirectionPicker app={app} value={direction} disabled={!!busy} onChange={onDirection} />
             <div>
               <Button
@@ -109,14 +129,14 @@ export function SetupSteps({
                 disabled={!planId}
                 onClick={onTurnOn}
               >
-                Turn on
+                {t('automations.datasync.turnOn')}
               </Button>
             </div>
           </>
         ) : reached > 2 ? (
-          <p>Imported and syncing.</p>
+          <p>{t('automations.datasync.setup.syncing')}</p>
         ) : (
-          <p>{`After you connect ${app.name}.`}</p>
+          <p>{t('automations.datasync.setup.afterConnect', { name: app.name })}</p>
         )}
       </Step>
     </ol>

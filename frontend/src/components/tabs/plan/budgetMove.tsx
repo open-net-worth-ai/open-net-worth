@@ -20,6 +20,8 @@ import type { LocalGroup } from './useBudgetModel'
 import { RTA_KEY } from './useBudgetModel'
 import { Button } from '../../ui'
 import { Check } from '../../../ui/icons'
+import { t as tr, useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const { fFig, fSmart } = PD
 
@@ -45,8 +47,16 @@ export function buildMoveOptions(
   rta: number,
 ): CatOption[] {
   const rtaOption: CatOption = {
-    name: 'Budget',
-    cats: [{ key: RTA_KEY, label: 'Ready to Assign', color: 'var(--accent)', available: rta }],
+    // Built while rendering (never at module load), so `tr` reads the current language.
+    name: tr('plan.budgetMove.budgetGroup'),
+    cats: [
+      {
+        key: RTA_KEY,
+        label: tr('plan.budgetMove.readyToAssign'),
+        color: 'var(--accent)',
+        available: rta,
+      },
+    ],
   }
   return [
     rtaOption,
@@ -77,6 +87,7 @@ export function CatSelect({
   onChange: (key: string) => void
   placeholder?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [pos, setPos] = useState<{
@@ -187,7 +198,7 @@ export function CatSelect({
             {selected.label}
           </span>
         ) : (
-          <span className="pl-catsel-ph">{placeholder || 'Select an envelope…'}</span>
+          <span className="pl-catsel-ph">{placeholder || t('plan.budgetMove.selectEnvelope')}</span>
         )}
         <span className="pl-sel-caret">
           <Chevron dir={open ? 'up' : 'down'} size={13} />
@@ -223,7 +234,7 @@ export function CatSelect({
             <input
               ref={searchRef}
               value={q}
-              placeholder="Search envelopes…"
+              placeholder={t('plan.budgetMove.searchEnvelopes')}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && firstMatch) {
@@ -235,7 +246,7 @@ export function CatSelect({
           </div>
           <div className="pl-catsel-list">
             {filtered.length === 0 ? (
-              <div className="pl-menu-empty">No envelopes found</div>
+              <div className="pl-menu-empty">{t('plan.budgetMove.noneFound')}</div>
             ) : (
               filtered.map((g) => (
                 <div key={g.name}>
@@ -296,6 +307,7 @@ export function AvailCell({
    *  button's rect — nothing preselected, never moves anywhere without the user choosing. */
   moveReq?: MoveReq | null
 }) {
+  const t = useT()
   const val = c ? c.available : (n ?? 0)
   const { text, isZero, isNeg } = fFig(val)
   const [open, setOpen] = useState(false)
@@ -429,7 +441,9 @@ export function AvailCell({
       <button
         ref={btnRef}
         className={'pl-avail pl-avail--btn mask ' + tone}
-        title={mode === 'move' ? 'Move money' : 'Cover overspending'}
+        title={
+          mode === 'move' ? t('plan.budgetMove.moveMoney') : t('plan.budgetMove.coverOverspending')
+        }
         onClick={(e) => {
           e.stopPropagation()
           setOpen((o) => !o)
@@ -466,7 +480,7 @@ export function AvailCell({
               }}
             />
             <div className="pl-mvpop-title">
-              {mode === 'move' ? 'Move' : 'Cover overspending from'}
+              {mode === 'move' ? t('plan.budgetMove.move') : t('plan.budgetMove.coverFrom')}
             </div>
             {mode === 'move' && (
               <div className="pl-mvpop-amt">
@@ -487,24 +501,31 @@ export function AvailCell({
                 />
               </div>
             )}
-            {mode === 'move' && <div className="pl-mvpop-label">To</div>}
+            {mode === 'move' && <div className="pl-mvpop-label">{t('plan.budgetMove.to')}</div>}
             <CatSelect
               options={options}
               value={dest}
               onChange={setDest}
-              placeholder="Select an envelope…"
+              placeholder={t('plan.budgetMove.selectEnvelope')}
             />
             {mode === 'cover' && (
               <div className="pl-mvpop-hint">
-                Covers <b className="mask">{fSmart(cover)}</b> overspent in {c!.label}.
+                <Trans
+                  k="plan.budgetMove.covers"
+                  values={{
+                    amount: fSmart(cover),
+                    label: c!.label,
+                    b: (x) => <b className="mask">{x}</b>,
+                  }}
+                />
               </div>
             )}
             <div className="pl-mvpop-foot">
               <Button variant="secondary" size="dense" onClick={() => setOpen(false)}>
-                Cancel
+                {t('plan.budgetMove.cancel')}
               </Button>
               <Button variant="primary" size="dense" disabled={!okEnabled} onClick={submit}>
-                OK
+                {t('plan.budgetMove.ok')}
               </Button>
             </div>
           </div>,

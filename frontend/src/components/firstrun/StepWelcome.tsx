@@ -13,6 +13,8 @@ import { desktopBridge } from '../../platform/desktop'
 // already carrying a curated 154-currency list. A plain <select> of every ICU code was an
 // unusable wall that also offered defunct units (XDR, the 1964-2022 leone).
 import { CurrencyDialog } from './CurrencyDialog'
+import { useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 export interface StepWelcomeProps {
   currency: string
@@ -63,6 +65,7 @@ export function StepWelcome({
   busy,
   gatewayMode = false,
 }: StepWelcomeProps) {
+  const t = useT()
   const [editingCurrency, setEditingCurrency] = useState(false)
   const bridge = desktopBridge()
 
@@ -70,45 +73,46 @@ export function StepWelcome({
     <Stack gap="--space-7">
       {!bridge && (
         <Text as="p" tone="muted" className="firstrun-lead">
-          {gatewayMode
-            ? 'Accounts, investments, spending and net worth, all in one place.'
-            : 'Accounts, investments, spending and net worth. Stored on your machine.'}
+          {gatewayMode ? t('onboarding.welcome.leadGateway') : t('onboarding.welcome.lead')}
         </Text>
       )}
 
       <div className="firstrun-rows">
         {!bridge && !gatewayMode && dataDir && (
           <div className="firstrun-row">
-            <span className="firstrun-row__label">Working folder</span>
+            <span className="firstrun-row__label">{t('onboarding.welcome.folder')}</span>
             <span className="firstrun-row__value">
               <span style={{ fontFamily: MONO, overflowWrap: 'anywhere' }}>{dataDir}</span>
               {dataLocation?.has_book ? (
                 <Text as="span" size="xs" tone="muted" className="firstrun-row__note">
-                  Already holds {(dataLocation.accounts ?? 0).toLocaleString()} accounts
                   {dataLocation.transactions
-                    ? ` • ${dataLocation.transactions.toLocaleString()} transactions`
-                    : ''}
-                  . This book will be opened as it is, not replaced.
+                    ? t('onboarding.welcome.holdsWithTransactions', {
+                        count: dataLocation.accounts ?? 0,
+                        accounts: (dataLocation.accounts ?? 0).toLocaleString(),
+                        txCount: dataLocation.transactions,
+                        transactions: dataLocation.transactions.toLocaleString(),
+                      })
+                    : t('onboarding.welcome.holds', {
+                        count: dataLocation.accounts ?? 0,
+                        accounts: (dataLocation.accounts ?? 0).toLocaleString(),
+                      })}
                 </Text>
               ) : (
                 <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-                  Everything lives here — your book, backups, cache and logs.
-                  {dataSource === 'env' ? (
-                    <>
-                      {' '}
-                      This location is set by <code>ONW_ROOT</code>.
-                    </>
-                  ) : (
-                    <>
-                      {' '}
-                      To use a different folder, set <code>ONW_ROOT</code> before starting the app.
-                    </>
-                  )}
+                  {t('onboarding.welcome.everythingHere')}{' '}
+                  <Trans
+                    k={
+                      dataSource === 'env'
+                        ? 'onboarding.welcome.rootFromEnv'
+                        : 'onboarding.welcome.rootHowTo'
+                    }
+                    values={{ root: <code>ONW_ROOT</code> }} // i18n-ignore — an env variable name
+                  />
                 </Text>
               )}
               {dataLocation && !dataLocation.writable && (
                 <Text as="span" size="xs" tone="bad" className="firstrun-row__note">
-                  This folder is not writable.
+                  {t('onboarding.welcome.notWritable')}
                 </Text>
               )}
             </span>
@@ -116,7 +120,7 @@ export function StepWelcome({
         )}
 
         <div className="firstrun-row">
-          <span className="firstrun-row__label">App currency</span>
+          <span className="firstrun-row__label">{t('onboarding.currency.title')}</span>
           <span className="firstrun-row__value">
             <span>{currencyLabel(currency)}</span>
             {editingCurrency && (
@@ -130,8 +134,7 @@ export function StepWelcome({
               />
             )}
             <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-              What your totals are shown in. Accounts can be in any currency — they convert into
-              this one.
+              {t('onboarding.welcome.currencyNote')}
             </Text>
           </span>
           {/* ALWAYS rendered. It used to hide itself while the inline picker was open, and
@@ -139,22 +142,22 @@ export function StepWelcome({
           <button
             type="button"
             className="firstrun-row__action"
-            aria-label="Change app currency"
+            aria-label={t('onboarding.welcome.changeCurrency')}
             disabled={busy}
             onClick={() => setEditingCurrency(true)}
           >
-            Change
+            {t('onboarding.welcome.change')}
           </button>
         </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-8)' }}>
         <Button variant="primary" loading={busy} onClick={onNext}>
-          Continue
+          {t('onboarding.continue')}
         </Button>
         {onRestore && (
           <Button variant="ghost" disabled={busy} onClick={onRestore}>
-            I have a backup to restore
+            {t('onboarding.welcome.haveBackup')}
           </Button>
         )}
       </div>

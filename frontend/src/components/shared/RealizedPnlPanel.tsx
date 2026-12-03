@@ -4,6 +4,7 @@ import { fBase, fDate, plClass } from '../../utils/format'
 import { authFetch } from '../../api/client'
 import { Panel, SummaryBar, Text, type StatTone } from '../ui'
 import { ChevronDown, ChevronRight } from '../../ui/icons'
+import { useT } from '../../i18n'
 
 // Map a P&L sign → a SummaryBar tone (gain green / loss red), matching the sibling panels.
 function plTone(n: number): StatTone | undefined {
@@ -22,7 +23,16 @@ interface Props {
 // FX, so it never goes stale after a base-currency change. All gain arithmetic is the
 // service's; this component only formats. Lot detail (the consumed lots per disposal +
 // per-line long/short term) is exposed by expanding an event row.
+/** The term badge's catalog key; the raw value stays the CSS modifier. */
+const TERM_KEY: Record<string, string> = {
+  short: 'shared.lots.term.short',
+  long: 'shared.lots.term.long',
+  mixed: 'shared.lots.term.mixed',
+  unknown: 'shared.lots.term.unknown',
+}
+
 export function RealizedPnlPanel({ instrumentNames }: Props) {
+  const t = useT()
   const [data, setData] = useState<RealizedPnl | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -77,18 +87,24 @@ export function RealizedPnlPanel({ instrumentNames }: Props) {
 
   const signed = (n: number) => (n >= 0 ? '+' : '') + fBase(n)
   const cards = [
-    { label: 'Total realized', value: signed(total), tone: plTone(total) },
-    { label: 'Long-term', value: signed(long), tone: plTone(long) },
-    { label: 'Short-term', value: signed(short), tone: plTone(short) },
+    { label: t('shared.realized.totalRealized'), value: signed(total), tone: plTone(total) },
+    { label: t('shared.realized.longTerm'), value: signed(long), tone: plTone(long) },
+    { label: t('shared.realized.shortTerm'), value: signed(short), tone: plTone(short) },
     ...(unknown !== 0
-      ? [{ label: 'Unclassified', value: signed(unknown), tone: plTone(unknown) }]
+      ? [
+          {
+            label: t('shared.realized.unclassified'),
+            value: signed(unknown),
+            tone: plTone(unknown),
+          },
+        ]
       : []),
   ]
 
   return (
-    <Panel title="Realized P&L" badge={data.events.length} className="realized-pnl">
+    <Panel title={t('shared.realized.title')} badge={data.events.length} className="realized-pnl">
       <Text as="p" size="sm" tone="muted" className="realized-subtitle">
-        All-time, booked on disposals.
+        {t('shared.realized.subtitle')}
       </Text>
 
       <SummaryBar cards={cards} />
@@ -97,11 +113,13 @@ export function RealizedPnlPanel({ instrumentNames }: Props) {
         <table>
           <thead>
             <tr>
-              <th>Disposed</th>
-              <th>Holding</th>
-              <th className="num">Qty</th>
-              <th>Method</th>
-              <th className="num">Realized ({data.base_currency})</th>
+              <th>{t('shared.realized.col.disposed')}</th>
+              <th>{t('shared.realized.col.holding')}</th>
+              <th className="num">{t('shared.realized.col.qty')}</th>
+              <th>{t('shared.realized.col.method')}</th>
+              <th className="num">
+                {t('shared.realized.col.realized', { currency: data.base_currency })}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -128,11 +146,15 @@ export function RealizedPnlPanel({ instrumentNames }: Props) {
                     </td>
                     <td className="not-money">
                       <strong>{instLabel(ev)}</strong>
-                      {!ev.is_taxable && <span className="wrapper-badge">transfer</span>}
+                      {!ev.is_taxable && (
+                        <span className="wrapper-badge">{t('shared.realized.transfer')}</span>
+                      )}
                     </td>
                     <td className="num">{ev.quantity.toLocaleString(undefined)}</td>
                     <td className="muted not-money">
-                      {ev.method === 'specific_id' ? 'Specific' : 'FIFO'}
+                      {ev.method === 'specific_id'
+                        ? t('shared.realized.specific')
+                        : t('shared.realized.fifo')}
                     </td>
                     <td className={`num ${gain == null ? 'muted' : plClass(gain)}`}>
                       {gain == null ? '—' : (gain >= 0 ? '+' : '') + fBase(gain)}
@@ -142,15 +164,21 @@ export function RealizedPnlPanel({ instrumentNames }: Props) {
                     <tr key={ev.id + '-detail'} className="realized-detail-row">
                       <td colSpan={5}>
                         <div className="realized-detail">
-                          <span className="realized-detail-title">Lots consumed</span>
+                          <span className="realized-detail-title">
+                            {t('shared.realized.lotsConsumed')}
+                          </span>
                           <table className="realized-lots">
                             <thead>
                               <tr>
-                                <th>Acquired</th>
-                                <th className="num">Qty</th>
-                                <th className="num">Unit cost</th>
-                                <th>Term</th>
-                                <th className="num">Gain ({ev.proceeds_currency})</th>
+                                <th>{t('shared.realized.col.acquired')}</th>
+                                <th className="num">{t('shared.realized.col.qty')}</th>
+                                <th className="num">{t('shared.realized.col.unitCost')}</th>
+                                <th>{t('shared.realized.col.term')}</th>
+                                <th className="num">
+                                  {t('shared.realized.col.gain', {
+                                    currency: ev.proceeds_currency,
+                                  })}
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
@@ -164,7 +192,9 @@ export function RealizedPnlPanel({ instrumentNames }: Props) {
                                     {c.unit_cost == null ? '—' : c.unit_cost.toLocaleString()}
                                   </td>
                                   <td className="not-money">
-                                    <span className={`term-badge term-${c.term}`}>{c.term}</span>
+                                    <span className={`term-badge term-${c.term}`}>
+                                      {TERM_KEY[c.term] ? t(TERM_KEY[c.term] as string) : c.term}
+                                    </span>
                                   </td>
                                   <td
                                     className={`num ${

@@ -1,5 +1,6 @@
 // Conditions that can never all hold: the trigger would sit there and never fire. The editor
 // warns under the condition that closes the trap, and the trigger can't be saved until it's fixed.
+import { t as moduleT, type TFunction } from '../../../i18n'
 import { conditionIsComplete, conditionValues, type TxnCondition } from './txnConditions'
 
 /** Not a field to add but conditions to fix: they can never all be true, so it would never fire. */
@@ -18,15 +19,18 @@ const KIND_ATOMS: Record<string, string[]> = {
 
 type Indexed = { condition: TxnCondition; index: number }
 
-export function conditionConflicts(conditions: TxnCondition[]): ConditionConflict[] {
+export function conditionConflicts(
+  conditions: TxnCondition[],
+  t: TFunction = moduleT,
+): ConditionConflict[] {
   const rows = conditions
     .map((condition, index) => ({ condition, index }))
     .filter(({ condition }) => conditionIsComplete(condition))
   return [
-    oneValueConflict(rows, 'payee', (v) => [v]),
-    oneValueConflict(rows, 'kind', (v) => KIND_ATOMS[v] ?? [v]),
-    accountConflict(rows),
-    amountConflict(rows),
+    oneValueConflict(rows, 'payee', (v) => [v], t),
+    oneValueConflict(rows, 'kind', (v) => KIND_ATOMS[v] ?? [v], t),
+    accountConflict(rows, t),
+    amountConflict(rows, t),
   ].filter((c): c is ConditionConflict => c !== null)
 }
 
@@ -36,6 +40,7 @@ function oneValueConflict(
   rows: Indexed[],
   field: 'payee' | 'kind',
   atoms: (value: string) => string[],
+  t: TFunction,
 ): ConditionConflict | null {
   const of = (op: string) =>
     rows.filter((r) => r.condition.field === field && r.condition.op === op)
@@ -49,7 +54,10 @@ function oneValueConflict(
     if (!allowed.size) {
       return {
         index: row.index,
-        message: `A transaction has one ${field}, so these can’t both be true — pick both in one condition instead.`,
+        message:
+          field === 'payee'
+            ? t('automations.conflicts.onePayee')
+            : t('automations.conflicts.oneKind'),
       }
     }
   }
@@ -58,7 +66,10 @@ function oneValueConflict(
   if (not.length && [...allowed].every((v) => excluded.has(v))) {
     return {
       index: Math.max(...[...is, ...not].map((r) => r.index)),
-      message: `“Is” and “is not” rule out every ${field} here, so this can never match.`,
+      message:
+        field === 'payee'
+          ? t('automations.conflicts.ruledOutPayee')
+          : t('automations.conflicts.ruledOutKind'),
     }
   }
   return null
@@ -66,7 +77,7 @@ function oneValueConflict(
 
 /** Two "Account is" can both hold (a transfer between them); an "is" whose every account an
  *  "is not" excludes can't. */
-function accountConflict(rows: Indexed[]): ConditionConflict | null {
+function accountConflict(rows: Indexed[], t: TFunction): ConditionConflict | null {
   const accounts = rows.filter((r) => r.condition.field === 'account')
   const not = accounts.filter((r) => r.condition.op === 'is_not')
   const excluded = new Set(not.flatMap((r) => conditionValues(r.condition.value)))
@@ -78,11 +89,11 @@ function accountConflict(rows: Indexed[]): ConditionConflict | null {
   if (!trapped) return null
   return {
     index: Math.max(trapped.index, ...not.map((r) => r.index)),
-    message: '“Is” and “is not” rule out every account here, so this can never match.',
+    message: t('automations.conflicts.ruledOutAccount'),
   }
 }
 
-function amountConflict(rows: Indexed[]): ConditionConflict | null {
+function amountConflict(rows: Indexed[], t: TFunction): ConditionConflict | null {
   const amounts = rows.filter((r) => r.condition.field === 'amount')
   const figures = (op: string) =>
     amounts.filter((r) => r.condition.op === op).map((r) => Number(r.condition.value))
@@ -94,6 +105,9 @@ function amountConflict(rows: Indexed[]): ConditionConflict | null {
   if (floor < ceiling) return null
   return {
     index: Math.max(...amounts.map((r) => r.index)),
-    message: `An amount can’t be over ${floor.toLocaleString()} and under ${ceiling.toLocaleString()} at once, so this can never match.`,
+    message: t('automations.conflicts.amount', {
+      floor: floor.toLocaleString(),
+      ceiling: ceiling.toLocaleString(),
+    }),
   }
 }

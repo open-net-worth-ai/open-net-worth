@@ -24,6 +24,7 @@ import { Button, Cluster, EmptyState, Loading } from '../../ui'
 import { Receipt } from '../../../ui/icons'
 import { LuciusCta } from '../../intro/LuciusCta'
 import { fDate } from '../../../utils/format'
+import { useT, type TFunction } from '../../../i18n'
 
 export type { RowPatch }
 
@@ -37,7 +38,8 @@ export interface RegCol {
   key: string
   w: number
   fixed?: boolean
-  label?: string
+  /** i18n key of the header / Display-picker label. */
+  labelKey?: string
   cls?: string
   accountOnly?: boolean
   min?: number
@@ -48,16 +50,57 @@ export interface RegCol {
 
 export const REG_COLS: RegCol[] = [
   { key: 'cb', w: 24, fixed: true, cls: 'acct-h-c' },
-  { key: 'clr', w: 26, fixed: true, label: 'C', cls: 'acct-h-c', sortable: true },
-  { key: 'account', w: 94, label: 'Account', accountOnly: true, min: 82, sortable: true },
-  { key: 'date', w: 86, label: 'Date', min: 76, sortable: true },
-  { key: 'payee', w: 118, label: 'Payee', min: 88, sortable: true },
-  { key: 'category', w: 130, label: 'Category', min: 104, sortable: true },
-  { key: 'description', w: 120, label: 'Description', min: 104, sortable: true },
-  { key: 'memo', w: 120, label: 'Memo', min: 90, sortable: true },
-  { key: 'tags', w: 130, label: 'Tags', min: 90, sortable: true, defaultHidden: true },
-  { key: 'source', w: 80, label: 'Source', min: 80, sortable: true, cls: 'acct-h-c acct-h-src' },
-  { key: 'amount', w: 116, label: 'Amount', cls: 'r', min: 96, sortable: true },
+  {
+    key: 'clr',
+    w: 26,
+    fixed: true,
+    labelKey: 'accounts.register.col.cleared',
+    cls: 'acct-h-c',
+    sortable: true,
+  },
+  {
+    key: 'account',
+    w: 94,
+    labelKey: 'accounts.register.col.account',
+    accountOnly: true,
+    min: 82,
+    sortable: true,
+  },
+  { key: 'date', w: 86, labelKey: 'accounts.register.col.date', min: 76, sortable: true },
+  { key: 'payee', w: 118, labelKey: 'accounts.register.col.payee', min: 88, sortable: true },
+  { key: 'category', w: 130, labelKey: 'accounts.register.col.category', min: 104, sortable: true },
+  {
+    key: 'description',
+    w: 120,
+    labelKey: 'accounts.register.col.description',
+    min: 104,
+    sortable: true,
+  },
+  { key: 'memo', w: 120, labelKey: 'accounts.register.col.memo', min: 90, sortable: true },
+  {
+    key: 'tags',
+    w: 130,
+    labelKey: 'accounts.register.col.tags',
+    min: 90,
+    sortable: true,
+    defaultHidden: true,
+  },
+  {
+    key: 'source',
+    w: 80,
+    labelKey: 'accounts.register.col.source',
+    min: 80,
+    sortable: true,
+    cls: 'acct-h-c acct-h-src',
+  },
+  {
+    key: 'amount',
+    w: 116,
+    labelKey: 'accounts.register.col.amount',
+    cls: 'r',
+    min: 96,
+    sortable: true,
+  },
 ]
 
 const REG_W_KEY = 'acctColW_v1'
@@ -143,11 +186,10 @@ export interface RegisterProps {
   hiddenCols: Set<string>
 }
 
-function transactionsMessage(accountName?: string): string {
-  return (
-    `Help me add the transactions for ${accountName ? `my ${accountName} account` : 'my accounts'}. ` +
-    'I can send a statement or screenshot instead of typing. Ask me one thing at a time.'
-  )
+function transactionsMessage(tr: TFunction, accountName?: string): string {
+  return accountName
+    ? tr('accounts.register.luciusMessageAccount', { account: accountName })
+    : tr('accounts.register.luciusMessageAll')
 }
 
 export function Register({
@@ -183,6 +225,7 @@ export function Register({
   rates,
   hiddenCols,
 }: RegisterProps) {
+  const tr = useT()
   const isMobile = useIsMobile()
   const [splits, setSplits] = useState<Record<string, boolean>>({})
   const [widths, setWidths] = useState<Record<string, number>>(() => {
@@ -443,7 +486,11 @@ export function Register({
           <span className="acct-cbwrap">
             <span
               className={'acct-cb' + (shownAllOn ? ' on' : shownSomeOn ? ' part' : '')}
-              title={selectedIds.size > 0 ? 'Clear selection' : 'Select all loaded rows'}
+              title={
+                selectedIds.size > 0
+                  ? tr('accounts.register.clearSelection')
+                  : tr('accounts.register.selectAllLoaded')
+              }
               onClick={() => {
                 if (selectedIds.size > 0) {
                   onClearSelection()
@@ -456,9 +503,9 @@ export function Register({
             </span>
           </span>
           <span className="acct-card-headbar-count">
-            {sorted.length}
-            {total > sorted.length ? ` of ${total}` : ''} transaction
-            {sorted.length === 1 ? '' : 's'}
+            {total > sorted.length
+              ? tr('accounts.register.countOfTotal', { shown: sorted.length, total })
+              : tr('accounts.register.count', { count: sorted.length })}
           </span>
           {loadBar}
         </div>
@@ -482,7 +529,11 @@ export function Register({
                     <span className="acct-cbwrap">
                       <span
                         className={'acct-cb' + (shownAllOn ? ' on' : shownSomeOn ? ' part' : '')}
-                        title={selectedIds.size > 0 ? 'Clear selection' : 'Select all loaded rows'}
+                        title={
+                          selectedIds.size > 0
+                            ? tr('accounts.register.clearSelection')
+                            : tr('accounts.register.selectAllLoaded')
+                        }
                         onClick={(e) => {
                           e.stopPropagation()
                           if (selectedIds.size > 0) {
@@ -496,7 +547,7 @@ export function Register({
                       </span>
                     </span>
                   ) : (
-                    <span className="acct-h-lbl">{c.label || ''}</span>
+                    <span className="acct-h-lbl">{c.labelKey ? tr(c.labelKey) : ''}</span>
                   )}
                   {c.sortable && sort.key === c.key && (
                     <span className={'acct-sort-ind ' + sort.dir}></span>
@@ -511,7 +562,7 @@ export function Register({
                         e.stopPropagation()
                         resetWidths()
                       }}
-                      title="Drag to resize • double-click to reset all"
+                      title={tr('accounts.register.resizeHint')}
                     />
                   )}
                 </span>
@@ -542,13 +593,13 @@ export function Register({
         />
         {sorted.length === 0 ? (
           loadingTxns ? (
-            <Loading label="Loading transactions…" />
+            <Loading label={tr('accounts.register.loading')} />
           ) : allEmpty ? (
             <EmptyState
               fill
               icon={<Receipt size={28} strokeWidth={1.5} aria-hidden="true" />}
-              title="No transactions yet"
-              body="Add one by hand, or import a statement to bring them in automatically."
+              title={tr('accounts.register.emptyTitle')}
+              body={tr('accounts.register.emptyBody')}
               action={
                 <Cluster gap="--space-3" justify="center">
                   <Button
@@ -556,16 +607,17 @@ export function Register({
                     size="sm"
                     onClick={() => (onAddTxn ? onAddTxn() : onAdding(true))}
                   >
-                    Add transaction
+                    {tr('accounts.register.addTransaction')}
                   </Button>
                   {onImport && (
                     <Button variant="secondary" size="sm" onClick={onImport}>
-                      Import from file
+                      {tr('accounts.register.importFromFile')}
                     </Button>
                   )}
                   <LuciusCta
-                    label="Add with Lucius"
+                    label={tr('accounts.register.addWithLucius')}
                     message={transactionsMessage(
+                      tr,
                       selectedId ? acctMap[selectedId]?.name : undefined,
                     )}
                     onAskLucius={onAskLucius}
@@ -575,10 +627,10 @@ export function Register({
             />
           ) : (
             <div className="acct-empty">
-              <div className="t">No transactions match your filters.</div>
+              <div className="t">{tr('accounts.register.noMatch')}</div>
               {onClearFilters && (
                 <button className="acct-empty-clear" onClick={onClearFilters}>
-                  Clear filters
+                  {tr('accounts.register.clearFilters')}
                 </button>
               )}
             </div>
@@ -669,13 +721,14 @@ export function Register({
         {isLoadingMore && (
           <div className="acct-loading-more">
             <span className="acct-loading-more__spinner" aria-hidden="true" />
-            Loading more…
+            {tr('accounts.register.loadingMore')}
           </div>
         )}
         {sorted.length > 0 && (
           <div className="acct-reg-count">
-            {sorted.length}
-            {total > sorted.length ? ` of ${total}` : ''}
+            {total > sorted.length
+              ? tr('accounts.register.footerOfTotal', { shown: sorted.length, total })
+              : sorted.length}
           </div>
         )}
       </div>

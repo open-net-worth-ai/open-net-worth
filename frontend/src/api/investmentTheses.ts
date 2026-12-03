@@ -1,7 +1,6 @@
+import { t } from '../i18n'
 import { authFetch } from './client'
 import type { InvestmentThesis, InvestmentThesisFields } from '../types/assetDetail'
-
-const SAVE_FAILED = "Couldn't save your thesis. Try again."
 
 /** One stock's thesis plus what an editor off the asset page needs to show it. */
 export interface ThesisContext {
@@ -22,7 +21,7 @@ export async function fetchThesisFor(target: {
   if (target.ticker) q.set('ticker', target.ticker)
   const res = await authFetch(`/api/investment-theses/for?${q}`)
   if (res.status === 404) return null
-  if (!res.ok) throw new Error("Couldn't load your thesis.")
+  if (!res.ok) throw new Error(t('misc.thesis.loadFailed'))
   return (await res.json()) as ThesisContext
 }
 
@@ -38,7 +37,7 @@ export async function saveInvestmentThesis(
     body: JSON.stringify(fields),
   })
   if (!res.ok) {
-    let detail = SAVE_FAILED
+    let detail = t('misc.thesis.saveFailed')
     if (res.status === 422) {
       try {
         const body = (await res.json()) as { detail?: unknown }

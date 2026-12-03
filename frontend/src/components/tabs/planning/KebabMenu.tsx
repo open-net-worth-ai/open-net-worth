@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { X, MoreHorizontal } from '../../../ui/icons'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { useSheetDragToDismiss } from '../../../hooks/useSheetDragToDismiss'
+import { useT } from '../../../i18n'
 
 // A small overflow (⋯) menu: a trigger button that toggles a token-styled popover of
 // actions, closing on outside-click or Escape. Used by the group manager so each group /
@@ -23,7 +24,7 @@ export interface KebabItem {
 
 export function KebabMenu({
   items,
-  label = 'More actions',
+  label: labelProp,
   icon,
   portal,
 }: {
@@ -42,6 +43,8 @@ export function KebabMenu({
    * the mobile bottom sheet always portals to `document.body`. */
   portal?: boolean
 }) {
+  const t = useT()
+  const label = labelProp ?? t('plan.kebabMenu.moreActions')
   const [open, setOpen] = useState(false)
   const [dropUp, setDropUp] = useState(false)
   const [portalPos, setPortalPos] = useState<{ top: number; left: number } | null>(null)
@@ -169,7 +172,7 @@ export function KebabMenu({
                     type="button"
                     className="kebab-sheet-x"
                     onClick={() => setOpen(false)}
-                    aria-label="Close"
+                    aria-label={t('plan.kebabMenu.close')}
                   >
                     <X size={18} strokeWidth={1.6} aria-hidden="true" />
                   </button>

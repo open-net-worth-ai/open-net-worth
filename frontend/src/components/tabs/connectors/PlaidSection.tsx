@@ -18,6 +18,8 @@ import { SetupStep, type SetupStepState } from './SetupStep'
 import { usePlaidLink } from './usePlaidLink'
 import { ConnectorNextStep } from './ConnectorNextStep'
 import { PlaidBanksStep, type PlaidBank } from './PlaidBanksStep'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Plaid connector setup over /api/plaid/* — three numbered steps, in the order a new user must
 // follow: ① the API keys (client_id + write-only secret + environment), ② link a bank (Hosted
@@ -60,16 +62,17 @@ function plaidFormOf(c: PlaidStatus): PlaidForm {
 }
 
 const ENV_OPTIONS = [
-  { value: 'sandbox', label: 'Sandbox' },
-  { value: 'production', label: 'Production' },
+  { value: 'sandbox', labelKey: 'connectors.plaidSection.envSandbox' },
+  { value: 'production', labelKey: 'connectors.plaidSection.envProduction' },
 ]
 
 const ENV_HELP: Record<string, string> = {
-  sandbox: "Plaid's test banks — sign in with user_good / pass_good. Use the Sandbox secret.",
-  production: 'Your real bank. Needs Plaid to approve your account, and the Production secret.',
+  sandbox: 'connectors.plaidSection.envSandboxHelp',
+  production: 'connectors.plaidSection.envProductionHelp',
 }
 
 export function PlaidSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<PlaidStatus | null>(null)
   const [form, setForm] = useState<PlaidForm | null>(null)
   const [error, setError] = useState(false)
@@ -113,7 +116,7 @@ export function PlaidSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the keys.')
+        setSaveErr(d.detail || t('connectors.plaidSection.saveFailed'))
         return false
       }
       setForm((f) => f && { ...f, secret: '' })
@@ -121,7 +124,7 @@ export function PlaidSection() {
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.plaidSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -152,14 +155,14 @@ export function PlaidSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Plaid connector status.
+        {t('connectors.plaidSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -191,32 +194,37 @@ export function PlaidSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="muted">
-        Connect US and Canadian bank accounts through your own{' '}
-        <a href="https://dashboard.plaid.com" target="_blank" rel="noreferrer">
-          Plaid
-        </a>{' '}
-        developer account. Read-only: nothing here can move money.
+        <Trans
+          k="connectors.plaidSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://dashboard.plaid.com" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Paused — nothing syncs. Use Resume on the connector card to turn it back on.
+          {t('connectors.plaidSection.paused')}
         </Text>
       )}
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <SetupStep
         n={1}
-        title="Your Plaid keys"
+        title={t('connectors.plaidSection.stepKeys')}
         state={keysState}
         aside={
           !showKeyFields && (
             <Button size="sm" variant="ghost" onClick={() => setEditingKeys(true)}>
-              Edit keys
+              {t('connectors.plaidSection.editKeys')}
             </Button>
           )
         }
@@ -224,30 +232,38 @@ export function PlaidSection() {
         {showKeyFields ? (
           <Stack gap="--space-3">
             <Text size="xs" tone="faint">
-              From the Plaid dashboard → Developers → Keys.
+              {t('connectors.plaidSection.keysWhere')}
             </Text>
-            <FormField label="Client ID" htmlFor="conn-plaid-id" required>
+            <FormField
+              label={t('connectors.plaidSection.clientId')}
+              htmlFor="conn-plaid-id"
+              required
+            >
               <TextField
                 id="conn-plaid-id"
                 value={form.client_id}
-                placeholder="24 characters"
+                placeholder={t('connectors.plaidSection.clientIdPlaceholder')}
                 onChange={(e) => set('client_id', e.target.value)}
               />
             </FormField>
             <FormField
-              label="Secret"
+              label={t('connectors.plaidSection.secret')}
               htmlFor="conn-plaid-secret"
               required
               help={secret.caption || undefined}
               error={
                 secret.error ||
-                (secretTouched.touched && !secretValid ? 'A Plaid secret is required.' : undefined)
+                (secretTouched.touched && !secretValid
+                  ? t('connectors.plaidSection.secretRequired')
+                  : undefined)
               }
             >
               <PasswordField
                 id="conn-plaid-secret"
                 value={form.secret}
-                placeholder={cfg.has_secret ? '••••••••' : 'The secret for the environment below'}
+                placeholder={
+                  cfg.has_secret ? '••••••••' : t('connectors.plaidSection.secretPlaceholder')
+                }
                 onChange={(e) => set('secret', e.target.value)}
                 onBlur={secretTouched.onBlur}
                 {...secret.fieldProps}
@@ -255,16 +271,16 @@ export function PlaidSection() {
             </FormField>
             <Stack gap="--space-1">
               <Text size="xs" tone="ink" weight={500}>
-                Environment
+                {t('connectors.plaidSection.environment')}
               </Text>
               <SegmentedControl
-                ariaLabel="Environment"
-                options={ENV_OPTIONS}
+                ariaLabel={t('connectors.plaidSection.environment')}
+                options={ENV_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
                 value={form.environment}
                 onChange={(v) => set('environment', v)}
               />
               <Text size="xs" tone="faint">
-                {ENV_HELP[form.environment]}
+                {ENV_HELP[form.environment] ? t(ENV_HELP[form.environment] ?? '') : undefined}
               </Text>
             </Stack>
             {saveErr && (
@@ -275,8 +291,13 @@ export function PlaidSection() {
           </Stack>
         ) : (
           <Text size="xs" tone="muted">
-            {cfg.environment === 'production' ? 'Production' : 'Sandbox'} · Client ID ••
-            {cfg.client_id.slice(-4)}
+            {t('connectors.plaidSection.keysSummary', {
+              env:
+                cfg.environment === 'production'
+                  ? t('connectors.plaidSection.envProduction')
+                  : t('connectors.plaidSection.envSandbox'),
+              last4: cfg.client_id.slice(-4),
+            })}
           </Text>
         )}
       </SetupStep>
@@ -295,7 +316,7 @@ export function PlaidSection() {
         }}
       />
 
-      <SetupStep n={3} title="Choose and link accounts" state={accountsState}>
+      <SetupStep n={3} title={t('connectors.plaidSection.stepAccounts')} state={accountsState}>
         <Stack gap="--space-3">
           <ConnectorAccountsList
             key={`${link.linkCount}-${banksVersion}`}
@@ -309,14 +330,14 @@ export function PlaidSection() {
               load()
             }}
             notConfiguredText={{
-              title: 'No bank linked yet',
-              body: 'Link a bank above — its accounts appear here.',
+              title: t('connectors.plaidSection.noBankTitle'),
+              body: t('connectors.plaidSection.noBankBody'),
             }}
           />
         </Stack>
       </SetupStep>
 
-      <SetupStep n={4} title="Bring in transactions" state={syncState}>
+      <SetupStep n={4} title={t('connectors.plaidSection.stepSync')} state={syncState}>
         <Stack gap="--space-2">
           {hasLinkedAccount ? (
             <ConnectorNextStep
@@ -328,7 +349,7 @@ export function PlaidSection() {
             />
           ) : (
             <Text size="xs" tone="muted">
-              Link an account above first — then Lucius can add its transactions.
+              {t('connectors.plaidSection.linkAccountFirst')}
             </Text>
           )}
           {cfg.last_synced_at && (

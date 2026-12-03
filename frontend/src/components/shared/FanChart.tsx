@@ -12,6 +12,7 @@ import {
 import { fBaseCompact } from '../../utils/format'
 import { cssToken } from '../../utils/chartTheme'
 import { useTheme } from '../../theme'
+import { useT } from '../../i18n'
 
 Chart.register(
   LineElement,
@@ -55,6 +56,7 @@ export function FanChart({
   bandsRef.current = bands
   const { resolved: theme } = useTheme()
   const themeAtBuild = useRef(theme)
+  const t = useT()
 
   useEffect(() => {
     if (!chartRef.current || bands.length === 0) return
@@ -67,14 +69,18 @@ export function FanChart({
     }
     themeAtBuild.current = theme
 
-    const labels = bands.map((b) => (b.age != null ? `${b.age.toFixed(0)}` : `Y${b.year_index}`))
+    const labels = bands.map((b) =>
+      b.age != null ? `${b.age.toFixed(0)}` : t('shared.fan.yearShort', { year: b.year_index }),
+    )
+    // Scenario B's outer bands draw the fan but stay out of the tooltip.
+    const hiddenInTooltip = new Set([t('shared.fan.bP90'), t('shared.fan.bP10')])
     const p10 = bands.map((b) => b.p10)
     const p50 = bands.map((b) => b.p50)
     const p90 = bands.map((b) => b.p90)
 
     const datasets: Chart['data']['datasets'] = [
       {
-        label: 'p90 (optimistic)',
+        label: t('shared.fan.p90'),
         data: p90,
         borderColor: 'rgba(52,176,138,0.35)',
         borderWidth: 1,
@@ -83,7 +89,7 @@ export function FanChart({
         tension: 0.3,
       },
       {
-        label: 'p10 (pessimistic)',
+        label: t('shared.fan.p10'),
         data: p10,
         borderColor: 'rgba(52,176,138,0.18)',
         backgroundColor: 'rgba(52,176,138,0.18)',
@@ -93,7 +99,7 @@ export function FanChart({
         tension: 0.3,
       },
       {
-        label: 'Median (p50)',
+        label: t('shared.fan.median'),
         data: p50,
         borderColor: '#34b08a',
         borderWidth: 2,
@@ -109,7 +115,7 @@ export function FanChart({
       const b50 = secondBands.map((b) => b.p50)
       datasets.push(
         {
-          label: 'B — p90',
+          label: t('shared.fan.bP90'),
           data: b90,
           borderColor: 'rgba(52,176,138,0.18)',
           borderWidth: 1,
@@ -119,7 +125,7 @@ export function FanChart({
           borderDash: [4, 3],
         },
         {
-          label: 'B — p10',
+          label: t('shared.fan.bP10'),
           data: b10,
           borderColor: 'rgba(52,176,138,0.10)',
           backgroundColor: 'rgba(52,176,138,0.10)',
@@ -130,7 +136,7 @@ export function FanChart({
           borderDash: [4, 3],
         },
         {
-          label: 'Scenario B (p50)',
+          label: t('shared.fan.scenarioB'),
           data: b50,
           borderColor: 'rgba(52,176,138,0.50)',
           borderWidth: 2,
@@ -170,11 +176,13 @@ export function FanChart({
                 const first = items[0]
                 if (!first) return ''
                 const b = bandsRef.current[first.dataIndex]
-                return b?.age != null ? `Age ${first.label}` : `Year ${first.label}`
+                return b?.age != null
+                  ? t('shared.fan.age', { age: first.label })
+                  : t('shared.fan.year', { year: first.label })
               },
               label: (item) => {
                 const lbl = item.dataset.label ?? ''
-                if (lbl.startsWith('B —')) return null as unknown as string
+                if (hiddenInTooltip.has(lbl)) return null as unknown as string
                 return ` ${lbl}: ${fBaseCompact(item.raw as number)}`
               },
             },
@@ -197,7 +205,7 @@ export function FanChart({
         },
       },
     })
-  }, [bands, secondBands, theme])
+  }, [bands, secondBands, theme, t])
 
   useEffect(() => {
     return () => {
@@ -241,8 +249,8 @@ export function FanChart({
               style={{ left: `${Math.min(dryInfo.pct + 0.5, 92)}%` }}
             >
               {dryInfo.age != null
-                ? `typical path runs dry ~age ${dryInfo.age.toFixed(1)}`
-                : 'typical path runs dry'}
+                ? t('shared.fan.dryAtAge', { age: dryInfo.age.toFixed(1) })
+                : t('shared.fan.dry')}
             </div>
           </>
         )}

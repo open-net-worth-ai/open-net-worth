@@ -3,6 +3,7 @@ import { desktopClientBridge } from '../../../../platform/desktop'
 import { useQueryCache } from '../../../../state/queryCache'
 import { ErrorState, Loading } from '../../../ui'
 import { Btn, Panel, row } from '../ds'
+import { useT } from '../../../../i18n'
 
 const CONNECTION_KEY = 'native:desktop-connection'
 const fetchConnection = () => {
@@ -13,6 +14,7 @@ const fetchConnection = () => {
 }
 
 export function DesktopConnectionPanel() {
+  const t = useT()
   const client = desktopClientBridge()
   const connection = useQueryCache(CONNECTION_KEY, fetchConnection, { enabled: !!client })
   const [busy, setBusy] = useState(false)
@@ -33,37 +35,37 @@ export function DesktopConnectionPanel() {
   if (!client) return null
   const data = connection.data
   const displayError =
-    error ?? (connection.error ? 'Could not load the connection. Try again.' : null)
+    error ?? (connection.error ? t('settings.desktop.connection.loadFailed') : null)
   const server = data?.mode === 'server'
   return (
     <Panel
-      title="Connection"
-      sub={
-        server
-          ? 'Your book and scheduled work run on this server. Closing this app does not stop the server.'
-          : undefined
-      }
+      title={t('settings.desktop.connection.title')}
+      sub={server ? t('settings.desktop.connection.serverSub') : undefined}
     >
-      {connection.initialLoading && !data && <Loading label="Loading connection…" />}
+      {connection.initialLoading && !data && (
+        <Loading label={t('settings.desktop.connection.loading')} />
+      )}
       {displayError && (
         <ErrorState
           message={displayError}
-          onRetry={() => void run(connection.refresh, 'Could not load the connection. Try again.')}
+          onRetry={() => void run(connection.refresh, t('settings.desktop.connection.loadFailed'))}
         />
       )}
       {data &&
         row(
-          server ? 'Connected to server' : 'This computer',
+          server
+            ? t('settings.desktop.connection.connected')
+            : t('settings.desktop.connection.thisComputer'),
           server ? <span style={{ overflowWrap: 'anywhere' }}>{data.serverUrl}</span> : null,
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             {server && (
               <Btn
                 disabled={busy || !data.serverUrl}
                 onClick={() =>
-                  void run(() => client.openBrowser(), 'Could not open your browser. Try again.')
+                  void run(() => client.openBrowser(), t('settings.desktop.openBrowserFailed'))
                 }
               >
-                Open in browser
+                {t('settings.desktop.openInBrowser')}
               </Btn>
             )}
             <Btn
@@ -71,11 +73,11 @@ export function DesktopConnectionPanel() {
               onClick={() =>
                 void run(
                   () => client.changeConnection(),
-                  'Could not change the connection. Try again.',
+                  t('settings.desktop.connection.changeFailed'),
                 )
               }
             >
-              Change connection
+              {t('settings.desktop.connection.change')}
             </Btn>
           </div>,
         )}

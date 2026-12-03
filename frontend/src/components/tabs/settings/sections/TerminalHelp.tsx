@@ -2,13 +2,16 @@
 // The two commands, ready to copy (docs/product/operations/terminal.md).
 import { useState } from 'react'
 import { Btn } from '../ds'
+import { useT } from '../../../../i18n'
 
+// Product names, not interface text.
 const COMMANDS = [
-  { label: 'Claude Code', command: 'claude' },
-  { label: 'Codex (ChatGPT)', command: 'codex login --device-auth' },
+  { label: 'Claude Code', command: 'claude' }, // i18n-ignore
+  { label: 'Codex (ChatGPT)', command: 'codex login --device-auth' }, // i18n-ignore
 ]
 
 function Copy({ text }: { text: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   return (
     <Btn
@@ -24,7 +27,7 @@ function Copy({ text }: { text: string }) {
           .catch(() => {})
       }}
     >
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? t('settings.terminal.copied') : t('settings.terminal.copy')}
     </Btn>
   )
 }

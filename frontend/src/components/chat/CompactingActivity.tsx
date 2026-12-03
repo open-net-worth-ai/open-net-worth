@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Meter } from '../ui/Meter'
 import { formatElapsed } from './TurnActivity'
+import { useT } from '../../i18n'
 
 export interface CompactingActivityProps {
   percent: number
@@ -26,6 +27,7 @@ export interface CompactingActivityProps {
 }
 
 export function CompactingActivity({ percent, outputTokens, startedAt }: CompactingActivityProps) {
+  const t = useT()
   const [elapsed, setElapsed] = useState(() =>
     startedAt ? Math.max(0, Date.now() - startedAt) : 0,
   )
@@ -66,11 +68,11 @@ export function CompactingActivity({ percent, outputTokens, startedAt }: Compact
     <div className="lx-compacting">
       <div className="lx-activity" role="status" aria-live="polite">
         <span className="lx-activity-dot" aria-hidden="true" />
-        <span className="lx-activity-word">Compacting conversation…</span>
+        <span className="lx-activity-word">{t('chat.activity.compacting')}</span>
         <span className="lx-activity-meta">
           ({formatElapsed(elapsed)}
           {typeof tickedTokens === 'number' && tickedTokens > 0
-            ? ` • ↓ ${tickedTokens >= 1000 ? `${(tickedTokens / 1000).toFixed(1)}k` : tickedTokens} tokens`
+            ? ` • ${t('chat.activity.tokens', { n: tickedTokens >= 1000 ? `${(tickedTokens / 1000).toFixed(1)}k` : tickedTokens })}`
             : ''}
           )
         </span>

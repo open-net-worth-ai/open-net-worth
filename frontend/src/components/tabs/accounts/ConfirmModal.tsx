@@ -6,6 +6,7 @@
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { Text } from '../../ui/Text'
+import { useT } from '../../../i18n'
 
 export interface ConfirmModalProps {
   open: boolean
@@ -26,6 +27,7 @@ export function ConfirmModal({
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
+  const t = useT()
   return (
     <Modal
       open={open}
@@ -35,7 +37,7 @@ export function ConfirmModal({
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('accounts.confirmModal.cancel')}
           </Button>
           <Button size="sm" variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}

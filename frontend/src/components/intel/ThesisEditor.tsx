@@ -25,6 +25,7 @@ import {
   type PriceKey,
   type Role,
 } from './thesisFields'
+import { useT, type TFunction } from '../../i18n'
 
 // ThesisEditor — the one form for a stock's investment thesis. The asset page's Your Thesis card
 // opens it in place of its read view; the alerts screen's Why you're watching shows it directly.
@@ -66,22 +67,28 @@ function draftOf(thesis: InvestmentThesis | null, held: boolean): Draft {
 }
 
 /** The first rule the draft breaks, and the field to outline for it. */
-function draftError(d: Draft): { message: string; field: PriceKey } | null {
+function draftError(d: Draft, t: TFunction): { message: string; field: PriceKey } | null {
   // A typo must not save as "no level" — that would silently delete it.
   for (const k of Object.keys(PRICE_LABELS) as PriceKey[]) {
     if (d.prices[k].trim() && parsePrice(d.prices[k]) == null)
-      return { message: `${PRICE_LABELS[k]} must be a positive number.`, field: k }
+      return {
+        message: t('intel.thesis.error.positive', { label: t(PRICE_LABELS[k]) }),
+        field: k,
+      }
   }
   const below = parsePrice(d.prices.buy_below)
   const above = parsePrice(d.prices.buy_above)
   const stop = parsePrice(d.prices.stop_below)
   const trim = parsePrice(d.prices.trim_above)
   if (above != null && below == null)
-    return { message: 'Set “Buy at or under” first.', field: 'buy_below' }
+    return {
+      message: t('intel.thesis.error.setBuyBelow', { label: t(PRICE_LABELS.buy_below) }),
+      field: 'buy_below',
+    }
   if (above != null && below != null && above >= below)
-    return { message: 'The floor must be below the top of the buy zone.', field: 'buy_above' }
+    return { message: t('intel.thesis.error.floor'), field: 'buy_above' }
   if (stop != null && trim != null && stop >= trim)
-    return { message: 'Your stop must be below your trim level.', field: 'stop_below' }
+    return { message: t('intel.thesis.error.stopTrim'), field: 'stop_below' }
   return null
 }
 
@@ -126,11 +133,13 @@ function PriceInput({ symbol, ...rest }: TextFieldProps & { symbol: string }) {
 export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, onCancel }: Props) {
   // useId, not fixed ids: the card and the alerts dialog can both hold an editor on one page.
   const id = useId()
+  const t = useT()
   const [draft, setDraft] = useState<Draft>(() => draftOf(thesis, held))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const localError = draftError(draft)
-  const roleHelp = ROLES.find((r) => r.value === draft.role)?.help
+  const localError = draftError(draft, t)
+  const roleHelpKey = ROLES.find((r) => r.value === draft.role)?.helpKey
+  const roleHelp = roleHelpKey ? t(roleHelpKey) : undefined
   const symbol = currency ? getCurrencySymbol(currency) : ''
 
   async function save() {
@@ -140,7 +149,7 @@ export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, on
     try {
       onSaved(await saveInvestmentThesis(instrumentId, fieldsOf(draft, thesis, held)))
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save your thesis. Try again.")
+      setError(e instanceof Error ? e.message : t('intel.thesis.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -149,10 +158,10 @@ export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, on
   return (
     <div className="asd-thesis-form">
       {held && (
-        <FormField label="Role" info={roleHelp}>
+        <FormField label={t('intel.thesis.role.label')} info={roleHelp}>
           <SegmentedControl<Role>
-            ariaLabel="Role"
-            options={ROLES.map((r) => ({ value: r.value, label: r.label }))}
+            ariaLabel={t('intel.thesis.role.label')}
+            options={ROLES.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
             value={draft.role ?? ('' as Role)}
             onChange={(v) => setDraft({ ...draft, role: v })}
           />
@@ -168,12 +177,12 @@ export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, on
         />
       </FormField>
       {held && (
-        <FormField label={BREAKS_IF_LABEL} htmlFor={`${id}-breaks`}>
+        <FormField label={t(BREAKS_IF_LABEL)} htmlFor={`${id}-breaks`}>
           <GrowingText
             id={`${id}-breaks`}
             maxLength={280}
             value={draft.breaks_if}
-            placeholder={BREAKS_IF_EXAMPLE}
+            placeholder={t(BREAKS_IF_EXAMPLE)}
             onChange={(e) => setDraft({ ...draft, breaks_if: e.target.value })}
           />
         </FormField>
@@ -185,7 +194,7 @@ export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, on
         ).map((k) => (
           <FormField
             key={k}
-            label={PRICE_LABELS[k]}
+            label={t(PRICE_LABELS[k])}
             htmlFor={`${id}-${k}`}
             span={held && k === 'fair_value' ? 'full' : 1}
           >
@@ -211,10 +220,10 @@ export function ThesisEditor({ instrumentId, thesis, held, currency, onSaved, on
       )}
       <div className="asd-thesis-actions">
         <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
-          Cancel
+          {t('intel.thesis.cancel')}
         </Button>
         <Button variant="primary" size="sm" onClick={() => void save()} loading={saving}>
-          Save thesis
+          {t('intel.thesis.save')}
         </Button>
       </div>
     </div>

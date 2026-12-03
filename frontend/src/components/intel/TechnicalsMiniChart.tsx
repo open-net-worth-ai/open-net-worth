@@ -10,6 +10,7 @@ import {
 } from 'lightweight-charts'
 import { toTime } from './assetPriceChartLwc'
 import { useTheme } from '../../theme'
+import { useT } from '../../i18n'
 
 export interface TechOverlayPt {
   date: string
@@ -44,6 +45,7 @@ type LegendItem = {
 
 /** Multi-pane Technicals chart: Price+SMAs (+ optional Bollinger), MACD, RSI. */
 export function TechnicalsMiniChart({ points, overlays, timeframe }: Props) {
+  const tr = useT()
   const hostRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const [showBollinger, setShowBollinger] = useState(false)
@@ -222,15 +224,18 @@ export function TechnicalsMiniChart({ points, overlays, timeframe }: Props) {
   }, [points, overlays, timeframe, hasMacd, hasRsi, showBollinger, themeName])
 
   const legend: LegendItem[] = [
-    { key: 'price', label: 'Price', color: 'var(--ink)' },
+    { key: 'price', label: tr('intel.techChart.price'), color: 'var(--ink)' },
     ...(overlays.sma_50?.length
-      ? [{ key: 'sma50', label: 'SMA 50', color: 'var(--good)' } satisfies LegendItem]
+      ? [
+          // i18n-ignore: indicator name
+          { key: 'sma50', label: 'SMA 50', color: 'var(--good)' } satisfies LegendItem,
+        ]
       : []),
     ...(overlays.sma_200?.length
       ? [
           {
             key: 'sma200',
-            label: 'SMA 200',
+            label: 'SMA 200', // i18n-ignore: indicator name
             color: 'var(--faint)',
             dashed: true,
           } satisfies LegendItem,
@@ -240,7 +245,7 @@ export function TechnicalsMiniChart({ points, overlays, timeframe }: Props) {
       ? [
           {
             key: 'bb',
-            label: 'Bollinger',
+            label: 'Bollinger', // i18n-ignore: indicator name
             color: 'var(--warn)',
             dashed: true,
             toggle: true,
@@ -259,13 +264,16 @@ export function TechnicalsMiniChart({ points, overlays, timeframe }: Props) {
         ]
       : []),
     ...(hasRsi
-      ? [{ key: 'rsi', label: 'RSI (14)', color: 'var(--accent)' } satisfies LegendItem]
+      ? [
+          // i18n-ignore: indicator name
+          { key: 'rsi', label: 'RSI (14)', color: 'var(--accent)' } satisfies LegendItem,
+        ]
       : []),
   ]
 
   return (
     <div className="asd-tech-chart-wrap">
-      <div className="asd-tech-legend" aria-label="Chart series">
+      <div className="asd-tech-legend" aria-label={tr('intel.techChart.seriesAria')}>
         {legend.map((item) =>
           item.toggle ? (
             <button

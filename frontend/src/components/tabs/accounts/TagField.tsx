@@ -7,6 +7,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { slugTag } from './categories'
 import { scrollHiIntoView, useAnchoredFixed } from './pickers'
 import { tagItems, useTransactionTags, type TagItem } from './tagOptions'
@@ -43,6 +45,7 @@ export function TagField({
   addField,
   id,
 }: TagFieldProps) {
+  const tr = useT()
   const known = useTransactionTags()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -186,7 +189,7 @@ export function TagField({
             type="button"
             className="acct-tagf-x"
             tabIndex={-1}
-            aria-label={`Remove tag ${tag}`}
+            aria-label={tr('accounts.tagField.removeTag', { tag })}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation()
@@ -202,7 +205,7 @@ export function TagField({
         id={id}
         className="acct-tagf-in"
         data-addfield={addField ? '' : undefined}
-        aria-label={id ? undefined : 'Tags'}
+        aria-label={id ? undefined : tr('accounts.tagField.tags')}
         autoFocus={autoFocus}
         placeholder={value.length ? '' : placeholder}
         value={query}
@@ -221,12 +224,19 @@ export function TagField({
       />
       {open && (items.length > 0 || known.length === 0) && (
         <div className="acct-payf-pop acct-tagf-pop" style={fx ?? undefined}>
-          <div className="acct-payf-scroll" ref={popRef} role="listbox" aria-label="Tags">
+          <div
+            className="acct-payf-scroll"
+            ref={popRef}
+            role="listbox"
+            aria-label={tr('accounts.tagField.tags')}
+          >
             <div className="acct-payf-h">
-              {items.length === 1 && items[0]?.type === 'create' ? 'New tag' : 'Tags'}
+              {items.length === 1 && items[0]?.type === 'create'
+                ? tr('accounts.tagField.newTag')
+                : tr('accounts.tagField.tags')}
             </div>
             {items.length === 0 && (
-              <div className="acct-payf-empty">No tags yet — type one to create it</div>
+              <div className="acct-payf-empty">{tr('accounts.tagField.empty')}</div>
             )}
             {items.map((it, i) => (
               <button
@@ -250,7 +260,7 @@ export function TagField({
                   <>
                     <Plus className="acct-payf-plus" size={12} aria-hidden="true" />
                     <span>
-                      Create "<b>{it.tag}</b>"
+                      <Trans k="accounts.tagField.create" values={{ tag: <b>{it.tag}</b> }} />
                     </span>
                   </>
                 ) : (

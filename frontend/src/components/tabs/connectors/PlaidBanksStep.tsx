@@ -9,6 +9,8 @@ import { Button, Cluster, ConfirmDialog, Stack, Text, TextField } from '../../ui
 import { fDate } from '../../../utils/format'
 import { SetupStep, type SetupStepState } from './SetupStep'
 import type { PlaidLink } from './usePlaidLink'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export interface PlaidBank {
   key: string
@@ -43,6 +45,7 @@ export function PlaidBanksStep({
   /** A bank left the list — re-read the status. */
   onChanged: () => void
 }) {
+  const t = useT()
   // Renew one linked bank in place (Plaid update mode) — same accounts, so every link survives.
   const renew = (b: PlaidBank, addAccounts: boolean) =>
     void link.start({ bank: b.key, addAccounts })
@@ -63,7 +66,7 @@ export function PlaidBanksStep({
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setError(d.detail || 'Could not rename that bank.')
+        setError(d.detail || t('connectors.plaidBanksStep.renameFailed'))
         return
       }
       setRenaming(null)
@@ -83,7 +86,7 @@ export function PlaidBanksStep({
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setError(d.detail || 'Could not remove that bank.')
+        setError(d.detail || t('connectors.plaidBanksStep.removeFailed'))
         return
       }
       onChanged()
@@ -95,10 +98,16 @@ export function PlaidBanksStep({
   }
 
   return (
-    <SetupStep n={2} title={any ? 'Link your banks' : 'Link your bank'} state={state}>
+    <SetupStep
+      n={2}
+      title={
+        any ? t('connectors.plaidBanksStep.titleMany') : t('connectors.plaidBanksStep.titleOne')
+      }
+      state={state}
+    >
       <Stack gap="--space-3">
         {any && (
-          <ul className="plaid-banks" aria-label="Linked banks">
+          <ul className="plaid-banks" aria-label={t('connectors.plaidBanksStep.listLabel')}>
             {banks.map((b) => (
               <li key={b.key} className="plaid-bank">
                 <div className="plaid-bank-main">
@@ -111,9 +120,16 @@ export function PlaidBanksStep({
                       }}
                     >
                       <TextField
-                        aria-label={`Name for ${b.provider_name || b.institution_name || 'this bank'}`}
+                        aria-label={t('connectors.plaidBanksStep.nameAria', {
+                          name:
+                            b.provider_name ||
+                            b.institution_name ||
+                            t('connectors.plaidBanksStep.thisBank'),
+                        })}
                         value={renaming.draft}
-                        placeholder={b.provider_name || 'Bank name'}
+                        placeholder={
+                          b.provider_name || t('connectors.plaidBanksStep.namePlaceholder')
+                        }
                         autoFocus
                         maxLength={80}
                         onChange={(e) => setRenaming({ key: b.key, draft: e.target.value })}
@@ -124,38 +140,46 @@ export function PlaidBanksStep({
                         variant="primary"
                         type="submit"
                         loading={busy}
-                        aria-label="Save name"
+                        aria-label={t('connectors.plaidBanksStep.saveName')}
                       >
-                        Save
+                        {t('connectors.common.save')}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>
-                        Cancel
+                        {t('connectors.common.cancel')}
                       </Button>
                     </form>
                   ) : (
                     <span className="plaid-bank-name">
-                      {b.institution_name || 'Unnamed bank'}
+                      {b.institution_name || t('connectors.plaidBanksStep.unnamed')}
                       <Button
                         size="sm"
                         variant="ghost"
                         className="plaid-bank-rename-btn"
-                        aria-label={`Rename ${b.institution_name || 'this bank'}`}
+                        aria-label={t('connectors.plaidBanksStep.renameAria', {
+                          name: b.institution_name || t('connectors.plaidBanksStep.thisBank'),
+                        })}
                         onClick={() => setRenaming({ key: b.key, draft: b.institution_name || '' })}
                       >
-                        Rename
+                        {t('connectors.plaidBanksStep.rename')}
                       </Button>
                     </span>
                   )}
                   {b.renamed && b.provider_name && renaming?.key !== b.key && (
-                    <span className="plaid-bank-sub">Plaid calls it {b.provider_name}</span>
+                    <span className="plaid-bank-sub">
+                      {t('connectors.plaidBanksStep.plaidCallsIt', { name: b.provider_name })}
+                    </span>
                   )}
                   {b.needs_reconnect ? (
                     <span className="plaid-bank-sub plaid-bank-sub--warn">
-                      Sign-in expired — nothing syncs until you reconnect
+                      {t('connectors.plaidBanksStep.signInExpired')}
                     </span>
                   ) : (
                     b.linked_at && (
-                      <span className="plaid-bank-sub">Linked {fDate(b.linked_at, 'short')}</span>
+                      <span className="plaid-bank-sub">
+                        {t('connectors.plaidBanksStep.linkedOn', {
+                          date: fDate(b.linked_at, 'short'),
+                        })}
+                      </span>
                     )
                   )}
                 </div>
@@ -166,27 +190,31 @@ export function PlaidBanksStep({
                     disabled={link.waiting || link.starting}
                     onClick={() => renew(b, false)}
                   >
-                    Reconnect
+                    {t('connectors.plaidBanksStep.reconnect')}
                   </Button>
                 ) : (
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={link.waiting || link.starting}
-                    aria-label={`Add accounts at ${b.institution_name || 'this bank'}`}
+                    aria-label={t('connectors.plaidBanksStep.addAccountsAria', {
+                      name: b.institution_name || t('connectors.plaidBanksStep.thisBank'),
+                    })}
                     onClick={() => renew(b, true)}
                   >
-                    Add accounts
+                    {t('connectors.plaidBanksStep.addAccounts')}
                   </Button>
                 )}
                 <Button
                   size="sm"
                   variant="ghost"
                   className="plaid-bank-remove"
-                  aria-label={`Remove ${b.institution_name || 'this bank'}`}
+                  aria-label={t('connectors.plaidBanksStep.removeAria', {
+                    name: b.institution_name || t('connectors.plaidBanksStep.thisBank'),
+                  })}
                   onClick={() => setRemoving(b)}
                 >
-                  Remove
+                  {t('connectors.common.remove')}
                 </Button>
               </li>
             ))}
@@ -195,36 +223,36 @@ export function PlaidBanksStep({
 
         {caution && (
           <Text size="xs" tone="warn">
-            Last fetch couldn&apos;t reach every bank — {caution}. If a bank&apos;s sign-in expired,
-            click <strong>Reconnect</strong> beside it. Don&apos;t link it again as a new bank: that
-            gives its accounts new identities.
+            <Trans
+              k="connectors.plaidBanksStep.caution"
+              values={{ caution, b: (c) => <strong>{c}</strong> }}
+            />
           </Text>
         )}
 
         {link.waiting ? (
           <Cluster gap="--space-3" align="center" wrap>
             <Text size="xs" tone="muted">
-              Waiting for you to finish at Plaid… this page finishes on its own.
+              {t('connectors.plaidBanksStep.waiting')}
             </Text>
             <Button size="sm" variant="secondary" loading={link.checking} onClick={link.checkNow}>
-              Check now
+              {t('connectors.plaidBanksStep.checkNow')}
             </Button>
           </Cluster>
         ) : (
           <>
             {!any && (
               <Text size="xs" tone="muted">
-                Sign in at your bank in your browser. When Plaid says you can close the window, come
-                back — this page finishes the link on its own.
+                {t('connectors.plaidBanksStep.signInHint')}
               </Text>
             )}
             {link.justLinked && (
               <Text size="xs" tone="good">
                 {!link.renewed
-                  ? 'Bank linked. Choose its accounts below.'
+                  ? t('connectors.plaidBanksStep.justLinked')
                   : link.renewedKind === 'accounts'
-                    ? `${link.renewed} updated — any accounts you added are listed below; existing links are unchanged.`
-                    : `${link.renewed} reconnected — its accounts and links are unchanged.`}
+                    ? t('connectors.plaidBanksStep.updated', { name: link.renewed })
+                    : t('connectors.plaidBanksStep.reconnected', { name: link.renewed })}
               </Text>
             )}
             <Cluster gap="--space-3" align="center" wrap>
@@ -235,11 +263,13 @@ export function PlaidBanksStep({
                 disabled={!keysEntered}
                 onClick={onLink}
               >
-                {any ? 'Link another bank' : 'Link bank'}
+                {any
+                  ? t('connectors.plaidBanksStep.linkAnother')
+                  : t('connectors.plaidBanksStep.linkBank')}
               </Button>
               {!keysEntered && (
                 <Text size="xs" tone="faint">
-                  Enter your Client ID and Secret first.
+                  {t('connectors.plaidBanksStep.keysFirst')}
                 </Text>
               )}
             </Cluster>
@@ -255,9 +285,11 @@ export function PlaidBanksStep({
       <ConfirmDialog
         data={
           removing && {
-            title: `Remove ${removing.institution_name || 'this bank'}?`,
-            body: 'Its accounts stop syncing and leave the list. Transactions already imported stay. Your other banks are not affected.',
-            confirmLabel: 'Remove',
+            title: t('connectors.plaidBanksStep.removeTitle', {
+              name: removing.institution_name || t('connectors.plaidBanksStep.thisBank'),
+            }),
+            body: t('connectors.plaidBanksStep.removeBody'),
+            confirmLabel: t('connectors.common.remove'),
             danger: true,
             confirmDisabled: busy,
           }

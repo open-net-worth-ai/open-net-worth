@@ -40,6 +40,7 @@ import { usePortfolioTickerMaps } from '../intel/usePortfolioTickerMaps'
 import { useSignalActions } from '../intel/useSignalActions'
 import { useStoryFocus } from '../intel/useStoryFocus'
 import { useWatchlistRemoval } from '../intel/useWatchlistRemoval'
+import { useT } from '../../i18n'
 
 /** Copy Trading sits right after My holdings, before the owner's own watchlists (owner,
  *  2026-11-12); with no My holdings tab it leads. */
@@ -56,6 +57,7 @@ function withPaper<T extends { key: string }>(tabs: T[]): (T | typeof PAPER_TAB)
   return [...tabs.slice(0, at), PAPER_TAB, ...tabs.slice(at)]
 }
 
+// Prompts for Lucius, not interface text: they stay English.
 const HOLDINGS_MESSAGE =
   'Help me add my investments so Intel can follow them. Ask which brokers I use; I can send a ' +
   'screenshot or statement of my holdings instead of typing. Ask me one thing at a time.'
@@ -124,6 +126,7 @@ function IntelFeed({
   backdrop?: boolean
 }) {
   const navigate = useNavigate()
+  const tr = useT()
   const data = useIntelData()
   const { stories, alerts, watchlist, items, watchlists, tickerMeta, loadWatchlist } = data
   const { tickerCcy, ownedTickers, heldSet, luciusCtx } = usePortfolioTickerMaps()
@@ -266,7 +269,7 @@ function IntelFeed({
   if (data.loading) {
     return (
       <Container size="wide" className="intel-tab">
-        <TabSkeleton variant="intel" label="Loading intelligence…" />
+        <TabSkeleton variant="intel" label={tr('intel.page.loading')} />
       </Container>
     )
   }
@@ -293,7 +296,7 @@ function IntelFeed({
         {/* My holdings · Copy Trading · Topics & macro · your ticker watchlists. */}
         <div className="intel-tabs-row">
           <PageTabs
-            ariaLabel="Intelligence view"
+            ariaLabel={tr('intel.page.viewAria')}
             value={tab}
             onChange={nav.setTab}
             tabs={((t) => (paperOn ? withPaper(t) : t))(followingOn ? withFollowing(tabs) : tabs)}
@@ -302,10 +305,10 @@ function IntelFeed({
             type="button"
             className="intel-tabs-new"
             onClick={openManage}
-            title="Create or manage watchlists"
+            title={tr('intel.page.newListTitle')}
           >
             <Plus size={13} aria-hidden="true" />
-            New list
+            {tr('intel.page.newList')}
           </button>
         </div>
 
@@ -343,17 +346,20 @@ function IntelFeed({
                       benchSymbol={heldPulse.data?.benchmark?.symbol}
                       loading={heldPulse.loading && !heldPulse.data}
                       unpriced={heldSummary ? heldSummary.tracked - heldSummary.priced : 0}
-                      noun={{ one: 'holding', many: 'holdings' }}
+                      noun={{
+                        one: tr('intel.page.nounHolding'),
+                        many: tr('intel.page.nounHoldings'),
+                      }}
                       sortKey={PULSE_SORT_KEYS.holdings}
                       empty={
                         <EmptyState
                           icon={<Radar size={28} strokeWidth={1.5} aria-hidden="true" />}
-                          title="No priced holdings yet"
-                          body="News, risk flags and price moves on what you own land here."
+                          title={tr('intel.page.noHoldingsTitle')}
+                          body={tr('intel.page.noHoldingsBody')}
                           action={
                             <Cluster gap="--space-3" justify="center">
                               <LuciusCta
-                                label="Add with Lucius"
+                                label={tr('intel.page.addWithLucius')}
                                 message={HOLDINGS_MESSAGE}
                                 onAskLucius={onChatSuggest}
                               />
@@ -387,10 +393,13 @@ function IntelFeed({
                         benchSymbol={pulse?.benchmark?.symbol}
                         loading={false}
                         unpriced={unpriced}
-                        noun={{ one: 'ticker', many: 'tickers' }}
+                        noun={{
+                          one: tr('intel.page.nounTicker'),
+                          many: tr('intel.page.nounTickers'),
+                        }}
                         sortKey={PULSE_SORT_KEYS.lists}
                         markOwned
-                        empty={<div className="intel-feed-empty">Nothing on this list yet.</div>}
+                        empty={<div className="intel-feed-empty">{tr('intel.page.emptyList')}</div>}
                         feed={feedByTab[tab] ?? []}
                         archive={archiveByTab[tab] ?? []}
                       />
@@ -416,7 +425,7 @@ function IntelFeed({
                         archive={archiveByTab.macro}
                         filter={nav.filter}
                         onFilter={nav.setFilter}
-                        emptyText="No macro or topic stories right now."
+                        emptyText={tr('intel.page.emptyMacro')}
                       />
                     )}
                   </>
@@ -459,7 +468,7 @@ function IntelFeed({
           ccy={tickerCcy[assetItem.value] || getBaseCurrency()}
           luciusCtx={luciusCtx}
           canRemove={!!assetItem.id && assetItem.added_by !== 'auto' && !activeList?.is_auto_sync}
-          backLabel="Back to watchlist"
+          backLabel={tr('intel.page.backToWatchlist')}
           onClose={() => setEditAsset(null)}
           onSaved={() => {
             void loadWatchlist()

@@ -2,6 +2,7 @@ import { Panel, Skeleton } from '../ui'
 import { fCurrency, plClass } from '../../utils/format'
 import type { PeerItem } from '../../types/assetDetail'
 import { AssetLink } from './AssetLink'
+import { useT } from '../../i18n'
 
 interface Props {
   peers: PeerItem[]
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function PeersCard({ peers, generating }: Props) {
+  const tr = useT()
   if (!peers.length) {
     // A completed pass can legitimately land zero peers (only comparables actually
     // mentioned in real news coverage are ever shown — see asset_brief.py's own peers
@@ -21,16 +23,20 @@ export function PeersCard({ peers, generating }: Props) {
     if (!generating) return null
     return (
       <Panel
-        title="Peers"
+        title={tr('intel.peers.title')}
         className="asd-rail-panel"
         actions={
-          <span className="asd-pi-updating" role="status" aria-label="Peers are generating">
+          <span
+            className="asd-pi-updating"
+            role="status"
+            aria-label={tr('intel.peers.generatingAria')}
+          >
             <span className="ui-btn__spinner" aria-hidden="true" />
-            Generating
+            {tr('intel.peers.generating')}
           </span>
         }
       >
-        <div className="asd-skel-stack" role="status" aria-label="Generating">
+        <div className="asd-skel-stack" role="status" aria-label={tr('intel.peers.generating')}>
           <Skeleton height={13} width="80%" />
           <Skeleton height={13} width="65%" />
         </div>
@@ -39,7 +45,7 @@ export function PeersCard({ peers, generating }: Props) {
   }
 
   return (
-    <Panel title="Peers" className="asd-rail-panel">
+    <Panel title={tr('intel.peers.title')} className="asd-rail-panel">
       <div className="asd-peers-list">
         {peers.map((peer, i) => (
           <AssetLink

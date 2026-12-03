@@ -1,4 +1,5 @@
 // Pure helpers for the Commitments tab — kept out of the component so they're unit-testable.
+import { englishRecord, translatedRecord } from './translatedRecord'
 import type { Commitment, CommitmentAction, FundingSource, Installment } from '../types/commitments'
 import {
   fCompactAmount,
@@ -9,20 +10,23 @@ import {
   toBase as toBaseFx,
 } from './format'
 
-export const KIND_LABELS: Record<string, string> = {
-  purchase: 'Purchase',
-  loan_repayment: 'Loan repayment',
-  auto_pay: 'Auto-pay',
-  goal: 'Goal',
+const KIND_LABEL_KEYS = {
+  purchase: 'misc.commitments.kind.purchase',
+  loan_repayment: 'misc.commitments.kind.loanRepayment',
+  auto_pay: 'misc.commitments.kind.autoPay',
+  goal: 'misc.commitments.kind.goal',
 }
+export const KIND_LABELS: Record<string, string> = translatedRecord(KIND_LABEL_KEYS)
+/** English kind names, for Lucius's screen facts. */
+export const KIND_LABELS_EN: Record<string, string> = englishRecord(KIND_LABEL_KEYS)
 
-export const FUNDING_LABELS: Record<string, string> = {
-  cash: 'Cash earmark',
-  income: 'Recurring savings',
-  asset_sale: 'Asset sale',
-  loan: 'Loan',
-  windfall: 'Windfall',
-}
+export const FUNDING_LABELS: Record<string, string> = translatedRecord({
+  cash: 'misc.commitments.funding.cash',
+  income: 'misc.commitments.funding.income',
+  asset_sale: 'misc.commitments.funding.assetSale',
+  loan: 'misc.commitments.funding.loan',
+  windfall: 'misc.commitments.funding.windfall',
+})
 
 export function nativeTotal(c: Commitment): number {
   return c.installments.reduce((s, i) => s + (i.amount || 0), 0)

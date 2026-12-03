@@ -21,7 +21,8 @@ import type { MentionRef } from '../../../types/mentions'
 import { isSafeCssColor } from '../../../utils/mentionable'
 import { byId } from '../../../lucius/objectFields'
 import { resolveChipMeta } from '../../../lucius/chipMeta'
-import { pluralize } from '../../../utils/pluralize'
+import { entityNoun } from '../../../lucius/entityRegistry'
+import { t } from '../../../i18n'
 
 // ── Parse helpers ─────────────────────────────────────────────────────────────
 
@@ -101,7 +102,7 @@ function buildSingleGhost(el: Element, ref: MentionRef): HTMLElement {
   const typeEl = document.createElement('span')
   typeEl.style.cssText =
     'font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)'
-  typeEl.textContent = ref.type
+  typeEl.textContent = entityNoun(ref.type, 1)
   const labelEl = document.createElement('span')
   labelEl.style.cssText = 'font-weight:600;color:var(--ink)'
   labelEl.textContent = ref.label
@@ -120,7 +121,7 @@ function buildCountGhost(refs: MentionRef[]): HTMLElement {
   badge.textContent = String(n)
   const label = document.createElement('span')
   label.style.cssText = 'font-weight:600;color:var(--ink)'
-  label.textContent = `${n} ${pluralize(refs[0]!.type, n)}`
+  label.textContent = `${n} ${entityNoun(refs[0]!.type, n)}`
   g.append(badge, label)
   return g
 }
@@ -275,7 +276,7 @@ export function DragRightClick() {
         // aren't loaded into the register yet (select-all-matching over an unloaded page).
         if (dragTotal.current > refs.length) {
           showNotice(
-            `Added ${refs.length} of ${dragTotal.current} selected — scroll to load the rest, then drag again.`,
+            t('chat.lucius.drag.partial', { added: refs.length, total: dragTotal.current }),
           )
         }
       } else {

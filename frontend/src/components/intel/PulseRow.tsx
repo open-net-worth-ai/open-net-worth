@@ -9,19 +9,24 @@ import { fSignedBase } from './storyMeta'
 import { NextCell, TodayCell, TrendCell } from './PulseCells'
 import { FINDING_HELP, toneColor } from './pulseHelp'
 import type { TrendPeriod, WatchPulseRow } from '../../types/watchPulse'
+import { useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 // One pulse row and the column head above it — the TickerDesk's rows on My holdings and on each
 // watchlist tab, so the header labels sit exactly over their figures.
 
 function ContextLine({ row }: { row: WatchPulseRow }) {
-  const pe = row.forward_pe ? `fwd P/E ${row.forward_pe.toFixed(0)}` : null
+  const t = useT()
+  const pe = row.forward_pe ? t('intel.pulse.row.fwdPe', { pe: row.forward_pe.toFixed(0) }) : null
   const first = row.position ? (
-    <>
-      {row.position.weight.toFixed(1)}% of your investments ·{' '}
-      <span style={{ color: toneColor(row.position.day_pl) }}>
-        {fSignedBase(row.position.day_pl)} today
-      </span>
-    </>
+    <Trans
+      k="intel.pulse.row.weightToday"
+      values={{
+        weight: row.position.weight.toFixed(1),
+        today: (c) => <span style={{ color: toneColor(row.position!.day_pl) }}>{c}</span>,
+        pl: fSignedBase(row.position.day_pl),
+      }}
+    />
   ) : (
     row.fit?.note
   )
@@ -33,14 +38,14 @@ function ContextLine({ row }: { row: WatchPulseRow }) {
           {first}
           {first && pe ? ' · ' : ''}
           {pe && (
-            <Explain className="" text="Price ÷ next year's expected earnings per share">
+            <Explain className="" text={t('intel.pulse.row.fwdPeHelp')}>
               {pe}
             </Explain>
           )}
         </div>
       )}
       {row.thesis && (
-        <div className="intel-pulse-thesis" title="Your thesis">
+        <div className="intel-pulse-thesis" title={t('intel.pulse.row.yourThesis')}>
           “{row.thesis}”
         </div>
       )}
@@ -67,14 +72,15 @@ export function PulseColHead({
   period: TrendPeriod
   onPeriod: (p: TrendPeriod) => void
 }) {
+  const t = useT()
   return (
     <div className="intel-pulse-grid intel-pulse-colhead">
-      <span aria-hidden="true">Ticker</span>
+      <span aria-hidden="true">{t('intel.pulse.col.ticker')}</span>
       <span className="intel-pulse-colhead-trend">
-        <span aria-hidden="true">Trend</span>
+        <span aria-hidden="true">{t('intel.pulse.col.trend')}</span>
         <span className="intel-pulse-period">
           <SegmentedControl
-            ariaLabel="Trend period"
+            ariaLabel={t('intel.pulse.col.trendPeriod')}
             value={period}
             onChange={onPeriod}
             options={TREND_PERIODS.map((p) => ({ value: p, label: p }))}
@@ -82,10 +88,10 @@ export function PulseColHead({
         </span>
       </span>
       <span className="intel-pulse-colhead-next" aria-hidden="true">
-        Next
+        {t('intel.pulse.col.next')}
       </span>
       <span className="intel-pulse-colhead-num" aria-hidden="true">
-        Today
+        {t('intel.pulse.col.today')}
       </span>
       <span />
     </div>
@@ -101,6 +107,7 @@ export function PulseRow({
   children,
   className,
 }: RowProps) {
+  const t = useT()
   const sym = getCurrencySymbol(row.currency || undefined)
   const chips = row.findings.slice(0, 3)
   return (
@@ -118,7 +125,9 @@ export function PulseRow({
               {sym}
               {fPrice(row.price)}
             </span>
-            {markOwned && row.position && <span className="intel-pulse-owned">Owned</span>}
+            {markOwned && row.position && (
+              <span className="intel-pulse-owned">{t('intel.pulse.row.owned')}</span>
+            )}
           </span>
           <span className="intel-pulse-name">{row.name}</span>
         </AssetLink>
@@ -130,8 +139,8 @@ export function PulseRow({
             type="button"
             className="intel-pulse-bell"
             onClick={() => onEditAlerts(row)}
-            title={`Price alerts for ${row.ticker}`}
-            aria-label={`Price alerts for ${row.ticker}`}
+            title={t('intel.pulse.row.alertsFor', { sym: row.ticker })}
+            aria-label={t('intel.pulse.row.alertsFor', { sym: row.ticker })}
           >
             <Bell size={13} />
           </button>
@@ -145,7 +154,7 @@ export function PulseRow({
             <Explain
               key={f.kind}
               className={`intel-pulse-chip intel-pulse-chip--${f.tone}`}
-              text={FINDING_HELP[f.kind] ?? f.text}
+              text={FINDING_HELP[f.kind] ? t(FINDING_HELP[f.kind]!) : f.text}
             >
               {f.text}
             </Explain>

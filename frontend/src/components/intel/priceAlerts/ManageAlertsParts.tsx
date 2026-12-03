@@ -16,6 +16,7 @@ import {
 } from './alertModel'
 import type { AlertRecord } from './alertModel'
 import { routeSummary, useAlertRouting } from './alertRouting'
+import { useT } from '../../../i18n'
 
 export interface SuggestionView {
   op: '>=' | '<='
@@ -42,6 +43,7 @@ export function SuggestionSet({
   onAddAll: () => void
   onDismiss: (index: number) => void
 }) {
+  const t = useT()
   if (sugg === null) {
     return (
       <div className="pa-sugg">
@@ -49,13 +51,11 @@ export function SuggestionSet({
           <LuciusMark size={15} strokeWidth={1.7} />
         </span>
         <span className="pa-sugg-b">
-          <span className="pa-sugg-t">Not sure what to set?</span>
-          <span className="pa-sugg-s">
-            Lucius can suggest alert levels for {sym} from your position and target mix.
-          </span>
+          <span className="pa-sugg-t">{t('intel.priceAlerts.sugg.notSure')}</span>
+          <span className="pa-sugg-s">{t('intel.priceAlerts.sugg.canSuggest', { sym })}</span>
         </span>
         <Button variant="secondary" size="sm" className="pa-sugg-btn" onClick={onSuggest}>
-          Suggest
+          {t('intel.priceAlerts.sugg.suggest')}
         </Button>
       </div>
     )
@@ -67,13 +67,16 @@ export function SuggestionSet({
         <span className="pa-sugg-ic">
           <LuciusMark size={15} strokeWidth={1.7} />
         </span>
-        <span className="pa-sg-t">
-          Lucius suggests {sugg.length} alert{sugg.length === 1 ? '' : 's'}
-        </span>
+        <span className="pa-sg-t">{t('intel.priceAlerts.sugg.count', { count: sugg.length })}</span>
         <Button variant="secondary" size="sm" onClick={onAddAll}>
-          Add all
+          {t('intel.priceAlerts.sugg.addAll')}
         </Button>
-        <button type="button" className="pa-sg-x" aria-label="Suggest again" onClick={onSuggest}>
+        <button
+          type="button"
+          className="pa-sg-x"
+          aria-label={t('intel.priceAlerts.sugg.again')}
+          onClick={onSuggest}
+        >
           <RefreshCw size={13} strokeWidth={2} />
         </button>
       </div>
@@ -92,10 +95,10 @@ export function SuggestionSet({
           </span>
           <span className="pa-sg-acts">
             <Button variant="primary" size="sm" onClick={() => onAdd(s)}>
-              Add
+              {t('intel.priceAlerts.sugg.add')}
             </Button>
             <button type="button" className="pa-sg-skip" onClick={() => onDismiss(k)}>
-              Skip
+              {t('intel.priceAlerts.sugg.skip')}
             </button>
           </span>
         </div>
@@ -120,6 +123,7 @@ export function TickerSettings({
   onFeeds: (next: string[]) => void
   onCommitFeeds: (next: string[]) => void
 }) {
+  const t = useT()
   const [feedsOpen, setFeedsOpen] = useState(false)
   const [saved, setSaved] = useState(false)
   const savedT = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -137,10 +141,10 @@ export function TickerSettings({
           aria-expanded={feedsOpen}
           onClick={() => setFeedsOpen((o) => !o)}
         >
-          <span className="pa-feeds-t">Additional news sources</span>
+          <span className="pa-feeds-t">{t('intel.priceAlerts.feeds.title')}</span>
           {feeds.length > 0 && (
             <span className="pa-feeds-n">
-              {feeds.length} feed{feeds.length === 1 ? '' : 's'}
+              {t('intel.priceAlerts.feeds.count', { count: feeds.length })}
             </span>
           )}
           <ChevronDown
@@ -152,10 +156,8 @@ export function TickerSettings({
         {feedsOpen && (
           <div className="pa-feeds-body">
             <p className="pa-feeds-help">
-              Add extra RSS feeds for {sym} beyond the sources Lucius already pulls from, checked
-              every {CUSTOM_FEED_POLL_SECONDS} seconds. Up to 5.
-              {feedLaneActive === false &&
-                ' Paused right now: RSS freshness is off in Monitoring settings, so these feeds are not checked.'}
+              {t('intel.priceAlerts.feeds.help', { sym, seconds: CUSTOM_FEED_POLL_SECONDS })}
+              {feedLaneActive === false && ' ' + t('intel.priceAlerts.feeds.paused')}
             </p>
             {feeds.length > 0 && (
               <div className="pa-feed-rows">
@@ -177,7 +179,7 @@ export function TickerSettings({
                     <button
                       type="button"
                       className="pa-feed-x"
-                      aria-label="Remove this feed"
+                      aria-label={t('intel.priceAlerts.feeds.remove')}
                       onClick={() => {
                         const next = feeds.filter((_, j) => j !== i)
                         onFeeds(next)
@@ -199,16 +201,18 @@ export function TickerSettings({
                 disabled={feeds.length >= 5}
                 onClick={() => onFeeds([...feeds, ''])}
               >
-                Add feed
+                {t('intel.priceAlerts.feeds.add')}
               </Button>
               <span className="pa-feeds-cap">
-                {feeds.length >= 5 ? 'Maximum of 5' : `${5 - feeds.length} of 5 left`}
+                {feeds.length >= 5
+                  ? t('intel.priceAlerts.feeds.max')
+                  : t('intel.priceAlerts.feeds.left', { left: 5 - feeds.length })}
               </span>
               <span
                 className={'pa-saved' + (saved ? ' pa-saved--on' : '')}
                 style={{ marginLeft: 'auto' }}
               >
-                <Check size={11} strokeWidth={2.4} /> Saved
+                <Check size={11} strokeWidth={2.4} /> {t('intel.priceAlerts.feeds.saved')}
               </span>
             </div>
           </div>
@@ -234,6 +238,7 @@ export function AlertRow({
   onToggle: (id: string, on: boolean) => void
 }) {
   const routing = useAlertRouting()
+  const t = useT()
   const enabled = r.enabled !== false
   const near = enabled && gap > 0 && gap <= NEAR
   const chip = conditionChip(r)
@@ -241,13 +246,13 @@ export function AlertRow({
     r.kind === 'move'
       ? chg == null
         ? ''
-        : `${chg >= 0 ? '+' : ''}${chg.toFixed(1)}% today`
+        : t('intel.priceAlerts.manage.pctToday', { pct: `${chg >= 0 ? '+' : ''}${chg.toFixed(1)}` })
       : !Number.isFinite(gap)
         ? ''
         : gap <= 0
-          ? 'Past this level now'
-          : `${gap.toFixed(1)}% away`
-  const after = AFTER_SHORT[afterFireFromCondition(r)]
+          ? t('intel.priceAlerts.row.past')
+          : t('intel.priceAlerts.row.away', { pct: gap.toFixed(1) })
+  const after = t(AFTER_SHORT[afterFireFromCondition(r)])
   const label = `${chip.sym} ${r.kind === 'move' ? '' : ccy}${chip.text}`
   return (
     <div className={'pa-item' + (enabled ? '' : ' pa-item--off')}>
@@ -267,7 +272,7 @@ export function AlertRow({
           <span className="pa-role">{rowTitle(r, ccy)}</span>
           <span className="pa-note">
             {after} · {routeSummary(r.channels ?? [], routing)}
-            {r.note && r.note.trim() ? ' · Has instructions' : ''}
+            {r.note && r.note.trim() ? ' · ' + t('intel.priceAlerts.row.hasInstructions') : ''}
           </span>
         </span>
       </button>
@@ -276,13 +281,15 @@ export function AlertRow({
         checked={enabled}
         disabled={!r.id}
         onChange={(e) => r.id && onToggle(r.id, e.target.checked)}
-        aria-label={`${enabled ? 'Turn off' : 'Turn on'} the ${label} alert`}
+        aria-label={t(enabled ? 'intel.priceAlerts.row.turnOff' : 'intel.priceAlerts.row.turnOn', {
+          label,
+        })}
       />
       <button
         type="button"
         className="pa-item-go"
         onClick={() => onEdit(r)}
-        aria-label="Edit alert"
+        aria-label={t('intel.priceAlerts.row.edit')}
       >
         <ChevronRight size={12} strokeWidth={2.2} className="pa-chev" />
       </button>

@@ -31,6 +31,8 @@ import { BriefingFocusControl } from './BriefingFocusControl'
 import { vizOptionsFor, vizOf } from './vizModel'
 import { ReportFilterControls, ReportPeriodControl } from './widgets/ReportFilter'
 import { reportHasFilters } from './widgets/reportScope'
+import { settingOptionLabel } from './optionLabel'
+import { useT } from '../../../i18n'
 import type {
   RegisterDeepLink,
   WidgetContentProps,
@@ -216,6 +218,7 @@ function PairsEditor({
   value: unknown
   onChange: (pairs: [string, string][]) => void
 }) {
+  const tr = useT()
   const pairs: [string, string][] = Array.isArray(value) ? (value as [string, string][]) : []
   const [base, setBase] = useState('GBP')
   const [quote, setQuote] = useState('SGD')
@@ -232,7 +235,13 @@ function PairsEditor({
           {pairs.map((p, i) => (
             <span className="ov-fs-pairchip" key={p[0] + p[1]}>
               {p[0]}/{p[1]}
-              <button type="button" onClick={() => remove(i)} aria-label={`Remove ${p[0]}/${p[1]}`}>
+              <button
+                type="button"
+                onClick={() => remove(i)}
+                aria-label={tr('dashboard.widgetFullscreen.removePair', {
+                  pair: `${p[0]}/${p[1]}`,
+                })}
+              >
                 <X size={12} aria-hidden="true" />
               </button>
             </span>
@@ -240,7 +249,11 @@ function PairsEditor({
         </div>
       )}
       <div className="ov-fs-pairadd">
-        <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base currency">
+        <select
+          value={base}
+          onChange={(e) => setBase(e.target.value)}
+          aria-label={tr('dashboard.widgetFullscreen.baseCurrency')}
+        >
           {COMMON_CCY.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -251,7 +264,7 @@ function PairsEditor({
         <select
           value={quote}
           onChange={(e) => setQuote(e.target.value)}
-          aria-label="Quote currency"
+          aria-label={tr('dashboard.widgetFullscreen.quoteCurrency')}
         >
           {COMMON_CCY.map((c) => (
             <option key={c} value={c}>
@@ -260,7 +273,7 @@ function PairsEditor({
           ))}
         </select>
         <button type="button" className="ov-fs-pairbtn" onClick={add}>
-          Add
+          {tr('dashboard.widgetFullscreen.add')}
         </button>
       </div>
     </div>
@@ -306,6 +319,7 @@ function SwatchRow({
   value: string | null | undefined
   onPick: (v: string | null) => void
 }) {
+  const tr = useT()
   const isCustom = value != null && !CURATED_ACCENTS.some((c) => c.key === value)
   const hex = isCustom ? (value as string) : DEFAULT_CUSTOM_HEX
   return (
@@ -313,8 +327,8 @@ function SwatchRow({
       <button
         type="button"
         className={'ov-fs-sw ov-fs-sw--none' + (value == null ? ' on' : '')}
-        title="None"
-        aria-label="None"
+        title={tr('dashboard.widgetFullscreen.none')}
+        aria-label={tr('dashboard.widgetFullscreen.none')}
         onClick={() => onPick(null)}
       />
       {CURATED_ACCENTS.map((c) => (
@@ -372,6 +386,7 @@ export function WidgetFullscreen({
   onOpenRegister,
   mode = 'edit',
 }: WidgetFullscreenProps) {
+  const tr = useT()
   const isPhone = useIsMobile()
   const [viewMode, setViewMode] = useState(mode)
   // On a phone, a Reports widget's settings split into two tabs: how it looks, what it counts.
@@ -399,10 +414,10 @@ export function WidgetFullscreen({
     key: 'title',
     node: (
       <div className="ov-fs-ctl" key="title">
-        <span className="ov-fs-ctl-l">Title</span>
+        <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.title')}</span>
         <FsTextInput
           value={instance.title || def.title || ''}
-          placeholder={def.title || 'Title'}
+          placeholder={def.title || tr('dashboard.widgetFullscreen.title')}
           apply={(v) => {
             const t = v.trim()
             onPatch({ title: t && t !== def.title ? t : undefined })
@@ -416,16 +431,18 @@ export function WidgetFullscreen({
     key: 'showtitle',
     node: (
       <div className="ov-fs-ctl" key="showtitle">
-        <span className="ov-fs-ctl-l">Show title</span>
+        <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.showTitle')}</span>
         <div className="ov-fs-seg">
-          {(['Show', 'Hide'] as const).map((o) => (
+          {(['show', 'hide'] as const).map((o) => (
             <button
               key={o}
               type="button"
-              className={'ov-fs-chip' + ((instance.hideTitle ? 'Hide' : 'Show') === o ? ' on' : '')}
-              onClick={() => onPatch({ hideTitle: o === 'Hide' })}
+              className={'ov-fs-chip' + ((instance.hideTitle ? 'hide' : 'show') === o ? ' on' : '')}
+              onClick={() => onPatch({ hideTitle: o === 'hide' })}
             >
-              {o}
+              {o === 'hide'
+                ? tr('dashboard.widgetFullscreen.hide')
+                : tr('dashboard.widgetFullscreen.show')}
             </button>
           ))}
         </div>
@@ -439,7 +456,7 @@ export function WidgetFullscreen({
       key: 'viz',
       node: (
         <div className="ov-fs-ctl" key="viz">
-          <span className="ov-fs-ctl-l">Show as</span>
+          <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.showAs')}</span>
           <div className="ov-fs-seg">
             {vizOpts.map((o) => (
               <button
@@ -454,7 +471,7 @@ export function WidgetFullscreen({
               </button>
             ))}
           </div>
-          <span className="ov-fs-ctl-hint">Ways this widget can show its data</span>
+          <span className="ov-fs-ctl-hint">{tr('dashboard.widgetFullscreen.showAsHint')}</span>
         </div>
       ),
     })
@@ -468,30 +485,30 @@ export function WidgetFullscreen({
       key: 'height',
       node: (
         <div className="ov-fs-ctl" key="height">
-          <span className="ov-fs-ctl-l">Height</span>
+          <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.height')}</span>
           <div className="ov-fs-seg">
-            {(['Fit', 'Fixed'] as const).map((o) => (
+            {(['fit', 'fixed'] as const).map((o) => (
               <button
                 key={o}
                 type="button"
-                className={'ov-fs-chip' + ((fit ? 'Fit' : 'Fixed') === o ? ' on' : '')}
+                className={'ov-fs-chip' + ((fit ? 'fit' : 'fixed') === o ? ' on' : '')}
                 onClick={() =>
                   onPatch({
                     heightMode: heroNumbers
-                      ? o === 'Fit'
+                      ? o === 'fit'
                         ? undefined
                         : 'fixed'
-                      : heightModeFor(instance.defId, o === 'Fit'),
+                      : heightModeFor(instance.defId, o === 'fit'),
                   })
                 }
               >
-                {o}
+                {o === 'fit'
+                  ? tr('dashboard.widgetFullscreen.fit')
+                  : tr('dashboard.widgetFullscreen.fixed')}
               </button>
             ))}
           </div>
-          <span className="ov-fs-ctl-hint">
-            Fit grows the widget to its content • Fixed keeps a set height and scrolls inside
-          </span>
+          <span className="ov-fs-ctl-hint">{tr('dashboard.widgetFullscreen.heightHint')}</span>
         </div>
       ),
     })
@@ -501,7 +518,7 @@ export function WidgetFullscreen({
     key: 'color',
     node: (
       <div className="ov-fs-ctl" key="color">
-        <span className="ov-fs-ctl-l">Color</span>
+        <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.color')}</span>
         <SwatchRow value={instance.accent} onPick={(v) => onPatch({ accent: v })} />
       </div>
     ),
@@ -532,12 +549,12 @@ export function WidgetFullscreen({
   const railTabs = filters ? (
     <div className="ov-fs-railtabs">
       <SegmentedControl
-        ariaLabel="Settings"
+        ariaLabel={tr('dashboard.widgetFullscreen.settings')}
         value={railTab}
         onChange={setRailTab}
         options={[
-          { value: 'appearance', label: 'Appearance' },
-          { value: 'filters', label: 'Filters' },
+          { value: 'appearance', label: tr('dashboard.widgetFullscreen.appearance') },
+          { value: 'filters', label: tr('dashboard.widgetFullscreen.filters') },
         ]}
       />
     </div>
@@ -565,7 +582,7 @@ export function WidgetFullscreen({
                     className={'ov-fs-chip' + (cur === o ? ' on' : '')}
                     onClick={() => onPatch({ config: { ...cfg, [st.key]: o } })}
                   >
-                    {o}
+                    {settingOptionLabel(tr, o)}
                   </button>
                 ))}
               </div>
@@ -628,7 +645,7 @@ export function WidgetFullscreen({
       key: 'rows',
       node: (
         <div className="ov-fs-ctl" key="rows">
-          <span className="ov-fs-ctl-l">Rows</span>
+          <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.rows')}</span>
           <div className="ov-fs-seg">
             {def.rows.options.map((o) => {
               const value = o === 'all' ? null : o
@@ -639,7 +656,7 @@ export function WidgetFullscreen({
                   className={'ov-fs-chip' + (shown === value ? ' on' : '')}
                   onClick={() => onPatch({ limit: value ?? ALL_ROWS })}
                 >
-                  {o === 'all' ? 'All' : o}
+                  {o === 'all' ? tr('dashboard.widgetFullscreen.all') : o}
                 </button>
               )
             })}
@@ -682,11 +699,11 @@ export function WidgetFullscreen({
       key: 'prompt',
       node: (
         <div className="ov-fs-ctl" key="prompt">
-          <span className="ov-fs-ctl-l">Lucius prompt</span>
+          <span className="ov-fs-ctl-l">{tr('dashboard.widgetFullscreen.luciusPrompt')}</span>
           <textarea
             className="ov-fs-prompt"
             defaultValue={promptValue}
-            placeholder="Describe the widget you want Lucius to build…"
+            placeholder={tr('dashboard.widgetFullscreen.promptPlaceholder')}
             onBlur={(e) => onPatch({ config: { ...cfg, prompt: e.target.value } })}
           />
           <button
@@ -698,7 +715,8 @@ export function WidgetFullscreen({
               onAskLucius?.(p)
             }}
           >
-            <LuciusMark size="1em" aria-hidden="true" /> Regenerate
+            <LuciusMark size="1em" aria-hidden="true" />{' '}
+            {tr('dashboard.widgetFullscreen.regenerate')}
           </button>
         </div>
       ),
@@ -748,15 +766,15 @@ export function WidgetFullscreen({
   if (isPhone && viewMode === 'edit') {
     return (
       <BottomSheet
-        title={`Edit ${label}`}
+        title={tr('dashboard.widgetFullscreen.editTitle', { label })}
         onClose={onDiscard}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={onDiscard}>
-              Discard
+              {tr('dashboard.widgetFullscreen.discard')}
             </Button>
             <Button variant="primary" size="sm" onClick={onSave}>
-              Save changes
+              {tr('dashboard.widgetFullscreen.saveChanges')}
             </Button>
           </>
         }
@@ -766,13 +784,13 @@ export function WidgetFullscreen({
           {onFilters ? filters : appearance.map((c) => c.node)}
           {!onFilters && hasSettings && (
             <>
-              <div className="ov-fs-bar-h">Settings</div>
+              <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.settings')}</div>
               {settings.map((c) => c.node)}
             </>
           )}
           {!onFilters && hasData && (
             <>
-              <div className="ov-fs-bar-h">Data</div>
+              <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.data')}</div>
               {data.map((c) => c.node)}
             </>
           )}
@@ -789,7 +807,7 @@ export function WidgetFullscreen({
         onClose={onDiscard}
         headerAction={
           <Button variant="secondary" size="sm" onClick={() => setViewMode('edit')}>
-            Edit
+            {tr('dashboard.widgetFullscreen.edit')}
           </Button>
         }
       >
@@ -825,17 +843,19 @@ export function WidgetFullscreen({
                 if (t instanceof Element && t.closest('.kebab-menu--portal')) e.preventDefault()
               }}
             >
-              <Dialog.Title className="ui-visually-hidden">{label} — full screen</Dialog.Title>
+              <Dialog.Title className="ui-visually-hidden">
+                {tr('dashboard.widgetFullscreen.fullScreenTitle', { label })}
+              </Dialog.Title>
               <div className="ov-fs-main">
                 <div className="ov-fs-viewbar">
                   <Button variant="secondary" size="sm" onClick={() => setViewMode('edit')}>
-                    Edit
+                    {tr('dashboard.widgetFullscreen.edit')}
                   </Button>
                   <button
                     type="button"
                     className="ov-fs-close"
-                    title="Close"
-                    aria-label="Close"
+                    title={tr('dashboard.widgetFullscreen.close')}
+                    aria-label={tr('dashboard.widgetFullscreen.close')}
                     onClick={onDiscard}
                   >
                     <X size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -875,20 +895,22 @@ export function WidgetFullscreen({
               if (t instanceof Element && t.closest('.kebab-menu--portal')) e.preventDefault()
             }}
           >
-            <Dialog.Title className="ui-visually-hidden">{label} — full screen</Dialog.Title>
+            <Dialog.Title className="ui-visually-hidden">
+              {tr('dashboard.widgetFullscreen.fullScreenTitle', { label })}
+            </Dialog.Title>
             <div className="ov-fs-body">
               <div className="ov-fs-main">
                 <div className="ov-fs-preview">{preview}</div>
                 {/* Every widget: how it looks goes under the preview; what it shows (filters,
                     its own settings, a Lucius prompt) in the column on the right. */}
                 <div className="ov-fs-below">
-                  <div className="ov-fs-bar-h">Appearance</div>
+                  <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.appearance')}</div>
                   <div className="ov-fs-stack">{appearance.map((c) => c.node)}</div>
                 </div>
                 {hasData && (
                   <div className="ov-fs-data">
                     <div className="ov-fs-data-sec">
-                      <div className="ov-fs-bar-h">Data</div>
+                      <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.data')}</div>
                       <div className="ov-fs-inline">{data.map((c) => c.node)}</div>
                     </div>
                   </div>
@@ -898,13 +920,13 @@ export function WidgetFullscreen({
                 <div className="ov-fs-rail">
                   {filters && (
                     <>
-                      <div className="ov-fs-bar-h">Filters</div>
+                      <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.filters')}</div>
                       {filters}
                     </>
                   )}
                   {hasSettings && (
                     <>
-                      <div className="ov-fs-bar-h">Settings</div>
+                      <div className="ov-fs-bar-h">{tr('dashboard.widgetFullscreen.settings')}</div>
                       <div className="ov-fs-stack">{settings.map((c) => c.node)}</div>
                     </>
                   )}
@@ -916,17 +938,17 @@ export function WidgetFullscreen({
                 workspace-modal footer (a top divider, its buttons on the right). */}
             <div className="ov-fs-foot">
               <Button variant="secondary" size="sm" onClick={onDiscard}>
-                Discard
+                {tr('dashboard.widgetFullscreen.discard')}
               </Button>
               <Button variant="primary" size="sm" onClick={onSave}>
-                Save changes
+                {tr('dashboard.widgetFullscreen.saveChanges')}
               </Button>
             </div>
             <button
               type="button"
               className="ov-fs-close"
-              title="Close"
-              aria-label="Close"
+              title={tr('dashboard.widgetFullscreen.close')}
+              aria-label={tr('dashboard.widgetFullscreen.close')}
               onClick={onDiscard}
             >
               <X size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -973,6 +995,7 @@ function CategoryPickerRow({
   onPatch,
   options,
 }: CategorySettingProps & { options: { value: string; label: string }[] }) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -988,10 +1011,10 @@ function CategoryPickerRow({
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v
   const display =
     value.length === 0
-      ? 'None'
+      ? tr('dashboard.widgetFullscreen.none')
       : value.length === 1
         ? labelOf(value[0]!)
-        : `${value.length} selected`
+        : tr('dashboard.widgetFullscreen.selectedCount', { count: value.length })
 
   return (
     <div className="ov-fs-ctl" ref={ref} style={{ position: 'relative' }}>

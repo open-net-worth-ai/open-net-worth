@@ -7,6 +7,7 @@ import { VisualChart } from './VisualChart'
 import { VisualDrawing } from './VisualDrawing'
 import { VisualMenu } from './VisualMenu'
 import { VisualDiverging, VisualProgress, VisualStack } from './VisualBars'
+import { useT } from '../../../i18n'
 
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -41,21 +42,22 @@ function Delta({ tile }: { tile: VisualTile }) {
 }
 
 function Stats({ block }: { block: Extract<VisualBlock, { type: 'stats' }> }) {
+  const tr = useT()
   if (!isArr(block.tiles)) return null
   return (
     <div className="ivis-stats" data-count={block.tiles.length}>
-      {block.tiles.map((t, i) => (
+      {block.tiles.map((tile, i) => (
         <div className="ivis-tile" key={i}>
-          <div className="ivis-tile-label">{t.label}</div>
+          <div className="ivis-tile-label">{tile.label}</div>
           <div className={moneyClass('ivis-tile-value')}>
-            {formatVisualValue(t.value, t.format, t.currency)}
+            {formatVisualValue(tile.value, tile.format, tile.currency)}
           </div>
-          {t.compare != null && (
+          {tile.compare != null && (
             <div className="ivis-tile-compare">
-              <Delta tile={t} />
-              vs {t.compare_label ? `${t.compare_label} ` : ''}
+              <Delta tile={tile} />
+              {tr('chat.visual.vs')} {tile.compare_label ? `${tile.compare_label} ` : ''}
               <span className={moneyClass()}>
-                {formatVisualValue(t.compare, t.format, t.currency)}
+                {formatVisualValue(tile.compare, tile.format, tile.currency)}
               </span>
             </div>
           )}
@@ -120,12 +122,13 @@ function renderBlock(block: VisualBlock, i: number) {
  *  block draws
  *  nothing — it never takes the bubble down with it. */
 export function InlineVisual({ visual, draft }: { visual: VisualSpec; draft?: boolean }) {
+  const tr = useT()
   const code = typeof visual?.code === 'string' ? visual.code : null
   if (!visual || (!code && !isArr(visual.blocks))) return null
   const blocks = isArr(visual.blocks) ? visual.blocks : []
   const captions = isArr(visual.caption) ? visual.caption : []
   return (
-    <section className="ivis" aria-label={visual.title || 'Visual'}>
+    <section className="ivis" aria-label={visual.title || tr('chat.visual.visual')}>
       {!draft && <VisualMenu title={visual.title} drawingOnly={blocks.length === 0} />}
       {visual.title && <h4 className="ivis-title">{visual.title}</h4>}
       {blocks.map((b, i) => (

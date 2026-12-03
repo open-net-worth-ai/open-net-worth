@@ -20,6 +20,7 @@ import { YNAB_APP, appBlurb, flowLine, trailRule, type BudgetAppInfo } from './b
 import { SettingMenu, SyncHistory, WorthChecking } from './SyncBlocks'
 import { SetupSteps } from './SyncSetupSteps'
 import { useBudgetSync } from './ynabSync'
+import { useT } from '../../../../i18n'
 
 // A budget app's data sync page in Automations. Until it is set up the page is the three setup
 // steps (connect, import, turn on); after that it reads like any Automation: on/off and the next
@@ -36,6 +37,7 @@ export function YnabSyncDetail({
   onBack: () => void
   onOpenReport: (runId: string | null) => void
 }) {
+  const t = useT()
   const sync = useBudgetSync(app)
   const preview = usePreview(app)
   useConnectors() // warm the connector list, so the app's panel opens at once
@@ -62,11 +64,11 @@ export function YnabSyncDetail({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids, keep }),
       })
-      if (!r.ok) setError(await detailOf(r, 'That did not work.'))
+      if (!r.ok) setError(await detailOf(r, t('automations.datasync.detail.didNotWork')))
       else setError(notAnswered(((await r.json()) as KeptAll).failed))
       invalidateQueryCache('/api/imports/runs')
     } catch {
-      setError('Could not reach the server.')
+      setError(t('automations.datasync.unreachable'))
     } finally {
       sync.refresh()
       setBusy(null)
@@ -83,11 +85,11 @@ export function YnabSyncDetail({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan_id: sync.planId, confirm_nonempty: false }),
       })
-      if (!r.ok) setError(await detailOf(r, 'Could not start the re-check.'))
+      if (!r.ok) setError(await detailOf(r, t('automations.datasync.detail.recheckFailed')))
       invalidateQueryCache('/api/imports/runs')
       sync.refresh()
     } catch {
-      setError('Could not reach the server.')
+      setError(t('automations.datasync.unreachable'))
     } finally {
       setBusy(null)
     }
@@ -98,9 +100,9 @@ export function YnabSyncDetail({
   const openConnector = () => setConnectOpen(true)
 
   const crumb = (
-    <nav className="a3-crumb" aria-label="Breadcrumb">
+    <nav className="a3-crumb" aria-label={t('automations.datasync.breadcrumb')}>
       <button type="button" onClick={onBack}>
-        Automations
+        {t('automations.datasync.automations')}
       </button>
       <span aria-hidden="true">/</span>
       <span className="cur" aria-current="page">
@@ -112,7 +114,11 @@ export function YnabSyncDetail({
   if (sync.loading) {
     return (
       <div className="a3-wrap">
-        <TabSkeleton variant="automations" label={`Loading the ${app.name} sync…`} header={false} />
+        <TabSkeleton
+          variant="automations"
+          label={t('automations.datasync.detail.loading', { name: app.name })}
+          header={false}
+        />
       </div>
     )
   }
@@ -121,8 +127,10 @@ export function YnabSyncDetail({
       <div className="a3-wrap">
         {crumb}
         <ErrorState
-          title={`The ${app.name} sync couldn’t load`}
-          message={sync.error instanceof Error ? sync.error.message : 'Try again in a moment.'}
+          title={t('automations.datasync.syncLoadFailed', { name: app.name })}
+          message={
+            sync.error instanceof Error ? sync.error.message : t('automations.datasync.tryAgain')
+          }
           onRetry={sync.refresh}
         />
       </div>
@@ -134,18 +142,18 @@ export function YnabSyncDetail({
   const tracking = status.budget_mode === 'tracking'
   const paused = !!status.connector_paused
   const next = !on
-    ? 'Off'
+    ? t('automations.datasync.off')
     : status.running
       ? status.step
-        ? `Syncing now: ${status.step}…`
-        : 'Syncing now…'
+        ? t('automations.datasync.detail.syncingStep', { step: status.step })
+        : t('automations.datasync.syncingNow')
       : paused
-        ? `Waiting: the ${app.name} connection is paused.`
+        ? t('automations.datasync.detail.waitingPaused', { name: app.name })
         : status.interval === 'manual'
-          ? 'Runs only when you start it.'
+          ? t('automations.datasync.detail.manual')
           : status.next_run_at
-            ? `Next sync: ${fScheduleWhen(status.next_run_at)}`
-            : 'Next sync: within a minute' // due: the scheduler checks every 60 seconds
+            ? t('automations.datasync.nextSync', { when: fScheduleWhen(status.next_run_at) })
+            : t('automations.datasync.nextSyncSoon') // due: the scheduler checks every 60 seconds
 
   return (
     <div className="a3-wrap" data-od-id="ynab-sync-detail">
@@ -177,7 +185,11 @@ export function YnabSyncDetail({
                 onChange={() =>
                   void send('settings', '/settings', 'PUT', { enabled: !on, plan_id: sync.planId })
                 }
-                aria-label={on ? `Turn the ${app.name} sync off` : `Turn the ${app.name} sync on`}
+                aria-label={
+                  on
+                    ? t('automations.datasync.detail.turnOffAria', { name: app.name })
+                    : t('automations.datasync.detail.turnOnAria', { name: app.name })
+                }
               />
               <span>{next}</span>
             </div>
@@ -190,7 +202,7 @@ export function YnabSyncDetail({
                 iconLeft={<Play size={12} aria-hidden="true" />}
                 onClick={() => void send('run', '/run', 'POST')}
               >
-                Sync now
+                {t('automations.datasync.syncNow')}
               </Button>
               <Button
                 size="sm"
@@ -199,13 +211,13 @@ export function YnabSyncDetail({
                 loading={preview.busy}
                 onClick={() => void preview.run()}
               >
-                Preview
+                {t('automations.datasync.detail.preview')}
               </Button>
               <AutomationMenu
-                label="More actions"
+                label={t('automations.datasync.detail.moreActions')}
                 items={[
                   {
-                    label: `Re-check against ${app.name}`,
+                    label: t('automations.datasync.detail.recheck', { name: app.name }),
                     disabled: !!busy || sync.running || paused,
                     icon: (
                       <span className="a3-menu-ic">
@@ -215,7 +227,7 @@ export function YnabSyncDetail({
                     onSelect: () => void recheck(),
                   },
                   {
-                    label: `${app.name} connection…`,
+                    label: t('automations.datasync.detail.connection', { name: app.name }),
                     icon: (
                       <span className="a3-menu-ic">
                         <Link2 size={14} aria-hidden="true" />
@@ -242,11 +254,11 @@ export function YnabSyncDetail({
             {status.conflicts.length > 0 && (
               <section className="a3-block a3-attention" data-od-id="ynab-sync-review">
                 <div className="a3-block-h">
-                  Needs your review
+                  {t('automations.datasync.needsReview')}
                   <span className="count">{status.conflicts.length}</span>
                 </div>
                 <div className="a3-block-note">
-                  {`The sync left these alone for you to decide. Each one says what its choice changes, here and in ${app.name}.`}
+                  {t('automations.datasync.detail.reviewNote', { name: app.name })}
                 </div>
                 <BulkReview
                   app={app}
@@ -291,9 +303,9 @@ export function YnabSyncDetail({
               unavailable={!!status.restore_points_unavailable}
             />
             <section className="a3-block" data-od-id="ynab-sync-direction">
-              <div className="a3-block-h">Direction</div>
+              <div className="a3-block-h">{t('automations.datasync.detail.direction')}</div>
               <SettingMenu
-                label="Sync direction"
+                label={t('automations.datasync.syncDirection')}
                 icon={<ArrowLeftRight size={14} aria-hidden="true" />}
                 value={status.direction}
                 options={(Object.keys(directionLabels(app)) as SyncDirection[]).map((d) => ({
@@ -305,9 +317,9 @@ export function YnabSyncDetail({
               />
             </section>
             <section className="a3-block" data-od-id="ynab-sync-schedule">
-              <div className="a3-block-h">Schedule</div>
+              <div className="a3-block-h">{t('automations.datasync.schedule')}</div>
               <SettingMenu
-                label="How often to sync"
+                label={t('automations.datasync.howOften')}
                 icon={<Clock3 size={14} aria-hidden="true" />}
                 value={status.interval}
                 options={status.intervals.map((i) => ({
@@ -319,10 +331,14 @@ export function YnabSyncDetail({
               />
               {status.last_run && (
                 <div className={`a3-last-sync${status.last_run.ok ? '' : ' bad'}`}>
-                  Last sync {timeAgo(status.last_run.finished_at)}:{' '}
+                  {t('automations.datasync.detail.lastSync', {
+                    ago: timeAgo(status.last_run.finished_at),
+                  })}{' '}
                   {status.last_run.ok
                     ? status.last_run.summary
-                    : `failed. ${status.last_run.error ?? ''}`}
+                    : t('automations.datasync.detail.lastFailed', {
+                        error: status.last_run.error ?? '',
+                      })}
                   {status.last_run.run_id && (
                     <>
                       {' '}
@@ -331,7 +347,7 @@ export function YnabSyncDetail({
                         className="a3-linkbtn"
                         onClick={() => onOpenReport(status.last_run?.run_id ?? null)}
                       >
-                        Open report
+                        {t('automations.datasync.detail.openReport')}
                       </button>
                     </>
                   )}
@@ -339,32 +355,32 @@ export function YnabSyncDetail({
               )}
             </section>
             <section className="a3-block" data-od-id="ynab-sync-plan">
-              <div className="a3-block-h">{`${app.name} ${app.planWord}`}</div>
+              <div className="a3-block-h">{t(app.planHeadingKey)}</div>
               <div className="a3-model-detail">
                 <Link2 size={14} aria-hidden="true" />
-                <b>{sync.planName ?? 'Not chosen'}</b>
+                <b>{sync.planName ?? t('automations.datasync.detail.notChosen')}</b>
                 {sync.planImport && (
                   <>
                     <span>•</span>
-                    <span>Imported {fDate(sync.planImport.started_at, 'short', 'always')}</span>
+                    <span>
+                      {t('automations.datasync.detail.importedOn', {
+                        date: fDate(sync.planImport.started_at, 'short', 'always'),
+                      })}
+                    </span>
                   </>
                 )}
               </div>
               {tracking && (
                 <div className="a3-last-sync">
-                  This budget is in tracking mode in {app.name}. Its figures there are spending
-                  targets rather than envelopes, so Assigned doesn’t sync. Everything else does.
+                  {t('automations.datasync.detail.tracking', { name: app.name })}
                 </div>
               )}
             </section>
             <section className="a3-block" data-od-id="ynab-sync-rules">
-              <div className="a3-block-h">How it decides</div>
+              <div className="a3-block-h">{t('automations.datasync.detail.howItDecides')}</div>
               <ul className="a3-rules">
                 <li>{flowLine(app, status.direction, tracking)}</li>
-                <li>
-                  A transaction changed on both sides keeps both changes when they touch different
-                  fields; the same field changed both ways waits for you.
-                </li>
+                <li>{t('automations.datasync.detail.bothSidesRule')}</li>
                 {status.direction !== 'from_ynab' && trailRule(app, tracking) && (
                   <li>{trailRule(app, tracking)}</li>
                 )}

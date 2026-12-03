@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { useT } from '../../../i18n'
 import { Button, Cluster, Text } from '../../ui'
 
 // Tries the saved connection end to end (address, proxy, certificate, sign-in, then the chosen
@@ -7,6 +8,7 @@ import { Button, Cluster, Text } from '../../ui'
 // not tested, and the line says so.
 
 export function ActualCheck({ unsaved }: { unsaved: boolean }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -19,10 +21,10 @@ export function ActualCheck({ unsaved }: { unsaved: boolean }) {
       setResult(
         r.ok && body?.text
           ? { ok: !!body.ok, text: body.text }
-          : { ok: false, text: 'The test couldn’t run. Try again in a moment.' },
+          : { ok: false, text: t('connectors.actualCheck.couldNotRun') },
       )
     } catch {
-      setResult({ ok: false, text: 'Could not reach this app’s server.' })
+      setResult({ ok: false, text: t('connectors.actualCheck.unreachable') })
     } finally {
       setBusy(false)
     }
@@ -31,7 +33,7 @@ export function ActualCheck({ unsaved }: { unsaved: boolean }) {
   return (
     <Cluster gap="--space-2" align="center">
       <Button size="sm" variant="secondary" disabled={busy} onClick={() => void check()}>
-        {busy ? 'Testing…' : 'Test connection'}
+        {busy ? t('connectors.actualCheck.testing') : t('connectors.actualCheck.test')}
       </Button>
       {result ? (
         <span role="status">
@@ -42,7 +44,7 @@ export function ActualCheck({ unsaved }: { unsaved: boolean }) {
       ) : (
         unsaved && (
           <Text size="xs" tone="faint">
-            Tests what is saved: save your changes first.
+            {t('connectors.actualCheck.unsavedNote')}
           </Text>
         )
       )}

@@ -22,6 +22,8 @@ import type { McpAuth } from './mcpConfig'
 import { REST_LAUNCHER_ID } from './restApi'
 import type { ConnectorCategory, FocusConnectorOptions } from './model'
 import type { Connector } from './types'
+import { useT } from '../../../i18n'
+import { localizeRow } from './catalogText'
 
 const MCP_PREFIX = 'mcp:'
 
@@ -71,7 +73,9 @@ export function DirectoryModal({
   anotherId,
   toast,
 }: DirectoryModalProps): JSX.Element | null {
-  const entries = resolveDirectory(connectors)
+  const t = useT()
+  // Catalog text in the interface language, so search and A–Z sort read what the cards show.
+  const entries = resolveDirectory(connectors).map((d) => localizeRow(t, d))
 
   const [directoryFamily, setDirectoryFamily] = useState<DirectoryFamilyFilter>(family)
   const [query, setQuery] = useState('')
@@ -107,8 +111,8 @@ export function DirectoryModal({
     onSaved: (name, toolCount, opts) => {
       toast?.(
         opts?.dormant
-          ? `${name} saved, switched off — turn it on from its settings to test it`
-          : `${name} added — ${toolCount} tool${toolCount === 1 ? '' : 's'} ready for Lucius`,
+          ? t('connectors.directoryModal.savedDormant', { name })
+          : t('connectors.directoryModal.added', { name, count: toolCount }),
       )
       onAdded?.()
       close()
@@ -223,13 +227,17 @@ export function DirectoryModal({
 
   const title = mcpOpen ? (
     <BackTitle
-      label={flow.step === 'form' && !anotherOf ? 'Back to directory' : 'Back'}
+      label={
+        flow.step === 'form' && !anotherOf
+          ? t('connectors.directoryModal.backToDirectory')
+          : t('connectors.common.back')
+      }
       onClick={handleFlowBack}
     />
   ) : preview ? (
-    <BackTitle label="Back" onClick={() => setPreview(null)} />
+    <BackTitle label={t('connectors.common.back')} onClick={() => setPreview(null)} />
   ) : (
-    'Browse & add'
+    t('connectors.directoryModal.title')
   )
 
   const footer = mcpOpen ? (
@@ -239,7 +247,7 @@ export function DirectoryModal({
     // the action instead: always in view, in thumb reach, and steady while the body scrolls.
     <PreviewAction d={preview} onAdd={add} onConfigure={configure} className="cn-foot-action" />
   ) : preview ? (
-    <Btn onClick={() => setPreview(null)}>Back</Btn>
+    <Btn onClick={() => setPreview(null)}>{t('connectors.common.back')}</Btn>
   ) : (
     <>
       {/* Always in reach, whatever the list is scrolled to (owner, 2026-10-31). ONE add button
@@ -252,27 +260,27 @@ export function DirectoryModal({
           className="cn-foot-menu"
           triggerClassName="rd-btn primary"
           placement="above"
-          label="Add your own"
+          label={t('connectors.directoryModal.addYourOwn')}
           trigger={
             <>
-              <Icons.plus /> Add your own
+              <Icons.plus /> {t('connectors.directoryModal.addYourOwn')}
             </>
           }
           items={[
-            { label: 'MCP server', onSelect: mcpAdd },
-            { label: 'REST API', onSelect: restAdd },
+            { label: t('connectors.directoryModal.mcpServer'), onSelect: mcpAdd },
+            { label: t('connectors.directoryModal.restApi'), onSelect: restAdd },
           ]}
         />
       ) : mcpAdd ? (
         <Btn variant="primary" onClick={mcpAdd}>
-          <Icons.plus /> Add MCP server
+          <Icons.plus /> {t('connectors.directoryModal.addMcpServer')}
         </Btn>
       ) : restAdd ? (
         <Btn variant="primary" onClick={restAdd}>
-          <Icons.plus /> Add REST API
+          <Icons.plus /> {t('connectors.directoryModal.addRestApi')}
         </Btn>
       ) : null}
-      <Btn onClick={close}>Close</Btn>
+      <Btn onClick={close}>{t('connectors.common.close')}</Btn>
     </>
   )
 
@@ -288,7 +296,7 @@ export function DirectoryModal({
           statusText={liveEntry?.statusText}
           statusTone={liveEntry?.tone}
           prompts={liveEntry?.prompts}
-          liveTools={live?.tools?.map((t) => t.name)}
+          liveTools={live?.tools?.map((tool) => tool.name)}
           onAdd={add}
           onConfigure={configure}
           actionInFooter={isMobile}

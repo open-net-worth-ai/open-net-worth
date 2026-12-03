@@ -22,6 +22,8 @@
 
 import { useCallback, useState, type JSX } from 'react'
 import { Eye, EyeOff } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { useSecretReveal, type SecretReveal } from '../../ui'
 import { Icons } from './icons'
 import { mcpConnectorId } from './mcpApi'
@@ -43,14 +45,19 @@ function SecretEye({
   /** Anchor to the top rather than the middle — for the multi-line env box. */
   block?: boolean
 }): JSX.Element {
+  const t = useT()
   return (
     <button
       type="button"
       className={'rd-secret-eye' + (block ? ' rd-secret-eye--block' : '')}
       onClick={onToggle}
-      aria-label={shown ? 'Hide secret' : 'Show secret'}
+      aria-label={
+        shown
+          ? t('connectors.mcpConnectionFields.hideSecret')
+          : t('connectors.mcpConnectionFields.showSecret')
+      }
       aria-pressed={shown}
-      title={shown ? 'Hide' : 'Show'}
+      title={shown ? t('connectors.common.hide') : t('connectors.common.show')}
       tabIndex={-1}
     >
       {shown ? <EyeOff size={15} strokeWidth={1.7} /> : <Eye size={15} strokeWidth={1.7} />}
@@ -58,20 +65,22 @@ function SecretEye({
   )
 }
 
-const AUTH_OPTIONS: [McpAuth, string][] = [
-  ['none', 'None'],
-  ['key', 'API key'],
-  ['oauth', 'OAuth'],
+/** Each choice and its label's catalog key. */
+const AUTH_OPTIONS: { value: McpAuth; labelKey: string }[] = [
+  { value: 'none', labelKey: 'connectors.mcpConnectionFields.auth.none' },
+  { value: 'key', labelKey: 'connectors.mcpConnectionFields.auth.key' },
+  { value: 'oauth', labelKey: 'connectors.mcpConnectionFields.auth.oauth' },
 ]
 
 /** One line under Authentication — a wrong pick otherwise surfaced only as a raw HTTP 401. */
-const AUTH_HINT: Record<McpAuth, string> = {
-  none: 'For a public server that needs no login.',
-  key: 'Paste a key or token from the vendor’s dashboard.',
-  oauth: 'Sign in on the vendor’s own page — no key to copy.',
+const AUTH_HINT_KEY: Record<McpAuth, string> = {
+  none: 'connectors.mcpConnectionFields.authHint.none',
+  key: 'connectors.mcpConnectionFields.authHint.key',
+  oauth: 'connectors.mcpConnectionFields.authHint.oauth',
 }
 
 export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element {
+  const t = useT()
   const { form, setForm, editing } = flow
   const parsed = parsePastedConfig(form.paste)
   const serverId = editing?.serverId ?? ''
@@ -108,8 +117,10 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
     >
       {editing ? (
         <span className="rd-help full">
-          Editing <strong>{editing.name}</strong>. Test connect runs against what you type here;
-          nothing is saved until it succeeds.
+          <Trans
+            k="connectors.mcpConnectionFields.editing"
+            values={{ name: <strong>{editing.name}</strong> }}
+          />
         </span>
       ) : (
         <div className="rd-field full">
@@ -133,14 +144,15 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
             >
               <Icons.plus />
             </span>{' '}
-            Paste from a config snippet
+            {t('connectors.mcpConnectionFields.pasteToggle')}
           </button>
           {flow.pasteOpen && (
             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <textarea
                 className="rd-textarea cn-pastebox"
                 rows={6}
-                aria-label="Config snippet"
+                aria-label={t('connectors.mcpConnectionFields.configSnippet')}
+                // i18n-ignore: a code sample
                 placeholder={
                   '{\n  "mcpServers": {\n    "my-server": { "command": "npx", "args": ["-y", "@vendor/server"] }\n  }\n}'
                 }
@@ -153,10 +165,10 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
               />
               <span className="rd-help">
                 {parsed
-                  ? 'Parsed — fields below are filled in.'
+                  ? t('connectors.mcpConnectionFields.parsed')
                   : form.paste.trim()
-                    ? "Couldn't parse that yet — paste the server's JSON block from its README."
-                    : "Paste a single-server config block (e.g. from a README's Quick Start) and it fills in the fields below."}
+                    ? t('connectors.mcpConnectionFields.parseFailed')
+                    : t('connectors.mcpConnectionFields.pasteHelp')}
               </span>
             </div>
           )}
@@ -164,7 +176,7 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
       )}
 
       <div className="rd-field full">
-        <span className="rd-label">Transport</span>
+        <span className="rd-label">{t('connectors.mcpConnectionFields.transport')}</span>
         <div className="rd-seg">
           <button
             type="button"
@@ -173,7 +185,7 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
             disabled={!!editing}
             onClick={() => setForm((f) => ({ ...f, transport: 'remote' }))}
           >
-            Remote server (URL)
+            {t('connectors.mcpConnectionFields.transportRemote')}
           </button>
           <button
             type="button"
@@ -182,14 +194,11 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
             disabled={!!editing}
             onClick={() => setForm((f) => ({ ...f, transport: 'local' }))}
           >
-            Local command (stdio)
+            {t('connectors.mcpConnectionFields.transportLocal')}
           </button>
         </div>
         {editing ? (
-          <span className="rd-help">
-            Transport is fixed once a server exists — add it again to move it between a URL and a
-            local command.
-          </span>
+          <span className="rd-help">{t('connectors.mcpConnectionFields.transportFixed')}</span>
         ) : null}
       </div>
 
@@ -197,7 +206,7 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
         <>
           <div className="rd-field full">
             <span className="rd-label" id="mcp-url-label">
-              Server URL
+              {t('connectors.mcpConnectionFields.serverUrl')}
               <span className="rd-req" aria-hidden="true">
                 *
               </span>
@@ -211,18 +220,18 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
             />
             {form.url.trim() && !isValidMcpUrl(form.url) ? (
               <span className="rd-help rd-help--bad" role="alert">
-                Enter a full URL, starting with http:// or https://.
+                {t('connectors.mcpConnectionFields.urlInvalid')}
               </span>
             ) : null}
           </div>
           <div className="rd-field">
             <span className="rd-label" id="mcp-auth-label">
-              Authentication
+              {t('connectors.mcpConnectionFields.authentication')}
             </span>
             {/* Three short choices — a segmented control like Transport above, so all of them
                 are visible without opening a menu. */}
             <div className="rd-seg" role="group" aria-labelledby="mcp-auth-label">
-              {AUTH_OPTIONS.map(([value, label]) => (
+              {AUTH_OPTIONS.map(({ value, labelKey }) => (
                 <button
                   key={value}
                   type="button"
@@ -230,16 +239,16 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
                   aria-pressed={form.auth === value}
                   onClick={() => setForm((f) => ({ ...f, auth: value }))}
                 >
-                  {label}
+                  {t(labelKey)}
                 </button>
               ))}
             </div>
-            <span className="rd-help">{AUTH_HINT[form.auth]}</span>
+            <span className="rd-help">{t(AUTH_HINT_KEY[form.auth])}</span>
           </div>
           {form.auth === 'key' && (
             <div className="rd-field">
               <span className="rd-label" id="mcp-key-label">
-                API key
+                {t('connectors.mcpConnectionFields.apiKey')}
                 <span className="rd-req" aria-hidden="true">
                   *
                 </span>
@@ -254,7 +263,11 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
                   // with an underscore (and its MCP docs ask for a RESTRICTED `rk_` key),
                   // Firecrawl uses `fc-`. A placeholder that looks like one specific vendor's
                   // key invites pasting the wrong credential, which is worse than saying nothing.
-                  placeholder={editing?.hasToken ? '••••••••' : 'Paste your API key'}
+                  placeholder={
+                    editing?.hasToken
+                      ? '••••••••'
+                      : t('connectors.mcpConnectionFields.apiKeyPlaceholder')
+                  }
                   value={form.key}
                   onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))}
                 />
@@ -267,8 +280,7 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
                 <span className="rd-help rd-help--bad">{key.error}</span>
               ) : editing?.hasToken ? (
                 <span className="rd-help">
-                  {key.caption} Test connect runs with whatever is in this box, so reveal or
-                  re-enter the key if this server needs one to answer.
+                  {key.caption} {t('connectors.mcpConnectionFields.apiKeyTestHint')}
                 </span>
               ) : null}
             </div>
@@ -279,7 +291,7 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
         <>
           <div className="rd-field full">
             <span className="rd-label" id="mcp-cmd-label">
-              Command
+              {t('connectors.mcpConnectionFields.command')}
               <span className="rd-req" aria-hidden="true">
                 *
               </span>
@@ -294,19 +306,19 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
           </div>
           <div className="rd-field full">
             <span className="rd-label" id="mcp-args-label">
-              Arguments
+              {t('connectors.mcpConnectionFields.arguments')}
             </span>
             <input
               className="rd-input"
               aria-labelledby="mcp-args-label"
               value={form.args}
               onChange={(e) => setForm((f) => ({ ...f, args: e.target.value }))}
-              placeholder="-y @modelcontextprotocol/server-filesystem /path"
+              placeholder="-y @modelcontextprotocol/server-filesystem /path" // i18n-ignore: a command line
             />
           </div>
           <div className="rd-field full">
             <span className="rd-label" id="mcp-env-label">
-              Environment variables (optional)
+              {t('connectors.mcpConnectionFields.env')}
             </span>
             <div
               className={'rd-secret' + (env.fieldProps.onToggleShown ? '' : ' rd-secret--plain')}
@@ -323,8 +335,8 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
                 // as "did this not save?" rather than "click the eye to view it".
                 placeholder={
                   env.fieldProps.onToggleShown
-                    ? 'Click 👁 to view the saved variables'
-                    : 'API_KEY=your-key\nOTHER_VAR=value'
+                    ? t('connectors.mcpConnectionFields.envRevealPlaceholder')
+                    : 'API_KEY=your-key\nOTHER_VAR=value' // i18n-ignore: a code sample
                 }
               />
               {/* The box shows plain text, so the eye here means "fill it with the saved set"
@@ -351,21 +363,19 @@ export function McpConnectionFields({ flow }: { flow: McpAddFlow }): JSX.Element
               // dropping IB_FORCE_STANDALONE_GATEWAY-style vars the user never meant to touch.
               // Louder than the default caption below for exactly that reason.
               <span className="rd-help rd-help--bad">
-                This replaces the saved set ({editing.envKeys.join(', ')}) with only what's typed
-                here. Clear the box first if you meant to keep it and add to it.
+                {t('connectors.mcpConnectionFields.envReplaceWarning', {
+                  keys: editing.envKeys.join(', '),
+                })}
               </span>
             ) : editing && editing.envKeys.length > 0 ? (
               <span className="rd-help">
-                Already set: {editing.envKeys.join(', ')}. Leave this empty to keep them, use the
-                eye to load the saved set, or type the FULL set to replace it. Test connect launches
-                the command with only what is in this box.
+                {t('connectors.mcpConnectionFields.envAlreadySet', {
+                  keys: editing.envKeys.join(', '),
+                })}
               </span>
             ) : null}
           </div>
-          <span className="rd-help full">
-            This launches a local process on the machine running Lucius, with the same access as the
-            account it runs under. Only run commands you trust.
-          </span>
+          <span className="rd-help full">{t('connectors.mcpConnectionFields.localWarning')}</span>
         </>
       )}
     </div>

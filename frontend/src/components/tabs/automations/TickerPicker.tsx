@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { authFetch } from '../../../api/client'
 import type { AutomationOption } from '../../../api/automations'
+import { useT } from '../../../i18n'
 
 export interface MarketResult {
   symbol: string
@@ -124,6 +125,7 @@ export function TickerPicker({
   /** The ticker typed or picked; `picked` is set when a market result was resolved. */
   onChange: (ticker: string, picked?: PickedInstrument) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   useEffect(() => {
     onOpenChange?.(open)
@@ -170,7 +172,7 @@ export function TickerPicker({
         }
         className={`a3-mini-select${needed ? ' needed' : ''}`}
         value={value}
-        placeholder="Search any ticker — AAPL, BTC, D05.SI"
+        placeholder={t('automations.ticker.placeholder')}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
           onChange(event.target.value)
@@ -197,7 +199,7 @@ export function TickerPicker({
       <button
         type="button"
         className="a3-combo-toggle"
-        aria-label="Show ticker suggestions"
+        aria-label={t('automations.ticker.showSuggestions')}
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
@@ -208,7 +210,12 @@ export function TickerPicker({
         <ChevronDown size={13} aria-hidden="true" />
       </button>
       {open && (suggestions.length > 0 || loading) && (
-        <div id={listId} className="a3-combo-pop" role="listbox" aria-label="Ticker suggestions">
+        <div
+          id={listId}
+          className="a3-combo-pop"
+          role="listbox"
+          aria-label={t('automations.ticker.suggestions')}
+        >
           {suggestions.map((suggestion, index) => (
             <button
               key={suggestion.key}
@@ -230,11 +237,11 @@ export function TickerPicker({
             </button>
           ))}
           {loading && suggestions.length === 0 && (
-            <div className="a3-combo-status">Searching the market…</div>
+            <div className="a3-combo-status">{t('automations.ticker.searching')}</div>
           )}
         </div>
       )}
-      {failed && <div className="a3-combo-status">Couldn’t look that ticker up — try again.</div>}
+      {failed && <div className="a3-combo-status">{t('automations.ticker.lookupFailed')}</div>}
     </div>
   )
 }
@@ -276,6 +283,7 @@ export function TickerConfirm({
   onCurrency: (ticker: string, currency: string) => void
   onSearchAgain: () => void
 }) {
+  const t = useT()
   const symbol = ticker.trim()
   const [quote, setQuote] = useState<{ for: string; quote: Quote } | null>(null)
   useEffect(() => {
@@ -299,15 +307,17 @@ export function TickerConfirm({
 
   if (!symbol) return null
   if (!quote || quote.for !== symbol) {
-    return <div className="a3-ticker-card a3-muted">Looking up {symbol}…</div>
+    return (
+      <div className="a3-ticker-card a3-muted">{t('automations.ticker.lookingUp', { symbol })}</div>
+    )
   }
   const q = quote.quote
   if (!q.name && q.price === undefined) {
     return (
       <div className="a3-ticker-card warn">
-        Couldn’t find {symbol} on the market — check the ticker.{' '}
+        {t('automations.ticker.notFound', { symbol })}{' '}
         <button type="button" className="a3-linkbtn" onClick={onSearchAgain}>
-          Search again
+          {t('automations.ticker.searchAgain')}
         </button>
       </div>
     )
@@ -322,11 +332,11 @@ export function TickerConfirm({
       <div className="a3-muted">
         {[symbol, q.exchange, q.currency].filter(Boolean).join(' · ')}
         {q.price !== undefined
-          ? ` · last ${money(q.price)}${change !== undefined ? ` (${change >= 0 ? '+' : ''}${change.toFixed(1)}%)` : ''}`
-          : ' · no live price right now'}
+          ? ` · ${t('automations.ticker.last', { price: money(q.price) })}${change !== undefined ? ` (${change >= 0 ? '+' : ''}${change.toFixed(1)}%)` : ''}`
+          : ` · ${t('automations.ticker.noLivePrice')}`}
       </div>
       <button type="button" className="a3-linkbtn" onClick={onSearchAgain}>
-        Not this one? Search again
+        {t('automations.ticker.notThisOne')}
       </button>
     </div>
   )

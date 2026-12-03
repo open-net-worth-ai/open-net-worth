@@ -69,6 +69,8 @@ import { rowCap } from '../widgetDisplayShared'
 import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { useAnalytics, useValuedRows } from '../useWidgetData'
 import { GRID, OvChart, TICK, axes, legend, resolveColor } from '../charts'
+import { useT, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 // ── shared local fetch hook ──────────────────────────────────────────────────
 // A tiny widget-local read hook (mirrors OverviewDataContext's own inline
@@ -143,13 +145,16 @@ function parseFlipped(raw: unknown): Set<string> {
 
 /** What the book holds in a currency, net of what it owes in it: a net-negative position (an
  *  overdrawn wallet, a loan in that currency) is owed, never a negative amount "held". */
-function heldNote(net: number): string {
-  return net < 0 ? `${fBase(-net)} owed` : `${fBase(net)} held`
+function heldNote(t: TFunction, net: number): string {
+  return net < 0
+    ? t('dashboard.widgets.investing.owed', { amount: fBase(-net) })
+    : t('dashboard.widgets.investing.held', { amount: fBase(net) })
 }
 
 const Fx: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
   const { analytics: portfolio } = useAnalytics()
   const base = getBaseCurrency()
+  const t = useT()
 
   // Value held per non-base currency, already summed and ordered server-side.
   const exposure = portfolio?.fx_exposure ?? []
@@ -217,7 +222,7 @@ const Fx: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
   if (!pairs.length) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail={<>All your holdings are in {base} — nothing to convert.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.investing.allInBase', { base })}</>} />
       </WidgetShell>
     )
   }
@@ -236,14 +241,18 @@ const Fx: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
                 type="button"
                 className="ov-fx-pair"
                 onClick={() => toggleFlip(key)}
-                title={`Show ${from} per ${to}`}
-                aria-label={`${from} / ${to}. Show ${from} per ${to} instead`}
+                title={t('dashboard.widgets.investing.showPer', { from, to })}
+                aria-label={t('dashboard.widgets.investing.showPerInstead', { from, to })}
               >
                 {from} / {to}
                 <ArrowLeftRight size={12} aria-hidden="true" className="ov-fx-flip" />
               </button>
               <span className="ov-fx-note">
-                {held ? <MaskedText>{heldNote(exposureByCcy.get(b)!)}</MaskedText> : 'Watching'}
+                {held ? (
+                  <MaskedText>{heldNote(t, exposureByCcy.get(b)!)}</MaskedText>
+                ) : (
+                  t('dashboard.widgets.investing.watching')
+                )}
               </span>
               <span className="ov-fx-rate money">
                 {rate != null ? `${fPrice(rate, 4)} ${to}` : loading ? '…' : '—'}
@@ -254,11 +263,11 @@ const Fx: ComponentType<WidgetContentProps> = ({ instance, def, onPatch }) => {
       </div>
       {error && !Object.keys(fx).length && (
         <Text as="p" size="xs" tone="bad">
-          Couldn't fetch live rates.
+          {t('dashboard.widgets.investing.ratesError')}
         </Text>
       )}
       <Text as="p" size="xs" tone="faint">
-        Live mid rates. Day-over-day change isn't tracked for currencies yet.
+        {t('dashboard.widgets.investing.liveMidRates')}
       </Text>
     </WidgetShell>
   )
@@ -272,6 +281,7 @@ const Dividends: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
   // the raw event list), and the upcoming feed arrives already filtered to dividends and
   // date-sorted.
   const income = useDividendSummary()
+  const t = useT()
   const ytd = income.data?.received_ytd ?? 0
   const upcoming = income.data?.upcoming ?? []
   const cap = rowCap(instance, def)
@@ -283,16 +293,17 @@ const Dividends: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
       title={instance.title}
       base={def.title}
       meta={
-        <>
-          <Money as="span">{fBase(ytd)}</Money> received YTD
-        </>
+        <Trans
+          k="dashboard.widgets.investing.receivedYtd"
+          values={{ amount: <Money as="span">{fBase(ytd)}</Money> }}
+        />
       }
-      footer={sourceFooter(def, onNavigate, 'Dividend history')}
+      footer={sourceFooter(def, onNavigate, t('dashboard.widgets.investing.dividendHistory'))}
     >
       {loading ? (
         <WidgetSkeleton rows={3} />
       ) : upcoming.length === 0 ? (
-        <WidgetPlaceholder detail={<>No upcoming dividend payments in the next 90 days.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.investing.noUpcomingDividends')}</>} />
       ) : (
         <div className="ov-div-list">
           {visible.map((p) => (
@@ -301,13 +312,19 @@ const Dividends: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
               <span className="ov-sym">{p.symbol}</span>
               <span className="ov-up-lbl">
                 {p.name}
-                {p.status === 'estimated' && <span> • est.</span>}
+                {p.status === 'estimated' && (
+                  <span>{t('dashboard.widgets.investing.estimated')}</span>
+                )}
               </span>
               <span className="ov-up-amt money pos">+{fBase(p.amount_base)}</span>
             </div>
           ))}
           {upcoming.length > visible.length && (
-            <div className="ov-more">+{upcoming.length - visible.length} more expected</div>
+            <div className="ov-more">
+              {t('dashboard.widgets.investing.moreExpected', {
+                count: upcoming.length - visible.length,
+              })}
+            </div>
           )}
         </div>
       )}
@@ -318,11 +335,11 @@ const Dividends: ComponentType<WidgetContentProps> = ({ instance, def, onNavigat
 // ── Holdings map (treemap) ───────────────────────────────────────────────────
 
 type GroupFacet = 'Sector' | 'Asset type' | 'Account' | 'None'
-const GROUP_OPTIONS: { value: GroupFacet; label: string }[] = [
-  { value: 'Sector', label: 'Sector' },
-  { value: 'Asset type', label: 'Type' },
-  { value: 'Account', label: 'Account' },
-  { value: 'None', label: 'None' },
+const GROUP_OPTIONS: { value: GroupFacet; labelKey: string }[] = [
+  { value: 'Sector', labelKey: 'dashboard.widgets.investing.groupSector' },
+  { value: 'Asset type', labelKey: 'dashboard.widgets.investing.groupType' },
+  { value: 'Account', labelKey: 'dashboard.widgets.investing.groupAccount' },
+  { value: 'None', labelKey: 'dashboard.widgets.investing.groupNone' },
 ]
 
 // The picker's labels → the facet keys the server groups by. Grouping holdings and totalling
@@ -372,21 +389,31 @@ function signed(n: number, digits = 1): string {
 // The popup behind a tile (hover, or a tap on touch). Every figure here is a server-computed
 // row field rendered verbatim — the tile itself may show none of it once it is too small to
 // carry text, so this is where a holding's detail lives.
-function treemapTip(l: TreemapLeaf): string {
+function treemapTip(t: TFunction, l: TreemapLeaf): string {
   const r = l.row
   const lines = [r.label]
-  const where = l.positions > 1 ? `${l.positions} accounts` : (r.account_name ?? '')
+  const where =
+    l.positions > 1
+      ? t('dashboard.widgets.investing.nAccounts', { n: l.positions })
+      : (r.account_name ?? '')
   const who = [l.sym !== r.label ? l.sym : '', where].filter(Boolean).join(' · ')
   if (who) lines.push(who)
-  lines.push(`${fBase(l.value)} • ${l.pctOfShown.toFixed(1)}% of shown`)
+  lines.push(
+    t('dashboard.widgets.investing.tipShare', {
+      value: fBase(l.value),
+      pct: l.pctOfShown.toFixed(1),
+    }),
+  )
   if (r.day_change_pct != null) {
     const money = l.dayPl != null ? ` (${fBase(l.dayPl)})` : ''
-    lines.push(`${signed(r.day_change_pct)}% today${money}`)
+    lines.push(t('dashboard.widgets.investing.tipToday', { pct: signed(r.day_change_pct), money }))
   } else {
-    lines.push('No daily move data')
+    lines.push(t('dashboard.widgets.investing.tipNoMove'))
   }
   if (l.pl != null && l.plPct != null) {
-    lines.push(`Unrealized ${fBase(l.pl)} (${signed(l.plPct)}%)`)
+    lines.push(
+      t('dashboard.widgets.investing.tipUnrealized', { pl: fBase(l.pl), pct: signed(l.plPct) }),
+    )
   }
   return lines.join('\n')
 }
@@ -406,6 +433,7 @@ const HoldingsMap: ComponentType<WidgetContentProps> = ({
 }) => {
   const { analytics: portfolio, loading } = useAnalytics()
   const { rows } = useValuedRows()
+  const t = useT()
   const facet = (
     GROUP_OPTIONS.some((o) => o.value === instance.config?.group)
       ? instance.config?.group
@@ -458,7 +486,7 @@ const HoldingsMap: ComponentType<WidgetContentProps> = ({
   if (!groups.length) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="No priced holdings yet — add positions to see the map." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.investing.noPricedHoldings')} />
       </WidgetShell>
     )
   }
@@ -468,20 +496,20 @@ const HoldingsMap: ComponentType<WidgetContentProps> = ({
       title={instance.title}
       base={def.title}
       fill
-      subtitle="Size = value • color = today's move"
+      subtitle={t('dashboard.widgets.investing.mapSubtitle')}
       meta={<Money as="span">{fBase(shownTotal)}</Money>}
       actions={
         <ChartToggleMenu
-          ariaLabel="Group by"
+          ariaLabel={t('dashboard.widgets.investing.groupBy')}
           value={facet}
           onChange={(v) => onPatch({ config: { ...instance.config, group: v } })}
-          options={GROUP_OPTIONS}
+          options={GROUP_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         />
       }
       footer={
         total > shown ? (
           <Text as="p" size="xs" tone="faint">
-            Showing the top {shown} holdings by value.
+            {t('dashboard.widgets.investing.showingTop', { shown })}
           </Text>
         ) : undefined
       }
@@ -510,9 +538,9 @@ const HoldingsMap: ComponentType<WidgetContentProps> = ({
                     className={`ov-treemap-tile${clickable ? ' ov-treemap-tile--clickable' : ''}`}
                     style={{ flexGrow: Math.max(l.value, 1), background: heatBg(chg) }}
                     aria-label={l.row.label}
-                    data-tip={treemapTip(l)}
+                    data-tip={treemapTip(t, l)}
                     data-tip-color={g.color}
-                    data-tip-tap={clickable ? 'Tap again to open' : undefined}
+                    data-tip-tap={clickable ? t('dashboard.widgets.investing.tapAgain') : undefined}
                     onClick={
                       clickable
                         ? () => onOpenAsset!(l.row.ticker || l.row.symbol || l.sym)
@@ -542,6 +570,7 @@ const HoldingsMap: ComponentType<WidgetContentProps> = ({
 
 const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   const maskText = useMaskText()
+  const t = useT()
   // Actual-vs-target shares, the drift in percentage points, AND the trade that would close
   // each gap are all computed server-side against the profile's target allocation — the same
   // `threshold_pp` (rebalance.DRIFT_FLAG_PP) the Investments tab's Rebalance panel uses.
@@ -554,14 +583,14 @@ const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) =
   if (total <= 0) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail={<>Add investment holdings to see allocation drift.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.investing.addHoldingsForDrift')}</>} />
       </WidgetShell>
     )
   }
   if (!hasTargets) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail="Set a target asset mix in Investments → Holdings → Allocation to see drift." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.investing.setTargetMix')} />
       </WidgetShell>
     )
   }
@@ -577,13 +606,21 @@ const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) =
       footer={
         topTrade ? (
           <Text as="p" size="xs" tone="muted">
-            {topTrade.drift_pp > 0 ? 'Trim' : 'Top up'}{' '}
-            {ASSET_CLASS_LABEL[topTrade.key] ?? topTrade.key} by ~
-            <Money as="span"> {fBase(Math.abs(topTrade.trade_base))}</Money> to reach target.
+            <Trans
+              k={
+                topTrade.drift_pp > 0
+                  ? 'dashboard.widgets.investing.trimBy'
+                  : 'dashboard.widgets.investing.topUpBy'
+              }
+              values={{
+                cls: ASSET_CLASS_LABEL[topTrade.key] ?? topTrade.key,
+                amount: <Money as="span"> {fBase(Math.abs(topTrade.trade_base))}</Money>,
+              }}
+            />
           </Text>
         ) : (
           <Text as="p" size="xs" tone="faint">
-            You're within {thresholdPp}pp of every target — no rebalancing needed.
+            {t('dashboard.widgets.investing.withinTarget', { pp: thresholdPp })}
           </Text>
         )
       }
@@ -599,13 +636,16 @@ const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) =
               <span className="ov-drift-label">{ASSET_CLASS_LABEL[r.key] ?? r.key}</span>
               <span className="ov-drift-delta money">
                 {r.drift_pp > 0 ? '+' : ''}
-                {r.drift_pp.toFixed(1)}pp
+                {t('dashboard.widgets.investing.pp', { n: r.drift_pp.toFixed(1) })}
               </span>
             </div>
             <div
               className="ov-drift-track"
               title={maskText(
-                `Actual ${r.current_pct.toFixed(1)}% • target ${r.target_pct.toFixed(1)}%`,
+                t('dashboard.widgets.investing.actualVsTarget', {
+                  actual: r.current_pct.toFixed(1),
+                  target: r.target_pct.toFixed(1),
+                }),
               )}
             >
               <div className="ov-drift-center" />
@@ -616,10 +656,16 @@ const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) =
             </div>
             <div className="ov-drift-nums">
               <span>
-                <span className="money">{r.current_pct.toFixed(1)}%</span> now
+                <Trans
+                  k="dashboard.widgets.investing.pctNow"
+                  values={{ pct: <span className="money">{r.current_pct.toFixed(1)}%</span> }}
+                />
               </span>
               <span className="ov-drift-tgt">
-                <span className="money">{r.target_pct.toFixed(1)}%</span> target
+                <Trans
+                  k="dashboard.widgets.investing.pctTarget"
+                  values={{ pct: <span className="money">{r.target_pct.toFixed(1)}%</span> }}
+                />
               </span>
             </div>
           </div>
@@ -632,10 +678,10 @@ const AllocationDrift: ComponentType<WidgetContentProps> = ({ instance, def }) =
 // ── Performance vs benchmark ─────────────────────────────────────────────────
 
 // Three ranges, as buttons on the widget's header: more would wrap it on a narrow card.
-const RANGE_OPTIONS: { value: ReturnPeriod; label: string }[] = [
-  { value: '3M', label: '3M' },
-  { value: '1Y', label: '1Y' },
-  { value: 'ALL', label: 'All' },
+const RANGE_OPTIONS: { value: ReturnPeriod; labelKey: string }[] = [
+  { value: '3M', labelKey: 'dashboard.option.3m' },
+  { value: '1Y', labelKey: 'dashboard.option.1y' },
+  { value: 'ALL', labelKey: 'dashboard.option.all' },
 ]
 
 function fReturnPct(frac: number): string {
@@ -672,6 +718,7 @@ const Performance: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
     RANGE_OPTIONS.some((o) => o.value === configuredRange) ? configuredRange : '1Y'
   ) as ReturnPeriod
   const benchKey = usePreferredBenchmark()
+  const t = useT()
   const { data, loading, error } = useReturnsData(period, benchKey)
   const twrShown = data?.twr
     ? data.annualized
@@ -688,16 +735,16 @@ const Performance: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
       footer={
         data?.data_quality.sufficient && !data.comparison ? (
           <Text as="p" size="xs" tone="faint">
-            No {benchKey} comparison for this range.
+            {t('dashboard.widgets.investing.noComparison', { bench: benchKey })}
           </Text>
         ) : undefined
       }
       actions={
         <SegmentedControl
-          ariaLabel="Range"
+          ariaLabel={t('dashboard.widgets.investing.range')}
           value={period}
           onChange={(v) => onPatch({ config: { ...instance.config, range: v } })}
-          options={RANGE_OPTIONS}
+          options={RANGE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         />
       }
     >
@@ -705,16 +752,16 @@ const Performance: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
         <WidgetSkeleton rows={3} />
       ) : error || !data ? (
         <Text as="p" size="sm" tone="bad">
-          Couldn't load performance data.
+          {t('dashboard.widgets.investing.perfError')}
         </Text>
       ) : !data.data_quality.sufficient ? (
-        <WidgetPlaceholder detail="Not enough price history yet for this range." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.investing.notEnoughHistory')} />
       ) : (
         <div className="ov-perf">
           <div className="ov-perf-stats">
             <div className="ov-perf-stat">
               <Text as="span" size="xs" tone="faint">
-                {data.annualized ? 'TWR (ann.)' : 'TWR'}
+                {data.annualized ? t('dashboard.widgets.investing.twrAnn') : 'TWR'}
               </Text>
               <Text
                 as="span"
@@ -744,7 +791,7 @@ const Performance: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
             {data.comparison?.excess_return != null && (
               <div className="ov-perf-stat">
                 <Text as="span" size="xs" tone="faint">
-                  Excess
+                  {t('dashboard.widgets.investing.excess')}
                 </Text>
                 <Text
                   as="span"
@@ -766,7 +813,7 @@ const Performance: ComponentType<WidgetContentProps> = ({ instance, def, onPatch
                 labels: data.series.map((p) => fDate(p.date)),
                 datasets: [
                   {
-                    label: 'You',
+                    label: t('dashboard.widgets.investing.you'),
                     data: data.series.map((p) => p.portfolio * 100),
                     borderColor: resolveColor('var(--ink)'),
                     backgroundColor: 'transparent',
@@ -819,6 +866,7 @@ const UnrealizedGains: ComponentType<WidgetContentProps> = ({ instance, def, onO
   // total — the same `upl` figure the net-worth KPI strip shows, so the two always agree.
   const { analytics: portfolio, loading } = useAnalytics()
   const { rows } = useValuedRows()
+  const t = useT()
   const rowByKey = useMemo(
     () => new Map(rows.map((r) => [String(r.position_id || r.instrument_id || r.label || ''), r])),
     [rows],
@@ -847,7 +895,7 @@ const UnrealizedGains: ComponentType<WidgetContentProps> = ({ instance, def, onO
   if (!gainRows.length) {
     return (
       <WidgetShell title={instance.title} base={def.title}>
-        <WidgetPlaceholder detail={<>No holdings with a known cost basis yet.</>} />
+        <WidgetPlaceholder detail={<>{t('dashboard.widgets.investing.noCostBasis')}</>} />
       </WidgetShell>
     )
   }
@@ -894,7 +942,9 @@ const UnrealizedGains: ComponentType<WidgetContentProps> = ({ instance, def, onO
           )
         })}
         {gainRows.length > visible.length && (
-          <div className="ov-more">+{gainRows.length - visible.length} more</div>
+          <div className="ov-more">
+            {t('dashboard.widgets.investing.more', { count: gainRows.length - visible.length })}
+          </div>
         )}
       </div>
     </WidgetShell>
@@ -911,6 +961,7 @@ function monthLabel(ym: string): string {
 const DividendForecast: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   // The next 12 calendar months, each already bucketed and summed server-side.
   const income = useDividendSummary()
+  const t = useT()
   const buckets = (income.data?.forecast ?? []).map((b) => ({
     key: b.month,
     label: monthLabel(b.month),
@@ -926,19 +977,20 @@ const DividendForecast: ComponentType<WidgetContentProps> = ({ instance, def }) 
       base={def.title}
       fill
       meta={
-        <>
-          <Money as="span">{fBase(total)}</Money> next 12m
-        </>
+        <Trans
+          k="dashboard.widgets.investing.next12m"
+          values={{ amount: <Money as="span">{fBase(total)}</Money> }}
+        />
       }
     >
       {loading ? (
         <WidgetSkeleton rows={3} />
       ) : error ? (
         <Text as="p" size="sm" tone="bad">
-          Couldn't load the dividend forecast.
+          {t('dashboard.widgets.investing.forecastError')}
         </Text>
       ) : total <= 0 ? (
-        <WidgetPlaceholder detail="No dividend income projected in the next 12 months." />
+        <WidgetPlaceholder detail={t('dashboard.widgets.investing.noForecast')} />
       ) : (
         <OvChart
           sig={buckets.map((m) => `${m.key}:${m.amount}`).join(',')}

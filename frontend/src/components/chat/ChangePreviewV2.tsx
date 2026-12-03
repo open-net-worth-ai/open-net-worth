@@ -6,6 +6,7 @@ import {
   type GrantScope,
 } from '../../api/toolPermissionsV2'
 import type { ProposedChange } from '../../types/chat'
+import { useT } from '../../i18n'
 import {
   mcpConnectorId,
   setToolPermission as setMcpToolPermission,
@@ -50,9 +51,10 @@ export interface ChangePreviewV2Props {
 // mobile incident this fixes (2026-09-06). Reuses `.change-confirmed`, the row the card already
 // shows for "✓ Approved"/"✗ Dismissed", so no new className is needed.
 function RefusedRow() {
+  const t = useT()
   return (
     <div className="change-confirmed" role="status" style={{ color: 'var(--muted)' }}>
-      Not run — can't be reused.
+      {t('chat.change.refused')}
     </div>
   )
 }
@@ -63,6 +65,7 @@ export function ChangePreviewV2({
   onResolvePendingToolUse,
   failure,
 }: ChangePreviewV2Props) {
+  const t = useT()
   // Optimistic local response for instant feedback; the persisted `change.status`
   // (written via onRespond) is what survives a reload / conversation switch. Either
   // being set resolves the card and hides the Confirm/Dismiss buttons.
@@ -166,10 +169,10 @@ export function ChangePreviewV2({
       setGrantedScope('once')
       setGrantError(
         err instanceof PermissionRefusedError
-          ? `${err.message} This call is approved this once.`
+          ? t('chat.change.refusedApprovedOnce', { message: err.message })
           : scope === 'always'
-            ? "Couldn't save the permanent permission — this call is approved, but you'll be asked again."
-            : "Couldn't save the session permission — this call is approved, but you'll be asked again.",
+            ? t('chat.change.grantAlwaysFailed')
+            : t('chat.change.grantSessionFailed'),
       )
     } finally {
       setGrantBusy(null)
@@ -231,8 +234,8 @@ export function ChangePreviewV2({
       setGrantedScope('once')
       setGrantError(
         err instanceof PermissionRefusedError
-          ? `${err.message} This call is approved this once.`
-          : "Couldn't save the permanent permission — this call is approved, but you'll be asked again.",
+          ? t('chat.change.refusedApprovedOnce', { message: err.message })
+          : t('chat.change.grantAlwaysFailed'),
       )
     } finally {
       setGrantBusy(null)
@@ -264,21 +267,25 @@ export function ChangePreviewV2({
         responded === 'confirmed' ? (
           failure ? (
             <div className="change-confirmed change-confirmed--failed" role="status">
-              {`✗ ${isPermissionCard || isExternalMcpCard ? 'Approved' : 'Confirmed'}, but it failed: ${failure}`}
+              {isPermissionCard || isExternalMcpCard
+                ? t('chat.change.approvedButFailed', { failure })
+                : t('chat.change.confirmedButFailed', { failure })}
             </div>
           ) : (
             <div className="change-confirmed">
               {isPermissionCard || isExternalMcpCard
                 ? change.resolution === 'always_allowed' ||
                   (!change.resolution && grantedScope === 'always')
-                  ? '✓ Always allowed'
-                  : '✓ Approved'
-                : '✓ Confirmed'}
+                  ? t('chat.change.alwaysAllowed')
+                  : t('chat.change.approved')
+                : t('chat.change.confirmed')}
             </div>
           )
         ) : (
           <div className="change-confirmed" style={{ color: 'var(--muted)' }}>
-            {isPermissionCard || isExternalMcpCard ? '✗ Denied' : '✗ Dismissed'}
+            {isPermissionCard || isExternalMcpCard
+              ? t('chat.change.denied')
+              : t('chat.change.dismissed')}
           </div>
         )
       ) : isPermissionCard || isExternalMcpCard ? (
@@ -305,9 +312,7 @@ export function ChangePreviewV2({
         // handled above. A card with neither never resolves, so it is a bug to surface, not a
         // bare Confirm to fall back on.
         <div className="change-preview-actions">
-          <span className="change-grant-error">
-            This change has no way to be applied — please report it.
-          </span>
+          <span className="change-grant-error">{t('chat.change.noWayToApply')}</span>
         </div>
       )}
     </div>

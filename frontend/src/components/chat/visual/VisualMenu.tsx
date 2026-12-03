@@ -9,6 +9,7 @@ import {
   fileName,
   type ImageFormat,
 } from './visualExport'
+import { useT } from '../../../i18n'
 
 /** The ⋯ menu on a visual: copy it as an image, or download it as SVG or PNG. A drawing on
  *  its own is exported by its frame; anything with standard blocks is captured from the page. */
@@ -19,6 +20,7 @@ export function VisualMenu({
   title?: string | null
   drawingOnly: boolean
 }) {
+  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [note, setNote] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -41,28 +43,28 @@ export function VisualMenu({
     make(format).then(
       (url) => {
         downloadImage(url, fileName(title), format)
-        flash('Downloaded')
+        flash(t('chat.visual.downloaded'))
       },
-      () => flash("Couldn't make the image"),
+      () => flash(t('chat.visual.makeFailed')),
     )
 
   const items = [
     {
-      label: 'Copy as image',
+      label: t('chat.visual.copyImage'),
       icon: <Copy size={14} aria-hidden="true" />,
       onSelect: () =>
         void copyImage(() => make('png')).then(
-          () => flash('Copied'),
-          () => flash("Couldn't copy"),
+          () => flash(t('chat.copy.copied')),
+          () => flash(t('chat.visual.copyFailed')),
         ),
     },
     {
-      label: 'Download as SVG',
+      label: t('chat.visual.downloadSvg'),
       icon: <Download size={14} aria-hidden="true" />,
       onSelect: () => void download('svg'),
     },
     {
-      label: 'Download as PNG',
+      label: t('chat.visual.downloadPng'),
       icon: <Download size={14} aria-hidden="true" />,
       onSelect: () => void download('png'),
     },
@@ -75,7 +77,11 @@ export function VisualMenu({
           {note}
         </span>
       )}
-      <ActionMenu items={items} label="Visual actions" title={title || 'Visual'} />
+      <ActionMenu
+        items={items}
+        label={t('chat.visual.actions')}
+        title={title || t('chat.visual.visual')}
+      />
     </div>
   )
 }

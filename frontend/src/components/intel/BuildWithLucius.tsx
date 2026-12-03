@@ -1,5 +1,6 @@
 import { LuciusMark } from '../../ui/icons'
 import { useChatComposerOptional } from '../../state/chatComposer'
+import { useT } from '../../i18n'
 
 // "Build with Lucius" — hands Lucius a detailed brief, with the stock attached as a mention when
 // its id is known, in the composer (the dock on desktop, the Lucius tab on a phone). Nothing is
@@ -15,6 +16,7 @@ export function BuildWithLucius({
   prompt: string
 }) {
   const composer = useChatComposerOptional()
+  const t = useT()
   if (!composer) return null
   const start = () => {
     if (instrumentId) {
@@ -26,7 +28,7 @@ export function BuildWithLucius({
   return (
     <button type="button" className="asd-thesis-lucius" onClick={start}>
       <LuciusMark size={13} aria-hidden="true" />
-      Build with Lucius
+      {t('intel.buildWithLucius')}
     </button>
   )
 }

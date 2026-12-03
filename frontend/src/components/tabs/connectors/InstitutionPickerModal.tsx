@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import { Stack, Cluster, Grid, Text, Badge } from '../../ui'
 import { Btn, Modal } from './primitives'
+import { useT } from '../../../i18n'
 
 // The unified "Find your bank" front-door (P3-LINK §3) — search-first: pick a country
 // (+ optional name) → we federate the providers + region routing via
@@ -59,6 +60,7 @@ export function InstitutionPickerModal({
   /** Close + open the resolved provider's Configure flow (its connector card). */
   onRouteToProvider: (connectorId: string, country?: string) => void
 }) {
+  const t = useT()
   const [country, setCountry] = useState('')
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<SearchResult | null>(null)
@@ -84,12 +86,12 @@ export function InstitutionPickerModal({
       if (query.trim()) params.set('q', query.trim())
       const r = await authFetch(`/api/account-linking/institutions?${params.toString()}`)
       if (!r.ok) {
-        setError('Could not search institutions.')
+        setError(t('connectors.institutionPickerModal.searchError'))
         return
       }
       setResult((await r.json()) as SearchResult)
     } catch {
-      setError('Could not search institutions.')
+      setError(t('connectors.institutionPickerModal.searchError'))
     } finally {
       setLoading(false)
     }
@@ -104,17 +106,14 @@ export function InstitutionPickerModal({
 
   return (
     <Modal
-      title="Find your bank"
+      title={t('connectors.institutionPickerModal.title')}
       onClose={onClose}
       size="lg"
-      footer={<Btn onClick={onClose}>Close</Btn>}
+      footer={<Btn onClick={onClose}>{t('connectors.common.close')}</Btn>}
     >
       <Stack gap="--space-5">
         <Text size="sm" tone="faint">
-          Type your country (and optionally your bank's name) — we'll find the right provider to
-          link it and take you to its setup. Can't auto-sync your bank? Email can often log the same
-          activity straight from your bank's own notifications, or you can always import a
-          statement.
+          {t('connectors.institutionPickerModal.intro')}
         </Text>
 
         {/* One row, three controls (see `.cn-linkrow`). The help is a CHILD OF THE ROW, not of
@@ -123,7 +122,7 @@ export function InstitutionPickerModal({
         <div className="cn-linkrow">
           <div className="rd-field">
             <span className="rd-label" id="link-country-label">
-              Country
+              {t('connectors.institutionPickerModal.countryLabel')}
             </span>
             <input
               id="link-country"
@@ -139,23 +138,23 @@ export function InstitutionPickerModal({
           </div>
           <div className="rd-field">
             <span className="rd-label" id="link-query-label">
-              Bank name (optional)
+              {t('connectors.institutionPickerModal.bankNameLabel')}
             </span>
             <input
               id="link-query"
               className="rd-input"
               aria-labelledby="link-query-label"
               value={query}
-              placeholder="Chase, Revolut, …"
+              placeholder="Chase, Revolut, …" // i18n-ignore: bank names
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && search()}
             />
           </div>
           <span className="rd-help" id="link-country-help">
-            2-letter code, e.g. US, GB, DE
+            {t('connectors.institutionPickerModal.countryHelp')}
           </span>
           <Btn onClick={search} disabled={loading} aria-busy={loading || undefined}>
-            Search
+            {t('connectors.institutionPickerModal.search')}
           </Btn>
         </div>
 
@@ -171,7 +170,7 @@ export function InstitutionPickerModal({
             {result.institutions.length > 0 && (
               <Stack gap="--space-3">
                 <Text size="xs" tone="faint" className="conn-dir__group">
-                  Banks
+                  {t('connectors.institutionPickerModal.banks')}
                 </Text>
                 <Grid min={240} gap="--space-3">
                   {result.institutions.map((inst) => (
@@ -186,7 +185,11 @@ export function InstitutionPickerModal({
                           <Text size="sm" weight={600}>
                             {inst.name}
                           </Text>
-                          <Badge tone="muted">via {inst.provider.replace(/_/g, ' ')}</Badge>
+                          <Badge tone="muted">
+                            {t('connectors.institutionPickerModal.via', {
+                              provider: inst.provider.replace(/_/g, ' '),
+                            })}
+                          </Badge>
                         </Cluster>
                         {inst.country && (
                           <Text size="xs" tone="faint">
@@ -203,14 +206,11 @@ export function InstitutionPickerModal({
             {/* Provider-level options (Plaid/SimpleFIN — bank chosen inside the hosted flow). */}
             <Stack gap="--space-3">
               <Text size="xs" tone="faint" className="conn-dir__group">
-                Connect via a provider
+                {t('connectors.institutionPickerModal.viaProvider')}
               </Text>
               {result.providers.length === 0 ? (
                 <Text size="sm" tone="faint">
-                  No auto-sync provider covers this country yet — but Email is a real option here,
-                  not just a fallback. Point Lucius at your bank or broker's own notification emails
-                  and it logs the same activity; for some institutions that's actually richer than a
-                  sync feed, not a lesser substitute for one.
+                  {t('connectors.institutionPickerModal.noProvider')}
                 </Text>
               ) : (
                 <Grid min={240} gap="--space-3">
@@ -227,7 +227,11 @@ export function InstitutionPickerModal({
                             {p.name}
                           </Text>
                           <Badge tone="muted">{p.region}</Badge>
-                          {p.configured && <Badge tone="pos">Configured</Badge>}
+                          {p.configured && (
+                            <Badge tone="pos">
+                              {t('connectors.institutionPickerModal.configured')}
+                            </Badge>
+                          )}
                         </Cluster>
                         <Text size="xs" tone="faint" className="conn-dir-card__desc">
                           {p.note}
@@ -242,8 +246,7 @@ export function InstitutionPickerModal({
             {/* The always-present manual-import fallback so the door never dead-ends. */}
             {result.manual_import && (
               <Text size="xs" tone="faint">
-                Don't see your bank? You can always import a statement (CSV / OFX / QIF) from
-                Settings → Data.
+                {t('connectors.institutionPickerModal.manualFallback')}
               </Text>
             )}
           </Stack>

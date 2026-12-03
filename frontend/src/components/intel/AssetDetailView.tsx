@@ -52,10 +52,11 @@ import { FundamentalsSnapshot } from './FundamentalsSnapshot'
 import { TechnicalsWidget } from './TechnicalsWidget'
 import { AcquireLotForm } from '../shared/AcquireLotForm'
 import { useRailResize } from './useRailResize'
+import { useT } from '../../i18n'
+import { Trans } from '../../i18n/Trans'
 
 /** Under every take: Lucius's view is an opinion, never licensed advice. */
-const TAKE_NOT_ADVICE =
-  'Lucius isn’t a licensed financial adviser. Treat its suggestions as information, not advice.'
+const TAKE_NOT_ADVICE_KEY = 'intel.assetDetail.takeNotAdvice'
 
 type DetailTab = 'overview' | 'analysis' | 'position'
 const DETAIL_TAB_VALUES: DetailTab[] = ['overview', 'analysis', 'position']
@@ -76,10 +77,10 @@ function loadDetailTab(fromUrl?: string): DetailTab {
 
 // All three tabs are always shown (Position renders an empty state when the asset isn't held),
 // so the same static list drives both the loading skeleton and the loaded view.
-const DETAIL_TABS: { key: DetailTab; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'analysis', label: 'Analysis' },
-  { key: 'position', label: 'Position' },
+const DETAIL_TABS: { key: DetailTab; labelKey: string }[] = [
+  { key: 'overview', labelKey: 'intel.assetDetail.tabOverview' },
+  { key: 'analysis', labelKey: 'intel.assetDetail.tabAnalysis' },
+  { key: 'position', labelKey: 'intel.assetDetail.tabPosition' },
 ]
 
 // News splits into two sections of the same `news` list, by index — the first
@@ -100,6 +101,7 @@ interface Props {
 }
 
 export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
+  const t = useT()
   const navigate = useNavigate()
   // strict: false — this view mounts on both /quote/$symbol and /asset/$instrumentId.
   const search = useSearch({ strict: false }) as { sub?: string }
@@ -192,7 +194,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       handles.push({
         id: 'price-1y',
         type: 'series',
-        label: 'Price history – 1Y',
+        label: 'Price history – 1Y', // i18n-ignore: Lucius context
         descriptor: '~250 daily closes behind the chart',
         source: `price_series:${instrumentId}:1Y`,
       })
@@ -203,7 +205,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       handles.push({
         id: 'view-analysis',
         type: 'view',
-        label: 'Analysis tab',
+        label: 'Analysis tab', // i18n-ignore: Lucius context
         descriptor: 'Not open — analyst consensus & key issues',
         source: 'view:analysis',
       })
@@ -211,7 +213,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       handles.push({
         id: 'view-overview',
         type: 'view',
-        label: 'Overview tab',
+        label: 'Overview tab', // i18n-ignore: Lucius context
         descriptor: 'Not open — price, chart, stats, news, Lucius take',
         source: 'view:overview',
       })
@@ -220,7 +222,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
     handles.push({
       id: 'tbl-analyst',
       type: 'table',
-      label: 'Analyst consensus',
+      label: 'Analyst consensus', // i18n-ignore: Lucius context
       descriptor: 'Analyst ratings, price targets & EPS estimates',
       source: `analyst:${instrumentId}`,
     })
@@ -228,7 +230,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
     handles.push({
       id: 'tbl-peers',
       type: 'table',
-      label: 'Peer comparison',
+      label: 'Peer comparison', // i18n-ignore: Lucius context
       descriptor: 'Peer tickers — price & daily change',
       source: `peers:${instrumentId}`,
     })
@@ -239,7 +241,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       handles.push({
         id: 'tbl-lots',
         type: 'table',
-        label: 'Position lots & realized',
+        label: 'Position lots & realized', // i18n-ignore: Lucius context
         descriptor: 'Acquisition lots + realized disposals (off-screen)',
         source: `transactions:account:${position.position_id}`,
       })
@@ -249,7 +251,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       handles.push({
         id: 'doc-issues',
         type: 'story',
-        label: 'Bull & bear case',
+        label: 'Bull & bear case', // i18n-ignore: Lucius context
         descriptor: `${data.key_issues.length} key issues`,
         source: `intel:${instrumentId}:key_issues`,
       })
@@ -258,15 +260,21 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
   useRegisterHandles(handles)
 
   useRegisterScreenPrompts(({ title }) => [
-    `Is ${title} a good entry?`,
-    'How much of my portfolio is this?',
-    'Bull vs bear case?',
-    'Summarize the latest news',
+    t('intel.assetDetail.prompt.goodEntry', { title }),
+    t('intel.assetDetail.prompt.portfolioShare'),
+    t('intel.assetDetail.prompt.bullBear'),
+    t('intel.assetDetail.prompt.latestNews'),
   ])
 
   // Static nav chrome — no data dependency, so it renders for real even during the
   // first-load skeleton (the user can switch tabs / go back while the body loads).
-  const subTabs = <Tabs<DetailTab> tabs={DETAIL_TABS} value={activeTab} onChange={setActiveTab} />
+  const subTabs = (
+    <Tabs<DetailTab>
+      tabs={DETAIL_TABS.map((d) => ({ key: d.key, label: t(d.labelKey) }))}
+      value={activeTab}
+      onChange={setActiveTab}
+    />
+  )
 
   if (loading) {
     return (
@@ -277,10 +285,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
   if (error || !data) {
     return (
       <div className="asd-error">
-        <ErrorState
-          message="Could not load asset data. The instrument may not be found or the server is unavailable."
-          onRetry={refresh}
-        />
+        <ErrorState message={t('intel.assetDetail.loadError')} onRetry={refresh} />
       </div>
     )
   }
@@ -449,7 +454,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
         role="button"
         tabIndex={0}
         className="asd-pos-card-link"
-        aria-label="Open the Position tab"
+        aria-label={t('intel.assetDetail.openPositionTab')}
         onClick={() => setActiveTab('position')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -472,7 +477,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
         role="button"
         tabIndex={0}
         className="asd-pos-card-link"
-        aria-label="Open the Position tab"
+        aria-label={t('intel.assetDetail.openPositionTab')}
         onClick={() => setActiveTab('position')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -490,9 +495,9 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
       </div>
     ) : (
       data.has_ticker && (
-        <Panel title="Your Position" className="asd-rail-panel">
+        <Panel title={t('intel.assetDetail.yourPosition')} className="asd-rail-panel">
           <Text size="sm" tone="muted">
-            You don&apos;t hold {asset.ticker ?? asset.name}.
+            {t('intel.assetDetail.youDontHold', { name: asset.ticker ?? asset.name })}
           </Text>
         </Panel>
       )
@@ -556,21 +561,37 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
           about THAT content's provenance, so it travels with it into the Analysis tab
           on mobile instead of being left behind, orphaned, in the desktop-only rail. */}
       <Text size="xs" tone="faint" className="asd-rail-disclaimer">
-        {data.last_refreshed_at ? `Data via ${data.asset.asset_class} search. ` : ''}
-        {price.state === 'live' && price.provider
-          ? `Live via ${price.provider === 'yahoo' ? 'Yahoo Finance' : 'CoinGecko'}${price.as_of ? ` • Updated ${timeAgo(price.as_of)}` : ''}. `
+        {data.last_refreshed_at
+          ? `${t('intel.assetDetail.dataVia', { assetClass: data.asset.asset_class })} `
           : ''}
-        Company facts are AI-generated and may be inaccurate.
+        {price.state === 'live' && price.provider
+          ? `${
+              price.as_of
+                ? t('intel.assetDetail.liveViaUpdated', {
+                    provider: price.provider === 'yahoo' ? 'Yahoo Finance' : 'CoinGecko',
+                    ago: timeAgo(price.as_of),
+                  })
+                : t('intel.assetDetail.liveVia', {
+                    provider: price.provider === 'yahoo' ? 'Yahoo Finance' : 'CoinGecko',
+                  })
+            } `
+          : ''}
+        {t('intel.assetDetail.factsAiDisclaimer')}
       </Text>
       {/* On-chart TradingView logo is hidden on both charts (assetPriceChartLwc.ts,
           TechnicalsWidget) via `attributionLogo: false` — its license lets us do that in
           exchange for keeping this written notice + link visible somewhere on the page. */}
       <Text size="xs" tone="faint" className="asd-rail-disclaimer">
-        Charted with{' '}
-        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">
-          TradingView Lightweight Charts™
-        </a>
-        . Copyright © 2025 TradingView, Inc.
+        <Trans
+          k="intel.assetDetail.chartedWith"
+          values={{
+            link: (c) => (
+              <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
     </>
   )
@@ -608,12 +629,12 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
             </span>
           ) : refreshing || keyIssuesPassActive(data) ? (
             <span className="asd-updated-at" role="status">
-              Updating analysis…
+              {t('intel.assetDetail.updatingAnalysis')}
             </span>
           ) : (
             data.last_refreshed_at && (
               <span className="asd-updated-at" title={fDateTime(data.last_refreshed_at)}>
-                Analysis updated {timeAgo(data.last_refreshed_at)}
+                {t('intel.assetDetail.analysisUpdated', { ago: timeAgo(data.last_refreshed_at) })}
               </span>
             )
           )}
@@ -624,13 +645,19 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
             disabled={refreshing}
             className="asd-refresh-btn"
             iconLeft={<RotateCcw size={14} />}
-            aria-label={refreshing ? 'Refreshing' : 'Refresh'}
-            title="Refresh"
+            aria-label={
+              refreshing ? t('intel.assetDetail.refreshing') : t('intel.assetDetail.refresh')
+            }
+            title={t('intel.assetDetail.refresh')}
           >
             {/* Text collapses at narrow widths (icon stays) — see the container query in
                 index.css (owner ask 2026-08-31: "small screen ... not showing too many
                 buttons like that"). */}
-            <span className="asd-refresh-btn-label">{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+            <span className="asd-refresh-btn-label">
+              {refreshing
+                ? t('intel.assetDetail.refreshingEllipsis')
+                : t('intel.assetDetail.refresh')}
+            </span>
           </Button>
         </div>
         {/* Exchange/session state — its own full-width row within `.asd-header` (a direct
@@ -692,13 +719,13 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                       const Icon = price.extended_session === 'pre' ? Sunrise : Sunset
                       return <Icon size={12} className="asd-price-extended-icon" />
                     })()}
-                    {price.extended_session === 'pre' ? 'Pre-market: ' : 'After hours: '}
+                    {`${price.extended_session === 'pre' ? t('intel.assetDetail.preMarketColon') : t('intel.assetDetail.afterHoursColon')} `}
                   </>
                 ) : closedWithAfterHours ? (
                   // Perplexity's own caption for this layout: "At close: 18 Sep".
-                  'At close: '
+                  `${t('intel.assetDetail.atCloseColon')} `
                 ) : (
-                  'As of '
+                  `${t('intel.assetDetail.asOf')} `
                 )}
                 {/* The exchange's OWN local time, not the viewer's browser timezone — a
                     market-close timestamp read in the viewer's own zone can land on a
@@ -801,7 +828,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                         between "At close" and its immediately-following colon
                         (owner-reproduced live bug, 2026-09-01: "At close : Aug 31"). */}
                     <span>
-                      At close
+                      {t('intel.assetDetail.atClose')}
                       {close.as_of && (
                         <>
                           {/* Unlike the Pre-market/After-hours caption above, this close can be
@@ -878,7 +905,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                   <span className="asd-price-caption">
                     <Sunset size={12} className="asd-price-extended-icon" />
                     <span>
-                      After hours
+                      {t('intel.assetDetail.afterHours')}
                       {ah.as_of && (
                         <>
                           {`: ${new Date(ah.as_of).toLocaleTimeString(getDateLocale(), {
@@ -990,13 +1017,13 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                   // same labels ResearchingStatus shows for the news skeleton) read as noisy and
                   // inconsistent across devices on this card specifically — always show the same
                   // short, plain label here instead, regardless of refresh_stage.
-                  const progressLabel = 'Generating'
+                  const progressLabel = t('intel.assetDetail.generating')
                   const generating = generatingLuciusTake
                   return (
                     <div className="asd-pi-wrap">
                       <div className="asd-pi-head">
                         <p className="asd-pi-label">
-                          Lucius's take on your position{' '}
+                          {t('intel.assetDetail.luciusTake')}{' '}
                           <LuciusMark size="1em" aria-hidden="true" />
                         </p>
                         {/* Card-scoped counterpart to the page-level RefreshingBanner (owner
@@ -1006,10 +1033,10 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                           <span
                             className="asd-pi-updating"
                             role="status"
-                            aria-label="Lucius's take is updating in the background"
+                            aria-label={t('intel.assetDetail.takeUpdatingAria')}
                           >
                             <span className="ui-btn__spinner" aria-hidden="true" />
-                            {generating ? progressLabel : 'Updating'}
+                            {generating ? progressLabel : t('intel.assetDetail.updating')}
                           </span>
                         )}
                       </div>
@@ -1037,7 +1064,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                           )}
                           <p className="asd-pi-disclaimer">
                             <Info size={12} aria-hidden="true" />
-                            <span>{TAKE_NOT_ADVICE}</span>
+                            <span>{t(TAKE_NOT_ADVICE_KEY)}</span>
                           </p>
                         </>
                       )}
@@ -1067,7 +1094,9 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
               {hasNews && (
                 <Panel>
                   <div className="asd-section-head">
-                    <span className="asd-section-title">Stories &amp; Analysis</span>
+                    <span className="asd-section-title">
+                      {t('intel.assetDetail.storiesAnalysis')}
+                    </span>
                   </div>
                   <NewsCardGrid items={news} limit={STORY_CARD_COUNT} />
                 </Panel>
@@ -1089,7 +1118,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
               {hasIssues && (
                 <Panel>
                   <div className="asd-section-head">
-                    <span className="asd-section-title">Key Issues</span>
+                    <span className="asd-section-title">{t('intel.assetDetail.keyIssues')}</span>
                   </div>
                   <KeyIssuesAccordion issues={key_issues} />
                 </Panel>
@@ -1098,14 +1127,14 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
               {keyIssuesGenerating && (
                 <Panel>
                   <div className="asd-section-head">
-                    <span className="asd-section-title">Key Issues</span>
+                    <span className="asd-section-title">{t('intel.assetDetail.keyIssues')}</span>
                     <span
                       className="asd-pi-updating"
                       role="status"
-                      aria-label="Key issues are generating"
+                      aria-label={t('intel.assetDetail.keyIssuesGeneratingAria')}
                     >
                       <span className="ui-btn__spinner" aria-hidden="true" />
-                      Generating
+                      {t('intel.assetDetail.generating')}
                     </span>
                   </div>
                   <div className="asd-skel-stack">
@@ -1122,16 +1151,18 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                 !refreshing &&
                 !backgroundRefreshing && (
                   <EmptyState
-                    title="No news or analysis yet"
+                    title={t('intel.assetDetail.noNewsTitle')}
                     body={
                       data.has_ticker
-                        ? 'Click Refresh to fetch the latest news and key issues for this asset.'
-                        : 'This asset has no ticker symbol, so automated news fetching is unavailable.'
+                        ? t('intel.assetDetail.noNewsBodyTicker')
+                        : t('intel.assetDetail.noNewsBodyNoTicker')
                     }
                     action={
                       data.has_ticker ? (
                         <Button variant="primary" size="sm" onClick={refresh} disabled={refreshing}>
-                          {refreshing ? 'Refreshing…' : 'Refresh now'}
+                          {refreshing
+                            ? t('intel.assetDetail.refreshingEllipsis')
+                            : t('intel.assetDetail.refreshNow')}
                         </Button>
                       ) : undefined
                     }
@@ -1146,21 +1177,21 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
               {hasIssues ? (
                 <Panel>
                   <div className="asd-section-head">
-                    <span className="asd-section-title">Key Issues</span>
+                    <span className="asd-section-title">{t('intel.assetDetail.keyIssues')}</span>
                   </div>
                   <KeyIssuesAccordion issues={key_issues} />
                 </Panel>
               ) : keyIssuesGenerating ? (
                 <Panel>
                   <div className="asd-section-head">
-                    <span className="asd-section-title">Key Issues</span>
+                    <span className="asd-section-title">{t('intel.assetDetail.keyIssues')}</span>
                     <span
                       className="asd-pi-updating"
                       role="status"
-                      aria-label="Key issues are generating"
+                      aria-label={t('intel.assetDetail.keyIssuesGeneratingAria')}
                     >
                       <span className="ui-btn__spinner" aria-hidden="true" />
-                      Generating
+                      {t('intel.assetDetail.generating')}
                     </span>
                   </div>
                   <div className="asd-skel-stack">
@@ -1171,12 +1202,14 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
                 </Panel>
               ) : (
                 <EmptyState
-                  title="No key issues yet"
-                  body="Lucius hasn't written the bull and bear case for this asset yet. Refresh to try again."
+                  title={t('intel.assetDetail.noKeyIssuesTitle')}
+                  body={t('intel.assetDetail.noKeyIssuesBody')}
                   action={
                     data.has_ticker ? (
                       <Button variant="primary" size="sm" onClick={refresh} disabled={refreshing}>
-                        {refreshing ? 'Refreshing…' : 'Refresh now'}
+                        {refreshing
+                          ? t('intel.assetDetail.refreshingEllipsis')
+                          : t('intel.assetDetail.refreshNow')}
                       </Button>
                     ) : undefined
                   }
@@ -1226,11 +1259,11 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
               />
             ) : (
               <EmptyState
-                title="No position in this asset"
-                body={`You don't currently hold ${asset.ticker ?? asset.name}. Record your first acquisition to start tracking it here.`}
+                title={t('intel.assetDetail.noPositionTitle')}
+                body={t('intel.assetDetail.noPositionBody', { name: asset.ticker ?? asset.name })}
                 action={
                   <Button variant="primary" size="sm" onClick={() => setAddLotOpen(true)}>
-                    Add lot
+                    {t('intel.assetDetail.addLot')}
                   </Button>
                 }
               />
@@ -1277,8 +1310,8 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
             className={`asd-rail-handle${railSnapped ? ' asd-rail-handle--snapped' : ''}`}
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize side panel"
-            title="Drag to resize · drag back or double-click for the default width"
+            aria-label={t('intel.assetDetail.resizeRail')}
+            title={t('intel.assetDetail.resizeRailHint')}
             {...railHandleProps}
           />
           {yourPositionBlock}
@@ -1310,6 +1343,7 @@ export function AssetDetailView({ instrumentId, seedName, seedTicker }: Props) {
 // within the next six weeks — the window in which it changes what you'd do.
 const EARNINGS_WINDOW_DAYS = 45
 function EarningsChip({ iso }: { iso?: string }) {
+  const t = useT()
   if (!iso) return null
   const when = new Date(iso)
   if (isNaN(when.getTime())) return null
@@ -1320,14 +1354,24 @@ function EarningsChip({ iso }: { iso?: string }) {
   const days = Math.round((day.getTime() - today.getTime()) / 86_400_000)
   if (days < 0 || days > EARNINGS_WINDOW_DAYS) return null
   const date = fDate(when)
-  const text = days === 0 ? 'Earnings today' : days === 1 ? 'Earnings tomorrow' : `Earnings ${date}`
+  const text =
+    days === 0
+      ? t('intel.assetDetail.earningsToday')
+      : days === 1
+        ? t('intel.assetDetail.earningsTomorrow')
+        : t('intel.assetDetail.earningsOn', { date })
   return (
     <span
       className="asd-earnings-chip"
-      title={`Next earnings report: ${fDateTime(when, 'short', 'always')}`}
+      title={t('intel.assetDetail.nextEarnings', { when: fDateTime(when, 'short', 'always') })}
     >
       {text}
-      {days > 1 && days <= 14 && <span className="asd-earnings-chip-in"> · in {days} days</span>}
+      {days > 1 && days <= 14 && (
+        <span className="asd-earnings-chip-in">
+          {' '}
+          {t('intel.assetDetail.earningsInDays', { days })}
+        </span>
+      )}
     </span>
   )
 }

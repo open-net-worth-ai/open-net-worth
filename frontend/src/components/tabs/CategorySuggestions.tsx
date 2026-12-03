@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { authFetch } from '../../api/client'
 import { CollapsibleSection, Button, Badge, EmptyState, Loading } from '../ui'
 import { fPct } from '../../utils/format'
+import { useT } from '../../i18n'
 
 // Learned category suggestions (competitor gap #1, L1). For each UNCATEGORIZED
 // expense/income transaction, the backend (services/categorize.py) suggests a
@@ -33,13 +34,15 @@ interface Props {
 }
 
 export function CategorySuggestions({ categories }: Props) {
+  const t = useT()
   const [suggestions, setSuggestions] = useState<CategorySuggestion[]>([])
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
   // The suggested_category currently being applied (one apply in flight).
   const [busy, setBusy] = useState<string | null>(null)
 
-  const labelFor = (key: string) => categories.find((c) => c.id === key)?.label || 'Uncategorized'
+  const labelFor = (key: string) =>
+    categories.find((c) => c.id === key)?.label || t('misc.catSuggest.uncategorized')
 
   function load() {
     setLoading(true)
@@ -99,23 +102,17 @@ export function CategorySuggestions({ categories }: Props) {
 
   return (
     <CollapsibleSection
-      title="Suggested categories"
+      title={t('misc.catSuggest.title')}
       defaultOpen
       actions={count > 0 ? <Badge tone="neutral">{count}</Badge> : undefined}
     >
       {loading && !loaded ? (
         <Loading />
       ) : groups.length === 0 ? (
-        <EmptyState
-          title="No category suggestions"
-          body="Uncategorized transactions get a suggestion once you've categorized that payee before."
-        />
+        <EmptyState title={t('misc.catSuggest.emptyTitle')} body={t('misc.catSuggest.emptyBody')} />
       ) : (
         <div className="cat-suggest">
-          <p className="cat-suggest__hint">
-            Categories learned from how you've labeled each payee before. Apply a whole group, then
-            refine on the Accounts register.
-          </p>
+          <p className="cat-suggest__hint">{t('misc.catSuggest.hint')}</p>
           {groups.map((g) => (
             <div key={g.category} className="cat-suggest__group">
               <div className="cat-suggest__group-head">
@@ -132,7 +129,9 @@ export function CategorySuggestions({ categories }: Props) {
                     )
                   }
                 >
-                  {busy === g.category ? 'Applying…' : `Apply to ${g.rows.length}`}
+                  {busy === g.category
+                    ? t('misc.catSuggest.applying')
+                    : t('misc.catSuggest.apply', { count: g.rows.length })}
                 </Button>
               </div>
               <ul className="cat-suggest__rows">
@@ -145,7 +144,9 @@ export function CategorySuggestions({ categories }: Props) {
                   </li>
                 ))}
                 {g.rows.length > 6 && (
-                  <li className="cat-suggest__more">+{g.rows.length - 6} more</li>
+                  <li className="cat-suggest__more">
+                    {t('misc.catSuggest.more', { count: g.rows.length - 6 })}
+                  </li>
                 )}
               </ul>
             </div>

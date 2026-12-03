@@ -5,11 +5,13 @@ import { refreshVault } from '../../hooks/useVault'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { TextArea } from '../ui/TextArea'
+import { useT } from '../../i18n'
 
 const MAX_NOTE = 1000 // services/vault.py MAX_NOTE
 
 /** One note per item, in the user's own words. Saving it empty removes it. */
 export function NoteDialog({ item, onClose }: { item: VaultItem; onClose: () => void }) {
+  const t = useT()
   const [text, setText] = useState(item.note ?? '')
   const [saving, setSaving] = useState<'save' | 'remove' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +39,7 @@ export function NoteDialog({ item, onClose }: { item: VaultItem; onClose: () => 
     <Modal
       open
       onClose={onClose}
-      title={item.note ? 'Edit note' : 'Add a note'}
+      title={item.note ? t('vault.detail.editNote') : t('vault.detail.addNote')}
       size="sm"
       footer={
         <div className="ui-confirm-actions">
@@ -50,11 +52,11 @@ export function NoteDialog({ item, onClose }: { item: VaultItem; onClose: () => 
               disabled={saving === 'save'}
               onClick={() => void write(null, 'remove')}
             >
-              Remove
+              {t('vault.dialog.remove')}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('vault.dialog.cancel')}
           </Button>
           <Button
             size="sm"
@@ -63,18 +65,18 @@ export function NoteDialog({ item, onClose }: { item: VaultItem; onClose: () => 
             disabled={saving === 'remove'}
             onClick={save}
           >
-            Save
+            {t('vault.dialog.save')}
           </Button>
         </div>
       }
     >
       <div className="vault-rename">
         <TextArea
-          aria-label="Note"
+          aria-label={t('vault.detail.note')}
           rows={5}
           value={text}
           maxLength={MAX_NOTE}
-          placeholder="e.g. Signed copy. The original is in the safe."
+          placeholder={t('vault.note.placeholder')}
           data-autofocus
           onFocus={caretAtEnd}
           onChange={(e) => setText(e.target.value)}
@@ -83,9 +85,7 @@ export function NoteDialog({ item, onClose }: { item: VaultItem; onClose: () => 
           }}
         />
         <p className="vault-rename-help">
-          {item.private
-            ? 'Lucius can read this note. Private hides only what’s in the file.'
-            : 'Lucius reads your note when you ask about this file.'}
+          {item.private ? t('vault.note.helpPrivate') : t('vault.note.help')}
         </p>
         {error && <p className="vault-error">{error}</p>}
       </div>

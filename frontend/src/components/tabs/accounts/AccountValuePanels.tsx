@@ -17,34 +17,56 @@ import {
   valueDate,
 } from './valuation'
 import type { Valuation } from './valuation'
+import { useT, type TFunction } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
+
+const bold = (c: ReactNode) => <b className="mask">{c}</b>
 
 function money(n: number, ccy: string) {
   return fCur(n, ccy, { cents: true })
 }
 
-function institution(account: Account) {
-  return account.institution || 'Your brokerage'
+function institution(account: Account, t: TFunction) {
+  return account.institution || t('accounts.valuePanels.yourBrokerage')
 }
 
-function footerText(account: Account, v: Valuation): { text: string; warn: boolean } {
+function footerText(account: Account, v: Valuation, t: TFunction): { text: string; warn: boolean } {
   const when = shortDate(valueDate(account))
+  const entered = () =>
+    when ? t('accounts.valuePanels.enteredOn', { date: when }) : t('accounts.valuePanels.entered')
   if (!isSyncing(v)) {
     if (v.sync?.total != null && v.sync.status !== 'kept')
-      return { text: `Last total from ${v.provider} · ${when}`, warn: true }
-    return { text: `Value you entered${when ? ` · ${when}` : ''}`, warn: false }
+      return {
+        text: t('accounts.valuePanels.lastTotal', { provider: v.provider, date: when }),
+        warn: true,
+      }
+    return { text: entered(), warn: false }
   }
   const status = v.sync?.status
-  if (status === 'waiting') return { text: `Waiting for ${v.provider}’s first total`, warn: false }
-  if (status === 'kept') return { text: `Value you kept${when ? ` · ${when}` : ''}`, warn: false }
+  if (status === 'waiting')
+    return { text: t('accounts.valuePanels.waitingFirst', { provider: v.provider }), warn: false }
+  if (status === 'kept')
+    return {
+      text: when
+        ? t('accounts.valuePanels.keptOn', { date: when })
+        : t('accounts.valuePanels.kept'),
+      warn: false,
+    }
   const warn = status !== 'fresh'
   // No total applied yet (the first one was held back, or couldn't be read): nothing synced.
-  if (v.sync?.total == null) return { text: `Value you entered${when ? ` · ${when}` : ''}`, warn }
-  return { text: `Value synced via ${v.provider}${when ? ` · last changed ${when}` : ''}`, warn }
+  if (v.sync?.total == null) return { text: entered(), warn }
+  return {
+    text: when
+      ? t('accounts.valuePanels.syncedOn', { provider: v.provider, date: when })
+      : t('accounts.valuePanels.synced', { provider: v.provider }),
+    warn,
+  }
 }
 
 export function AccountValueFooter({ account }: { account: Account }) {
+  const t = useT()
   const v = account.valuation as Valuation
-  const f = footerText(account, v)
+  const f = footerText(account, v, t)
   return (
     <span className="acct-recon-stat acct-src-stat" role="status">
       <span className={'acct-src-dot' + (f.warn ? ' acct-src-dot--warn' : '')} aria-hidden="true" />
@@ -62,6 +84,7 @@ interface CardProps {
 /** The Account value card. A Brokerage total account with no holdings shows its total alone;
  *  once it holds something, the equation tracked + untracked = total. */
 export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps) {
+  const t = useT()
   const v = account.valuation as Valuation
   const byTotal = v.source === 'total'
   const f = cardFigures(account)
@@ -73,20 +96,22 @@ export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps)
     side = (
       <div className="acct-src-side">
         <span>
-          Only <b className="mask">{money(f.untracked, ccy)}</b> is untracked. Switch to live
-          holdings?
+          <Trans
+            k="accounts.valuePanels.smallRemainder"
+            values={{ amount: bold(money(f.untracked, ccy)) }}
+          />
         </span>
         <Button size="sm" variant="secondary" onClick={onSwitch}>
-          Switch
+          {t('accounts.valuePanels.switch')}
         </Button>
       </div>
     )
   } else if (byTotal && !waiting) {
     side = (
       <div className="acct-src-side">
-        {f.tracked === 0 && <span>Add holdings for live prices, gains and allocation</span>}
+        {f.tracked === 0 && <span>{t('accounts.valuePanels.addHoldingsHint')}</span>}
         <Button size="sm" variant="secondary" onClick={onAddHolding}>
-          Add holding
+          {t('accounts.valuePanels.addHolding')}
         </Button>
       </div>
     )
@@ -95,30 +120,42 @@ export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps)
   return (
     <>
       <div className="acct-bal-k">
-        Account value
+        {t('accounts.valuePanels.accountValue')}
         {byTotal && (
           <InfoPopover
             width={300}
-            label="What these figures mean"
+            label={t('accounts.valuePanels.termsLabel')}
             text={
               <span className="acct-bal-terms">
                 <span>
-                  <b>Total value</b> — the account’s total,{' '}
-                  {isSyncing(v) ? `synced via ${v.provider}` : 'as you entered it'}.
+                  {isSyncing(v) ? (
+                    <Trans
+                      k="accounts.valuePanels.termTotalSynced"
+                      values={{ b: (c) => <b>{c}</b>, provider: v.provider }}
+                    />
+                  ) : (
+                    <Trans
+                      k="accounts.valuePanels.termTotalEntered"
+                      values={{ b: (c) => <b>{c}</b> }}
+                    />
+                  )}
                 </span>
                 {f.tracked > 0 && (
                   <>
                     <span>
-                      <b>Tracked holdings</b> — the holdings you’ve added, at market prices.
+                      <Trans
+                        k="accounts.valuePanels.termTracked"
+                        values={{ b: (c) => <b>{c}</b> }}
+                      />
                     </span>
                     <span>
-                      <b>Cash and untracked holdings</b> — the rest of the total.
+                      <Trans
+                        k="accounts.valuePanels.termUntracked"
+                        values={{ b: (c) => <b>{c}</b> }}
+                      />
                     </span>
                     {isSyncing(v) && (
-                      <span>
-                        Tracked holdings move with the market between syncs, so the total can differ
-                        slightly from {v.provider}’s figure until the next sync.
-                      </span>
+                      <span>{t('accounts.valuePanels.termDrift', { provider: v.provider })}</span>
                     )}
                   </>
                 )}
@@ -134,7 +171,11 @@ export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps)
           <div className="acct-bal-breakdown">
             <div className="acct-bal-part">
               <div className="acct-bal-fig mask">{money(f.tracked, ccy)}</div>
-              <div className="acct-bal-lbl">{byTotal ? 'Tracked holdings' : 'Holdings'}</div>
+              <div className="acct-bal-lbl">
+                {byTotal
+                  ? t('accounts.valuePanels.trackedHoldings')
+                  : t('accounts.valuePanels.holdings')}
+              </div>
             </div>
             <div className="acct-bal-grp">
               <span className="acct-bal-op">+</span>
@@ -143,7 +184,9 @@ export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps)
                   {money(f.untracked, ccy)}
                 </div>
                 <div className="acct-bal-lbl">
-                  {byTotal ? 'Cash and untracked holdings' : 'Cash'}
+                  {byTotal
+                    ? t('accounts.valuePanels.untrackedHoldings')
+                    : t('accounts.valuePanels.cash')}
                 </div>
               </div>
             </div>
@@ -151,14 +194,14 @@ export function AccountValueCard({ account, onAddHolding, onSwitch }: CardProps)
               <span className="acct-bal-op">=</span>
               <div className="acct-bal-part">
                 <div className="acct-bal-fig work mask">{money(f.total, ccy)}</div>
-                <div className="acct-bal-lbl">Total value</div>
+                <div className="acct-bal-lbl">{t('accounts.valuePanels.totalValue')}</div>
               </div>
             </div>
           </div>
         ) : (
           <div className="acct-src-one">
             <div className="acct-bal-fig work mask">{money(f.total, ccy)}</div>
-            <div className="acct-bal-lbl">Total value</div>
+            <div className="acct-bal-lbl">{t('accounts.valuePanels.totalValue')}</div>
           </div>
         )}
         {side}
@@ -180,7 +223,8 @@ interface NoticeProps {
 }
 
 export function AccountValueNotice(props: NoticeProps) {
-  const found = noticeFor(props)
+  const t = useT()
+  const found = noticeFor(props, t)
   if (!found) return null
   return (
     <div className="acct-alert" role="status">
@@ -191,33 +235,30 @@ export function AccountValueNotice(props: NoticeProps) {
   )
 }
 
-function noticeFor({
-  account,
-  onOpenConnector,
-  onEdit,
-  onReviewHoldings,
-  onConfirmHeld,
-}: NoticeProps): { body: ReactNode; actions?: ReactNode } | null {
+function noticeFor(
+  { account, onOpenConnector, onEdit, onReviewHoldings, onConfirmHeld }: NoticeProps,
+  t: TFunction,
+): { body: ReactNode; actions?: ReactNode } | null {
   const v = account.valuation as Valuation
   const s = v.sync
   const ccy = account.currency
-  const name = institution(account)
+  const name = institution(account, t)
   const f = cardFigures(account)
   const keep = money(v.totalNative ?? f.total, v.totalNative != null ? ccy : f.ccy)
   const when = shortDate(valueDate(account))
   const open = (
     <Button size="sm" variant="secondary" onClick={onOpenConnector}>
-      Open {v.provider}
+      {t('accounts.valuePanels.openProvider', { provider: v.provider })}
     </Button>
   )
   if (v.source === 'total' && s && v.linkStatus !== 'connected') {
     const paused = v.linkStatus === 'paused'
     return {
       body: (
-        <>
-          {v.provider} is {paused ? 'paused' : 'removed'}, so this account isn’t updating. It keeps{' '}
-          <b className="mask">{keep}</b>. Reconcile to update it yourself.
-        </>
+        <Trans
+          k={paused ? 'accounts.valuePanels.linkPaused' : 'accounts.valuePanels.linkRemoved'}
+          values={{ provider: v.provider, amount: bold(keep) }}
+        />
       ),
       actions: open,
     }
@@ -225,19 +266,14 @@ function noticeFor({
   if (v.source === 'total' && s?.status === 'held_back' && s.held_total != null) {
     const held = money(s.held_total, ccy)
     return {
-      body: (
-        <>
-          {name} reported <b className="mask">{held}</b>. That looks wrong, so it wasn’t used. Is it
-          real?
-        </>
-      ),
+      body: <Trans k="accounts.valuePanels.heldBack" values={{ name, amount: bold(held) }} />,
       actions: (
         <>
           <Button size="sm" variant="primary" onClick={() => onConfirmHeld(false)}>
-            Keep {keep}
+            {t('accounts.valuePanels.keep', { amount: keep })}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => onConfirmHeld(true)}>
-            Use {held}
+            {t('accounts.valuePanels.use', { amount: held })}
           </Button>
         </>
       ),
@@ -246,15 +282,14 @@ function noticeFor({
   if (v.source === 'total' && s?.status === 'reconnect') {
     return {
       body: (
-        <>
-          Your sign-in to {name} has expired. Reconnect to keep this account up to date. Until then
-          it keeps <b className="mask">{keep}</b>
-          {when ? ` from ${when}` : ''}.
-        </>
+        <Trans
+          k={when ? 'accounts.valuePanels.reconnectSince' : 'accounts.valuePanels.reconnectBody'}
+          values={{ name, amount: bold(keep), date: when }}
+        />
       ),
       actions: (
         <Button size="sm" variant="secondary" onClick={onOpenConnector}>
-          Reconnect
+          {t('accounts.valuePanels.reconnect')}
         </Button>
       ),
     }
@@ -263,13 +298,16 @@ function noticeFor({
     return {
       body: (
         <>
-          {name} reports this account in {s.reported_currency || 'another currency'}, but it’s set
-          up in {ccy}. Nothing was booked, so the value hasn’t changed.
+          {t('accounts.valuePanels.currencyMismatch', {
+            name,
+            reported: s.reported_currency || t('accounts.valuePanels.anotherCurrency'),
+            currency: ccy,
+          })}
         </>
       ),
       actions: (
         <Button size="sm" variant="secondary" onClick={onEdit}>
-          Edit account
+          {t('accounts.valuePanels.editAccount')}
         </Button>
       ),
     }
@@ -277,26 +315,18 @@ function noticeFor({
   if (v.source === 'total' && s && ['error', 'no_balance', 'not_found'].includes(s.status)) {
     const why =
       s.status === 'not_found'
-        ? `${v.provider} no longer lists this account`
+        ? 'accounts.valuePanels.notFound'
         : s.status === 'no_balance'
-          ? `${v.provider} didn’t report a total for this account`
-          : `${v.provider} couldn’t be read`
+          ? 'accounts.valuePanels.noBalance'
+          : 'accounts.valuePanels.readError'
     return {
-      body: (
-        <>
-          {why}, so it keeps <b className="mask">{keep}</b>. It will try again.
-        </>
-      ),
+      body: <Trans k={why} values={{ provider: v.provider, amount: bold(keep) }} />,
       actions: open,
     }
   }
   if (v.source === 'total' && s?.status === 'stale') {
     return {
-      body: (
-        <>
-          {name}’s total hasn’t changed since {when}, so this value may be out of date.
-        </>
-      ),
+      body: <>{t('accounts.valuePanels.stale', { name, date: when })}</>,
       actions: open,
     }
   }
@@ -311,15 +341,22 @@ function noticeFor({
     if (Math.abs(s.reported_total - mine) > Math.abs(s.reported_total) * LARGE_GAP) {
       return {
         body: (
-          <>
-            {name} reports <b className="mask">{money(s.reported_total, ccy)}</b>, but your holdings
-            and cash add up to <b className="mask">{money(mine, f.ccy)}</b>. You may be{' '}
-            {s.reported_total > mine ? 'missing a holding' : 'counting a holding twice'}.
-          </>
+          <Trans
+            k={
+              s.reported_total > mine
+                ? 'accounts.valuePanels.gapMissing'
+                : 'accounts.valuePanels.gapTwice'
+            }
+            values={{
+              name,
+              reported: bold(money(s.reported_total, ccy)),
+              mine: bold(money(mine, f.ccy)),
+            }}
+          />
         ),
         actions: (
           <Button size="sm" variant="secondary" onClick={onReviewHoldings}>
-            Review holdings
+            {t('accounts.valuePanels.reviewHoldings')}
           </Button>
         ),
       }
@@ -328,16 +365,18 @@ function noticeFor({
   if (v.source === 'total' && f.tracked > 0 && f.untracked < 0) {
     return {
       body: (
-        <>
-          Your holdings add up to <b className="mask">{money(f.tracked, f.ccy)}</b>,{' '}
-          <b className="mask">{money(-f.untracked, f.ccy)}</b> more than the total of{' '}
-          <b className="mask">{money(f.total, f.ccy)}</b>. Check for a typo, or the total may be out
-          of date.
-        </>
+        <Trans
+          k="accounts.valuePanels.overTotal"
+          values={{
+            tracked: bold(money(f.tracked, f.ccy)),
+            over: bold(money(-f.untracked, f.ccy)),
+            total: bold(money(f.total, f.ccy)),
+          }}
+        />
       ),
       actions: (
         <Button size="sm" variant="secondary" onClick={onReviewHoldings}>
-          Review holdings
+          {t('accounts.valuePanels.reviewHoldings')}
         </Button>
       ),
     }

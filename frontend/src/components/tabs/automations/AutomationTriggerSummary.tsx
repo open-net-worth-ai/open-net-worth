@@ -3,7 +3,8 @@ import { CONFLICTING_CONDITIONS, conditionConflicts } from './txnConditionConfli
 import { Clock3, Zap } from 'lucide-react'
 import type { AutomationTrigger } from '../../../api/automations'
 import { fDateTime } from '../../../utils/format'
-import { rruleText } from './rruleText'
+import { t as moduleT, useT, type TFunction } from '../../../i18n'
+import { clockLabel, everyUnit, joinAnd, ordinal, rruleText, weekdayName } from './rruleText'
 import {
   moneyLabel,
   transactionTriggerView,
@@ -22,83 +23,105 @@ export interface AutomationOptions {
   base_currency?: string
 }
 
-const WEEKDAYS: Record<string, string> = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-}
+const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
 
 function optionLabel(options: AutomationOption[], id: unknown, fallback: string) {
   if (typeof id !== 'string' || !id) return fallback
   return options.find((option) => option.id === id)?.label ?? id
 }
 
-function timeLabel(value?: string) {
+function timeLabel(t: TFunction, value?: string) {
   if (!value) return '—'
   const [rawHour = '0', rawMinute = '0'] = value.split(':')
-  const hour = Number(rawHour)
-  const minute = Number(rawMinute)
-  const period = hour >= 12 ? 'PM' : 'AM'
-  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${period}`
+  return clockLabel(Number(rawHour), Number(rawMinute), t)
 }
 
-function ordinal(value: number) {
-  const mod100 = value % 100
-  const suffix =
-    mod100 >= 11 && mod100 <= 13
-      ? 'th'
-      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[value % 10] ?? 'th')
-  return `${value}${suffix}`
+function scheduleLabel(
+  trigger: Extract<AutomationTrigger, { kind: 'schedule' }>,
+  t: TFunction,
+): string {
+  const time = timeLabel(t, trigger.time)
+  if (trigger.type === 'daily') return t('automations.triggerSummary.daily', { time })
+  if (trigger.type === 'weekdays') return t('automations.triggerSummary.weekdays', { time })
+  if (trigger.type === 'weekly') {
+    const day = String(trigger.day ?? '')
+    const name = WEEKDAYS.has(day) ? weekdayName(day, t) : (trigger.day ?? '—')
+    return t('automations.triggerSummary.weekly', { day: String(name), time })
+  }
+  if (trigger.type === 'monthly')
+    return t('automations.triggerSummary.monthly', {
+      day: ordinal(Number(trigger.day) || 1, t),
+      time,
+    })
+  if (trigger.type === 'interval') return intervalLabel(Number(trigger.seconds || 0), t)
+  if (trigger.type === 'once')
+    return trigger.at
+      ? t('automations.triggerSummary.onceAt', { when: fDateTime(trigger.at, 'short', 'always') })
+      : t('automations.triggerSummary.once')
+  if (!trigger.rrule) return t('automations.triggerSummary.customCadence')
+  return (
+    rruleText(trigger.rrule, t) ??
+    t('automations.triggerSummary.customCadenceRule', { rule: trigger.rrule })
+  )
 }
 
+function priceLabel(when: Record<string, unknown>, options: AutomationOptions, t: TFunction) {
+  const symbol = optionLabel(
+    options.instruments,
+    when.symbol,
+    t('automations.triggerSummary.aTicker'),
+  )
+  const value = String(when.value || '—')
+  if (when.direction === 'move') return t('automations.triggerSummary.priceMove', { symbol, value })
+  if (when.direction === 'rise') return t('automations.triggerSummary.priceRise', { symbol, value })
+  if (when.direction === 'fall') return t('automations.triggerSummary.priceFall', { symbol, value })
+  if (!when.direction) return t('automations.triggerSummary.priceAny', { symbol })
+  const amount = when.value
+    ? moneyLabel(triggerAmountCurrency('price', when, options), when.value)
+    : '—'
+  return when.direction === 'above'
+    ? t('automations.triggerSummary.priceAbove', { symbol, amount })
+    : t('automations.triggerSummary.priceBelow', { symbol, amount })
+}
+
+/** The trigger in words. Pass the component's `t`; the module one is for non-React callers. */
 export function automationTriggerLabel(
   trigger: AutomationTrigger,
   options: AutomationOptions = EMPTY_AUTOMATION_OPTIONS,
+  t: TFunction = moduleT,
 ): string {
-  if (trigger.kind === 'manual') return 'Only when you ask'
-  if (trigger.kind === 'schedule') {
-    if (trigger.type === 'daily') return `Every day at ${timeLabel(trigger.time)}`
-    if (trigger.type === 'weekdays') return `Weekdays at ${timeLabel(trigger.time)}`
-    if (trigger.type === 'weekly')
-      return `Every ${WEEKDAYS[String(trigger.day)] ?? trigger.day ?? '—'} at ${timeLabel(trigger.time)}`
-    if (trigger.type === 'monthly')
-      return `Monthly on the ${ordinal(Number(trigger.day) || 1)} at ${timeLabel(trigger.time)}`
-    if (trigger.type === 'interval') {
-      return intervalLabel(Number(trigger.seconds || 0))
-    }
-    if (trigger.type === 'once')
-      return trigger.at ? `Once on ${fDateTime(trigger.at, 'short', 'always')}` : 'Once'
-    if (!trigger.rrule) return 'Custom cadence'
-    return rruleText(trigger.rrule) ?? `Custom cadence • ${trigger.rrule}`
-  }
+  if (trigger.kind === 'manual') return t('automations.triggerSummary.manual')
+  if (trigger.kind === 'schedule') return scheduleLabel(trigger, t)
 
   const when = trigger.when
   let label: string
   if (trigger.event === 'txn') {
     const view = transactionTriggerView(when)
     if (view.custom) {
-      label = `Custom transaction${view.exactConditions ? ` • ${view.exactConditions}` : ''}`
+      label = view.exactConditions
+        ? t('automations.triggerSummary.customTxnWith', { conditions: view.exactConditions })
+        : t('automations.triggerSummary.customTxn')
     } else {
-      label = transactionLabel(readConditions(when), options)
+      label = transactionLabel(readConditions(when), options, t)
     }
   } else if (trigger.event === 'balance') {
-    label = `When ${optionLabel(options.accounts, when.account, 'an account')} ${when.direction === 'above' ? 'rises above' : 'drops below'} ${when.amount ? moneyLabel(triggerAmountCurrency('balance', when, options), when.amount) : '—'}`
+    const account = optionLabel(
+      options.accounts,
+      when.account,
+      t('automations.triggerSummary.anAccount'),
+    )
+    const amount = when.amount
+      ? moneyLabel(triggerAmountCurrency('balance', when, options), when.amount)
+      : '—'
+    label =
+      when.direction === 'above'
+        ? t('automations.triggerSummary.balanceAbove', { account, amount })
+        : t('automations.triggerSummary.balanceBelow', { account, amount })
   } else {
-    const symbol = optionLabel(options.instruments, when.symbol, 'a ticker')
-    const pct = `${when.value || '—'}% in a day`
-    if (when.direction === 'move') label = `When ${symbol} moves more than ${pct}`
-    else if (when.direction === 'rise') label = `When ${symbol} rises more than ${pct}`
-    else if (when.direction === 'fall') label = `When ${symbol} falls more than ${pct}`
-    else if (!when.direction) label = `When ${symbol}’s price moves`
-    else
-      label = `When ${symbol} ${when.direction === 'above' ? 'rises above' : 'falls below'} ${when.value ? moneyLabel(triggerAmountCurrency('price', when, options), when.value) : '—'}`
+    label = priceLabel(when, options, t)
   }
-  if (trigger.limit === 'hour') return `${label} • at most once an hour`
-  if (trigger.limit === 'day') return `${label} • at most once a day`
+  if (trigger.limit === 'hour') return t('automations.triggerSummary.limitHour', { label })
+  if (trigger.limit === 'day') return t('automations.triggerSummary.limitDay', { label })
   return label
 }
 
@@ -116,15 +139,18 @@ export function AutomationTriggerText({
   trigger: AutomationTrigger
   options?: AutomationOptions
 }) {
+  const t = useT()
   const rule = automationCustomRule(trigger)
   return (
     <>
-      <span className="a3-trigger-words">{automationTriggerLabel(trigger, options)}</span>
+      <span className="a3-trigger-words">{automationTriggerLabel(trigger, options, t)}</span>
       {rule && <span className="a3-trigger-rule">{rule}</span>}
     </>
   )
 }
 
+/** The missing fields as ids ('time', 'date and time', …) — compared in code; `fieldName`
+ *  puts one in words. */
 export function missingTriggerFields(trigger: AutomationTrigger): string[] {
   if (trigger.kind === 'manual') return []
   if (trigger.kind === 'schedule') {
@@ -175,6 +201,7 @@ export function AutomationTriggerSummary({
   trigger: AutomationTrigger
   options?: AutomationOptions
 }) {
+  const t = useT()
   const missing = missingTriggerFields(trigger)
   const toSet = missing.filter((field) => field !== CONFLICTING_CONDITIONS)
   const conflicting = missing.length > toSet.length
@@ -192,11 +219,18 @@ export function AutomationTriggerSummary({
           <AutomationTriggerText trigger={trigger} options={options} />
         </span>
         {toSet.length > 0 && (
-          <span className="a3-trigger-missing">Set the {joinFields(toSet)} below.</span>
+          <span className="a3-trigger-missing">
+            {t('automations.triggerSummary.setBelow', {
+              fields: joinAnd(
+                toSet.map((field) => fieldName(field, t)),
+                t,
+              ),
+            })}
+          </span>
         )}
         {conflicting && (
           <span className="a3-trigger-missing a3-trigger-error">
-            These conditions can never all be true, so it would never run — fix them below.
+            {t('automations.triggerSummary.conflicting')}
           </span>
         )}
       </span>
@@ -204,21 +238,29 @@ export function AutomationTriggerSummary({
   )
 }
 
-function joinFields(fields: string[]) {
-  if (fields.length < 2) return fields[0] ?? ''
-  if (fields.length === 2) return `${fields[0]} and ${fields[1]}`
-  return `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}`
+const FIELD_KEYS: Record<string, string> = {
+  'date and time': 'automations.triggerSummary.field.dateTime',
+  interval: 'automations.triggerSummary.field.interval',
+  'custom cadence': 'automations.triggerSummary.field.customCadence',
+  time: 'automations.triggerSummary.field.time',
+  weekday: 'automations.triggerSummary.field.weekday',
+  day: 'automations.triggerSummary.field.day',
+  account: 'automations.triggerSummary.field.account',
+  direction: 'automations.triggerSummary.field.direction',
+  amount: 'automations.triggerSummary.field.amount',
+  condition: 'automations.triggerSummary.field.condition',
+  ticker: 'automations.triggerSummary.field.ticker',
+  threshold: 'automations.triggerSummary.field.threshold',
 }
 
-function intervalLabel(seconds: number) {
-  if (!seconds) return 'Every —'
-  if (seconds % 3600 === 0) {
-    const hours = seconds / 3600
-    return `Every ${hours === 1 ? 'hour' : `${hours} hours`}`
-  }
-  if (seconds % 60 === 0) {
-    const minutes = seconds / 60
-    return `Every ${minutes === 1 ? 'minute' : `${minutes} minutes`}`
-  }
-  return `Every ${seconds === 1 ? 'second' : `${seconds} seconds`}`
+function fieldName(field: string, t: TFunction) {
+  const key = FIELD_KEYS[field]
+  return key ? t(key) : field
+}
+
+function intervalLabel(seconds: number, t: TFunction) {
+  if (!seconds) return t('automations.triggerSummary.everyDash')
+  if (seconds % 3600 === 0) return everyUnit(seconds / 3600, 'hour', t)
+  if (seconds % 60 === 0) return everyUnit(seconds / 60, 'minute', t)
+  return everyUnit(seconds, 'second', t)
 }

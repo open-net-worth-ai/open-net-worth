@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import type { Attachment } from '../../../types/chat'
+import { t } from '../../../i18n'
 
 // Exactly what the server reads (backend/services/attachment_parse.py SUPPORTED_UPLOADS).
 export const ATTACH_ACCEPT =
@@ -43,10 +44,9 @@ type UploadReply = {
  * a refusal from something in front of it (a proxy's 413 HTML page) has none. */
 function refusalReason(res: Response, data: UploadReply | null): string {
   if (typeof data?.detail === 'string' && data.detail) return data.detail
-  if (res.status === 413) return 'It is over the 25 MB limit.'
-  if (res.status === 401 || res.status === 403)
-    return 'You were signed out. Sign in and add it again.'
-  return 'The server could not take it right now. Add it again to retry.'
+  if (res.status === 413) return t('chat.lucius.upload.tooBig')
+  if (res.status === 401 || res.status === 403) return t('chat.lucius.upload.signedOut')
+  return t('chat.lucius.upload.serverBusy')
 }
 
 /** Map staged items to the ref_id-bearing Attachment[] a send needs. */
@@ -118,7 +118,7 @@ export function useComposerAttachments() {
             patch(att.id, {
               uploading: false,
               failed: true,
-              failReason: 'The connection dropped before it finished. Add it again to retry.',
+              failReason: t('chat.lucius.upload.dropped'),
             }),
           )
       })

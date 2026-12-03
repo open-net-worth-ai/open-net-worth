@@ -1,6 +1,7 @@
 // Formatters for the Notable Price Movement timeline — kept out of the component file so it
 // exports components only (react-refresh) and so they're unit-testable on their own.
 import { fDate } from '../../utils/format'
+import { t as translateNow, type TFunction } from '../../i18n'
 
 /** "12:21 AM ET" — the instant in the venue's own timezone (falls back to the viewer's). */
 export function clockIn(iso: string | null, tz: string | null, tzShort: string | null): string {
@@ -31,16 +32,17 @@ export function generatedLabel(
   tz: string | null,
   tzShort: string | null,
   now: number = Date.now(),
+  tr: TFunction = translateNow,
 ): string {
   if (!iso) return ''
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return ''
-  const ageMin = Math.floor((now - t) / 60_000)
+  const at = new Date(iso).getTime()
+  if (Number.isNaN(at)) return ''
+  const ageMin = Math.floor((now - at) / 60_000)
   if (ageMin >= 0 && ageMin < 24 * 60) {
-    if (ageMin < 1) return 'Generated just now'
-    if (ageMin < 60) return `Generated ${ageMin} min ago`
+    if (ageMin < 1) return tr('intel.movement.generatedJustNow')
+    if (ageMin < 60) return tr('intel.movement.generatedMinAgo', { count: ageMin })
     const h = Math.floor(ageMin / 60)
-    return `Generated ${h} ${h === 1 ? 'hour' : 'hours'} ago`
+    return tr('intel.movement.generatedHoursAgo', { count: h })
   }
   const clock = clockIn(iso, tz, tzShort)
   if (!clock) return ''
@@ -51,13 +53,22 @@ export function generatedLabel(
   } catch {
     day = d.toLocaleDateString('en-CA')
   }
-  return day === sessionDate ? `Generated ${clock}` : `Generated ${fDate(day)}, ${clock}`
+  return day === sessionDate
+    ? tr('intel.movement.generatedAt', { clock })
+    : tr('intel.movement.generatedOn', { date: fDate(day), clock })
 }
 
 /** Hover text for a notable move: how it compares with the instrument's usual day. */
-export function notableTitle(changePct: number | null, usualMovePct?: number | null): string {
-  if (changePct == null) return 'A notable move'
-  if (!usualMovePct) return 'A notable move for this kind of asset'
+export function notableTitle(
+  changePct: number | null,
+  usualMovePct?: number | null,
+  tr: TFunction = translateNow,
+): string {
+  if (changePct == null) return tr('intel.movement.notable')
+  if (!usualMovePct) return tr('intel.movement.notableForKind')
   const times = Math.abs(changePct) / usualMovePct
-  return `About ${times.toFixed(1)}× its usual daily move (${usualMovePct.toFixed(1)}%)`
+  return tr('intel.movement.notableTimes', {
+    times: times.toFixed(1),
+    usual: usualMovePct.toFixed(1),
+  })
 }

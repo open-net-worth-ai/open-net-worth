@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(resolve(__dirname, 'accounts.css'), 'utf8')
 const source = readFileSync(resolve(__dirname, 'SearchFilter.tsx'), 'utf8')
+const en = JSON.parse(
+  readFileSync(resolve(__dirname, '../../../i18n/locales/en/accounts.json'), 'utf8'),
+) as Record<string, string>
 
 describe('Accounts filter toolbar responsive contract', () => {
   it('keeps the Accounts status bar on the shared desktop page inset', () => {
@@ -34,16 +37,25 @@ describe('Accounts filter toolbar responsive contract', () => {
   })
 
   it('keeps a dynamic accessible name on the icon-only date control', () => {
-    expect(source).toContain('aria-label={`Date range: ${dateLabel}`}')
-    expect(source).toContain('title={`Date range: ${dateLabel}`}')
+    expect(source).toContain(
+      "aria-label={tr('accounts.search.dateRangeAria', { range: dateLabel })}",
+    )
+    expect(source).toContain("title={tr('accounts.search.dateRangeAria', { range: dateLabel })}")
+    expect(en['accounts.search.dateRangeAria']).toBe('Date range: {range}')
   })
 
   it('shortens the add transaction label to Add when the column is narrow', () => {
     const narrow = narrowBlock()
 
-    expect(source).toContain('aria-label="Add transaction"')
-    expect(source).toContain('<span className="acct-filter-add-full">Add transaction</span>')
-    expect(source).toContain('<span className="acct-filter-add-short">Add</span>')
+    expect(source).toContain("aria-label={tr('accounts.search.addTransaction')}")
+    expect(source).toContain(
+      '<span className="acct-filter-add-full">{tr(\'accounts.search.addTransaction\')}</span>',
+    )
+    expect(source).toContain(
+      '<span className="acct-filter-add-short">{tr(\'accounts.search.add\')}</span>',
+    )
+    expect(en['accounts.search.addTransaction']).toBe('Add transaction')
+    expect(en['accounts.search.add']).toBe('Add')
     expect(css).toMatch(/\n\.acct-filter-add-short \{\s*display: none;/)
     expect(narrow).toMatch(/\.acct-filter-add-full \{\s*display: none;/)
     expect(narrow).toMatch(/\.acct-filter-add-short \{\s*display: inline;/)

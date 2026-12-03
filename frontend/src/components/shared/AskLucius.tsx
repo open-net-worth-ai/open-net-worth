@@ -17,6 +17,7 @@ import type { MentionType } from '../../types/mentions'
 import { LuciusMark } from '../../ui/LuciusMark'
 import { useLuciusMention } from '../../state/chatComposer'
 import { chipMetaFromDom } from '../../lucius/chipMeta'
+import { useT } from '../../i18n'
 
 export { useLuciusMention } from '../../state/chatComposer'
 
@@ -36,7 +37,8 @@ export function LuciusAskButton({
   glyph = <LuciusMark size="1em" aria-hidden="true" />,
 }: LuciusAskButtonProps) {
   const mention = useLuciusMention()
-  const aria = `Ask Lucius about ${label}`
+  const t = useT()
+  const aria = t('shared.askLucius.about', { label })
   return (
     <button
       type="button"

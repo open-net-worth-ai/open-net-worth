@@ -18,6 +18,7 @@
 // `tool_permissions` entry (Connectors → Email → Tool permissions), not a second on/off bit.
 
 import type { JSX } from 'react'
+import { useT } from '../../../i18n'
 import { Text } from '../../ui'
 import { EmailUnifiedSection } from './EmailUnifiedSection'
 import { WebhookSection } from './ChannelSection'
@@ -93,6 +94,15 @@ export interface ConnectorConfigProps {
   onSaveError?: (message: string) => void
 }
 
+function NoSettings(): JSX.Element {
+  const t = useT()
+  return (
+    <Text size="sm" tone="faint">
+      {t('connectors.connectorConfig.noSettings')}
+    </Text>
+  )
+}
+
 export function ConnectorConfig(props: ConnectorConfigProps): JSX.Element {
   // One opt-out for all 16 credential forms below — see screenSnapshot.secrets.test.ts.
   return <div data-ctx-secret="">{configForm(props)}</div>
@@ -146,10 +156,6 @@ function configForm({
         <RestSection connectorId={connector.id} onCreated={onCreated} onSaveError={onSaveError} />
       )
     default:
-      return (
-        <Text size="sm" tone="faint">
-          This connector has no settings to configure here.
-        </Text>
-      )
+      return <NoSettings />
   }
 }

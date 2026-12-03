@@ -9,10 +9,14 @@ import { Chart } from './chart'
 import type { CoverageDerived, Proposal } from './coverageEngine'
 import { CheckIcon, Spark, WarnIcon } from './icons'
 import { useNarrow } from './useNarrow'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 export interface HorizonOption {
   label: string
   value: number
+  /** The "whole window" option (through the last payment). */
+  all?: boolean
 }
 
 interface MastheadProps {
@@ -44,6 +48,7 @@ export function Masthead({
   onReview,
   onFix,
 }: MastheadProps) {
+  const t = useT()
   const active = list.filter((c) => c.status === 'active')
   const floor = derived.floor
   const atRisk = derived.minBal < floor
@@ -78,18 +83,22 @@ export function Masthead({
   // (see .c2-sum-metrics in the ≤560px container query).
   const narrow = useNarrow()
   const stats: Array<{ k: string; v: number; tone?: string; hint?: string }> = [
-    { k: 'Committed remaining', v: committedRemaining },
+    { k: t('commitments.masthead.committedRemaining'), v: committedRemaining },
     {
-      k: 'Due in 30 days',
+      k: t('commitments.masthead.dueIn30'),
       v: dueSoon,
-      hint: 'Everything going out in the next 30 days, auto-debits and goal set-asides included. The same figure as the Dashboard.',
+      hint: t('commitments.masthead.dueIn30Hint'),
     },
     {
-      k: 'Recurring funding / mo',
+      k: t('commitments.masthead.recurringFunding'),
       v: monthlySetAside(list),
-      hint: 'Monthly funding sources (budget envelope top-ups) feeding these commitments. A one-off or scheduled set-aside, such as a goal installment, is not here: it counts under Due in 30 days.',
+      hint: t('commitments.masthead.recurringFundingHint'),
     },
-    { k: 'Cash earmarked', v: earmarked, tone: overCommitted ? 'warn' : undefined },
+    {
+      k: t('commitments.masthead.cashEarmarked'),
+      v: earmarked,
+      tone: overCommitted ? 'warn' : undefined,
+    },
   ]
 
   // Extracted so the SAME markup can sit inside the funding-outlook card (desktop, and the
@@ -105,45 +114,50 @@ export function Masthead({
         {atRisk && riskC ? (
           <>
             <span className="c2-ribbon-core">
-              <b>{riskC.name}</b>&apos;s funding runs{' '}
-              <b className={moneyClass()}>
-                {fBaseWhole(riskC.coverage?.shortfall_base ?? shortfall)}
-              </b>{' '}
-              short of its payments by{' '}
-              <b>
-                {riskC.coverage?.earliest_shortfall_date
-                  ? fmtDate(riskC.coverage.earliest_shortfall_date)
-                  : ''}
-              </b>
-              {topProposal ? <>. {topProposal.ribbonHint}</> : '.'}
+              <Trans
+                k="commitments.masthead.ribbonShort"
+                values={{
+                  name: riskC.name,
+                  amount: fBaseWhole(riskC.coverage?.shortfall_base ?? shortfall),
+                  date: riskC.coverage?.earliest_shortfall_date
+                    ? fmtDate(riskC.coverage.earliest_shortfall_date)
+                    : '',
+                  hint: topProposal ? `. ${topProposal.ribbonHint}` : '.',
+                  money: (ch) => <b className={moneyClass()}>{ch}</b>,
+                  b: (ch) => <b>{ch}</b>,
+                }}
+              />
             </span>
             <span className="c2-ribbon-lite">
               {topProposal ? (
-                <>
-                  <b>Suggested fix:</b> {topProposal.title}.
-                </>
+                <Trans
+                  k="commitments.masthead.suggestedFix"
+                  values={{ title: topProposal.title, b: (ch) => <b>{ch}</b> }}
+                />
               ) : (
-                'Lucius can help close this gap.'
+                t('commitments.masthead.luciusCanHelp')
               )}
             </span>
           </>
         ) : (
-          <>
-            Cash stays above your safety floor —{' '}
-            <b className={moneyClass()}>{fBase(monthlySetAside(list))}/mo</b> set aside across your
-            synced budget targets.
-          </>
+          <Trans
+            k="commitments.masthead.ribbonOk"
+            values={{
+              amount: fBase(monthlySetAside(list)),
+              money: (ch) => <b className={moneyClass()}>{ch}</b>,
+            }}
+          />
         )}
       </span>
       <span className="c2-ribbon-acts">
         {atRisk && riskC && (
           <button className="c2-ribbon-act" onClick={() => onReview(riskC.id)}>
-            Review commitment
+            {t('commitments.masthead.review')}
           </button>
         )}
         <button className="c2-ribbon-act hot" onClick={onFix}>
           <Spark size={13} />
-          {atRisk ? 'Fix with Lucius' : 'Ask Lucius'}
+          {atRisk ? t('commitments.masthead.fixWithLucius') : t('commitments.masthead.askLucius')}
         </button>
       </span>
     </div>
@@ -164,35 +178,43 @@ export function Masthead({
               </span>
               <span className={moneyClass('c2-sum-hero', atRisk ? 'neg' : 'pos')}>
                 {atRisk
-                  ? `Short ${fBaseWhole(shortfall)}`
+                  ? t('commitments.masthead.heroShort', { amount: fBaseWhole(shortfall) })
                   : floor > 0
-                    ? `Cash stays above your ${fBaseWhole(floor)} safety floor`
-                    : 'Cash stays above zero'}
+                    ? t('commitments.masthead.heroAboveFloor', { amount: fBaseWhole(floor) })
+                    : t('commitments.masthead.heroAboveZero')}
               </span>
             </div>
             <span className="c2-sum-sub">
               {atRisk ? (
-                <>
-                  Cash dips below{' '}
-                  {floor > 0 ? (
-                    <>
-                      your <b>{fBase(floor)}</b> safety floor
-                    </>
-                  ) : (
-                    <b>zero</b>
-                  )}{' '}
-                  in <b>{gapMonth}</b>
-                  {lowestMonth && lowestMonth !== gapMonth && (
-                    <>
-                      {' '}
-                      and bottoms out in <b>{lowestMonth}</b>
-                    </>
-                  )}
-                  , within the next {horizon} months
-                  {cov.spans_currencies && ", at today's exchange rates"}.
-                </>
+                <Trans
+                  k="commitments.masthead.subShort"
+                  values={{
+                    floor:
+                      floor > 0 ? (
+                        <Trans
+                          k="commitments.masthead.subYourFloor"
+                          values={{ amount: fBase(floor), b: (ch) => <b>{ch}</b> }}
+                        />
+                      ) : (
+                        <b>{t('commitments.masthead.zero')}</b>
+                      ),
+                    gap: gapMonth ?? '',
+                    lowest:
+                      lowestMonth && lowestMonth !== gapMonth ? (
+                        <Trans
+                          k="commitments.masthead.subBottomsOut"
+                          values={{ month: lowestMonth, b: (ch) => <b>{ch}</b> }}
+                        />
+                      ) : (
+                        ''
+                      ),
+                    months: horizon,
+                    fx: cov.spans_currencies ? t('commitments.masthead.subFx') : '',
+                    b: (ch) => <b>{ch}</b>,
+                  }}
+                />
               ) : (
-                <>For the next {horizon} months, after every planned payment.</>
+                <>{t('commitments.masthead.subOk', { months: horizon })}</>
               )}
             </span>
           </div>
@@ -212,7 +234,11 @@ export function Masthead({
               below already names Cushion/Payments/Funding, so the short form reads as a
               deliberate label sharing a row with the select, not a clipped sentence. */}
             <span className="c2-chart-title">
-              Cash cushion<span className="c2-chart-title-rest"> vs. committed payments</span>
+              {t('commitments.masthead.chartTitle')}
+              <span className="c2-chart-title-rest">
+                {' '}
+                {t('commitments.masthead.chartTitleRest')}
+              </span>
             </span>
             {/* Four segmented buttons cost a full row on a phone to expose a setting that is
               changed rarely. A native select is one control, one tap target, and opens the
@@ -223,27 +249,31 @@ export function Masthead({
               (narrow ? (
                 <select
                   className="c2-select c3-hz-select"
-                  aria-label="Timeframe"
+                  aria-label={t('commitments.masthead.timeframe')}
                   value={horizon}
                   onChange={(e) => onHorizon(Number(e.target.value))}
                 >
                   {hzOptions.map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label === 'All' ? 'All months' : o.label}
+                      {o.all ? t('commitments.masthead.allMonths') : o.label}
                     </option>
                   ))}
                 </select>
               ) : (
-                <div className="c3-hz" role="group" aria-label="Timeframe">
+                <div
+                  className="c3-hz"
+                  role="group"
+                  aria-label={t('commitments.masthead.timeframe')}
+                >
                   {hzOptions.map((o) => (
                     <button
                       key={o.value}
                       className={horizon === o.value ? 'on' : ''}
                       onClick={() => onHorizon(o.value)}
                       title={
-                        o.label === 'All'
-                          ? `Through the last payment (${o.value} months)`
-                          : `${o.value} months`
+                        o.all
+                          ? t('commitments.masthead.throughLast', { months: o.value })
+                          : t('commitments.masthead.months', { months: o.value })
                       }
                     >
                       {o.label}
@@ -253,18 +283,26 @@ export function Masthead({
               ))}
             <div className="c2-chart-legend">
               <span className="c2-leg">
-                <i className="line" /> Cushion
+                <i className="line" /> {t('commitments.masthead.legCushion')}
               </span>
               <span className="c2-leg">
                 <i className="out" />
                 <span>
-                  Payments<span className="c2-leg-rest">&nbsp;out</span>
+                  {t('commitments.masthead.legPayments')}
+                  <span className="c2-leg-rest">
+                    {'\u00a0'}
+                    {t('commitments.masthead.legOut')}
+                  </span>
                 </span>
               </span>
               <span className="c2-leg">
                 <i className="in" />
                 <span>
-                  Funding<span className="c2-leg-rest">&nbsp;in</span>
+                  {t('commitments.masthead.legFunding')}
+                  <span className="c2-leg-rest">
+                    {'\u00a0'}
+                    {t('commitments.masthead.legIn')}
+                  </span>
                 </span>
               </span>
               {/* The plot carries TWO dashed reference lines (zero and the cash floor). Their
@@ -276,7 +314,10 @@ export function Masthead({
                   <i className="zeroline" />
                   <span>
                     <span className="money">$0</span>
-                    <span className="c2-leg-rest">&nbsp;cash</span>
+                    <span className="c2-leg-rest">
+                      {'\u00a0'}
+                      {t('commitments.masthead.legCash')}
+                    </span>
                   </span>
                 </span>
               )}
@@ -284,9 +325,10 @@ export function Masthead({
                 <span className="c2-leg floor">
                   <i className="floorline" />
                   <span>
-                    Floor
+                    {t('commitments.masthead.legFloor')}
                     <span className="c2-leg-rest">
-                      &nbsp;<span className="money">{fBase(floor)}</span>
+                      {'\u00a0'}
+                      <span className="money">{fBase(floor)}</span>
                     </span>
                   </span>
                 </span>

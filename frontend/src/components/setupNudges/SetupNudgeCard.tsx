@@ -11,6 +11,7 @@ import { useSetupStatus } from '../../hooks/serverState/useSetupStatus'
 import { useProfile, type ProfileData } from '../../hooks/serverState/useProfile'
 import { setCachedQueryData, useQueryCache } from '../../state/queryCache'
 import { X } from '../../ui/icons'
+import { useT } from '../../i18n'
 import { NudgePreview } from './NudgePreview'
 import { useGuideTurn } from './useGuideTurn'
 import { useConnectors } from '../tabs/connectors/useConnectors'
@@ -28,6 +29,7 @@ const AUTOMATIONS_KEY = '/api/automations'
 /** The card to show, or null while any of its inputs is still unknown — an unread profile
  *  could be hiding a dismissal, so nothing shows rather than a card that may be a repeat. */
 function useSetupNudge(): { nudge: Nudge | null; touch: (c: NudgeCase) => void } {
+  const t = useT()
   const profile = useProfile()
   const setup = useSetupStatus()
   const connectors = useConnectors()
@@ -44,7 +46,7 @@ function useSetupNudge(): { nudge: Nudge | null; touch: (c: NudgeCase) => void }
     if (!profile.data || !setup.data || !automations.data) return null
     if (profile.data.is_demo || setup.data.is_fresh) return null
     const seen = (profile.data.seen_intros as string[] | undefined) ?? []
-    const eligible = eligibleNudges(connectors.connectors, automations.data.automations)
+    const eligible = eligibleNudges(connectors.connectors, automations.data.automations, t)
     const doneAt = setup.data.onboarding_completed_at ?? null
     const pick = pickNudge(eligible, seen, new Date(), doneAt)
     return pick && pick.case !== touched ? pick : null
@@ -56,6 +58,7 @@ function useSetupNudge(): { nudge: Nudge | null; touch: (c: NudgeCase) => void }
     connectors.connectors,
     automations.data,
     touched,
+    t,
   ])
 
   const touch = useCallback((c: NudgeCase) => {
@@ -94,6 +97,7 @@ export function NudgeCardView({
   onDismiss: () => void
   onGo: (action: NudgeAction) => void
 }) {
+  const t = useT()
   return (
     <section
       className={`setup-nudge${mobile ? ' setup-nudge--mobile' : ''}`}
@@ -105,8 +109,8 @@ export function NudgeCardView({
           type="button"
           className="setup-nudge-x"
           onClick={onDismiss}
-          aria-label="Not now"
-          title="Not now"
+          aria-label={t('onboarding.nudge.notNow')}
+          title={t('onboarding.nudge.notNow')}
         >
           <X size={16} />
         </button>

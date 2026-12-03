@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Button } from '../../../ui'
 import type { GenericDraftRow } from './types'
+import { useT } from '../../../../i18n'
 
 export type GenericReviewSource = 'draft' | 'blank'
 
@@ -20,10 +21,6 @@ export interface GenericEngineReviewProps {
   onCancel: () => void
 }
 
-const HONESTY_COPY =
-  'Drafted from category names and recent spending — a quick, name-based best guess, not ' +
-  'something Lucius reviewed. Check anything that looks off before applying.'
-
 export function GenericEngineReview({
   rows,
   initialSelected,
@@ -33,6 +30,7 @@ export function GenericEngineReview({
   onApply,
   onCancel,
 }: GenericEngineReviewProps) {
+  const t = useT()
   const [selected, setSelected] = useState<ReadonlySet<string>>(initialSelected)
 
   function toggle(categoryId: string, checked: boolean) {
@@ -46,14 +44,14 @@ export function GenericEngineReview({
 
   return (
     <div className="bgl-review">
-      {source === 'draft' && <p className="bgl-review__honesty">{HONESTY_COPY}</p>}
+      {source === 'draft' && <p className="bgl-review__honesty">{t('plan.lens.review.honesty')}</p>}
 
       {/* Bulk actions: the real book this was built against has ~25 categories, and "start from
           none" / "start from all" then correcting a handful is far less work than flipping 25
           switches one at a time. */}
       {rows.length > 0 && (
         <div className="bgl-review__bulk">
-          <span className="bgl-review__bulk-label">Include which categories?</span>
+          <span className="bgl-review__bulk-label">{t('plan.lens.review.includeWhich')}</span>
           <span className="bgl-review__bulk-actions">
             <Button
               variant="ghost"
@@ -61,7 +59,7 @@ export function GenericEngineReview({
               disabled={busy || selected.size === rows.length}
               onClick={() => setSelected(new Set(rows.map((r) => r.category_id)))}
             >
-              Select all
+              {t('plan.lens.review.selectAll')}
             </Button>
             <Button
               variant="ghost"
@@ -69,7 +67,7 @@ export function GenericEngineReview({
               disabled={busy || selected.size === 0}
               onClick={() => setSelected(new Set())}
             >
-              Clear
+              {t('plan.lens.review.clear')}
             </Button>
           </span>
         </div>
@@ -77,7 +75,7 @@ export function GenericEngineReview({
 
       <div className="bgl-review-list">
         {rows.length === 0 ? (
-          <p className="bgl-review-list__empty">No categories available to choose from yet.</p>
+          <p className="bgl-review-list__empty">{t('plan.lens.review.empty')}</p>
         ) : (
           rows.map((row) => {
             const on = selected.has(row.category_id)
@@ -94,7 +92,7 @@ export function GenericEngineReview({
                 aria-checked={on}
                 // Names the ACTION, not just the category — "Include Groceries" tells a screen
                 // reader what flipping this does, which the visible label alone does not.
-                aria-label={`Include ${row.label}`}
+                aria-label={t('plan.lens.review.include', { name: row.label })}
                 className={`bgl-pickrow${on ? ' bgl-pickrow--on' : ''}`}
                 onClick={() => toggle(row.category_id, !on)}
               >
@@ -107,9 +105,9 @@ export function GenericEngineReview({
                   {row.low_confidence && (
                     <span
                       className="bgl-review-row__lowconf"
-                      title="Ambiguous label — double-check this one"
+                      title={t('plan.lens.review.lowConfTitle')}
                     >
-                      low confidence
+                      {t('plan.lens.review.lowConf')}
                     </span>
                   )}
                 </span>
@@ -124,14 +122,14 @@ export function GenericEngineReview({
 
       <div className="bgl-review__footer">
         <span className="bgl-review__recap">
-          {selected.size} of {rows.length} selected
+          {t('plan.lens.review.recap', { n: selected.size, total: rows.length })}
         </span>
         <span className="bgl-review__actions">
           <Button variant="secondary" size="dense" disabled={busy} onClick={onCancel}>
-            Cancel
+            {t('plan.lens.switch.cancel')}
           </Button>
           <Button variant="primary" size="dense" disabled={busy} onClick={() => onApply(selected)}>
-            {busy ? 'Applying…' : 'Apply'}
+            {busy ? t('plan.lens.review.applying') : t('plan.lens.review.apply')}
           </Button>
         </span>
       </div>

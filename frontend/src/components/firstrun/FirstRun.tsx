@@ -22,8 +22,13 @@ import { StepRestore } from './StepRestore'
 import { FirstRunMark } from './Mark'
 import { defaultCurrencyFromLocale } from './currencies'
 import { ArrowLeft } from '../../ui/icons'
+import { useT, type MessageKey } from '../../i18n'
 
-const TITLES = ['Your wealth, kept privately.', 'Lucius, your wealth manager.', 'Secure the vault.']
+const TITLES: MessageKey[] = [
+  'onboarding.firstRun.title.welcome',
+  'onboarding.firstRun.title.lucius',
+  'onboarding.firstRun.title.password',
+]
 
 // The greeting is NOT a step either — it is the pitch shown before anything is asked, routing
 // to "Set up" (step 0) or straight to restore. Only the three screens after it are numbered.
@@ -116,6 +121,7 @@ export function FirstRun({
   restorePending = false,
   gatewayMode = false,
 }: FirstRunProps) {
+  const t = useT()
   // Private Cloud connects Open Net Worth AI before the first open, so the model step has
   // nothing to ask: the currency is the last screen and Lucius's chat comes next.
   const managedAi = useManagedAi(gatewayMode)
@@ -245,7 +251,7 @@ export function FirstRun({
         if (!bridge?.showBookChoice) throw new Error('Book selection is unavailable.')
         await bridge.showBookChoice()
       } catch {
-        setNavigationError('Could not return to book folders. Try again.')
+        setNavigationError(t('onboarding.firstRun.backFailed'))
       } finally {
         setBusy(false)
       }
@@ -287,7 +293,7 @@ export function FirstRun({
               <span className="firstrun-counter__rule" aria-hidden="true" />
               <span className="firstrun-counter__total">{pad2(titles.length)}</span>
               <span className="sr-only">
-                Step {step + 1} of {titles.length}
+                {t('onboarding.stepOf', { n: step + 1, total: titles.length })}
               </span>
             </div>
           )}
@@ -298,7 +304,7 @@ export function FirstRun({
               disabled={desktop && step === 0 && busy}
               onClick={() => void goBack()}
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Back
+              <ArrowLeft size={14} aria-hidden="true" /> {t('onboarding.back')}
             </button>
           )}
         </div>
@@ -308,10 +314,10 @@ export function FirstRun({
             <div className="firstrun-bar" aria-hidden="true" />
             <h1 className="firstrun-headline">
               {step === RESTORE
-                ? 'Restore a backup'
+                ? t('onboarding.firstRun.restoreTitle')
                 : desktop && step === 0
-                  ? 'Choose your app currency.'
-                  : titles[step]}
+                  ? t('onboarding.firstRun.desktopCurrencyTitle')
+                  : t(titles[step]!)}
             </h1>
 
             {navigationError && (

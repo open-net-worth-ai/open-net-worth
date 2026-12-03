@@ -8,24 +8,26 @@ import type { SectionProps } from '../ds'
 import { McpSection } from './McpSection'
 import { OAuthPane } from './McpOAuthPane'
 import { oauthState, useOAuthStatus } from './mcpOAuth'
+import { useT } from '../../../../i18n'
 
 type Mode = 'oauth' | 'token'
 
 export function McpPage(props: SectionProps) {
+  const t = useT()
   const { status, refresh } = useOAuthStatus()
-  const oauth = oauthState(status)
+  const oauth = oauthState(status, t)
   const [picked, setPicked] = useState<Mode | null>(null)
   const mode: Mode = picked ?? (oauth.tone === 'good' ? 'oauth' : 'token')
 
   return (
     <>
-      <div className="mcp-choice" role="radiogroup" aria-label="How the AI app connects">
+      <div className="mcp-choice" role="radiogroup" aria-label={t('settings.mcp.choice.label')}>
         <ChoiceCard
           on={mode === 'oauth'}
           onPick={() => setPicked('oauth')}
           icon={<Globe size={18} strokeWidth={1.75} />}
-          title="OAuth"
-          sub="For online apps: Claude on the web and phone, ChatGPT. Approve each with your password."
+          title="OAuth" // i18n-ignore
+          sub={t('settings.mcp.choice.oauthSub')}
           state={oauth.label}
           tone={oauth.tone}
         />
@@ -33,9 +35,9 @@ export function McpPage(props: SectionProps) {
           on={mode === 'token'}
           onPick={() => setPicked('token')}
           icon={<KeyRound size={18} strokeWidth={1.75} />}
-          title="API token"
-          sub="For apps on your computer: Claude Desktop, Claude Code, Cursor, VS Code. Copy a config."
-          state="Ready"
+          title={t('settings.mcp.choice.token')}
+          sub={t('settings.mcp.choice.tokenSub')}
+          state={t('settings.mcp.state.ready')}
           tone="good"
         />
       </div>

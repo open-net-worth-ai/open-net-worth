@@ -18,6 +18,13 @@ import {
 import { PaperPositionsPanel } from './paper/PaperPositionsPanel'
 import type { AssetPosition } from '../../types/assetDetail'
 import type { RealizedPnl, IncomeSummary } from '../../types/portfolio'
+import { useT, type MessageKey } from '../../i18n'
+
+const VEST_STATUS: Record<'vested' | 'due' | 'upcoming', MessageKey> = {
+  vested: 'intel.position.vest.vested',
+  due: 'intel.position.vest.due',
+  upcoming: 'intel.position.vest.upcoming',
+}
 
 interface Props {
   position: AssetPosition
@@ -79,6 +86,7 @@ export function PositionSubtab({
     null,
   )
   const positionId = position.position_id
+  const tr = useT()
   // A lot correction re-states a sale's gain, so the strip refetches after any write: one made
   // in the lots table below, or one Lucius made (UAT DS-LOT-SOLD showed the old gain until reload).
   const dataV = useDataVersion('*')
@@ -143,42 +151,50 @@ export function PositionSubtab({
           className={`asd-pos-summary ${position.unvested ? 'asd-pos-summary--seven' : 'asd-pos-summary--six'}`}
         >
           <Cell
-            label="Quantity"
+            label={tr('intel.position.quantity')}
             value={position.qty.toLocaleString(undefined, { maximumFractionDigits: 8 })}
-            sub="shares"
+            sub={tr('intel.position.sub.shares')}
           />
           <Cell
-            label="Avg cost"
+            label={tr('intel.position.avgCost')}
             value={position.cost_basis != null ? `${sym}${avgCost(position.cost_basis)}` : '—'}
-            sub={costBaseTotal != null ? `basis ${fBase(costBaseTotal)}` : 'basis unknown'}
+            sub={
+              costBaseTotal != null
+                ? tr('intel.position.sub.basis', { amount: fBase(costBaseTotal) })
+                : tr('intel.position.sub.basisUnknown')
+            }
           />
           <Cell
-            label="Market value"
+            label={tr('intel.position.marketValue')}
             value={fBase(position.market_value_base)}
-            sub={`${fPct(position.weight_pct)} of book`}
+            sub={tr('intel.position.sub.ofBook', { pct: fPct(position.weight_pct) })}
           />
           <Cell
-            label="Unrealized P&L"
+            label={tr('intel.position.unrealizedPl')}
             value={hasPL ? signed(position.unrealized_pl_base!) : '—'}
             valueTone={hasPL ? plClass(position.unrealized_pl_base) : 'muted'}
             sub={hasPL ? fPct(position.unrealized_pl_pct!, { sign: true }) : ''}
             subTone={hasPL ? plClass(position.unrealized_pl_base) : undefined}
           />
           <Cell
-            label="Realized P&L"
+            label={tr('intel.position.realizedPl')}
             value={realized ? signed(realized.total) : '—'}
             valueTone={realized ? plClass(realized.total) : 'muted'}
-            sub={realized ? `${realized.count} disposal${realized.count === 1 ? '' : 's'}` : ''}
+            sub={realized ? tr('intel.position.sub.disposals', { count: realized.count }) : ''}
           />
           <Cell
-            label="Dividends received"
+            label={tr('intel.position.dividends')}
             value={income ? fBase(income.trailing_12m_base) : '—'}
-            sub="trailing 12m"
+            sub={tr('intel.position.sub.trailing12m')}
           />
           {position.unvested && (
             <Cell
-              label="Unvested"
-              value={`${position.unvested.units.toLocaleString(undefined, { maximumFractionDigits: 4 })} units`}
+              label={tr('intel.position.unvested')}
+              value={tr('intel.position.card.units', {
+                units: position.unvested.units.toLocaleString(undefined, {
+                  maximumFractionDigits: 4,
+                }),
+              })}
               sub={fBase(position.unvested.market_value_base)}
               subTone="muted"
             />
@@ -187,17 +203,17 @@ export function PositionSubtab({
       </div>
 
       {position.per_account.length > 0 && (
-        <Panel className="asd-pos-accounts" title="Held at">
+        <Panel className="asd-pos-accounts" title={tr('intel.position.heldAt')}>
           <div style={{ overflowX: 'auto' }}>
             <table className="lots-table lots-table--accts">
               <thead>
                 <tr>
-                  <th>Account</th>
-                  <th>Quantity</th>
-                  <th>Market value</th>
-                  <th>Avg cost</th>
-                  <th>Cost basis</th>
-                  <th>Unrealized P&amp;L</th>
+                  <th>{tr('intel.position.account')}</th>
+                  <th>{tr('intel.position.quantity')}</th>
+                  <th>{tr('intel.position.marketValue')}</th>
+                  <th>{tr('intel.position.avgCost')}</th>
+                  <th>{tr('intel.position.costBasis')}</th>
+                  <th>{tr('intel.position.unrealizedPl')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -264,23 +280,20 @@ export function PositionSubtab({
         // Locked-only holding (an equity grant with no vested shares yet) — genuinely no
         // sellable lots exist, not a multi-account ambiguity.
         <Panel>
-          <div className="lots-empty">
-            This is an unvested equity grant — no sellable lots yet. See the vesting schedule below
-            once it vests.
-          </div>
+          <div className="lots-empty">{tr('intel.position.unvestedGrant')}</div>
         </Panel>
       )}
 
       {position.unvested && (position.unvested.tranches?.length ?? 0) > 0 && (
-        <Panel className="asd-pos-accounts" title="Vesting schedule">
+        <Panel className="asd-pos-accounts" title={tr('intel.position.vestingSchedule')}>
           <div style={{ overflowX: 'auto' }}>
             <table className="lots-table lots-table--accts">
               <thead>
                 <tr>
-                  <th>Vest date</th>
-                  <th>Units</th>
-                  <th>Est. value</th>
-                  <th>Status</th>
+                  <th>{tr('intel.position.vest.date')}</th>
+                  <th>{tr('intel.position.vest.units')}</th>
+                  <th>{tr('intel.position.vest.estValue')}</th>
+                  <th>{tr('intel.position.vest.status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,7 +305,9 @@ export function PositionSubtab({
                       <td>{t.units.toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
                       <td>{t.value_base != null ? fBase(t.value_base) : '—'}</td>
                       <td className="not-money">
-                        <span className={`vest-badge vest-${status}`}>{status}</span>
+                        <span className={`vest-badge vest-${status}`}>
+                          {tr(VEST_STATUS[status])}
+                        </span>
                       </td>
                     </tr>
                   )

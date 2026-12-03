@@ -3,22 +3,18 @@ import { Button, InfoPopover, TextField } from '../ui'
 import { LuciusMark } from '../../ui/icons'
 import { IntelCardHead } from './IntelCardHead'
 import type { WatchlistItem } from './WatchlistsSection'
+import { useT } from '../../i18n'
 
 // The Topics & macro tab's lead card: the topics you follow (tap to edit one), a way to follow
 // another, and — on a cold start — a few starter topics.
 
+// i18n keys: a starter topic is followed in the reader's language.
 const STARTER_TOPICS = [
-  'Global markets this week',
-  'Central-bank policy & rates',
-  'AI & technology',
-  'Geopolitics & markets',
+  'intel.topics.starter.globalMarkets',
+  'intel.topics.starter.centralBanks',
+  'intel.topics.starter.aiTech',
+  'intel.topics.starter.geopolitics',
 ]
-
-const ABOUT =
-  'Topics & macro collects the topics you follow — each is followed on its own, not kept in a ' +
-  'watchlist — plus market-wide stories: central banks, currencies and the economy, and news ' +
-  'about companies you neither own nor watch. Stories about your holdings are on My holdings; ' +
-  'stories about a watchlist’s tickers are on that list’s tab.'
 
 interface Props {
   topics: WatchlistItem[]
@@ -27,12 +23,13 @@ interface Props {
 }
 
 export function TopicsStrip({ topics, onEditTopic, onAddTopic }: Props) {
+  const tr = useT()
   return (
     <section className="intel-brief-card">
       <IntelCardHead
         icon={<LuciusMark size={13} />}
-        title="Topics you follow"
-        info={<InfoPopover text={ABOUT} width={300} />}
+        title={tr('intel.topics.title')}
+        info={<InfoPopover text={tr('intel.topics.about')} width={300} />}
       />
       <div className="intel-topics-strip-body">
         {topics.length > 0 ? (
@@ -43,28 +40,31 @@ export function TopicsStrip({ topics, onEditTopic, onAddTopic }: Props) {
                 type="button"
                 className={`intel-topic-chip${t.monitor_news === false ? ' intel-topic-chip--muted' : ''}`}
                 onClick={() => onEditTopic(t)}
-                title={t.monitor_news === false ? 'Muted — tap to edit' : 'Tap to edit'}
+                title={
+                  t.monitor_news === false
+                    ? tr('intel.topics.mutedTapToEdit')
+                    : tr('intel.topics.tapToEdit')
+                }
               >
                 {t.label || t.value}
-                {t.monitor_news === false && <span className="intel-topic-chip-count">muted</span>}
+                {t.monitor_news === false && (
+                  <span className="intel-topic-chip-count">{tr('intel.monitors.mutedLower')}</span>
+                )}
               </button>
             ))}
           </div>
         ) : (
           <>
-            <p className="intel-topics-note">
-              Follow a theme, an industry or a company and Lucius builds a story from it on the next
-              scan.
-            </p>
+            <p className="intel-topics-note">{tr('intel.topics.coldNote')}</p>
             <div className="intel-topics-chips">
-              {STARTER_TOPICS.map((t) => (
+              {STARTER_TOPICS.map((k) => (
                 <button
-                  key={t}
+                  key={k}
                   type="button"
                   className="intel-topic-chip"
-                  onClick={() => onAddTopic(t)}
+                  onClick={() => onAddTopic(tr(k))}
                 >
-                  + {t}
+                  + {tr(k)}
                 </button>
               ))}
             </div>
@@ -77,6 +77,7 @@ export function TopicsStrip({ topics, onEditTopic, onAddTopic }: Props) {
 }
 
 function FollowTopicRow({ onAdd }: { onAdd: (t: string) => void }) {
+  const tr = useT()
   const [val, setVal] = useState('')
   function submit() {
     const t = val.trim()
@@ -90,11 +91,11 @@ function FollowTopicRow({ onAdd }: { onAdd: (t: string) => void }) {
         value={val}
         onChange={(e) => setVal(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && submit()}
-        placeholder='Follow another topic — e.g. "SpaceX IPO and relevant stocks"'
-        aria-label="Follow another topic"
+        placeholder={tr('intel.topics.followPlaceholder')}
+        aria-label={tr('intel.topics.followLabel')}
       />
       <Button variant="primary" onClick={submit} disabled={!val.trim()}>
-        Add via Lucius <LuciusMark size="1em" aria-hidden="true" />
+        {tr('intel.topics.addViaLucius')} <LuciusMark size="1em" aria-hidden="true" />
       </Button>
     </div>
   )

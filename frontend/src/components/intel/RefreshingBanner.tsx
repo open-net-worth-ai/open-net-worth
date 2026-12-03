@@ -1,4 +1,5 @@
 import { ResearchingStatus, type RefreshStage } from './ResearchingStatus'
+import { useT } from '../../i18n'
 
 /**
  * Floating "updating in the background" banner, shown above the Ask Lucius bar while
@@ -11,16 +12,13 @@ import { ResearchingStatus, type RefreshStage } from './ResearchingStatus'
  * single calm line below states plainly that the current view is the last saved one.
  */
 export function RefreshingBanner({ stage }: { stage?: RefreshStage | null }) {
+  const t = useT()
   return (
-    <div
-      className="asd-refreshing-banner"
-      role="status"
-      aria-label="Refreshing news and analysis in the background"
-    >
+    <div className="asd-refreshing-banner" role="status" aria-label={t('intel.refreshing.aria')}>
       <span className="asd-refreshing-spinner" aria-hidden="true" />
       <div className="asd-refreshing-text">
         <ResearchingStatus stage={stage} />
-        <span className="asd-refreshing-sub">Refreshing. Showing your last saved view</span>
+        <span className="asd-refreshing-sub">{t('intel.refreshing.sub')}</span>
       </div>
       <span className="asd-refreshing-bar" aria-hidden="true" />
     </div>

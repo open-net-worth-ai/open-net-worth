@@ -1,5 +1,6 @@
 // Pure helpers for Settings → Phone shortcuts: which phone this is, and whether the address
 // the phone will be handed can actually be reached from it.
+import { t as i18nT, type TFunction } from '../../../../i18n'
 
 export type PhonePlatform = 'ios' | 'android' | 'desktop'
 
@@ -36,27 +37,22 @@ export function isOwnComputer(url: string): boolean {
   }
 }
 
-/** Why the phone can't use ``url`` (or can only partly), or null when it looks reachable. */
-export function addressWarning(url: string): string | null {
+/** Why the phone can't use ``url`` (or can only partly), or null when it looks reachable —
+ *  in the interface language (`t`: the caller's `useT()` during render). */
+export function addressWarning(url: string, t: TFunction = i18nT): string | null {
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'Enter a full address, like https://…'
+    return t('settings.shortcuts.warn.fullAddress')
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return 'Enter a full address, like https://…'
+    return t('settings.shortcuts.warn.fullAddress')
   }
   const host = parsed.hostname
-  if (LOOPBACK.test(host)) {
-    return "Your phone can't open this computer's own address. Use your tunnel, Tailscale or HTTPS address."
-  }
+  if (LOOPBACK.test(host)) return t('settings.shortcuts.warn.ownComputer')
   if (TAILNET.test(host)) return null
-  if (PRIVATE_LAN.test(host)) {
-    return 'Only works on your home Wi-Fi, not at the shop.'
-  }
-  if (parsed.protocol === 'http:') {
-    return 'Use https:// — plain http:// sends your token unencrypted.'
-  }
+  if (PRIVATE_LAN.test(host)) return t('settings.shortcuts.warn.homeWifi')
+  if (parsed.protocol === 'http:') return t('settings.shortcuts.warn.https')
   return null
 }

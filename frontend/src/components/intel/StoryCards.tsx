@@ -4,6 +4,7 @@ import { StoryArcCard } from './StoryArcCard'
 import { signalMeta, storyHeadline } from './storyMeta'
 import { QUEUE_META, classifySignal } from './signalQueue'
 import type { StoryArc } from './storyMeta'
+import { useT } from '../../i18n'
 
 /** What a story card can do — shared by the ticker desks and the Topics & macro feed. */
 export interface StoryHandlers {
@@ -56,6 +57,7 @@ export function StoryLine({
   onToggle: () => void
   flagCount?: number
 }) {
+  const t = useT()
   const top = stories[0]!
   const st = QUEUE_META[classifySignal(top)]
   const explained = stories.find((s) => s.explained)?.explained
@@ -69,7 +71,7 @@ export function StoryLine({
     : lead
       ? storyHeadline(lead)
       : flags > 0
-        ? `${flags} flag${flags === 1 ? '' : 's'}`
+        ? t('intel.storyLine.flags', { count: flags })
         : storyHeadline(top)
   return (
     <button
@@ -80,7 +82,7 @@ export function StoryLine({
     >
       <span className="intel-desk-line-dot" style={{ background: st.color }} aria-hidden />
       <span className="intel-desk-line-status" style={{ color: st.color }}>
-        {st.label}
+        {t(st.labelKey)}
       </span>
       <span
         className={`intel-desk-line-type${
@@ -92,17 +94,22 @@ export function StoryLine({
         }`}
       >
         {explained
-          ? 'Explained'
+          ? t('intel.storyLine.explained')
           : lead
-            ? signalMeta(lead.type).label
+            ? t(signalMeta(lead.type).labelKey)
             : hasRead
-              ? 'Lucius’s read'
-              : 'Price signal'}
+              ? t('intel.storyLine.luciusRead')
+              : t('intel.storyLine.priceSignal')}
       </span>
       <span className="intel-desk-line-title">{title}</span>
-      {more > 0 && <span className="intel-desk-line-more">+{more} more</span>}
+      {more > 0 && (
+        <span className="intel-desk-line-more">{t('intel.storyLine.more', { count: more })}</span>
+      )}
       {unread > 0 && (
-        <span className="intel-desk-line-unread" aria-label={`${unread} unread`}>
+        <span
+          className="intel-desk-line-unread"
+          aria-label={t('intel.storyLine.unread', { count: unread })}
+        >
           {unread}
         </span>
       )}

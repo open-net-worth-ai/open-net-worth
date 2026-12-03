@@ -16,8 +16,9 @@ export interface EmailPreset {
 
 /** One setup step; `link` opens the provider's own page for that step in a new tab. */
 export interface EmailPresetStep {
-  text: string
-  link?: { label: string; href: string }
+  /** Catalog key of the step text. */
+  textKey: string
+  link?: { labelKey: string; href: string }
 }
 
 // IMAP is uniformly port 993 (implicit TLS) across all four. SMTP submission is either
@@ -31,20 +32,23 @@ export interface EmailPresetStep {
 export const EMAIL_PRESETS: EmailPreset[] = [
   {
     key: 'gmail',
-    label: 'Gmail',
+    label: 'Gmail', // i18n-ignore — a provider name
     imap_host: 'imap.gmail.com',
     imap_port: 993,
     smtp_host: 'smtp.gmail.com',
     smtp_port: 587,
     steps: [
       {
-        text: 'Create an app password named "Open Net Worth" and paste the 16-letter code below.',
-        link: { label: 'Open App passwords', href: 'https://myaccount.google.com/apppasswords' },
+        textKey: 'connectors.presets.gmailStep1',
+        link: {
+          labelKey: 'connectors.presets.openAppPasswords',
+          href: 'https://myaccount.google.com/apppasswords',
+        },
       },
       {
-        text: "Google says the setting isn't available? Turn on 2-Step Verification first, then try again.",
+        textKey: 'connectors.presets.gmailStep2',
         link: {
-          label: 'Open 2-Step Verification',
+          labelKey: 'connectors.presets.openGoogle2sv',
           href: 'https://myaccount.google.com/signinoptions/twosv',
         },
       },
@@ -52,48 +56,57 @@ export const EMAIL_PRESETS: EmailPreset[] = [
   },
   {
     key: 'outlook',
-    label: 'Outlook',
+    label: 'Outlook', // i18n-ignore — a provider name
     imap_host: 'outlook.office365.com',
     imap_port: 993,
     smtp_host: 'smtp-mail.outlook.com',
     smtp_port: 587,
     steps: [
       {
-        text: 'Create an app password and paste it below.',
-        link: { label: 'Open App passwords', href: 'https://account.live.com/proofs/AppPassword' },
+        textKey: 'connectors.presets.outlookStep1',
+        link: {
+          labelKey: 'connectors.presets.openAppPasswords',
+          href: 'https://account.live.com/proofs/AppPassword',
+        },
       },
       {
-        text: "Microsoft says you can't create one? Turn on two-step verification first, then try again.",
-        link: { label: 'Open Microsoft security', href: 'https://account.microsoft.com/security' },
+        textKey: 'connectors.presets.outlookStep2',
+        link: {
+          labelKey: 'connectors.presets.openMicrosoftSecurity',
+          href: 'https://account.microsoft.com/security',
+        },
       },
     ],
   },
   {
     key: 'icloud',
-    label: 'iCloud',
+    label: 'iCloud', // i18n-ignore — a provider name
     imap_host: 'imap.mail.me.com',
     imap_port: 993,
     smtp_host: 'smtp.mail.me.com',
     smtp_port: 587,
     steps: [
       {
-        text: 'Sign in, open Sign-In and Security → App-Specific Passwords, create one and paste it below.',
-        link: { label: 'Open Apple Account', href: 'https://account.apple.com/account/manage' },
+        textKey: 'connectors.presets.icloudStep1',
+        link: {
+          labelKey: 'connectors.presets.openAppleAccount',
+          href: 'https://account.apple.com/account/manage',
+        },
       },
     ],
   },
   {
     key: 'fastmail',
-    label: 'Fastmail',
+    label: 'Fastmail', // i18n-ignore — a provider name
     imap_host: 'imap.fastmail.com',
     imap_port: 993,
     smtp_host: 'smtp.fastmail.com',
     smtp_port: 465,
     steps: [
       {
-        text: 'Open Privacy & Security → Manage app passwords, create one with Mail (IMAP/POP/SMTP) access and paste it below.',
+        textKey: 'connectors.presets.fastmailStep1',
         link: {
-          label: 'Open Fastmail settings',
+          labelKey: 'connectors.presets.openFastmailSettings',
           href: 'https://app.fastmail.com/settings/security',
         },
       },
@@ -110,8 +123,8 @@ export interface WebhookPreset {
   label: string
   /** Placeholder URL shape shown in the URL field. */
   url_placeholder: string
-  /** Short hint on where to get the URL. */
-  note: string
+  /** Catalog key of a short hint on where to get the URL. */
+  noteKey: string
 }
 
 // Slack + Discord both accept a plain incoming-webhook POST with a JSON body, which
@@ -120,15 +133,15 @@ export interface WebhookPreset {
 export const WEBHOOK_PRESETS: WebhookPreset[] = [
   {
     key: 'slack',
-    label: 'Slack',
+    label: 'Slack', // i18n-ignore — a provider name
     url_placeholder: 'https://hooks.slack.com/services/T…/B…/…',
-    note: 'Create an Incoming Webhook in your Slack app → Incoming Webhooks, then paste its URL.',
+    noteKey: 'connectors.presets.slackNote',
   },
   {
     key: 'discord',
-    label: 'Discord',
+    label: 'Discord', // i18n-ignore — a provider name
     url_placeholder: 'https://discord.com/api/webhooks/…/…',
-    note: 'Channel → Edit → Integrations → Webhooks → New Webhook → Copy Webhook URL.',
+    noteKey: 'connectors.presets.discordNote',
   },
 ]
 

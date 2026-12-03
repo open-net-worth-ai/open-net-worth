@@ -6,6 +6,7 @@ import { dispatchScreenCommand } from '../../../lucius/bus'
 import { CONNECTORS_OPEN_SETUP_SPEC } from '../../../lucius/screenCommands'
 import { useQueryCache } from '../../../state/queryCache'
 import { dismissProblem, startCall, useVoiceCall } from './voiceCall'
+import { useT } from '../../../i18n'
 
 // The Call button (`voice_calls` flag), in the composer's Send slot: typing and calling are
 // alternative ways in, so they share one slot — Call while the box is empty, Send once you type.
@@ -88,6 +89,7 @@ export function VoiceCallButton({
    *  phone's round button, for the same reason. */
   tone?: 'composer' | 'pill' | 'fab'
 }) {
+  const t = useT()
   const on = useFlag('voice_calls')
   const readiness = useVoiceReadiness()
   const call = useVoiceCall()
@@ -97,7 +99,7 @@ export function VoiceCallButton({
   if (on !== true || call.phase !== 'idle') return null
 
   const needsSetup = !!readiness && !readiness.ready
-  const label = needsSetup ? 'Set up voice calls' : 'Call Lucius'
+  const label = needsSetup ? t('chat.voice.button.setUp') : t('chat.voice.button.call')
   // In a phone's chat the call is what you came for; the pill and the round button keep your place
   // on whatever screen you're on (owner, 2026-11-06).
   const view = tone === 'composer' && mobile ? 'stage' : 'bar'

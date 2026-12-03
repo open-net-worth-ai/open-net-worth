@@ -115,7 +115,7 @@ export function useDetailMutations(commitment: Commitment, onChanged: () => void
           const reminder = `Reminder: "${action.label}" is due ${action.due_date} (${commitment.name}).`
           const automation = await createAutomation({
             name: `Reminder — ${action.label}`,
-            description: `Sends the reminder for ${action.label}.`,
+            description: `Sends the reminder for ${action.label}.`, // i18n-ignore — stored Automation data
             instructions: `Send this message to the user through all registered notification channels:\n\n${reminder}`,
             trigger: { kind: 'schedule', type: 'once', at: `${action.due_date}T09:00:00` },
             permission_mode: 'auto',

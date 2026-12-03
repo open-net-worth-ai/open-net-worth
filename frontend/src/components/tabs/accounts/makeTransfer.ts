@@ -1,4 +1,5 @@
 import type { Txn } from './types'
+import { t } from '../../../i18n'
 
 // "Make transfer" on two selected rows (ADR 2026-11-13, Amendment 19): money out of one of your
 // accounts and the same money into another — a card payment, a move to savings — that arrived as
@@ -7,23 +8,24 @@ import type { Txn } from './types'
 
 export type TransferPair = { pay: Txn; receive: Txn } | { why: string }
 
-const SELECT_TWO = 'Select two transactions: money out of one account and into another'
+// Messages are translated when transferPair runs (render time), never at module load.
+const selectTwo = () => t('accounts.makeTransfer.selectTwo')
 
 function single(t: Txn): boolean {
   return (t.kind === 'expense' || t.kind === 'income') && t.splits.length === 0
 }
 
 export function transferPair(selected: Txn[]): TransferPair {
-  if (selected.length !== 2) return { why: SELECT_TWO }
+  if (selected.length !== 2) return { why: selectTwo() }
   const pay = selected.find((t) => t.kind === 'expense')
   const receive = selected.find((t) => t.kind === 'income')
-  if (!pay || !receive || !selected.every(single)) return { why: SELECT_TWO }
+  if (!pay || !receive || !selected.every(single)) return { why: selectTwo() }
   if (!pay.fromAccountId || pay.fromAccountId === receive.toAccountId)
-    return { why: 'Both transactions are in the same account' }
+    return { why: t('accounts.makeTransfer.sameAccount') }
   if (
     pay.fromCurrency === receive.toCurrency &&
     Math.abs((pay.fromAmount ?? 0) - (receive.toAmount ?? 0)) > 0.005
   )
-    return { why: 'The two amounts are different' }
+    return { why: t('accounts.makeTransfer.amountsDiffer') }
   return { pay, receive }
 }

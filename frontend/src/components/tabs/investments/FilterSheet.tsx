@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Check } from '../../../ui/icons'
 import { BottomSheet } from '../../ui/BottomSheet'
+import { useT } from '../../../i18n'
 
 export interface FilterOption {
   id: string
@@ -81,6 +82,7 @@ export function FilterGroupList({
 }
 
 export function FilterSheet({ className, presentation = 'popover', title, groups, active }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
@@ -112,7 +114,9 @@ export function FilterSheet({ className, presentation = 'popover', title, groups
       <button
         type="button"
         className={`mk-filter-btn${active ? ' is-active' : ''}`}
-        aria-label={active ? 'Filters (active)' : 'Filters'}
+        aria-label={
+          active ? t('investments.filterSheet.filtersActive') : t('investments.filterSheet.filters')
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -137,7 +141,7 @@ export function FilterSheet({ className, presentation = 'popover', title, groups
               type="button"
               className="mk-filter-popover-x"
               onClick={close}
-              aria-label="Close"
+              aria-label={t('investments.filterSheet.close')}
             >
               <X size={18} strokeWidth={1.6} aria-hidden="true" />
             </button>

@@ -1,4 +1,5 @@
 import type { ArtifactRef, ArtifactType } from '../types/chat'
+import { t as i18nT, type TFunction } from '../i18n'
 
 // Per-format facts for chat artifacts. html/svg are DOCUMENTS rendered in the sandboxed iframe
 // (utils/artifactFrame.ts); pdf/xlsx are FILES the UI never fetches as text (the raw route
@@ -35,15 +36,15 @@ export function extLabel(type: ArtifactType): string {
 }
 
 const TYPE_LINE: Record<ArtifactType, string> = {
-  html: 'Document • HTML',
-  svg: 'Image • SVG',
-  pdf: 'Document • PDF',
-  xlsx: 'Spreadsheet • Excel',
-  csv: 'Table • CSV',
+  html: 'misc.artifactType.html',
+  svg: 'misc.artifactType.svg',
+  pdf: 'misc.artifactType.pdf',
+  xlsx: 'misc.artifactType.xlsx',
+  csv: 'misc.artifactType.csv',
 }
 
-export function typeLine(a: Pick<ArtifactRef, 'artifactType'>): string {
-  return TYPE_LINE[a.artifactType]
+export function typeLine(a: Pick<ArtifactRef, 'artifactType'>, t: TFunction = i18nT): string {
+  return t(TYPE_LINE[a.artifactType])
 }
 
 export const CSV_PREVIEW_ROWS = 200

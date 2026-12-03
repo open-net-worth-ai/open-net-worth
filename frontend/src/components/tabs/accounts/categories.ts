@@ -7,6 +7,17 @@
  */
 
 import type { Category } from './types'
+import { t } from '../../../i18n'
+
+/** A label map whose values are translated on every read (an enumerable getter per key), so a
+ *  shared constant follows the interface language without changing its shape. */
+function labelsFromKeys<K extends string>(keys: Record<K, string>): Record<K, string> {
+  const out = {} as Record<K, string>
+  for (const [name, key] of Object.entries(keys) as [K, string][]) {
+    Object.defineProperty(out, name, { enumerable: true, get: () => t(key) })
+  }
+  return out
+}
 
 // ── Category picker helpers ────────────────────────────────────────────────
 
@@ -36,17 +47,20 @@ export function catOptionsFor(
   // uncategorised (owner report 2026-09-28).
   const current = currentId ? cats.find((c) => c.id === currentId) : undefined
   if (current && !opts.some((c) => c.id === current.id)) {
-    opts.push({ ...current, group: KIND_GROUP[current.kind ?? 'expense'] ?? 'Other' })
+    opts.push({
+      ...current,
+      group: KIND_GROUP[current.kind ?? 'expense'] ?? t('accounts.pickers.group.other'),
+    })
   }
   return opts
 }
 
-const KIND_GROUP: Record<string, string> = {
-  expense: 'Expenses',
-  income: 'Income',
-  transfer: 'Transfer',
-  investment: 'Investment',
-}
+const KIND_GROUP: Record<string, string> = labelsFromKeys({
+  expense: 'accounts.pickers.group.expenses',
+  income: 'accounts.pickers.group.income',
+  transfer: 'accounts.pickers.group.transfer',
+  investment: 'accounts.pickers.group.investment',
+})
 
 function kindOptions(
   kind: 'income' | 'expense' | 'transfer' | 'investment',
@@ -55,12 +69,15 @@ function kindOptions(
   if (kind === 'income') {
     return cats.map((c) => ({
       ...c,
-      group: c.kind === 'income' ? 'Income' : 'Refund to a budget envelope',
+      group:
+        c.kind === 'income'
+          ? t('accounts.pickers.group.income')
+          : t('accounts.pickers.group.refund'),
     }))
   }
   return cats
     .filter((c) => c.kind === kind)
-    .map((c) => ({ ...c, group: KIND_GROUP[kind] ?? 'Other' }))
+    .map((c) => ({ ...c, group: KIND_GROUP[kind] ?? t('accounts.pickers.group.other') }))
 }
 
 /** Same model shaped for a <select> (flat for expense; optgroup for income). */
@@ -79,12 +96,12 @@ export function catSelectGroups(
   const result: { group: string; options: { value: string; label: string }[] }[] = []
   if (incomeOpts.length)
     result.push({
-      group: 'Income',
+      group: t('accounts.pickers.group.income'),
       options: incomeOpts.map((c) => ({ value: c.id, label: c.label })),
     })
   if (refundOpts.length)
     result.push({
-      group: 'Refund to a budget envelope',
+      group: t('accounts.pickers.group.refund'),
       options: refundOpts.map((c) => ({ value: c.id, label: c.label })),
     })
   return result
@@ -127,25 +144,25 @@ export const ACCOUNT_TYPES = [
 
 export type AccountType = (typeof ACCOUNT_TYPES)[number]
 
-export const TYPE_LABELS: Record<AccountType, string> = {
-  cash: 'Cash',
-  fixed_deposit: 'Fixed deposit',
-  investment: 'Investment',
-  retirement: 'Retirement',
-  receivable: 'Receivable',
-  credit: 'Credit',
-  loan: 'Loan',
-}
+export const TYPE_LABELS: Record<AccountType, string> = labelsFromKeys({
+  cash: 'accounts.pickers.type.cash',
+  fixed_deposit: 'accounts.pickers.type.fixed_deposit',
+  investment: 'accounts.pickers.type.investment',
+  retirement: 'accounts.pickers.type.retirement',
+  receivable: 'accounts.pickers.type.receivable',
+  credit: 'accounts.pickers.type.credit',
+  loan: 'accounts.pickers.type.loan',
+})
 
-export const TYPE_MEANING: Record<AccountType, string> = {
-  cash: 'Bank, e-wallet, physical cash · spendable · in budget',
-  fixed_deposit: 'Time-locked cash · counts to net worth, not spendable',
-  investment: 'Brokerage or crypto exchange · holdings + settlement cash',
-  retirement: 'CPF, SRS, pension · locked until retirement',
-  receivable: 'Money someone owes you',
-  credit: 'Credit card, BNPL, line of credit · paid from cash · in budget',
-  loan: 'Mortgage, car, personal, student, margin loan',
-}
+export const TYPE_MEANING: Record<AccountType, string> = labelsFromKeys({
+  cash: 'accounts.categories.typeMeaning.cash',
+  fixed_deposit: 'accounts.categories.typeMeaning.fixed_deposit',
+  investment: 'accounts.categories.typeMeaning.investment',
+  retirement: 'accounts.categories.typeMeaning.retirement',
+  receivable: 'accounts.categories.typeMeaning.receivable',
+  credit: 'accounts.categories.typeMeaning.credit',
+  loan: 'accounts.categories.typeMeaning.loan',
+})
 
 export const TYPE_COLOR: Record<AccountType, string> = {
   cash: '#34b08a',
@@ -239,15 +256,31 @@ export interface SourceMeta {
   icon: string
 }
 
-export const SOURCE_META: Record<string, SourceMeta> = {
-  manual: { key: 'manual', label: 'Manual entry', addedBy: 'You', icon: 'manual' },
-  bank: { key: 'bank', label: 'Bank sync', addedBy: 'Bank feed', icon: 'sync' },
-  import: { key: 'import', label: 'Imported (file)', addedBy: 'File import', icon: 'import' },
-  reconcile: { key: 'reconcile', label: 'Reconcile', addedBy: 'System', icon: 'reconcile' },
-  ai: { key: 'ai', label: 'Lucius (AI)', addedBy: 'Lucius', icon: 'lucius' },
-  automation: { key: 'automation', label: 'Automation', addedBy: 'Automation', icon: 'automation' },
-  agent: { key: 'agent', label: 'Agent', addedBy: 'Agent', icon: 'agent' },
+const SOURCE_ICON: Record<string, string> = {
+  manual: 'manual',
+  bank: 'sync',
+  import: 'import',
+  reconcile: 'reconcile',
+  ai: 'lucius',
+  automation: 'automation',
+  agent: 'agent',
 }
+
+/** Label and "added by" are translated on every read; `key` and `icon` stay as data. */
+export const SOURCE_META: Record<string, SourceMeta> = Object.fromEntries(
+  Object.entries(SOURCE_ICON).map(([key, icon]) => {
+    const meta = { key, icon } as SourceMeta
+    Object.defineProperty(meta, 'label', {
+      enumerable: true,
+      get: () => t(`accounts.categories.source.${key}.label`),
+    })
+    Object.defineProperty(meta, 'addedBy', {
+      enumerable: true,
+      get: () => t(`accounts.categories.source.${key}.addedBy`),
+    })
+    return [key, meta]
+  }),
+)
 
 export interface ActorTypeMeta {
   icon: string
@@ -264,18 +297,18 @@ export const ACTOR_TYPE: Record<string, ActorTypeMeta> = {
   agent: { icon: 'agent', trusted: false },
 }
 
-export const ACTION_VERB: Record<string, string> = {
-  created: 'Created',
-  imported: 'Imported',
-  reconciled: 'Reconciled',
-  updated: 'Edited',
-  recategorised: 'Recategorised',
-  flagged: 'Flagged for review',
-  reviewed: 'Marked reviewed',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  split: 'Split',
-  merged: 'Merged',
-  reverted: 'Reverted',
-  deleted: 'Deleted',
-}
+export const ACTION_VERB: Record<string, string> = labelsFromKeys({
+  created: 'accounts.categories.action.created',
+  imported: 'accounts.categories.action.imported',
+  reconciled: 'accounts.categories.action.reconciled',
+  updated: 'accounts.categories.action.updated',
+  recategorised: 'accounts.categories.action.recategorised',
+  flagged: 'accounts.categories.action.flagged',
+  reviewed: 'accounts.categories.action.reviewed',
+  approved: 'accounts.categories.action.approved',
+  rejected: 'accounts.categories.action.rejected',
+  split: 'accounts.categories.action.split',
+  merged: 'accounts.categories.action.merged',
+  reverted: 'accounts.categories.action.reverted',
+  deleted: 'accounts.categories.action.deleted',
+})

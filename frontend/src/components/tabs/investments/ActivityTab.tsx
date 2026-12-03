@@ -11,6 +11,7 @@ import { FilterGroupList, FilterSheet } from './FilterSheet'
 import { ActivityCards, ActivityRows } from './ActivityRows'
 import { useActivityView } from './useActivityView'
 import type { ActivityRow } from './useActivityView'
+import { useT, type TFunction } from '../../../i18n'
 
 // ── Date-range options & bounds ───────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ const TODAY = new Date().toISOString().slice(0, 10)
 // is included first so users can always filter to "this quarter so far".
 export function buildRecentQuarters(
   todayISO: string,
-): { k: string; label: string; short: string; start: string; end: string }[] {
+): { k: string; label: string; short: string; start: string; end: string; q: number; y: number }[] {
   const [yr = 0, mo = 1] = todayISO.split('-').map(Number)
   // Quarter index 0-3 for months 1-12
   const curQ = Math.floor((mo - 1) / 3) // 0=Q1 1=Q2 2=Q3 3=Q4 (3 months per quarter)
@@ -47,29 +48,67 @@ export function buildRecentQuarters(
     const start = `${y}-${mStart}-01`
     const end = `${y}-${mEnd}-${QUARTER_END_DAY[q]}`
     const qLabel = `Q${q + 1} ${y}`
-    quarters.push({ k, label: `${qLabel} • ${label}`, short: qLabel, start, end })
+    quarters.push({ k, label: `${qLabel} • ${label}`, short: qLabel, start, end, q: q + 1, y })
   }
   return quarters
 }
 
 interface RangeOption {
   k: string
-  label: string
-  short: string
+  /** Fixed ranges: the catalog keys of the label and the short form. */
+  labelKey?: string
+  shortKey?: string
+  /** Quarters: which quarter, rendered through the catalog. */
+  q?: number
+  y?: number
 }
 
 // Build the flat options list: fixed ranges + dynamic quarters
 function buildRangeOptions(todayISO: string): (RangeOption & { start?: string; end?: string })[] {
   const fixed: RangeOption[] = [
-    { k: 'today', label: 'Today', short: 'Today' },
-    { k: '7d', label: 'Past 7 days', short: 'Past 7d' },
-    { k: '30d', label: 'Past 30 days', short: 'Past 30d' },
-    { k: '60d', label: 'Past 60 days', short: 'Past 60d' },
-    { k: '90d', label: 'Past 90 days', short: 'Past 90d' },
-    { k: 'mtd', label: 'Month-to-date', short: 'MTD' },
-    { k: 'ytd', label: 'Year-to-date', short: 'YTD' },
+    {
+      k: 'today',
+      labelKey: 'investments.activityTab.range.today',
+      shortKey: 'investments.activityTab.range.todayShort',
+    },
+    {
+      k: '7d',
+      labelKey: 'investments.activityTab.range.7d',
+      shortKey: 'investments.activityTab.range.7dShort',
+    },
+    {
+      k: '30d',
+      labelKey: 'investments.activityTab.range.30d',
+      shortKey: 'investments.activityTab.range.30dShort',
+    },
+    {
+      k: '60d',
+      labelKey: 'investments.activityTab.range.60d',
+      shortKey: 'investments.activityTab.range.60dShort',
+    },
+    {
+      k: '90d',
+      labelKey: 'investments.activityTab.range.90d',
+      shortKey: 'investments.activityTab.range.90dShort',
+    },
+    {
+      k: 'mtd',
+      labelKey: 'investments.activityTab.range.mtd',
+      shortKey: 'investments.activityTab.range.mtdShort',
+    },
+    {
+      k: 'ytd',
+      labelKey: 'investments.activityTab.range.ytd',
+      shortKey: 'investments.activityTab.range.ytdShort',
+    },
   ]
-  const quarters = buildRecentQuarters(todayISO)
+  const quarters = buildRecentQuarters(todayISO).map(({ k, start, end, q, y }) => ({
+    k,
+    start,
+    end,
+    q,
+    y,
+  }))
   return [...fixed, ...quarters]
 }
 
@@ -109,8 +148,29 @@ export function actRangeBounds(k: string, todayISO: string = TODAY): [string, st
   }
 }
 
-function shortLabel(rangeKey: string): string {
-  return ACT_RANGES.find((r) => r.k === rangeKey)?.short ?? rangeKey
+const QUARTER_MONTH_KEYS = [
+  'investments.activityTab.quarter.q1Months',
+  'investments.activityTab.quarter.q2Months',
+  'investments.activityTab.quarter.q3Months',
+  'investments.activityTab.quarter.q4Months',
+]
+
+function quarterShort(t: TFunction, rg: RangeOption): string {
+  return t('investments.activityTab.quarter.short', { q: rg.q ?? 0, year: rg.y ?? 0 })
+}
+
+function rangeLabel(t: TFunction, rg: RangeOption): string {
+  if (rg.labelKey) return t(rg.labelKey)
+  return t('investments.activityTab.quarter.label', {
+    quarter: quarterShort(t, rg),
+    months: t(QUARTER_MONTH_KEYS[(rg.q ?? 1) - 1] ?? ''),
+  })
+}
+
+function shortLabel(t: TFunction, rangeKey: string): string {
+  const rg = ACT_RANGES.find((r) => r.k === rangeKey)
+  if (!rg) return rangeKey
+  return rg.shortKey ? t(rg.shortKey) : quarterShort(t, rg)
 }
 
 // ── Type filter ───────────────────────────────────────────────────────────────
@@ -128,13 +188,13 @@ const FILTER_TYPES: Record<string, string[] | null> = {
 }
 
 const FILTER_LABELS: [string, string][] = [
-  ['all', 'All'],
-  ['buy', 'Buys'],
-  ['sell', 'Sells'],
-  ['income', 'Income'],
-  ['transfers', 'Transfers'],
-  ['vest', 'Vests'],
-  ['fee', 'Fees'],
+  ['all', 'investments.activityTab.filter.all'],
+  ['buy', 'investments.activityTab.filter.buy'],
+  ['sell', 'investments.activityTab.filter.sell'],
+  ['income', 'investments.activityTab.filter.income'],
+  ['transfers', 'investments.activityTab.filter.transfers'],
+  ['vest', 'investments.activityTab.filter.vest'],
+  ['fee', 'investments.activityTab.filter.fee'],
 ]
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -166,17 +226,18 @@ function RangeDropdown({
   onSelect,
   onClose,
 }: RangeDropdownProps) {
+  const t = useT()
   return (
     <div className="act-dd-wrap">
       <button
         className="act-dd-btn"
         type="button"
         onClick={onToggle}
-        aria-label={`Date range: ${shortLabel(range)}`}
+        aria-label={t('investments.activityTab.dateRangeAria', { range: shortLabel(t, range) })}
         aria-haspopup={presentation === 'sheet' ? 'dialog' : 'menu'}
         aria-expanded={open}
       >
-        {shortLabel(range)}
+        {shortLabel(t, range)}
         <span className="cv">
           <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
         </span>
@@ -195,7 +256,7 @@ function RangeDropdown({
                   onClose()
                 }}
               >
-                {rg.label}
+                {rangeLabel(t, rg)}
                 {range === rg.k && <Check className="ck" size={14} aria-hidden="true" />}
               </button>
             ))}
@@ -203,12 +264,12 @@ function RangeDropdown({
         </>
       )}
       {open && presentation === 'sheet' && (
-        <BottomSheet title="Date range" onClose={onClose}>
+        <BottomSheet title={t('investments.activityTab.dateRange')} onClose={onClose}>
           <FilterGroupList
             groups={[
               {
-                title: 'Range',
-                options: ACT_RANGES.map((rg) => ({ id: rg.k, label: rg.label })),
+                title: t('investments.activityTab.range'),
+                options: ACT_RANGES.map((rg) => ({ id: rg.k, label: rangeLabel(t, rg) })),
                 value: range,
                 onChange: onSelect,
               },
@@ -246,6 +307,7 @@ function ActivityTable({
   onRangeClose,
   onAskLucius,
 }: ActivityTableProps) {
+  const t = useT()
   const isMobile = useIsMobile()
   const [filter, setFilter] = useState<string>('all')
   const [q, setQ] = useState('')
@@ -288,7 +350,7 @@ function ActivityTable({
               className={'act-chip' + (filter === k ? ' on' : '')}
               onClick={() => setFilter(k)}
             >
-              {l}
+              {t(l)}
             </button>
           ))}
         </div>
@@ -304,20 +366,20 @@ function ActivityTable({
           <input
             className="act-search-c"
             type="search"
-            placeholder="Search…"
+            placeholder={t('investments.activityTab.searchPlaceholder')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            aria-label="Search activity"
+            aria-label={t('investments.activityTab.searchAria')}
           />
           <FilterSheet
             className="act-type-filter"
             presentation={isMobile ? 'sheet' : 'popover'}
-            title="Filter activity"
+            title={t('investments.activityTab.filterTitle')}
             active={filter !== 'all'}
             groups={[
               {
-                title: 'Type',
-                options: FILTER_LABELS.map(([id, label]) => ({ id, label })),
+                title: t('investments.activityTab.type'),
+                options: FILTER_LABELS.map(([id, key]) => ({ id, label: t(key) })),
                 value: filter,
                 onChange: setFilter,
               },
@@ -344,7 +406,7 @@ function ActivityTable({
           className="ui-text--sm ui-text--faint"
           style={{ flex: 1, minWidth: 220, fontSize: 11, color: 'var(--faint)' }}
         >
-          Showing {shown.length} of {total} transactions. Vests add shares without a cash movement.
+          {t('investments.activityTab.showing', { shown: shown.length, total })}
         </span>
         {onAskLucius && (
           <Button
@@ -352,9 +414,9 @@ function ActivityTable({
             variant="primary"
             className="fi-lucius"
             iconLeft={<Spark size={15} ariaHidden />}
-            onClick={() => onAskLucius('Summarize my investment activity this month.')}
+            onClick={() => onAskLucius(t('investments.activityTab.askPrompt'))}
           >
-            Ask Lucius about activity
+            {t('investments.activityTab.askLucius')}
           </Button>
         )}
       </div>
@@ -370,25 +432,26 @@ function buildSummaryCards(
   income30d: number,
   fees30d: number,
   baseCurrency: string,
+  t: TFunction,
 ): StatCard[] {
   const fAmt = (n: number) => fCurrency(Math.abs(n), baseCurrency)
   const sign = (n: number) => (n >= 0 ? '+' : '−')
   return [
-    { label: 'Activity • 30d', value: String(count30d) },
+    { label: t('investments.activityTab.card.activity'), value: String(count30d) },
     {
       // Positive = money moved INTO investments; negative = net divestment.
       // No red tone either way — divesting is a direction, not a loss.
-      label: 'Net invested • 30d',
+      label: t('investments.activityTab.card.netInvested'),
       value: sign(netInvested30d) + fAmt(netInvested30d),
     },
     {
-      label: 'Income • 30d',
+      label: t('investments.activityTab.card.income'),
       value: '+' + fAmt(income30d),
       tone: income30d > 0 ? 'pos' : undefined,
     },
     // Fees have no direction (always a cost) — plain number, no forced sign
     // (owner call 2026-07-12: signs are for values that can go either way).
-    { label: 'Fees • 30d', value: fAmt(fees30d) },
+    { label: t('investments.activityTab.card.fees'), value: fAmt(fees30d) },
   ]
 }
 
@@ -400,6 +463,7 @@ export interface ActivityTabProps {
 }
 
 export function ActivityTab({ onAskLucius }: ActivityTabProps) {
+  const t = useT()
   // Range state lives here so it drives the API fetch
   const [range, setRange] = useState('90d')
   const [rangeOpen, setRangeOpen] = useState(false)
@@ -407,8 +471,11 @@ export function ActivityTab({ onAskLucius }: ActivityTabProps) {
   const [dateFrom, dateTo] = actRangeBounds(range)
   const { data, loading, error, retry } = useActivityView(dateFrom, dateTo)
 
-  if (loading) return <TabSkeleton variant="activity" label="Loading activity…" header={false} />
-  if (error) return <ErrorState message="Could not load activity." onRetry={retry} />
+  if (loading)
+    return (
+      <TabSkeleton variant="activity" label={t('investments.activityTab.loading')} header={false} />
+    )
+  if (error) return <ErrorState message={t('investments.activityTab.loadError')} onRetry={retry} />
   if (!data) return null
 
   const { rows, total, summary } = data
@@ -423,6 +490,7 @@ export function ActivityTab({ onAskLucius }: ActivityTabProps) {
     summary.income30d,
     summary.fees30d,
     summary.baseCurrency,
+    t,
   )
 
   return (

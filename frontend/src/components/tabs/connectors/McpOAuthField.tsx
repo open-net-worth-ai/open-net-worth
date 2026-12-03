@@ -23,6 +23,8 @@
 // nothing is wrong.
 
 import type { CSSProperties, JSX } from 'react'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Btn } from './primitives'
 import { Icons } from './icons'
 import type { McpAddFlow } from './McpAddFlow'
@@ -30,6 +32,7 @@ import type { McpAddFlow } from './McpAddFlow'
 const ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }
 
 export function McpOAuthField({ flow }: { flow: McpAddFlow }): JSX.Element | null {
+  const t = useT()
   const { oauth } = flow
   const staleSummary = oauth.summary?.connected && oauth.summary.needs_reauth ? oauth.summary : null
   const hasSomethingToShow =
@@ -43,6 +46,7 @@ export function McpOAuthField({ flow }: { flow: McpAddFlow }): JSX.Element | nul
 
   return (
     <div className="rd-field full">
+      {/* i18n-ignore */}
       <span className="rd-label">OAuth</span>
 
       {oauth.status === 'pending' ? (
@@ -51,18 +55,26 @@ export function McpOAuthField({ flow }: { flow: McpAddFlow }): JSX.Element | nul
         // popup closes and sign-in succeeds or fails to complete.
         <div style={ROW} role="status">
           <span className="cn-spinner" />
-          <span style={{ fontSize: 'var(--text-base)' }}>Waiting for sign-in…</span>
+          <span style={{ fontSize: 'var(--text-base)' }}>
+            {t('connectors.mcpOAuthField.waiting')}
+          </span>
           {/* Distinct wording from the modal's own Cancel/Discard (spec: "a Cancel that drops
               the staged flow") — this one abandons the sign-in, not the whole add flow. */}
           <Btn size="xs" onClick={oauth.cancel}>
-            Cancel sign-in
+            {t('connectors.mcpOAuthField.cancelSignIn')}
           </Btn>
           {oauth.authorizeUrl ? (
             <span className="rd-help" style={{ flexBasis: '100%' }}>
-              No sign-in window?{' '}
-              <a href={oauth.authorizeUrl} target="_blank" rel="noreferrer">
-                Open the sign-in page
-              </a>
+              <Trans
+                k="connectors.mcpOAuthField.noWindow"
+                values={{
+                  link: (c) => (
+                    <a href={oauth.authorizeUrl!} target="_blank" rel="noreferrer">
+                      {c}
+                    </a>
+                  ),
+                }}
+              />
             </span>
           ) : null}
         </div>
@@ -72,19 +84,21 @@ export function McpOAuthField({ flow }: { flow: McpAddFlow }): JSX.Element | nul
             <Icons.check />
           </span>
           <span style={{ fontSize: 'var(--text-base)' }}>
-            Signed in
+            {t('connectors.mcpOAuthField.signedIn')}
             {oauth.summary?.issuer_host ? ` — ${oauth.summary.issuer_host}` : ''}
             {oauth.summary?.scope ? ` • ${oauth.summary.scope}` : ''}
           </span>
           <Btn size="xs" onClick={oauth.signIn}>
-            Sign in again
+            {t('connectors.mcpOAuthField.signInAgain')}
           </Btn>
         </div>
       ) : staleSummary || oauth.error || oauth.needsClientId || oauth.redirectUris.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
           {staleSummary ? (
             <span className="rd-help">
-              Was connected to {staleSummary.issuer_host || 'this server'} — sign-in expired.
+              {t('connectors.mcpOAuthField.staleSummary', {
+                host: staleSummary.issuer_host || t('connectors.mcpOAuthField.thisServer'),
+              })}
             </span>
           ) : null}
 
@@ -109,27 +123,22 @@ export function McpOAuthField({ flow }: { flow: McpAddFlow }): JSX.Element | nul
           {oauth.needsClientId ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
               <span className="rd-label" id="mcp-oauth-clientid-label">
-                Client ID
+                {t('connectors.mcpOAuthField.clientId')}
               </span>
               <input
                 className="rd-input"
                 aria-labelledby="mcp-oauth-clientid-label"
                 value={oauth.clientId}
                 onChange={(e) => oauth.setClientId(e.target.value)}
-                placeholder="Paste the client_id from a registration you made at the vendor"
+                placeholder={t('connectors.mcpOAuthField.clientIdPlaceholder')}
               />
-              <span className="rd-help">
-                This server needs an app registration made by hand at the vendor. Paste its client
-                id, then try again.
-              </span>
+              <span className="rd-help">{t('connectors.mcpOAuthField.clientIdHelp')}</span>
             </div>
           ) : null}
 
           {oauth.redirectUris.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
-              <span className="rd-help">
-                Register this redirect URI with the vendor, then try again:
-              </span>
+              <span className="rd-help">{t('connectors.mcpOAuthField.redirectHelp')}</span>
               {oauth.redirectUris.map((uri) => (
                 <code
                   key={uri}

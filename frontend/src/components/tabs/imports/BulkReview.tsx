@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t as translate, useT } from '../../../i18n'
 import { Button, Cluster, Text } from '../../ui'
 import type { BudgetAppInfo } from '../automations/datasync/budgetApps'
 import type { ReviewItem } from './sync'
@@ -23,7 +24,13 @@ export function notAnswered(failed: KeptAll['failed']): string | null {
   if (!failed.length) return null
   const [first] = failed
   const rest = failed.length - 1
-  return `${failed.length} ${failed.length === 1 ? 'transaction' : 'transactions'} stayed in the review list. ${first!.title || 'One'}: ${first!.reason}${rest ? ` (and ${rest} more)` : ''}`
+  const vars = {
+    count: failed.length,
+    title: first!.title || translate('imports.bulk.one'),
+    reason: first!.reason,
+    rest,
+  }
+  return translate(rest ? 'imports.bulk.notAnsweredMore' : 'imports.bulk.notAnswered', vars)
 }
 
 export function BulkReview(props: {
@@ -33,6 +40,7 @@ export function BulkReview(props: {
   onKeepAll: (keep: Keep, ids: string[]) => Promise<void>
 }) {
   const { app, busy } = props
+  const t = useT()
   const items = bulkItems(props.items)
   const [asking, setAsking] = useState<Keep | null>(null)
   if (items.length < 2) return null
@@ -41,13 +49,18 @@ export function BulkReview(props: {
   const deletes = asking
     ? items.filter((i) => (asking === 'onw' ? i.onw : i.ynab) === null).length
     : 0
-  const where = asking === 'onw' ? app.name : 'this book'
+  const where = asking === 'onw' ? app.name : t('imports.bulk.thisBook')
   return (
     <Cluster gap="--space-2" align="center">
       {asking ? (
         <>
           <Text size="sm">
-            {`Keep ${asking === 'onw' ? 'Open Net Worth' : app.name}'s version of all ${n} transactions? Each one is changed in ${where} to match${deletes ? `, and ${deletes} ${deletes === 1 ? 'is' : 'are'} deleted there, as the kept side no longer has ${deletes === 1 ? 'it' : 'them'}` : ''}.`}
+            {t(deletes ? 'imports.bulk.confirmDeletes' : 'imports.bulk.confirm', {
+              who: asking === 'onw' ? 'Open Net Worth' : app.name,
+              n,
+              where,
+              deletes,
+            })}
           </Text>
           <Button
             size="sm"
@@ -61,20 +74,22 @@ export function BulkReview(props: {
               )
             }}
           >
-            {`Yes, all ${n}`}
+            {t('imports.bulk.yesAll', { n })}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>
-            Cancel
+            {t('imports.common.cancel')}
           </Button>
         </>
       ) : (
         <>
-          <Text size="sm" tone="faint">{`${n} transactions:`}</Text>
+          <Text size="sm" tone="faint">
+            {t('imports.bulk.count', { n })}
+          </Text>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('onw')}>
-            Keep all Open Net Worth&apos;s
+            {t('imports.bulk.keepAllOnw')}
           </Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsking('ynab')}>
-            {`Keep all ${app.name}'s`}
+            {t('imports.bulk.keepAllApp', { name: app.name })}
           </Button>
         </>
       )}

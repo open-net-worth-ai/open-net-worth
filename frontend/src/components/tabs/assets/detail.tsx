@@ -31,6 +31,8 @@ import { RenameCategoryEditor } from './RenameCategoryEditor'
 import { AssetSections, NotesEditor, type EditTarget } from './sections'
 import { UpdateValueDialog } from './ValueDialogs'
 import { ValueHistory } from './ValueHistory'
+import { Trans } from '../../../i18n/Trans'
+import { useT } from '../../../i18n'
 
 const MORE_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -96,6 +98,7 @@ interface ValueStatsProps {
 }
 
 function ValueStats({ a, loans, isMobile, onUpdate }: ValueStatsProps) {
+  const t = useT()
   const loan = loanOf(a, loans)
   const eq = equityOf(a, loans)
   const g = gainOf(a)
@@ -108,26 +111,41 @@ function ValueStats({ a, loans, isMobile, onUpdate }: ValueStatsProps) {
     <>
       <div className="as-dstats">
         <div>
-          <div className="as-dstat-k">Value</div>
+          <div className="as-dstat-k">{t('assets.common.value')}</div>
           <div className="as-dstat-v money">{fmtOrDash(a.value)}</div>
-          {a.valued_on && <div className="as-dstat-s">valued {monthYear(a.valued_on)}</div>}
+          {a.valued_on && (
+            <div className="as-dstat-s">
+              {t('assets.detail.valuedOn', { date: monthYear(a.valued_on) })}
+            </div>
+          )}
           {a.share_pct < 100 && (
             <div className="as-dstat-share">
-              <MaskedText>{`Your ${sharePct(a.share_pct)}% · ${fmtOrDash(a.share_value)}`}</MaskedText>
+              <MaskedText>
+                {t('assets.detail.yourShareValue', {
+                  pct: sharePct(a.share_pct),
+                  value: fmtOrDash(a.share_value),
+                })}
+              </MaskedText>
             </div>
           )}
         </div>
         {loan && loan.balance > 0 && eq != null && (
           <div>
-            <div className="as-dstat-k">Net equity</div>
+            <div className="as-dstat-k">{t('assets.detail.netEquity')}</div>
             <div className="as-dstat-v money">{fmt(eq)}</div>
             <div className="as-dstat-s">
-              Whole asset · <span className="money">{Math.round(ofValue(eq))}%</span> of value
+              <Trans
+                k="assets.detail.equityOfValue"
+                values={{
+                  pct: (c) => <span className="money">{c}</span>,
+                  n: Math.round(ofValue(eq)),
+                }}
+              />
             </div>
           </div>
         )}
         <div>
-          <div className="as-dstat-k">Unrealized</div>
+          <div className="as-dstat-k">{t('assets.detail.unrealized')}</div>
           {/* Zero is neither a gain nor a loss: plain "S$0", never a green "+S$0". */}
           <div className={'as-dstat-v money ' + (!g ? '' : g > 0 ? 'pos' : 'neg')}>
             {g == null ? '—' : g === 0 ? fmt(0) : (g > 0 ? '+' : '−') + fmt(Math.abs(g))}
@@ -135,15 +153,21 @@ function ValueStats({ a, loans, isMobile, onUpdate }: ValueStatsProps) {
           <div className="as-dstat-s">
             <MaskedText>
               {g == null
-                ? 'No purchase price yet'
-                : `${pct(gp ?? 0)}${yrs ? ` · ${yrs.toFixed(1)} yr` : ''}${ann != null ? ` · ${pct(ann)}/yr` : ''}`}
+                ? t('assets.detail.noPurchasePrice')
+                : [
+                    pct(gp ?? 0),
+                    yrs ? t('assets.detail.yearsHeld', { years: yrs.toFixed(1) }) : '',
+                    ann != null ? t('assets.detail.perYear', { pct: pct(ann) }) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </MaskedText>
           </div>
         </div>
       </div>
       {isMobile && (
         <Button variant="primary" fullWidth className="as-dstat-value-cta" onClick={onUpdate}>
-          Update value
+          {t('assets.detail.updateValue')}
         </Button>
       )}
     </>
@@ -168,6 +192,7 @@ interface DetailHeaderProps {
 /** The breadcrumb, then the photo and name, with Update value and the ⋯ menu on the right (a
  *  phone keeps only the menu there, and shows the photo as the page's cover above the name). */
 function DetailHeader(props: DetailHeaderProps) {
+  const t = useT()
   const { a, cats, isMobile } = props
   const [viewing, setViewing] = useState(false)
   const picker = usePhotoPicker(props.onPhoto)
@@ -187,7 +212,7 @@ function DetailHeader(props: DetailHeaderProps) {
   return (
     <>
       <div className="as-crumb">
-        <button onClick={props.onBack}>Assets</button>
+        <button onClick={props.onBack}>{t('assets.page.title')}</button>
         <span>/</span>
         <span className="cur">{a.name}</span>
       </div>
@@ -214,16 +239,19 @@ function DetailHeader(props: DetailHeaderProps) {
         <Cluster gap="--space-3" wrap={false} className="as-dhead-actions">
           {!isMobile && (
             <Button variant="primary" size="sm" onClick={props.onUpdate}>
-              Update value
+              {t('assets.detail.updateValue')}
             </Button>
           )}
           <ActionMenu
             trigger={MORE_ICON}
             items={[
-              { label: 'Rename or change category', onSelect: props.onRename },
-              { label: a.photo_ref ? 'Change photo' : 'Add photo', onSelect: picker.pick },
-              { label: 'Sell or dispose', onSelect: props.onDispose },
-              { label: 'Delete asset', tone: 'danger', onSelect: props.onDelete },
+              { label: t('assets.detail.renameOrCategory'), onSelect: props.onRename },
+              {
+                label: a.photo_ref ? t('assets.photo.change') : t('assets.detail.addPhoto'),
+                onSelect: picker.pick,
+              },
+              { label: t('assets.detail.sellOrDispose'), onSelect: props.onDispose },
+              { label: t('assets.detail.deleteAsset'), tone: 'danger', onSelect: props.onDelete },
             ]}
           />
         </Cluster>
@@ -238,7 +266,7 @@ function DetailHeader(props: DetailHeaderProps) {
           }}
           onRemoved={() => {
             setViewing(false)
-            props.onToast('Photo removed.')
+            props.onToast(t('assets.detail.photoRemoved'))
           }}
         />
       )}
@@ -247,6 +275,7 @@ function DetailHeader(props: DetailHeaderProps) {
 }
 
 export function AssetDetail(props: AssetDetailProps) {
+  const t = useT()
   const { a, cats, loans, onToast } = props
   const isMobile = useIsMobile()
   const [tab, setTab] = useState<'history' | 'docs'>('history')
@@ -290,7 +319,7 @@ export function AssetDetail(props: AssetDetailProps) {
       <div className="as-body as-dbody" {...drop.handlers}>
         {drop.over && (
           <div className="as-drop" aria-hidden="true">
-            <span className="as-drop-label">Drop to add to {a.name}’s documents</span>
+            <span className="as-drop-label">{t('assets.detail.dropLabel', { name: a.name })}</span>
           </div>
         )}
         <div style={{ minWidth: 0 }}>
@@ -302,8 +331,8 @@ export function AssetDetail(props: AssetDetailProps) {
               value={tab}
               onChange={setTab}
               tabs={[
-                { key: 'history', label: 'Value history' },
-                { key: 'docs', label: 'Documents' },
+                { key: 'history', label: t('assets.detail.valueHistory') },
+                { key: 'docs', label: t('assets.detail.documents') },
               ]}
             />
           </div>

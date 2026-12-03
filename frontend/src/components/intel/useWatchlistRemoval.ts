@@ -2,6 +2,7 @@ import { authFetch } from '../../api/client'
 import type { ConfirmSpec } from './ConfirmDialog'
 import { resolveWatchlistItemDeleteScope, watchlistDeleteFailed } from './watchlistDelete'
 import type { Watchlist, WatchlistItem } from './WatchlistsSection'
+import { t } from '../../i18n'
 
 // DELETE a watchlist item and read the response instead of assuming success — authFetch
 // never throws on a non-2xx status, and a scoped removal can come back 200 `ok:false`
@@ -16,16 +17,22 @@ async function performWatchlistDelete(url: string): Promise<{ ok: boolean; messa
   }
   if (!watchlistDeleteFailed(res.ok, json)) return { ok: true, message: '' }
   const message =
-    (json && typeof json.detail === 'string' && json.detail) || 'Could not remove — try again.'
+    (json && typeof json.detail === 'string' && json.detail) ||
+    t('intel.watchlists.remove.failedRetry')
   return { ok: false, message }
 }
 
 function removalBody(item: WatchlistItem, scopeName: string | null): string {
   const n = item.watchlist_ids.length
   if (scopeName)
-    return `Removes ${item.value} from “${scopeName}”. It stays in your other ${n - 1} watchlist${n - 1 === 1 ? '' : 's'} with its alerts intact.`
-  const where = n > 1 ? `all ${n} of your watchlists` : 'your watchlist'
-  return `Removes ${item.value} from ${where}. Its price alerts are kept — they live independently of watchlist membership.`
+    return t('intel.watchlists.remove.bodyScoped', {
+      sym: item.value,
+      list: scopeName,
+      count: n - 1,
+    })
+  return n > 1
+    ? t('intel.watchlists.remove.bodyAll', { sym: item.value, count: n })
+    : t('intel.watchlists.remove.bodyOne', { sym: item.value })
 }
 
 /** The two confirm-then-DELETE flows: removing a ticker (from one list, or all of them) and
@@ -50,7 +57,7 @@ export function useWatchlistRemoval({
           setConfirm({
             title: failTitle,
             body: result.message,
-            confirmLabel: 'OK',
+            confirmLabel: t('intel.watchlists.remove.ok'),
             onConfirm: () => setConfirm(null),
           })
           return
@@ -64,19 +71,19 @@ export function useWatchlistRemoval({
   function requestRemoveTicker(item: WatchlistItem, sourceListId?: string) {
     const scope = resolveWatchlistItemDeleteScope(item.watchlist_ids, sourceListId, activeListId)
     const scopeName = scope
-      ? (watchlists.find((w) => w.id === scope)?.name ?? 'this watchlist')
+      ? (watchlists.find((w) => w.id === scope)?.name ?? t('intel.watchlists.remove.thisList'))
       : null
     const url = scope
       ? `/api/watchlist/items/${item.id}?watchlist_id=${encodeURIComponent(scope)}`
       : `/api/watchlist/items/${item.id}`
     confirmDelete(
       {
-        title: `Remove ${item.value}?`,
+        title: t('intel.watchlists.remove.title', { sym: item.value }),
         body: removalBody(item, scopeName),
-        confirmLabel: 'Remove',
+        confirmLabel: t('intel.watchlists.remove.confirm'),
       },
       url,
-      'Could not remove',
+      t('intel.watchlists.remove.failed'),
     )
   }
 
@@ -84,12 +91,12 @@ export function useWatchlistRemoval({
   function requestUnfollowTopic(item: WatchlistItem) {
     confirmDelete(
       {
-        title: 'Stop following this topic?',
-        body: `Lucius will stop scanning news for “${item.label || item.value}”.`,
-        confirmLabel: 'Stop following',
+        title: t('intel.watchlists.unfollow.title'),
+        body: t('intel.watchlists.unfollow.body', { topic: item.label || item.value }),
+        confirmLabel: t('intel.watchlists.unfollow.confirm'),
       },
       `/api/watchlist/items/${item.id}`,
-      'Could not stop following',
+      t('intel.watchlists.unfollow.failed'),
     )
   }
 

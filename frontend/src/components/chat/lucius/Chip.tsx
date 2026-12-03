@@ -17,9 +17,10 @@ import { GLYPH_SVG, Spark } from '../../../lucius/identity'
 import { iconFor } from '../../../lucius/entityRegistry'
 import { colorFor, C } from '../../../lucius/mentionColors'
 import { isSafeCssColor, renderMaskableSublabel } from '../../../utils/mentionable'
-import { labelFor } from '../../../lucius/entityRegistry'
+import { entityTypeLabel } from '../../../lucius/entityRegistry'
 import { X } from '../../../ui/icons'
 import { useToolOwnerLogos } from '../toolActivity/useToolOwnerLogos'
+import { useT } from '../../../i18n'
 
 export interface ChipProps {
   mention: MentionRef
@@ -47,6 +48,7 @@ export function Chip({
   onRemove,
   onClick,
 }: ChipProps) {
+  const t = useT()
   const { type, label } = mention
   const connectorLogo = useToolOwnerLogos(type === 'connector' ? [mention.ref] : [])(
     type === 'connector' ? mention.ref : '',
@@ -155,7 +157,7 @@ export function Chip({
     if (onRemove) onRemove(mention)
   }
 
-  const typeLabel = labelFor(type)
+  const typeLabel = entityTypeLabel(type)
 
   return (
     <span
@@ -166,7 +168,9 @@ export function Chip({
       onClick={handleClick}
     >
       {/* "To •" prefix for the recipient agent chip */}
-      {isAgent && role === 'recipient' && <span className="chip-to">To</span>}
+      {isAgent && role === 'recipient' && (
+        <span className="chip-to">{t('chat.lucius.chip.to')}</span>
+      )}
 
       {renderGlyph()}
 
@@ -190,7 +194,11 @@ export function Chip({
       )}
 
       {onRemove && (
-        <button className="chip-x" onClick={handleRemove} aria-label={'Remove ' + label}>
+        <button
+          className="chip-x"
+          onClick={handleRemove}
+          aria-label={t('chat.lucius.chip.remove', { label })}
+        >
           <X size={10} aria-hidden="true" />
         </button>
       )}

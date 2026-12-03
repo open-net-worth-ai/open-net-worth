@@ -14,6 +14,7 @@ import { outOfReads, useAct } from './bankSyncHelpers'
 import { Step } from './SyncSetupSteps'
 import { bankSyncSend, type BankSyncAccount, type BankSyncStatus } from './bankSync'
 import type { ImportAccountLine } from '../../imports/runs'
+import { t as translate, useT } from '../../../../i18n'
 
 // A bank's sync before it is on (ADR 2026-11-13), as the budget apps' setup reads: pick the
 // accounts, bring in the history, turn it on. Turning it on without step 2 is allowed — its first
@@ -23,6 +24,7 @@ import type { ImportAccountLine } from '../../imports/runs'
 const REACHED = { accounts: 1, history: 2, sync: 3, done: 4 } as const
 
 export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
+  const t = useT()
   const navigate = useNavigate()
   const { busy, error, act } = useAct()
   const p = status.provider
@@ -54,7 +56,7 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
   const [startedRun, setStartedRun] = useState<string | null>(null)
   const importFailed =
     startedRun !== null && status.last_run?.id === startedRun && status.last_run.status === 'failed'
-      ? status.last_error || 'The import failed. Try again, or check the connector page.'
+      ? status.last_error || t('automations.datasync.bank.importFailed')
       : null
   const noReads = outOfReads(status)
 
@@ -65,10 +67,17 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
         <Step
           n={1}
           reached={reached}
-          title={status.connected === false ? `Connect ${status.label}` : 'Choose accounts'}
+          title={
+            status.connected === false
+              ? t('automations.datasync.setup.connect', { name: status.label })
+              : t('automations.datasync.bank.chooseAccounts')
+          }
         >
           {status.connected === false ? (
-            <ConnectorSetupButton status={status} label={`Connect ${status.label}…`} />
+            <ConnectorSetupButton
+              status={status}
+              label={t('automations.datasync.setup.connectButton', { name: status.label })}
+            />
           ) : (
             // One place for the Link button whether accounts are linked or not: it owns the
             // Link dialog, and moving it (no accounts ↔ some) re-made it and shut the dialog.
@@ -78,7 +87,7 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
             </>
           )}
         </Step>
-        <Step n={2} reached={reached} title="Import history">
+        <Step n={2} reached={reached} title={t('automations.datasync.bank.importHistory')}>
           {reached < 2 ? null : importing ? (
             <ImportProgress run={status.running ? status.last_run : null} />
           ) : imported && missing.length === 0 ? (
@@ -93,10 +102,12 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
             <>
               <p>
                 {skipped
-                  ? 'Skipped. The first sync brings it in.'
+                  ? t('automations.datasync.bank.skipped')
                   : imported
-                    ? `${missing.map((a) => a.name).join(', ')}: no history yet.`
-                    : `Up to ${status.history_days ?? 90} days. Today’s balances stay the same.`}
+                    ? t('automations.datasync.bank.noHistoryYet', {
+                        names: missing.map((a) => a.name).join(', '),
+                      })
+                    : t('automations.datasync.bank.upToDays', { days: status.history_days ?? 90 })}
               </p>
               <div className="bs-actions">
                 <Button
@@ -116,19 +127,21 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
                     })
                   }
                 >
-                  Import history
+                  {t('automations.datasync.bank.importHistory')}
                 </Button>
                 {reached === 2 && !skipped && (
                   <Button size="sm" variant="ghost" onClick={() => setSkipped(true)}>
-                    Skip for now
+                    {t('automations.datasync.bank.skipForNow')}
                   </Button>
                 )}
-                {noReads && <span className="bs-note">Out of bank reads today.</span>}
+                {noReads && (
+                  <span className="bs-note">{t('automations.datasync.bank.outOfReadsToday')}</span>
+                )}
               </div>
             </>
           )}
         </Step>
-        <Step n={3} reached={reached} title="Turn on">
+        <Step n={3} reached={reached} title={t('automations.datasync.turnOn')}>
           {reached < 2 ? null : (
             <>
               <ScheduleMenu status={status} busy={busy} act={act} />
@@ -143,7 +156,7 @@ export function BankSyncSetup({ status }: { status: BankSyncStatus }) {
                     void act('mode', () => bankSyncSend(`/${p}/mode`, 'PUT', { mode: 'data' }))
                   }
                 >
-                  Turn on
+                  {t('automations.datasync.turnOn')}
                 </Button>
               </div>
             </>
@@ -166,11 +179,12 @@ function ImportedSummary({
   historyDays: number
   onOpen: (accountId: string) => void
 }) {
+  const t = useT()
   return (
     <div className="bs-imported">
       <p className="bs-done">
         <Check size={14} aria-hidden="true" />
-        History imported
+        {t('automations.datasync.bank.historyImported')}
       </p>
       <ul className="bs-imported-list">
         {accounts.map((a) => (
@@ -189,12 +203,14 @@ function ImportedSummary({
 
 function importedDetail(a: BankSyncAccount, historyDays: number): string {
   const n = a.booked ?? 0
-  if (!n) return `No transactions at the bank in the last ${historyDays} days`
+  if (!n) return translate('automations.datasync.bank.noneAtBank', { days: historyDays })
   const from = a.booked_from
   const to = a.booked_to
   const span = from && to ? (from === to ? fDate(from) : `${fDate(from)} – ${fDate(to)}`) : ''
-  const pending = a.booked_pending ? `${a.booked_pending} pending` : ''
-  return [`${n} ${n === 1 ? 'transaction' : 'transactions'}`, span, pending]
+  const pending = a.booked_pending
+    ? translate('automations.datasync.bank.pending', { count: a.booked_pending })
+    : ''
+  return [translate('automations.datasync.preview.txnCount', { count: n }), span, pending]
     .filter(Boolean)
     .join(' · ')
 }
@@ -202,6 +218,7 @@ function importedDetail(a: BankSyncAccount, historyDays: number): string {
 /** What the import is doing, from its run record: every account with its own state (waiting,
  *  reading, done with how many transactions), then the booking. */
 function ImportProgress({ run }: { run: BankSyncStatus['last_run'] }) {
+  const t = useT()
   const progress = run?.progress
   const total = progress?.total ?? 0
   const accounts = progress?.accounts ?? []
@@ -225,19 +242,21 @@ function ImportProgress({ run }: { run: BankSyncStatus['last_run'] }) {
       ) : (
         <p className="bs-progress-line">
           <Loader2 size={13} className="bs-progress-spin" aria-hidden="true" />
-          Starting…
+          {t('automations.datasync.bank.starting')}
         </p>
       )}
       {run?.phase === 'booking' && (
         <p className="bs-progress-line">
           <Loader2 size={13} className="bs-progress-spin" aria-hidden="true" />
-          {total ? `Booking ${total} ${total === 1 ? 'transaction' : 'transactions'}…` : 'Booking…'}
+          {total
+            ? t('automations.datasync.bank.bookingCount', { count: total })
+            : t('automations.datasync.bank.booking')}
         </p>
       )}
       <div className="bs-progress-bar" aria-hidden="true">
         <span />
       </div>
-      <p className="bs-note">A bank can take a minute to send a long history.</p>
+      <p className="bs-note">{t('automations.datasync.bank.takesAMinute')}</p>
     </div>
   )
 }
@@ -250,10 +269,12 @@ function ProgressMark({ state }: { state: ImportAccountLine['state'] }) {
 }
 
 function accountState(a: ImportAccountLine): string {
-  if (a.state === 'reading') return 'Reading from the bank…'
-  if (a.state === 'waiting') return 'Waiting'
-  if (a.state === 'failed') return 'Couldn’t be read'
-  if (a.state === 'skipped') return 'Not read this time'
+  if (a.state === 'reading') return translate('automations.datasync.bank.state.reading')
+  if (a.state === 'waiting') return translate('automations.datasync.bank.state.waiting')
+  if (a.state === 'failed') return translate('automations.datasync.bank.state.failed')
+  if (a.state === 'skipped') return translate('automations.datasync.bank.state.skipped')
   const n = a.rows ?? 0
-  return n ? `${n} ${n === 1 ? 'transaction' : 'transactions'}` : 'No transactions'
+  return n
+    ? translate('automations.datasync.preview.txnCount', { count: n })
+    : translate('automations.datasync.bank.state.none')
 }

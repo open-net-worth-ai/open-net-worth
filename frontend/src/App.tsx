@@ -17,6 +17,7 @@ import {
 import { signOutOfGateway, type SignOutScope } from './utils/gatewaySignOut'
 import { DesktopStartupSplash } from './components/DesktopStartupSplash'
 import { BootUnreachable } from './components/BootUnreachable'
+import { useT } from './i18n'
 
 interface AuthStatus {
   required: boolean
@@ -84,6 +85,7 @@ function writeCachedAuth(status: AuthStatus | null): void {
 }
 
 export default function App() {
+  const t = useT()
   const [auth, setAuth] = useState<AuthStatus | null>(readCachedAuth)
   const [unreachable, setUnreachable] = useState(false)
   const brand = useBrand()
@@ -148,7 +150,7 @@ export default function App() {
       <div className="auth-splash" role="status">
         <div className="auth-splash-brand">{brand.app_name.toUpperCase()}</div>
         <div className="auth-splash-spinner" />
-        <div className="auth-splash-note">Signing you back in…</div>
+        <div className="auth-splash-note">{t('shell.app.signingBackIn')}</div>
       </div>
     )
   }

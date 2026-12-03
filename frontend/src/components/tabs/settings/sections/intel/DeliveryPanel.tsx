@@ -3,27 +3,27 @@
 // Intel tab. Shown only while the `intel_delivery_decider` experiment is on.
 import { Panel } from '../../ds'
 import type { PanelProps } from './fields'
+import { useT } from '../../../../../i18n'
 
 export const DELIVERY_INSTRUCTIONS_MAX = 1000
 
 export function DeliveryPanel({ cfg, save }: PanelProps) {
+  const t = useT()
   const saved = cfg.delivery_instructions ?? ''
   return (
-    <Panel
-      title="What Intel should tell me"
-      sub="In your own words — e.g. 'Don't tell me about analyst upgrades. Not at night unless it's serious.' Lucius reads this each time it decides what reaches you."
-    >
+    <Panel title={t('settings.intel.delivery.title')} sub={t('settings.intel.delivery.sub')}>
       <textarea
         className="rd-textarea"
         rows={4}
         maxLength={DELIVERY_INSTRUCTIONS_MAX}
-        aria-label="What Intel should tell me"
-        placeholder="Don't tell me about analyst upgrades. Not at night unless it's serious."
+        aria-label={t('settings.intel.delivery.title')}
+        placeholder={t('settings.intel.delivery.placeholder')}
         defaultValue={saved}
         key={saved}
         onBlur={(e) => {
           const next = e.target.value.trim()
-          if (next !== saved) save({ delivery_instructions: next }, 'Saved')
+          if (next !== saved)
+            save({ delivery_instructions: next }, t('settings.intel.delivery.saved'))
         }}
       />
     </Panel>

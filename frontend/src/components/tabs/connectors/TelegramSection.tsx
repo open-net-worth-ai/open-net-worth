@@ -13,6 +13,8 @@ import {
   SetupStep,
   type Connection,
 } from './TelegramSteps'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // Telegram connector config over /api/telegram/config (per-provider plane), mirroring the
 // SMTP channel section. A blank token field leaves the saved one unchanged; the
@@ -94,6 +96,7 @@ async function fetchConfig(): Promise<TelegramConfig> {
 }
 
 export function TelegramSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<TelegramConfig | null>(null)
   const [form, setForm] = useState<TelegramForm | null>(null)
   const [error, setError] = useState(false)
@@ -191,7 +194,7 @@ export function TelegramSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        const message = d.detail || 'Could not save the Telegram configuration.'
+        const message = d.detail || t('connectors.telegramSection.saveFailed')
         setSaveErr(message)
         if (r.status === 400 && body.bot_token) setTokenRefused(message)
         return false
@@ -200,7 +203,7 @@ export function TelegramSection() {
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.telegramSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -214,7 +217,6 @@ export function TelegramSection() {
     setSaveErr(null)
     const saved = cfg.allowed_chat_ids || []
     const next = add ? [...saved.filter((x) => x !== id), id] : saved.filter((x) => x !== id)
-    const verb = add ? 'add' : 'remove'
     try {
       const r = await authFetch('/api/telegram/config', {
         method: 'PUT',
@@ -223,11 +225,20 @@ export function TelegramSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || `Could not ${verb} that chat.`)
+        setSaveErr(
+          d.detail ||
+            (add
+              ? t('connectors.telegramSection.addChatFailed')
+              : t('connectors.telegramSection.removeChatFailed')),
+        )
         return false
       }
     } catch {
-      setSaveErr(`Could not ${verb} that chat — could not reach the server.`)
+      setSaveErr(
+        add
+          ? t('connectors.telegramSection.addChatUnreachable')
+          : t('connectors.telegramSection.removeChatUnreachable'),
+      )
       return false
     }
     setForm((f) => {
@@ -266,14 +277,14 @@ export function TelegramSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the Telegram connector config.
+        {t('connectors.telegramSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -295,43 +306,50 @@ export function TelegramSection() {
     <Stack gap="--space-5">
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.telegramSection.pausedNote')}
         </Text>
       )}
 
       {/* Once a step is done its how-to goes: a set-up bot's form is its settings, not a guide
           (owner, 2026-11-16 — "full of text"). */}
-      <SetupStep n={1} title="Create your bot" done={cfg.configured}>
+      <SetupStep n={1} title={t('connectors.telegramSection.step1Title')} done={cfg.configured}>
         {!cfg.configured && (
           <Text size="sm" tone="faint">
-            In Telegram, message{' '}
-            <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
-              @BotFather
-            </a>
-            , create a new bot with <code>/newbot</code>, and paste the token it gives you.
+            <Trans
+              k="connectors.telegramSection.botFatherHelp"
+              values={{
+                link: (c) => (
+                  <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
+                    {c}
+                  </a>
+                ),
+                cmd: (c) => <code>{c}</code>,
+              }}
+            />
           </Text>
         )}
         <FormField
-          label="Bot token"
+          label={t('connectors.telegramSection.botToken')}
           htmlFor="conn-tg-token"
           required
           help={
             token.caption ||
             (cfg.has_bot_token
-              ? 'To switch bots, paste a new token from @BotFather.'
-              : 'Looks like 123456789:ABC-DEF…')
+              ? t('connectors.telegramSection.tokenSwitchHelp')
+              : t('connectors.telegramSection.tokenShapeHelp'))
           }
           error={
             tokenRefused ||
             token.error ||
-            (tokenTouched.touched && !tokenValid ? 'A bot token is required.' : undefined)
+            (tokenTouched.touched && !tokenValid
+              ? t('connectors.telegramSection.tokenRequired')
+              : undefined)
           }
         >
           <PasswordField
             id="conn-tg-token"
             value={form.bot_token}
-            placeholder={cfg.has_bot_token ? '••••••••' : '123456:ABC-DEF…'}
+            placeholder={cfg.has_bot_token ? '••••••••' : '123456:ABC-DEF…'} // i18n-ignore — a token's shape
             onChange={(e) => setToken(e.target.value)}
             onBlur={tokenTouched.onBlur}
             {...token.fieldProps}
@@ -348,7 +366,7 @@ export function TelegramSection() {
         )}
       </SetupStep>
 
-      <SetupStep n={2} title="Choose who can chat" done={cfg.configured}>
+      <SetupStep n={2} title={t('connectors.telegramSection.step2Title')} done={cfg.configured}>
         <AccessPolicyField
           idPrefix="conn-tg"
           value={form.access_policy}
@@ -360,10 +378,10 @@ export function TelegramSection() {
         n={3}
         title={
           peopleIn
-            ? 'People who can chat'
+            ? t('connectors.telegramSection.step3People')
             : form.access_policy === 'allowlist'
-              ? 'Add who can chat'
-              : 'Say hi to your bot'
+              ? t('connectors.telegramSection.step3Add')
+              : t('connectors.telegramSection.step3SayHi')
         }
         done={peopleIn > 0}
       >
@@ -385,15 +403,19 @@ export function TelegramSection() {
             you review — or revoke — who got in (2026-08-22). */}
         {(cfg.configured || form.access_policy === 'allowlist') && (
           <ChatList
-            title={form.access_policy === 'pairing' ? 'Approved chats' : 'Allowed chats'}
+            title={
+              form.access_policy === 'pairing'
+                ? t('connectors.telegramSection.approvedChats')
+                : t('connectors.telegramSection.allowedChats')
+            }
             ids={parseChatIds(form.allowed_chat_ids)}
             labels={chatLabels}
             checkedIds={checkedIds}
             savedIds={cfg.allowed_chat_ids || []}
             regainAccess={
               savedPolicy === 'pairing'
-                ? 'To let them back in, they message the bot again and you approve them.'
-                : 'To let them back in, add their chat ID again and Save.'
+                ? t('connectors.telegramSection.regainPairing')
+                : t('connectors.telegramSection.regainAllowlist')
             }
             onChange={(ids) => set('allowed_chat_ids', ids.join(', '))}
             onRevoke={(id) => writeChat(id, false)}

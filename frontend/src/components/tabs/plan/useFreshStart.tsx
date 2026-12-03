@@ -22,6 +22,7 @@ import {
   postFreshStartUndo,
   putRolloverStart,
 } from './freshStart'
+import { t, useLocale } from '../../../i18n'
 
 /** One-shot Undo window, matching the budget table's own undo pill (useBudgetModel). */
 const UNDO_MS = 7000
@@ -60,6 +61,7 @@ export function useFreshStart(
    *  its config read on every Plan mount. Cached data (and a pending undo) still render. */
   enabled = true,
 ): FreshStartAction {
+  useLocale() // re-render on a language change: the labels below come from `t`
   const configQuery = useQueryCache(BUDGET_CONFIG_URL, fetchBudgetConfig, { enabled })
   const rolloverStart = configQuery.data?.rollover_start ?? null
   const [open, setOpen] = useState(false)
@@ -102,7 +104,7 @@ export function useFreshStart(
       if (timerRef.current) clearTimeout(timerRef.current)
       setUndo(armed)
       if (!armed) {
-        toast('Undone')
+        toast(t('plan.useFreshStart.undone'))
         return
       }
       timerRef.current = setTimeout(() => setUndo(null), UNDO_MS)
@@ -122,7 +124,7 @@ export function useFreshStart(
           label: freshStartToastLabel(month, null),
           run: async () => void (await putRolloverStart(previousFloor)),
         }
-      }, 'Could not resume earlier history')
+      }, t('plan.useFreshStart.resumeFailed'))
       return
     }
     void write(async () => {
@@ -131,7 +133,7 @@ export function useFreshStart(
         label: freshStartToastLabel(month, month),
         run: () => postFreshStartUndo(token),
       }
-    }, 'Could not start fresh')
+    }, t('plan.useFreshStart.startFailed'))
   }, [month, rolloverStart, write])
 
   const node = (
@@ -153,10 +155,10 @@ export function useFreshStart(
               void write(async () => {
                 await run()
                 return null
-              }, 'Could not undo')
+              }, t('plan.useFreshStart.undoFailed'))
             }}
           >
-            Undo
+            {t('plan.useFreshStart.undo')}
           </button>
         </div>
       )}

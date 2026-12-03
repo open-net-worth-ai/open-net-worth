@@ -8,6 +8,7 @@ import type { SectionProps } from '../ds'
 import { GatewayAccountPanel } from './GatewayAccountPanel'
 import { PasswordPanel } from './PasswordPanel'
 import type { PasswordState } from './PasswordPanel'
+import { useT } from '../../../../i18n'
 
 interface AuthSettings {
   session_ttl: number
@@ -23,9 +24,9 @@ interface ApiToken {
 }
 
 const TTL_OPTIONS: [string, number][] = [
-  ['8 hours', 8 * 3600],
-  ['7 days', 7 * 86400],
-  ['30 days', 30 * 86400],
+  ['settings.security.ttl.8h', 8 * 3600],
+  ['settings.security.ttl.7d', 7 * 86400],
+  ['settings.security.ttl.30d', 30 * 86400],
 ]
 
 const MASK = '••••••••••••••••••••'
@@ -37,6 +38,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function SecuritySection({ toast, gatewayMode = false }: SectionProps) {
+  const t = useT()
   const {
     data: settings,
     initialLoading: loadingSettings,
@@ -71,14 +73,14 @@ export function SecuritySection({ toast, gatewayMode = false }: SectionProps) {
         body: JSON.stringify(patch),
       })
       if (!res.ok) {
-        toast(`Could not save (HTTP ${res.status})`)
+        toast(t('settings.security.saveFailed', { status: res.status }))
         void refreshSettings()
         return
       }
       void refreshSettings()
       toast(message)
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.security.unreachable'))
       void refreshSettings()
     } finally {
       setBusy(false)
@@ -89,24 +91,24 @@ export function SecuritySection({ toast, gatewayMode = false }: SectionProps) {
     try {
       const res = await authFetch('/api/auth/api-token/rotate', { method: 'POST' })
       if (!res.ok) {
-        toast(`Could not rotate (HTTP ${res.status})`)
+        toast(t('settings.security.rotateFailed', { status: res.status }))
         return
       }
       void refreshToken()
-      toast('Token rotated — old token is now invalid')
+      toast(t('settings.security.rotated'))
     } catch {
-      toast('Could not reach the server. Try again.')
+      toast(t('settings.security.unreachable'))
     }
   }
 
   async function copyToken() {
-    const t = tokenData?.token
-    if (!t) return
+    const token = tokenData?.token
+    if (!token) return
     try {
-      await navigator.clipboard.writeText(t)
-      toast('Copied')
+      await navigator.clipboard.writeText(token)
+      toast(t('settings.security.copied'))
     } catch {
-      toast('Could not copy — reveal it and copy manually')
+      toast(t('settings.security.copyFailed'))
     }
   }
 
@@ -120,10 +122,7 @@ export function SecuritySection({ toast, gatewayMode = false }: SectionProps) {
       {gatewayMode && <GatewayAccountPanel />}
       {!gatewayMode && <PasswordPanel state={settings} refresh={refreshSettings} toast={toast} />}
 
-      <Panel
-        title="API token"
-        sub="Authenticates external clients (Claude Desktop, CLIs) against this app"
-      >
+      <Panel title={t('settings.security.token.title')} sub={t('settings.security.token.sub')}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
             className="rd-input"
@@ -133,74 +132,72 @@ export function SecuritySection({ toast, gatewayMode = false }: SectionProps) {
             // characters and the panel is full width, so the cap only wasted space and
             // truncated the thing the field exists to show.
             style={{ flex: 1, minWidth: 0, fontFamily: 'ui-monospace, monospace' }}
-            aria-label="API token"
+            aria-label={t('settings.security.token.title')}
           />
           {/* Sized for the LONGER label so swapping Reveal/Hide doesn't reflow Copy and
               Rotate out from under the pointer mid-click. */}
           <Btn size="xs" style={{ minWidth: 62 }} onClick={() => setReveal(!reveal)}>
-            {reveal ? 'Hide' : 'Reveal'}
+            {reveal ? t('settings.security.hide') : t('settings.security.reveal')}
           </Btn>
           <Btn size="xs" onClick={() => void copyToken()}>
-            Copy
+            {t('settings.security.copy')}
           </Btn>
           <Btn size="xs" variant="danger" onClick={() => void rotate()}>
-            Rotate
+            {t('settings.security.rotate')}
           </Btn>
         </div>
       </Panel>
 
       {!gatewayMode && (
-        <Panel title="Auth behaviour">
+        <Panel title={t('settings.security.auth.title')}>
           <div className="rd-formgrid">
-            <Field
-              label="Stay signed in for"
-              help="How long before you're asked for your password again. Shorter is safer on a shared machine."
-            >
+            <Field label={t('settings.security.ttl.label')} help={t('settings.security.ttl.help')}>
               <Select
                 value={ttlValue}
                 disabled={!settings || busy}
                 onChange={(e) =>
-                  void patchAuth({ session_ttl: Number(e.target.value) }, 'Session length updated')
+                  void patchAuth(
+                    { session_ttl: Number(e.target.value) },
+                    t('settings.security.ttl.updated'),
+                  )
                 }
               >
                 {TTL_OPTIONS.map(([label, value]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </Select>
             </Field>
           </div>
           {row(
-            "Don't ask for the password on this computer",
-            'Requests from the computer running Open Net Worth skip the password. Turn off on a shared computer.',
+            t('settings.security.loopback.label'),
+            t('settings.security.loopback.help'),
             <Toggle
               on={settings?.trust_loopback ?? false}
               disabled={!settings || busy}
               onChange={(v) =>
                 void patchAuth(
                   { trust_loopback: v },
-                  v
-                    ? 'This computer skips the password'
-                    : 'This computer now asks for the password',
+                  v ? t('settings.security.loopback.on') : t('settings.security.loopback.off'),
                 )
               }
-              label="Don't ask for the password on this computer"
+              label={t('settings.security.loopback.label')}
             />,
           )}
           {row(
-            <span style={{ color: 'var(--bad)' }}>Disable auth entirely</span>,
-            'All requests accepted without credentials. Only behind a VPN you trust.',
+            <span style={{ color: 'var(--bad)' }}>{t('settings.security.disable.label')}</span>,
+            t('settings.security.disable.help'),
             <Toggle
               on={settings?.auth_disabled ?? false}
               disabled={!settings || busy}
               onChange={(v) =>
                 void patchAuth(
                   { auth_disabled: v },
-                  v ? 'Careful — auth is now off' : 'Auth is back on',
+                  v ? t('settings.security.disable.on') : t('settings.security.disable.off'),
                 )
               }
-              label="Disable auth"
+              label={t('settings.security.disable.toggle')}
             />,
           )}
         </Panel>

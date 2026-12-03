@@ -1,6 +1,8 @@
 // Pure form logic for the Record/Close option modals — no React, fully unit-testable.
 // Presets speak the user's language (overlays); the payload stores the RFC primitives.
 
+import { t } from '../../../i18n'
+
 export type StrategyPreset =
   | 'covered_call'
   | 'csp'
@@ -9,13 +11,13 @@ export type StrategyPreset =
   | 'protective_put'
   | 'custom'
 
-export const STRATEGY_PRESETS: { value: StrategyPreset; label: string }[] = [
-  { value: 'covered_call', label: 'Covered call' },
-  { value: 'csp', label: 'Cash-secured put' },
-  { value: 'long_call', label: 'Long call' },
-  { value: 'long_put', label: 'Long put' },
-  { value: 'protective_put', label: 'Protective put' },
-  { value: 'custom', label: 'Custom' },
+export const STRATEGY_PRESETS: { value: StrategyPreset; labelKey: string }[] = [
+  { value: 'covered_call', labelKey: 'investments.optionForm.preset.coveredCall' },
+  { value: 'csp', labelKey: 'investments.optionForm.preset.csp' },
+  { value: 'long_call', labelKey: 'investments.optionForm.preset.longCall' },
+  { value: 'long_put', labelKey: 'investments.optionForm.preset.longPut' },
+  { value: 'protective_put', labelKey: 'investments.optionForm.preset.protectivePut' },
+  { value: 'custom', labelKey: 'investments.optionForm.preset.custom' },
 ]
 
 export interface PresetDerivation {
@@ -69,18 +71,20 @@ export interface OpenOptionDraft {
 }
 
 export function validateDraft(d: OpenOptionDraft): string | null {
-  if (!d.underlying_instrument_id) return 'Pick the underlying instrument.'
-  if (!d.account_id) return 'Pick the securities account.'
+  if (!d.underlying_instrument_id) return t('investments.optionForm.err.underlying')
+  if (!d.account_id) return t('investments.optionForm.err.account')
   const strike = Number(d.strike)
-  if (!d.strike || !Number.isFinite(strike) || strike <= 0) return 'Strike must be > 0.'
-  if (!d.expiry) return 'Pick the expiry date.'
+  if (!d.strike || !Number.isFinite(strike) || strike <= 0)
+    return t('investments.optionForm.err.strike')
+  if (!d.expiry) return t('investments.optionForm.err.expiry')
   const contracts = Number(d.contracts)
-  if (!d.contracts || !Number.isFinite(contracts) || contracts <= 0) return 'Contracts must be > 0.'
+  if (!d.contracts || !Number.isFinite(contracts) || contracts <= 0)
+    return t('investments.optionForm.err.contracts')
   const multiplier = Number(d.multiplier)
   if (!Number.isFinite(multiplier) || multiplier <= 0 || !Number.isInteger(multiplier))
-    return 'Multiplier must be a positive whole number.'
+    return t('investments.optionForm.err.multiplier')
   const pps = Number(d.premium_per_share || 0)
-  if (!Number.isFinite(pps) || pps < 0) return 'Premium per share cannot be negative.'
+  if (!Number.isFinite(pps) || pps < 0) return t('investments.optionForm.err.premium')
   return null
 }
 

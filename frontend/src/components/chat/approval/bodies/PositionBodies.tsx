@@ -7,6 +7,7 @@ import {
   ApprovalLead,
   ApprovalMeta,
 } from '../ApprovalCard'
+import { useT, type TFunction } from '../../../../i18n'
 
 /** The position / lot / income confirm card bodies, on the approval-card primitives
  * (docs/APPROVAL_CARDS.md). The card header already names the symbol and venue, so a lead
@@ -31,14 +32,35 @@ const money = (n: number, ccy?: string | null) => (ccy ? fCurrency(n, ccy) : fAm
 const words = (s: string) => s.replace(/_/g, ' ')
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-// Position fields an update can change, as the user reads them.
-const UPDATE_LABELS: Array<[string, string]> = [
-  ['quantity', 'Quantity'],
-  ['cost_basis', 'Cost basis'],
-  ['cost_currency', 'Cost currency'],
-  ['vesting_state', 'Vesting'],
-  ['note', 'Note'],
+// Position fields an update can change, as the user reads them: [field, label key, in-sentence
+// name key] (the lead lists them lower-case in English; other languages have their own form).
+const UPDATE_LABELS: Array<[string, string, string]> = [
+  ['quantity', 'chat.approval.position.field.quantity', 'chat.approval.position.name.quantity'],
+  ['cost_basis', 'chat.approval.position.field.costBasis', 'chat.approval.position.name.costBasis'],
+  [
+    'cost_currency',
+    'chat.approval.position.field.costCurrency',
+    'chat.approval.position.name.costCurrency',
+  ],
+  ['vesting_state', 'chat.approval.position.field.vesting', 'chat.approval.position.name.vesting'],
+  ['note', 'chat.approval.position.field.note', 'chat.approval.position.name.note'],
 ]
+
+// Lot kinds and income kinds the backend sends, as words; anything else shows its humanized id.
+const LOT_KIND_NAME: Record<string, string> = {
+  buy: 'chat.approval.lot.kind.buy',
+  drp: 'chat.approval.lot.kind.drp',
+  transfer_in: 'chat.approval.lot.kind.transferIn',
+  grant: 'chat.approval.lot.kind.grant',
+  opening: 'chat.approval.lot.kind.opening',
+}
+const INCOME_KIND_NAME: Record<string, string> = {
+  dividend: 'chat.approval.income.kind.dividend',
+  interest: 'chat.approval.income.kind.interest',
+  distribution: 'chat.approval.income.kind.distribution',
+}
+const named = (t: TFunction, map: Record<string, string>, id: string, fallback: string) =>
+  map[id] ? t(map[id]) : fallback
 
 function fieldValue(
   field: string,
@@ -55,29 +77,39 @@ function fieldValue(
 }
 
 export function PositionUpdateBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   const before = (d.before || {}) as Record<string, unknown>
   const after = (d.after || {}) as Record<string, unknown>
   const edits = UPDATE_LABELS.filter(([f]) => String(before[f] ?? '') !== String(after[f] ?? ''))
   const moves = d.account_to && d.account_to !== d.account_from
   if (edits.length === 0 && !moves)
-    return <ApprovalLead tone="muted">No fields change</ApprovalLead>
-  const names = [...(moves ? ['account'] : []), ...edits.map(([, label]) => label.toLowerCase())]
+    return <ApprovalLead tone="muted">{t('chat.approval.position.noFieldsChange')}</ApprovalLead>
+  const names = [
+    ...(moves ? [t('chat.approval.position.name.account')] : []),
+    ...edits.map(([, , name]) => t(name)),
+  ]
   return (
     <>
-      <ApprovalLead>Change {names.join(', ')}</ApprovalLead>
+      <ApprovalLead>
+        {t('chat.approval.position.changeLead', { fields: names.join(', ') })}
+      </ApprovalLead>
       <ApprovalFacts>
         {moves && (
           <ApprovalChange
-            label="Account"
+            label={t('chat.approval.position.field.account')}
             before={d.account_from || '—'}
-            after={d.account_to_is_new ? `${d.account_to} (new account)` : d.account_to}
+            after={
+              d.account_to_is_new
+                ? t('chat.approval.position.newAccount', { account: d.account_to })
+                : d.account_to
+            }
           />
         )}
         {edits.map(([field, label]) => (
           <ApprovalChange
             key={field}
-            label={label}
+            label={t(label)}
             before={fieldValue(field, before, after)}
             after={fieldValue(field, after, before)}
           />
@@ -88,6 +120,7 @@ export function PositionUpdateBody({ change }: { change: ProposedChange }) {
 }
 
 export function PositionAddBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   const ccy = d.cost_currency || d.currency
   const hasBasis = d.cost_basis != null && d.cost_basis !== ''
@@ -95,23 +128,26 @@ export function PositionAddBody({ change }: { change: ProposedChange }) {
   return (
     <>
       <ApprovalLead>
-        Add {fQty(d.quantity)} {d.symbol || d.name}
+        {t('chat.approval.position.addLead', {
+          quantity: fQty(d.quantity),
+          name: String(d.symbol || d.name || ''),
+        })}
       </ApprovalLead>
       <ApprovalMeta
         items={[
           d.symbol && d.name,
           d.asset_class,
           d.acquired_at && fDate(d.acquired_at, 'short', 'always'),
-          fees > 0 && `${money(fees, ccy)} fees`,
+          fees > 0 && t('chat.approval.position.fees', { amount: money(fees, ccy) }),
         ]}
       />
       <ApprovalFacts>
         <ApprovalFact
-          label="Cost basis"
+          label={t('chat.approval.position.field.costBasis')}
           tone={hasBasis ? undefined : 'muted'}
-          title={hasBasis ? undefined : 'A later sale of this position reports no gain.'}
+          title={hasBasis ? undefined : t('chat.approval.position.noBasisTitle')}
         >
-          {hasBasis ? money(Number(d.cost_basis), ccy) : 'unknown'}
+          {hasBasis ? money(Number(d.cost_basis), ccy) : t('chat.approval.position.unknown')}
         </ApprovalFact>
       </ApprovalFacts>
     </>
@@ -119,23 +155,31 @@ export function PositionAddBody({ change }: { change: ProposedChange }) {
 }
 
 export function PositionRemoveBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   return (
-    <ApprovalLead figure={d.quantity != null ? `${fQty(d.quantity)} units` : undefined}>
-      Remove {d.name || d.symbol}
+    <ApprovalLead
+      figure={
+        d.quantity != null
+          ? t('chat.approval.position.units', { quantity: fQty(d.quantity) })
+          : undefined
+      }
+    >
+      {t('chat.approval.position.removeLead', { name: String(d.name || d.symbol || '') })}
     </ApprovalLead>
   )
 }
 
 const ACQUIRE_VERB: Record<string, string> = {
-  buy: 'Buy',
-  drp: 'Reinvest',
-  transfer_in: 'Transfer in',
-  grant: 'Grant',
-  opening: 'Opening balance',
+  buy: 'chat.approval.lot.verb.buy',
+  drp: 'chat.approval.lot.verb.drp',
+  transfer_in: 'chat.approval.lot.verb.transferIn',
+  grant: 'chat.approval.lot.verb.grant',
+  opening: 'chat.approval.lot.verb.opening',
 }
 
 export function LotAcquireBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   const kind = d.kind || 'buy'
   const qty = Number(d.quantity)
@@ -147,41 +191,39 @@ export function LotAcquireBody({ change }: { change: ProposedChange }) {
       <ApprovalLead
         figure={costKnown ? money(qty * Number(d.unit_cost), d.cost_currency) : undefined}
       >
-        {ACQUIRE_VERB[kind] || words(kind)} {fQty(d.quantity)} {d.symbol || d.name}
+        {named(t, ACQUIRE_VERB, kind, words(kind))} {fQty(d.quantity)} {d.symbol || d.name}
         {costKnown && ` @ ${money(Number(d.unit_cost), d.cost_currency)}`}
       </ApprovalLead>
       <ApprovalMeta
         items={[
           d.acquired_at && fDate(d.acquired_at, 'short', 'always'),
-          fees > 0 && `${money(fees, d.cost_currency)} fees`,
+          fees > 0 && t('chat.approval.position.fees', { amount: money(fees, d.cost_currency) }),
         ]}
       />
       {(!costKnown || kind === 'buy') && (
         <ApprovalFacts>
           {!costKnown && (
             <ApprovalFact
-              label="Cost basis"
+              label={t('chat.approval.position.field.costBasis')}
               tone="muted"
-              title="Every later sale of this lot reports no gain."
+              title={t('chat.approval.lot.noBasisTitle')}
             >
-              unknown
+              {t('chat.approval.position.unknown')}
             </ApprovalFact>
           )}
           {kind === 'buy' && (
             <ApprovalFact
-              label="Cash"
+              label={t('chat.approval.lot.cash')}
               tone={funded && costKnown ? undefined : 'warn'}
-              title={
-                funded && costKnown
-                  ? undefined
-                  : 'No cash is taken out. Fine if the money already left an account; otherwise net worth rises by the shares with nothing deducted.'
-              }
+              title={funded && costKnown ? undefined : t('chat.approval.lot.noCashTitle')}
             >
               {funded
                 ? costKnown
-                  ? `debited from ${d.funding_account_name || 'the funding account'}`
-                  : 'not debited'
-                : 'not booked'}
+                  ? t('chat.approval.lot.debitedFrom', {
+                      account: d.funding_account_name || t('chat.approval.lot.fundingAccount'),
+                    })
+                  : t('chat.approval.lot.notDebited')
+                : t('chat.approval.lot.notBooked')}
             </ApprovalFact>
           )}
         </ApprovalFacts>
@@ -191,6 +233,7 @@ export function LotAcquireBody({ change }: { change: ProposedChange }) {
 }
 
 export function LotDeleteBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   const costKnown = d.unit_cost != null
   const qty = Number(d.remaining_qty)
@@ -200,19 +243,23 @@ export function LotDeleteBody({ change }: { change: ProposedChange }) {
   return (
     <>
       <ApprovalLead figure={costKnown ? money(qty * Number(d.unit_cost)) : undefined}>
-        Delete lot of {fQty(d.remaining_qty)} {d.symbol || d.name}
+        {t('chat.approval.lot.deleteLead', {
+          quantity: fQty(d.remaining_qty),
+          name: String(d.symbol || d.name || ''),
+        })}
       </ApprovalLead>
       <ApprovalMeta
         items={[
-          d.acquired_at && `Acquired ${fDate(d.acquired_at, 'short', 'always')}`,
-          d.kind && words(d.kind),
-          costKnown && `${money(Number(d.unit_cost))} per unit`,
+          d.acquired_at &&
+            t('chat.approval.lot.acquired', { date: fDate(d.acquired_at, 'short', 'always') }),
+          d.kind && named(t, LOT_KIND_NAME, d.kind, words(d.kind)),
+          costKnown && t('chat.approval.lot.perUnit', { amount: money(Number(d.unit_cost)) }),
         ]}
       />
       {!costKnown && (
         <ApprovalFacts>
-          <ApprovalFact label="Cost basis" tone="muted">
-            unknown
+          <ApprovalFact label={t('chat.approval.position.field.costBasis')} tone="muted">
+            {t('chat.approval.position.unknown')}
           </ApprovalFact>
         </ApprovalFacts>
       )}
@@ -221,26 +268,38 @@ export function LotDeleteBody({ change }: { change: ProposedChange }) {
 }
 
 export function IncomeBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = displayOf(change)
   const ccy = d.currency || undefined
   const tax = Number(d.tax_withheld) || 0
   const showBase =
     d.base_amount != null && d.base_currency && d.base_currency !== (ccy || d.base_currency)
-  const kind = sentence(words(d.income_kind || 'dividend'))
+  const kindId = d.income_kind || 'dividend'
+  const kind = named(t, INCOME_KIND_NAME, kindId, sentence(words(kindId)))
   return (
     <>
       <ApprovalLead figure={money(Number(d.net_amount ?? 0), ccy)}>
-        {d.is_drp ? `${kind} reinvested, no cash` : `${kind} received`}
+        {d.is_drp
+          ? t('chat.approval.income.reinvested', { kind })
+          : t('chat.approval.income.received', { kind })}
       </ApprovalLead>
       <ApprovalMeta items={[d.paid_at && fDate(d.paid_at, 'short', 'always')]} />
       {(tax > 0 || showBase) && (
         <ApprovalFacts>
           {tax > 0 && (
-            <ApprovalFact label="Gross">{money(Number(d.gross_amount ?? 0), ccy)}</ApprovalFact>
+            <ApprovalFact label={t('chat.approval.income.gross')}>
+              {money(Number(d.gross_amount ?? 0), ccy)}
+            </ApprovalFact>
           )}
-          {tax > 0 && <ApprovalFact label="Tax withheld">{money(tax, ccy)}</ApprovalFact>}
+          {tax > 0 && (
+            <ApprovalFact label={t('chat.approval.income.taxWithheld')}>
+              {money(tax, ccy)}
+            </ApprovalFact>
+          )}
           {showBase && (
-            <ApprovalFact label={`In ${d.base_currency}`}>
+            <ApprovalFact
+              label={t('chat.approval.income.inCurrency', { currency: String(d.base_currency) })}
+            >
               {money(Number(d.base_amount), d.base_currency)}
             </ApprovalFact>
           )}

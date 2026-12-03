@@ -28,6 +28,7 @@ import {
 } from '../../imports/runs'
 import { useTransactionSurfaces } from '../../accounts/transactionSurfacesContext'
 import { bankSyncSend } from './bankSync'
+import { t as translate, useT, type TFunction } from '../../../../i18n'
 
 // One bank sync run, opened from its History row (ADR 2026-11-13): one line on what it did; the
 // transactions it booked, by day, drawn as the Accounts register draws them (its own classes and
@@ -36,25 +37,28 @@ import { bankSyncSend } from './bankSync'
 // footer (owner, 2026-11-14), and Undo this run (Amendment 13). The account shows only when the
 // run read more than one.
 
-const DID: [string, (n: number) => string][] = [
-  ['already_booked', (n) => `${n} already in your book`],
+const DID: { count: string; sayKey: string }[] = [
+  { count: 'already_booked', sayKey: 'automations.datasync.run.did.alreadyBooked' },
   // A card payment filed as one transfer — from two new rows, or from rows already in the book
   // (a leg that settled, ADR 2026-11-13 Amendment 19) — so a run that booked nothing new still
   // says what it changed.
-  [
-    'card_payments',
-    (n) => `${n} ${n === 1 ? 'move' : 'moves'} between your accounts filed as a transfer`,
-  ],
-  ['pending', (n) => `${n} of them pending (uncleared)`],
-  ['settled', (n) => `${n} pending cleared`],
-  ['pending_removed', (n) => `${n} pending dropped by the bank`],
-  ['pending_skipped', (n) => `${n} still pending at the bank`],
-  ['to_review', (n) => `${n} to review`],
-  ['linked', (n) => `${n} cleared and matched`],
-  ['deleted_before', (n) => `${n} you deleted before, skipped`],
-  ['held', (n) => `${n} waiting on a review`],
-  ['errors', (n) => `${n} ${n === 1 ? 'error' : 'errors'}`],
+  { count: 'card_payments', sayKey: 'automations.datasync.run.did.cardPayments' },
+  { count: 'pending', sayKey: 'automations.datasync.run.did.pending' },
+  { count: 'settled', sayKey: 'automations.datasync.run.did.settled' },
+  { count: 'pending_removed', sayKey: 'automations.datasync.run.did.pendingRemoved' },
+  { count: 'pending_skipped', sayKey: 'automations.datasync.run.did.pendingSkipped' },
+  { count: 'to_review', sayKey: 'automations.datasync.run.did.toReview' },
+  { count: 'linked', sayKey: 'automations.datasync.run.did.linked' },
+  { count: 'deleted_before', sayKey: 'automations.datasync.run.did.deletedBefore' },
+  { count: 'held', sayKey: 'automations.datasync.run.did.held' },
+  { count: 'errors', sayKey: 'automations.datasync.run.did.errors' },
 ]
+
+/** "ACME sync": the bank's name, or a plain "Bank sync" when the run names none. */
+const syncName = (t: TFunction, r: RunRecord) =>
+  t('automations.datasync.run.syncName', {
+    name: r.plan_name || t('automations.datasync.run.bank'),
+  })
 
 interface BookedRow {
   id: string
@@ -78,7 +82,7 @@ function useBooked(runId: string) {
   const key = `/api/transactions?batch_id=${encodeURIComponent(`bank_sync:${runId}`)}`
   return useQueryCache<BookedRow[]>(key, async () => {
     const r = await authFetch(key)
-    if (!r.ok) throw new Error('Could not load what this run booked.')
+    if (!r.ok) throw new Error(translate('automations.datasync.run.bookedFailed'))
     const body = await r.json()
     return (Array.isArray(body) ? body : (body.transactions ?? body.items ?? [])) as BookedRow[]
   })
@@ -88,6 +92,7 @@ const text = (v: unknown) =>
   typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).join(': ') : ''
 
 export function BankRunReport({ runId, onClose }: { runId: string; onClose: () => void }) {
+  const t = useT()
   const run = useRun(runId)
   const r = run.data
   const counts = (r?.counts ?? {}) as unknown as Record<string, number>
@@ -102,13 +107,13 @@ export function BankRunReport({ runId, onClose }: { runId: string; onClose: () =
       title={
         r ? (
           <Cluster gap="--space-3">
-            {`${r.plan_name || 'Bank'} sync`}
+            {syncName(t, r)}
             {r.status !== 'done' && (
               <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
             )}
           </Cluster>
         ) : (
-          'Sync'
+          t('automations.datasync.run.sync')
         )
       }
       subtitle={
@@ -116,7 +121,9 @@ export function BankRunReport({ runId, onClose }: { runId: string; onClose: () =
           ? [
               formatWhen(r.started_at),
               formatDuration(r),
-              r.trigger === 'scheduled' ? 'scheduled' : 'started by you',
+              r.trigger === 'scheduled'
+                ? t('automations.datasync.run.scheduled')
+                : t('automations.datasync.run.startedByYou'),
             ].join(' · ')
           : undefined
       }
@@ -134,7 +141,11 @@ export function BankRunReport({ runId, onClose }: { runId: string; onClose: () =
     >
       {run.error ? (
         <ErrorState
-          message={run.error instanceof Error ? run.error.message : 'Could not load that run.'}
+          message={
+            run.error instanceof Error
+              ? run.error.message
+              : t('automations.datasync.run.loadFailed')
+          }
           onRetry={() => void run.refresh()}
         />
       ) : !r ? (
@@ -147,26 +158,32 @@ export function BankRunReport({ runId, onClose }: { runId: string; onClose: () =
 }
 
 function RunBody({ r, counts }: { r: RunRecord; counts: Record<string, number> }) {
-  const did = DID.filter(([k]) => (counts[k] ?? 0) > 0).map(([k, say]) => say(counts[k]!))
+  const t = useT()
+  const did = DID.filter((d) => (counts[d.count] ?? 0) > 0).map((d) =>
+    t(d.sayKey, { count: counts[d.count]! }),
+  )
   const problems = [...(r.errors ?? []), ...((r.warnings ?? []) as unknown[])].map(text)
   const n = counts.booked ?? 0
   return (
     <div className="bs-run">
       {r.status === 'failed' ? (
         <Text size="sm" tone="bad">
-          {r.error || 'This run failed; nothing was booked.'}
+          {r.error || t('automations.datasync.run.failed')}
         </Text>
       ) : (
         <p className="bs-run-sum">
           {n > 0 && <Check size={15} className="bs-run-ok" aria-hidden="true" />}
-          <strong>{n ? `${n} booked` : 'Nothing new'}</strong>
+          <strong>
+            {n
+              ? t('automations.datasync.run.booked', { count: n })
+              : t('automations.datasync.run.nothingNew')}
+          </strong>
           {did.length > 0 && <span className="bs-run-facts">{did.join(' · ')}</span>}
         </p>
       )}
       {counts.undone ? (
         <Text size="sm" tone="muted">
-          You undid this sync. What it booked was removed; the bank’s rows wait in Needs your
-          review.
+          {t('automations.datasync.run.undone')}
         </Text>
       ) : null}
       {problems.map((p, i) => (
@@ -192,6 +209,7 @@ function RunFooter({
   onClose: () => void
   onUndone: () => void
 }) {
+  const t = useT()
   const navigate = useNavigate()
   return (
     <div className="bs-run-foot">
@@ -204,12 +222,12 @@ function RunFooter({
             to: '/accounts',
             search: {
               batch: `bank_sync:${r.id}`,
-              batchLabel: `${r.plan_name || 'Bank'} sync · ${formatWhen(r.started_at)}`,
+              batchLabel: `${syncName(t, r)} · ${formatWhen(r.started_at)}`,
             } as never,
           } as never)
         }}
       >
-        View in register
+        {t('automations.datasync.run.viewInRegister')}
       </Button>
       <CategorizeWithLucius r={r} onClose={onClose} />
     </div>
@@ -228,6 +246,7 @@ function UndoRun({
   counts: Record<string, number>
   onUndone: () => void
 }) {
+  const t = useT()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -250,44 +269,46 @@ function UndoRun({
       setAsking(false)
       onUndone()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That didn’t work. Try again in a moment.')
+      setError(e instanceof Error ? e.message : t('automations.datasync.run.didntWorkLater'))
     } finally {
       setBusy(false)
     }
   }
-  const removes = `${booked} ${booked === 1 ? 'transaction' : 'transactions'}`
-  const brings = `${dropped} pending ${dropped === 1 ? 'one' : 'ones'}`
   // What Undo does, in the order it matters; a run that only filed a transfer from rows already
   // in the book removes nothing, so it never says "removes the 0 transactions".
   const does = [
-    booked > 0 && `removes the ${removes} this sync booked`,
-    dropped > 0 && `brings back the ${brings} it dropped`,
-    paired > 0 && `turns each transfer it filed back into what was there before`,
+    booked > 0 && t('automations.datasync.run.undo.removes', { count: booked }),
+    dropped > 0 && t('automations.datasync.run.undo.brings', { count: dropped }),
+    paired > 0 && t('automations.datasync.run.undo.turns'),
   ].filter(Boolean) as string[]
   const says = does.length
-    ? `This ${does.length > 1 ? `${does.slice(0, -1).join(', ')} and ${does[does.length - 1]}` : does[0]}.`
-    : 'This undoes what this sync changed.'
+    ? t('automations.datasync.run.undo.this', {
+        list:
+          does.length > 1
+            ? t('automations.datasync.run.undo.listAnd', {
+                rest: does.slice(0, -1).join(', '),
+                last: does[does.length - 1]!,
+              })
+            : does[0]!,
+      })
+    : t('automations.datasync.run.undo.generic')
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
-        Undo this run
+        {t('automations.datasync.run.undo.button')}
       </Button>
       <ConfirmDialog
         data={
           asking
             ? {
-                title: 'Undo this sync?',
-                confirmLabel: 'Undo this run',
+                title: t('automations.datasync.run.undo.title'),
+                confirmLabel: t('automations.datasync.run.undo.button'),
                 danger: true,
                 confirmDisabled: busy,
                 body: (
                   <>
-                    <p>{`${says} Your balances go back to what they were before it.`}</p>
-                    <p>
-                      The bank’s rows aren’t booked again by the next sync. They wait together under
-                      Needs your review, where you can book them all again, book one, or forget
-                      them.
-                    </p>
+                    <p>{t('automations.datasync.run.undo.balances', { says })}</p>
+                    <p>{t('automations.datasync.run.undo.rowsWait')}</p>
                     {error && (
                       <div role="alert">
                         <Text size="sm" tone="bad">
@@ -312,6 +333,7 @@ function UndoRun({
  *  became "this month" and skipped the rest (owner test, 2026-11-14). The prompt lands in his
  *  box, in a new conversation, for the user to send. */
 function CategorizeWithLucius({ r, onClose }: { r: RunRecord; onClose: () => void }) {
+  const tr = useT()
   const booked = useBooked(r.id)
   const composer = useChatComposerOptional() // only an offer: no chat here, no button
   const open = (booked.data ?? []).filter((t) => !t.category)
@@ -337,7 +359,7 @@ function CategorizeWithLucius({ r, onClose }: { r: RunRecord; onClose: () => voi
         onClose()
       }}
     >
-      Categorize with Lucius
+      {tr('automations.datasync.run.categorize')}
     </Button>
   )
 }
@@ -346,6 +368,7 @@ const accountOf = (t: BookedRow) =>
   (t.from_account_id ? t.from_account_name : t.to_account_name) || ''
 
 function Booked({ runId }: { runId: string }) {
+  const tr = useT()
   const booked = useBooked(runId)
   const { openTransactionById } = useTransactionSurfaces()
   const { catMap } = useCategories()
@@ -353,7 +376,7 @@ function Booked({ runId }: { runId: string }) {
   if (booked.error)
     return (
       <Text size="sm" tone="bad">
-        Could not load what this run booked.
+        {tr('automations.datasync.run.bookedFailed')}
       </Text>
     )
   const rows = booked.data ?? []
@@ -365,7 +388,7 @@ function Booked({ runId }: { runId: string }) {
     else days.push([t.date, [t]])
   }
   return (
-    <div className="bs-run-days" aria-label="Booked transactions">
+    <div className="bs-run-days" aria-label={tr('automations.datasync.run.bookedAria')}>
       {days.map(([date, txns]) => (
         <section key={date} className="bs-run-day">
           <h4 className="bs-run-date">{fDayLabel(date)}</h4>
@@ -400,6 +423,7 @@ function BookedLine({
   category?: { label: string; color: string }
   onOpen: () => void
 }) {
+  const tr = useT()
   const out = !!t.from_account_id
   const amount = out ? -(t.from_amount ?? 0) : (t.to_amount ?? 0)
   const currency = (out ? t.from_currency : t.to_currency) ?? undefined
@@ -408,7 +432,7 @@ function BookedLine({
       <button
         type="button"
         className="bs-run-row"
-        aria-label={`Open ${t.payee_name || t.description}`}
+        aria-label={tr('automations.datasync.run.openRow', { name: t.payee_name || t.description })}
         onClick={onOpen}
       >
         <span className="bs-run-payee">
@@ -419,7 +443,7 @@ function BookedLine({
           {t.category ? (
             <CategoryPill meta={category} />
           ) : (
-            <span className="acct-unsorted">Uncategorized</span>
+            <span className="acct-unsorted">{tr('automations.datasync.run.uncategorized')}</span>
           )}
         </span>
         <span className={`acct-td-amt ${amount < 0 ? 'neg' : 'pos'}`}>
@@ -439,10 +463,11 @@ function BookedLine({
 
 /** The register's category pill (TxnRow's `categoryPill`): the category's colour, tinted. */
 function CategoryPill({ meta }: { meta?: { label: string; color: string } }) {
+  const t = useT()
   const color = meta?.color || '#7c8595'
   return (
     <span className="acct-pill" style={{ background: color + '26', color }}>
-      {meta?.label || 'Uncategorized'}
+      {meta?.label || t('automations.datasync.run.uncategorized')}
     </span>
   )
 }

@@ -7,8 +7,10 @@ import {
   DEFAULT_WATCH_COLUMNS,
   WATCH_COLUMN_GROUPS,
   WATCH_COLUMNS,
+  WATCH_GROUP_KEYS,
   columnsFor,
 } from './watchColumns'
+import { useT } from '../../../i18n'
 
 interface Props {
   open: boolean
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export function WatchColumnsModal({ open, value, onChange, onClose }: Props) {
+  const t = useT()
   const toggle = (key: string) =>
     onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key])
   const move = (i: number, by: -1 | 1) => {
@@ -33,40 +36,44 @@ export function WatchColumnsModal({ open, value, onChange, onClose }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Manage columns"
-      subtitle="Instrument is always shown first."
+      title={t('investments.watchColumnsModal.title')}
+      subtitle={t('investments.watchColumnsModal.subtitle')}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={() => onChange(DEFAULT_WATCH_COLUMNS)}>
-            Reset to default
+            {t('investments.watchColumnsModal.reset')}
           </Button>
           <Button variant="primary" size="sm" onClick={onClose}>
-            Done
+            {t('investments.watchColumnsModal.done')}
           </Button>
         </>
       }
     >
       <div className="mk-wcols">
         <section>
-          <h4 className="mk-wcols-h">Shown, in order</h4>
+          <h4 className="mk-wcols-h">{t('investments.watchColumnsModal.shown')}</h4>
           {shown.length === 0 ? (
-            <p className="mk-wcols-empty">No columns — tick some below.</p>
+            <p className="mk-wcols-empty">{t('investments.watchColumnsModal.empty')}</p>
           ) : (
             <ol className="mk-wcols-order">
               {shown.map((c, i) => (
                 <li key={c.key} className="mk-wcols-chip">
                   <button
                     type="button"
-                    aria-label={`Move ${c.label} left`}
+                    aria-label={t('investments.watchColumnsModal.moveLeft', {
+                      column: t(c.labelKey),
+                    })}
                     disabled={i === 0}
                     onClick={() => move(i, -1)}
                   >
                     <ChevronLeft size={13} aria-hidden="true" />
                   </button>
-                  <span>{c.label}</span>
+                  <span>{t(c.labelKey)}</span>
                   <button
                     type="button"
-                    aria-label={`Move ${c.label} right`}
+                    aria-label={t('investments.watchColumnsModal.moveRight', {
+                      column: t(c.labelKey),
+                    })}
                     disabled={i === shown.length - 1}
                     onClick={() => move(i, 1)}
                   >
@@ -79,13 +86,13 @@ export function WatchColumnsModal({ open, value, onChange, onClose }: Props) {
         </section>
         {WATCH_COLUMN_GROUPS.map((g) => (
           <section key={g}>
-            <h4 className="mk-wcols-h">{g}</h4>
+            <h4 className="mk-wcols-h">{t(WATCH_GROUP_KEYS[g])}</h4>
             <div className="mk-wcols-grid">
               {WATCH_COLUMNS.filter((c) => c.group === g).map((c) => (
                 <Checkbox
                   key={c.key}
                   id={`wcol-${c.key}`}
-                  label={c.label}
+                  label={t(c.labelKey)}
                   checked={value.includes(c.key)}
                   onChange={() => toggle(c.key)}
                 />

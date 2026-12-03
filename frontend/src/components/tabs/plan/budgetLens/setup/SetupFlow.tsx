@@ -12,6 +12,7 @@
 // screen and the modal is never auto-opened over someone who was only peeking.
 import type { ReactNode } from 'react'
 import { Button, Modal } from '../../../../ui'
+import { useT } from '../../../../../i18n'
 
 // Owner ask, 2026-09-15 (commit 32d98bf8f): hidden for every budget type for now — temporary,
 // KEEP IT PARKED, not deleted, may come back. A bare `const HIDDEN = true` closed over inside
@@ -37,15 +38,16 @@ export function SetupPrompt({
   busy?: boolean
   onSetUp: () => void
 }) {
+  const t = useT()
   if (HIDDEN) return null
   return (
     <div className="bgl-setupprompt">
       <div className="bgl-setupprompt__text">
-        <h3 className="bgl-setupprompt__title">{name} isn&apos;t set up yet</h3>
+        <h3 className="bgl-setupprompt__title">{t('plan.lens.setup.notSetUp', { name })}</h3>
         <p className="bgl-setupprompt__sub">{description}</p>
       </div>
       <Button variant="primary" size="dense" loading={busy} onClick={onSetUp}>
-        Set up {name}
+        {t('plan.lens.setup.setUpName', { name })}
       </Button>
     </div>
   )

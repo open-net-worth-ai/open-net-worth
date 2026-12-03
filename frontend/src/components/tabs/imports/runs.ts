@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { t } from '../../../i18n'
 import { invalidateQueryCache, useQueryCache } from '../../../state/queryCache'
 import { fDateTime } from '../../../utils/format'
 import type { BadgeTone } from '../../ui'
@@ -264,17 +265,34 @@ export interface RunRecord extends RunSummary {
   verification: Verification | null
 }
 
+// Read when a screen renders, never at module load, so each read is in the current language.
 export const KIND_LABEL: Record<RunKind, string> = {
-  import: 'Import',
-  verify: 'Verify',
-  preview: 'Preview',
-  sync: 'Sync',
+  get import() {
+    return t('imports.runs.kind.import')
+  },
+  get verify() {
+    return t('imports.runs.kind.verify')
+  },
+  get preview() {
+    return t('imports.runs.kind.preview')
+  },
+  get sync() {
+    return t('imports.runs.kind.sync')
+  },
 }
 export const STATUS_LABEL: Record<RunStatus, string> = {
-  running: 'Running',
-  done: 'Done',
-  failed: 'Failed',
-  interrupted: 'Interrupted',
+  get running() {
+    return t('imports.runs.status.running')
+  },
+  get done() {
+    return t('imports.runs.status.done')
+  },
+  get failed() {
+    return t('imports.runs.status.failed')
+  },
+  get interrupted() {
+    return t('imports.runs.status.interrupted')
+  },
 }
 export const STATUS_TONE: Record<RunStatus, BadgeTone> = {
   running: 'neutral',
@@ -308,7 +326,7 @@ export function useRuns(provider: string, includeArchived: boolean, enabled = tr
       const r = await authFetch(
         `/api/imports/runs?provider=${provider}&archived=${includeArchived}`,
       )
-      if (!r.ok) throw new Error(await detailOf(r, 'Could not load the run history.'))
+      if (!r.ok) throw new Error(await detailOf(r, t('imports.runs.loadHistoryFailed')))
       return ((await r.json()) as { runs: RunSummary[] }).runs
     },
     { enabled, refetchInterval: enabled && polling ? POLL_MS : undefined },
@@ -325,7 +343,7 @@ export function useRun(id: string | undefined) {
     async () => {
       if (!id) return null
       const r = await authFetch(`/api/imports/runs/${id}`)
-      if (!r.ok) throw new Error(await detailOf(r, 'Could not load that run.'))
+      if (!r.ok) throw new Error(await detailOf(r, t('imports.runs.loadRunFailed')))
       return (await r.json()) as RunRecord
     },
     { enabled: !!id, refetchInterval: polling ? POLL_MS : undefined },
@@ -340,11 +358,11 @@ export async function setArchived(id: string, archived: boolean): Promise<string
     const r = await authFetch(`/api/imports/runs/${id}/${archived ? 'archive' : 'unarchive'}`, {
       method: 'POST',
     })
-    if (!r.ok) return await detailOf(r, 'Could not update the run.')
+    if (!r.ok) return await detailOf(r, t('imports.runs.updateFailed'))
     invalidateQueryCache('/api/imports/runs')
     return null
   } catch {
-    return 'Could not reach the server.'
+    return t('imports.common.unreachable')
   }
 }
 
@@ -359,8 +377,8 @@ export function formatDuration(run: Pick<RunSummary, 'started_at' | 'finished_at
     0,
     Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000),
   )
-  if (seconds < 60) return `${seconds}s`
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  if (seconds < 60) return t('imports.runs.seconds', { s: seconds })
+  return t('imports.runs.minutes', { m: Math.floor(seconds / 60), s: seconds % 60 })
 }
 
 export function runTitle(run: Pick<RunSummary, 'kind' | 'plan_name' | 'plan_id'>): string {

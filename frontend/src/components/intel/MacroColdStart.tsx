@@ -1,7 +1,9 @@
 import { Button, Cluster, EmptyState } from '../ui'
 import { Globe } from '../../ui/icons'
 import { LuciusCta } from '../intro/LuciusCta'
+import { useT } from '../../i18n'
 
+// A prompt for Lucius, not interface text: it stays English.
 const TOPICS_MESSAGE =
   'Help me follow topics and macro themes. Ask what I care about, like rates, a currency or a ' +
   'sector, then follow them and run a scan. Ask me one thing at a time.'
@@ -17,20 +19,21 @@ export function MacroColdStart({
   onScan: () => void
   onAskLucius?: (text: string) => void
 }) {
+  const t = useT()
   return (
     <div className="intel-coldstart">
       <EmptyState
         fill
         icon={<Globe size={28} strokeWidth={1.5} aria-hidden="true" />}
-        title="No topic or macro stories yet"
-        body="Follow a topic above, then scan — the themes you follow, central banks, currencies and the economy land here."
+        title={t('intel.coldStart.title')}
+        body={t('intel.coldStart.body')}
         action={
           <Cluster gap="--space-3" justify="center">
             <Button variant="primary" size="sm" onClick={onScan} disabled={scanning}>
-              {scanning ? 'Scanning…' : 'Scan now'}
+              {scanning ? t('intel.header.scanning') : t('intel.scan.scanNow')}
             </Button>
             <LuciusCta
-              label="Follow with Lucius"
+              label={t('intel.coldStart.followWithLucius')}
               message={TOPICS_MESSAGE}
               onAskLucius={onAskLucius}
             />

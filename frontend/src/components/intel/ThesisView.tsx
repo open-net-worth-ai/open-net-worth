@@ -4,6 +4,7 @@ import { BuildWithLucius } from './BuildWithLucius'
 import { Button, InfoPopover } from '../ui'
 import type { InvestmentThesis } from '../../types/assetDetail'
 import { BREAKS_IF_LABEL, thesisLevels, type ROLES, type ThesisLevel } from './thesisFields'
+import { t as translateNow, useT } from '../../i18n'
 
 // ThesisView — the one read view of a stock's investment thesis: its reason, what would break it
 // and its price levels against today's price. The asset page's Your Thesis card and the alerts
@@ -25,6 +26,7 @@ function PriceBar({
   price: number
   fmt: (v: number) => string
 }) {
+  const t = useT()
   const zoneLow = thesis.buy_below != null ? (thesis.buy_above ?? null) : null
   const points = [price, ...levels.map((l) => l.at), ...(zoneLow != null ? [zoneLow] : [])]
   const lo = Math.min(...points) * 0.9
@@ -32,7 +34,10 @@ function PriceBar({
   const pct = (v: number) => `${(((v - lo) / (hi - lo)) * 100).toFixed(2)}%`
   const zoneFrom =
     thesis.buy_below != null ? (zoneLow ?? Math.max(lo, thesis.buy_below * 0.88)) : null
-  const label = `Price ${fmt(price)} against your thesis: ${levels.map((l) => `${l.label} ${l.value}`).join(', ')}`
+  const label = t('intel.thesis.bar.label', {
+    price: fmt(price),
+    levels: levels.map((l) => `${l.label} ${l.value}`).join(', '),
+  })
   return (
     <div className="asd-thesis-bar" role="img" aria-label={label}>
       <div className="asd-thesis-track" />
@@ -68,25 +73,9 @@ function PriceBar({
  *  save it. Held and watched differ the way the form does (role/breaks-if/stop/trim vs buy zone
  *  and fair value). */
 export function thesisBuildPrompt(sym: string, held: boolean): string {
-  const fields = held
-    ? 'why I own it; its role in my portfolio (core, satellite or speculative); how long I plan ' +
-      'to hold it; what would prove me wrong (for a company, the business fact that breaks the ' +
-      'thesis; for a fund, the market or fund fact); the price below which I would sell (my ' +
-      'stop); and the price above which I would take some profit (my trim level)'
-    : 'why I would buy it; what would prove the case wrong; the price range I would buy in (my ' +
-      'buy zone); and what I think it is worth (fair value)'
-  const picture = held
-    ? 'this position (cost, weight, gain or loss), how concentrated it makes me and how much it ' +
-      'overlaps my other holdings'
-    : 'how it would fit next to what I already hold, and the cash I have to invest'
-  return (
-    `Help me build my investment thesis for ${sym}. First look at my whole picture — ${picture}, ` +
-    'my net worth, and my profile and goals — so the role, horizon and prices fit my portfolio, ' +
-    `not just this asset. Then interview me one question at a time, covering ${fields}. Before ` +
-    'each question, suggest a sensible answer from that picture, the latest news and the analyst ' +
-    'view, and keep it short. Push back if my reasoning has gaps. When we have agreed every part, ' +
-    `show me the full thesis and save it as my thesis for ${sym} once I confirm.`
-  )
+  return translateNow(held ? 'intel.thesis.buildPrompt.held' : 'intel.thesis.buildPrompt.watched', {
+    sym,
+  })
 }
 
 export function ThesisStart({
@@ -102,9 +91,10 @@ export function ThesisStart({
   instrumentId?: string
 }) {
   const composer = useChatComposerOptional()
+  const t = useT()
   const blurb = held
-    ? `Why you own ${sym}, what would prove you wrong, and the prices that matter.`
-    : `Why you’d buy ${sym}, what would prove the case wrong, and the prices that matter.`
+    ? t('intel.thesis.start.blurbHeld', { sym })
+    : t('intel.thesis.start.blurbWatched', { sym })
   if (!composer || !instrumentId) {
     return (
       <Button
@@ -113,7 +103,9 @@ export function ThesisStart({
         iconLeft={<Plus size={13} aria-hidden="true" />}
         onClick={onClick}
       >
-        {held ? `Write down why you own ${sym}` : `Write down why you’d buy ${sym}`}
+        {held
+          ? t('intel.thesis.start.writeHeld', { sym })
+          : t('intel.thesis.start.writeWatched', { sym })}
       </Button>
     )
   }
@@ -133,7 +125,7 @@ export function ThesisStart({
           iconLeft={<Plus size={14} aria-hidden="true" />}
           onClick={onClick}
         >
-          Add thesis
+          {t('intel.thesis.start.add')}
         </Button>
       </div>
     </div>
@@ -142,10 +134,12 @@ export function ThesisStart({
 
 /** The role chip with its one-line meaning. */
 export function ThesisRoleBadge({ role }: { role: (typeof ROLES)[number] }) {
+  const t = useT()
+  const label = t(role.labelKey)
   return (
     <span className="asd-thesis-role-wrap">
-      <span className="asd-thesis-role">{role.label}</span>
-      <InfoPopover text={role.help} label={`What ${role.label} means`} />
+      <span className="asd-thesis-role">{label}</span>
+      <InfoPopover text={t(role.helpKey)} label={t('intel.thesis.roleMeans', { role: label })} />
     </span>
   )
 }
@@ -161,13 +155,14 @@ export function ThesisView({
   price: number | null
   fmt: (v: number) => string
 }) {
+  const t = useT()
   const levels = thesisLevels(thesis, held, fmt)
   return (
     <div className="asd-thesis-body">
       {thesis.reason && <p className="asd-thesis-reason">{thesis.reason}</p>}
       {held && thesis.breaks_if && (
         <div className="asd-thesis-breaks">
-          <p className="asd-thesis-breaks-label">{BREAKS_IF_LABEL}</p>
+          <p className="asd-thesis-breaks-label">{t(BREAKS_IF_LABEL)}</p>
           <p className="asd-thesis-reason">{thesis.breaks_if}</p>
         </div>
       )}

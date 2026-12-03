@@ -8,6 +8,7 @@ import { fmtDay } from './TxnDetail'
 import { ReceiptViewer } from './ReceiptViewer'
 import { useTransactionReceipts, type ReceiptEntry } from '../../../hooks/useTransactionReceipts'
 import { Plus } from '../../../ui/icons'
+import { useT } from '../../../i18n'
 
 function ReceiptThumb({ receipt, onClick }: { receipt: ReceiptEntry; onClick: () => void }) {
   const [broken, setBroken] = useState(false)
@@ -37,6 +38,7 @@ function ReceiptThumb({ receipt, onClick }: { receipt: ReceiptEntry; onClick: ()
 }
 
 export function ReceiptsSection({ txnId }: { txnId: string }) {
+  const t = useT()
   const { status, receipts, upload, unlink, refresh } = useTransactionReceipts(txnId)
   const fileInputRef = useRef<HTMLInputElement>(null)
   // Holds whichever files still need (re)attaching — the full picked batch on first attempt,
@@ -97,10 +99,10 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
       onClick={() => fileInputRef.current?.click()}
     >
       {attaching ? (
-        'Attaching…'
+        t('accounts.receipts.attaching')
       ) : (
         <>
-          <Plus size={13} aria-hidden="true" /> Attach receipt
+          <Plus size={13} aria-hidden="true" /> {t('accounts.receipts.attach')}
         </>
       )}
     </button>
@@ -109,7 +111,9 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
   return (
     <>
       <div className="acct-detail-sec">
-        {receipts.length ? `Receipts (${receipts.length})` : 'Receipts'}
+        {receipts.length
+          ? t('accounts.receipts.titleCount', { count: receipts.length })
+          : t('accounts.receipts.title')}
       </div>
 
       <input
@@ -138,26 +142,26 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
 
       {status === 'error' && (
         <div className="acct-detail-receipts-empty">
-          <span className="acct-detail-receipt-err">Couldn't load receipts.</span>
+          <span className="acct-detail-receipt-err">{t('accounts.receipts.loadFailed')}</span>
           <Button size="sm" variant="secondary" onClick={refresh}>
-            Retry
+            {t('accounts.receipts.retry')}
           </Button>
         </div>
       )}
 
       {status === 'ok' && receipts.length === 0 && (
         <div className="acct-detail-receipts-empty">
-          <span>No receipts attached yet.</span>
+          <span>{t('accounts.receipts.empty')}</span>
           {attachButton}
           {failedCount > 0 && (
             <>
               <span className="acct-detail-receipt-err">
                 {failedCount === 1
-                  ? "Couldn't attach that file — try again."
-                  : `Couldn't attach ${failedCount} file(s) — try again.`}
+                  ? t('accounts.receipts.attachFailedOne')
+                  : t('accounts.receipts.attachFailedMany', { count: failedCount })}
               </span>
               <Button size="sm" variant="secondary" onClick={retryAttach}>
-                Retry
+                {t('accounts.receipts.retry')}
               </Button>
             </>
           )}
@@ -187,7 +191,7 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
                       loading={unlinkBusy}
                       onClick={() => doUnlink(r.receiptId)}
                     >
-                      Confirm
+                      {t('accounts.receipts.confirm')}
                     </Button>
                     <Button
                       size="sm"
@@ -198,19 +202,17 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
                         setUnlinkError(false)
                       }}
                     >
-                      Cancel
+                      {t('accounts.receipts.cancel')}
                     </Button>
                   </span>
                 ) : (
                   <Button size="sm" variant="ghost" onClick={() => setArmedId(r.receiptId)}>
-                    Remove
+                    {t('accounts.receipts.remove')}
                   </Button>
                 )}
               </div>
               {armedId === r.receiptId && unlinkError && (
-                <div className="acct-detail-receipt-err">
-                  Couldn't remove that receipt — try again.
-                </div>
+                <div className="acct-detail-receipt-err">{t('accounts.receipts.removeFailed')}</div>
               )}
             </Fragment>
           ))}
@@ -220,11 +222,11 @@ export function ReceiptsSection({ txnId }: { txnId: string }) {
               <>
                 <span className="acct-detail-receipt-err">
                   {failedCount === 1
-                    ? "Couldn't attach that file — try again."
-                    : `Couldn't attach ${failedCount} file(s) — try again.`}
+                    ? t('accounts.receipts.attachFailedOne')
+                    : t('accounts.receipts.attachFailedMany', { count: failedCount })}
                 </span>
                 <Button size="sm" variant="secondary" onClick={retryAttach}>
-                  Retry
+                  {t('accounts.receipts.retry')}
                 </Button>
               </>
             )}

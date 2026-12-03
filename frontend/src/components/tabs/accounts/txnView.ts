@@ -9,6 +9,7 @@
 
 import { getBaseCurrency, txnMentionSublabel } from '../../../utils/format'
 import type { Txn, Account, FxRates } from './types'
+import { t as tr } from '../../../i18n'
 import { fCur, fxInfo, otherSideFlow, toBase } from './format'
 
 export type TransferLeg = 'source' | 'destination'
@@ -93,7 +94,9 @@ export function buildTxnView(
   const isForeign = ccy !== base
   const fx = fxInfo(amount, ccy, t.origAmount, t.origCurrency, rates)
   const baseStr = fCur(Math.abs(baseVal), base, { cents: true })
-  const fxText = [fx.fact, fx.est && fx.est + ' • ≈ today'].filter(Boolean).join(' • ')
+  const fxText = [fx.fact, fx.est && fx.est + ' • ' + tr('accounts.txnView.approxToday')]
+    .filter(Boolean)
+    .join(' • ')
   const amtTitle = (() => {
     const parts: string[] = []
     if (!showAccount && isForeign) parts.push('≈ ' + baseStr)

@@ -3,6 +3,7 @@ import { Button, FormField, Modal, NumberField, RadioGroup, Select, TextField } 
 import { fCurrency } from '../../../utils/format'
 import { createPaperPortfolio } from '../../../api/paperTrading'
 import { usePaperDefaults } from './usePaper'
+import { useT } from '../../../i18n'
 
 type StartWith = 'cash' | 'holdings' | 'followed'
 
@@ -15,6 +16,7 @@ export function NewPortfolioDialog({
   onClose: () => void
   onCreated: (id: string) => void
 }) {
+  const t = useT()
   const defaults = usePaperDefaults(open).data
   const ccy = defaults?.base_currency ?? 'USD'
   const [name, setName] = useState('')
@@ -37,7 +39,7 @@ export function NewPortfolioDialog({
     setError(null)
     try {
       const out = await createPaperPortfolio({
-        name: name.trim() || 'Paper portfolio',
+        name: name.trim() || t('intel.paper.new.defaultName'),
         start_with: startWith,
         ...(needsCash ? { cash } : {}),
         ...(startWith === 'followed' ? { followed_id: followedId } : {}),
@@ -54,12 +56,12 @@ export function NewPortfolioDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="New paper portfolio"
+      title={t('intel.paper.new.title')}
       size="md"
       footer={
         <>
           <Button size="sm" variant="secondary" onClick={onClose}>
-            Cancel
+            {t('intel.paper.cancel')}
           </Button>
           <Button
             size="sm"
@@ -68,49 +70,49 @@ export function NewPortfolioDialog({
             loading={busy}
             onClick={() => void create()}
           >
-            Create
+            {t('intel.paper.new.create')}
           </Button>
         </>
       }
     >
       <div className="paper-form">
-        <FormField label="Name" htmlFor="pp-name">
+        <FormField label={t('intel.paper.name')} htmlFor="pp-name">
           <TextField
             id="pp-name"
-            placeholder="Paper portfolio"
+            placeholder={t('intel.paper.new.defaultName')}
             value={name}
             maxLength={80}
             onChange={(e) => setName(e.target.value)}
           />
         </FormField>
-        <FormField label="Start with">
+        <FormField label={t('intel.paper.new.startWith')}>
           <RadioGroup
             name="pp-start"
             value={startWith}
             onChange={(v) => setStartWith(v as StartWith)}
             options={[
-              { value: 'cash', label: 'Cash' },
+              { value: 'cash', label: t('intel.paper.new.cash') },
               {
                 value: 'holdings',
-                label: 'A copy of my holdings',
-                description: "Today's holdings at today's prices",
+                label: t('intel.paper.new.copyHoldings'),
+                description: t('intel.paper.new.copyHoldingsHint'),
               },
               {
                 value: 'followed',
-                label: 'A portfolio I follow',
+                label: t('intel.paper.new.followed'),
                 description: followed.length
-                  ? 'Its current weights'
-                  : 'Follow one in Copy Trading first',
+                  ? t('intel.paper.new.followedHint')
+                  : t('intel.paper.new.followedNone'),
                 disabled: followed.length === 0,
               },
             ]}
           />
         </FormField>
         {startWith === 'followed' && (
-          <FormField label="Portfolio" htmlFor="pp-followed">
+          <FormField label={t('intel.paper.new.portfolio')} htmlFor="pp-followed">
             <Select
               id="pp-followed"
-              placeholder="Choose a portfolio"
+              placeholder={t('intel.paper.new.choosePortfolio')}
               value={followedId}
               onChange={(e) => setFollowedId(e.target.value)}
               options={followed.map((f) => ({ value: f.id, label: f.name }))}
@@ -118,22 +120,22 @@ export function NewPortfolioDialog({
           </FormField>
         )}
         {needsCash && (
-          <FormField label="Starting cash">
+          <FormField label={t('intel.paper.new.startingCash')}>
             <RadioGroup
               name="pp-cash"
               value={preset}
               onChange={setPreset}
               options={[
-                { value: 'mine', label: `Same as your investments (${whole(mine)})` },
+                { value: 'mine', label: t('intel.paper.new.sameAsYours', { amount: whole(mine) }) },
                 { value: '10000', label: whole(10000) },
                 { value: '100000', label: whole(100000) },
-                { value: 'other', label: 'Another amount' },
+                { value: 'other', label: t('intel.paper.new.otherAmount') },
               ]}
             />
           </FormField>
         )}
         {needsCash && preset === 'other' && (
-          <FormField label={`Amount (${ccy})`} htmlFor="pp-amount">
+          <FormField label={t('intel.paper.new.amount', { ccy })} htmlFor="pp-amount">
             <NumberField
               id="pp-amount"
               min={1}

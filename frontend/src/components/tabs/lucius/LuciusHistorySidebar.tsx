@@ -28,6 +28,7 @@ import {
 } from '../../chat/ConversationMenu'
 import type { ConversationMeta } from '../../../hooks/useConversations'
 import type { ConvRowStatus } from '../../../types/chat'
+import { useT } from '../../../i18n'
 
 const RECENT_RUNS = 5
 const RECENT_CHATS = 25
@@ -57,6 +58,7 @@ export function LuciusHistorySidebar({
   onMarkAllRead: (ids: string[]) => void
   onCollapse: () => void
 }) {
+  const t = useT()
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const runs = groups.find((g) => g.key === 'automation')?.items ?? []
@@ -78,8 +80,8 @@ export function LuciusHistorySidebar({
         type="button"
         className="conv-menu-markread"
         onClick={() => onMarkAllRead(ids)}
-        aria-label="Mark all read"
-        title={`Mark ${ids.length} unread as read`}
+        aria-label={t('lucius.history.markAllRead')}
+        title={t('lucius.history.markUnreadAsRead', { count: ids.length })}
       >
         <CheckCheck size={14} />
       </button>
@@ -111,14 +113,14 @@ export function LuciusHistorySidebar({
       <div className="lucius-home-side-top">
         <button type="button" className="lucius-home-side-new" onClick={onNewChat}>
           <SquarePen size={14} />
-          New
+          {t('lucius.history.new')}
         </button>
         <button
           type="button"
           className="lucius-home-side-collapse"
           onClick={onCollapse}
-          aria-label="Hide chat history"
-          title="Hide chat history"
+          aria-label={t('lucius.history.hide')}
+          title={t('lucius.history.hide')}
         >
           <ChevronLeft size={14} />
         </button>
@@ -129,14 +131,14 @@ export function LuciusHistorySidebar({
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
               <ListChecks size={14} />
-              <span>Automation runs</span>
+              <span>{t('lucius.history.automationRuns')}</span>
               {markAllRead(unreadRuns)}
               <button
                 type="button"
                 className="conv-menu-viewall"
                 onClick={() => onViewAll('automation')}
-                aria-label="View all runs"
-                title="View all runs"
+                aria-label={t('lucius.history.viewAllRuns')}
+                title={t('lucius.history.viewAllRuns')}
               >
                 <ChevronRight size={14} />
               </button>
@@ -147,7 +149,7 @@ export function LuciusHistorySidebar({
               className="conv-menu-more"
               onClick={() => onViewAll('automation')}
             >
-              View all runs
+              {t('lucius.history.viewAllRuns')}
             </button>
           </div>
         )}
@@ -156,21 +158,21 @@ export function LuciusHistorySidebar({
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
               <Zap size={14} />
-              <span>Captures</span>
+              <span>{t('lucius.history.captures')}</span>
               {markAllRead(unreadCaptures)}
               <button
                 type="button"
                 className="conv-menu-viewall"
                 onClick={() => onViewAll('capture')}
-                aria-label="View all captures"
-                title="View all captures"
+                aria-label={t('lucius.history.viewAllCaptures')}
+                title={t('lucius.history.viewAllCaptures')}
               >
                 <ChevronRight size={14} />
               </button>
             </div>
             {visibleCaptures.map(row)}
             <button type="button" className="conv-menu-more" onClick={() => onViewAll('capture')}>
-              View all captures
+              {t('lucius.history.viewAllCaptures')}
             </button>
           </div>
         )}
@@ -178,20 +180,20 @@ export function LuciusHistorySidebar({
         <div className="conv-menu-sec conv-menu-sec--fill">
           <div className="conv-menu-sec-h">
             <MessageSquare size={14} />
-            <span>Chats</span>
+            <span>{t('lucius.history.chats')}</span>
             {markAllRead(unreadChats)}
             <button
               type="button"
               className="conv-menu-viewall"
               onClick={() => onViewAll('chat')}
-              aria-label="View all conversations"
-              title="View all conversations"
+              aria-label={t('lucius.history.viewAllConversations')}
+              title={t('lucius.history.viewAllConversations')}
             >
               <ChevronRight size={14} />
             </button>
           </div>
           {chats.length === 0 ? (
-            <div className="conv-menu-empty">No chats yet.</div>
+            <div className="conv-menu-empty">{t('lucius.history.noChats')}</div>
           ) : (
             groupByAge(visibleChats).map((bucket) => (
               <div key={bucket.label} className="conv-menu-bucket">
@@ -201,7 +203,7 @@ export function LuciusHistorySidebar({
             ))
           )}
           <button type="button" className="conv-menu-more" onClick={() => onViewAll('chat')}>
-            View all conversations
+            {t('lucius.history.viewAllConversations')}
           </button>
         </div>
       </div>

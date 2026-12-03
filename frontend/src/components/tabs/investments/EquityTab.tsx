@@ -26,6 +26,8 @@ import { MarkReleasedModal } from '../equity/MarkReleasedModal'
 import { MarkVestModal } from '../equity/MarkVestModal'
 import { authFetch } from '../../../api/client'
 import './equity.css'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -57,6 +59,7 @@ interface DrawerProps {
 }
 
 function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
+  const tr = useT()
   const maskText = useMaskText()
   const [deleteState, setDeleteState] = useState<'idle' | 'confirm'>('idle')
   const [editOpen, setEditOpen] = useState(false)
@@ -100,11 +103,11 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
       const msg =
         (detail as { detail?: string }).detail ||
         (res.status === 409
-          ? 'Cannot undo — the lot has already been sold or disposed.'
-          : `Error ${res.status}`)
+          ? tr('investments.equityTab.undoSold')
+          : tr('investments.equityTab.errorStatus', { status: res.status }))
       setUndoErrors((prev) => ({ ...prev, [tranche.id]: msg }))
     } catch {
-      setUndoErrors((prev) => ({ ...prev, [tranche.id]: 'Undo failed — try again.' }))
+      setUndoErrors((prev) => ({ ...prev, [tranche.id]: tr('investments.equityTab.undoFailed') }))
     } finally {
       setUndoingId(null)
     }
@@ -116,11 +119,19 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
         <div className="eq-dr-prog">
           <div className="eq-dr-prog-head">
             <span className="eq-dr-prog-pct">
-              <span className="money">{gvm.pct}%</span> vested
+              <Trans
+                k="investments.equityTab.pctVested"
+                values={{ pct: <span className="money">{gvm.pct}%</span> }}
+              />
             </span>
             <span className="eq-dr-prog-sub">
-              <span className="money">{fNum(gvm.vested)}</span> of{' '}
-              <span className="money">{fNum(gvm.total)}</span> units
+              <Trans
+                k="investments.equityTab.vestedOfTotal"
+                values={{
+                  vested: <span className="money">{fNum(gvm.vested)}</span>,
+                  total: <span className="money">{fNum(gvm.total)}</span>,
+                }}
+              />
             </span>
           </div>
           <div className="eq-dr-bar">
@@ -136,7 +147,12 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
                       ? 'color-mix(in srgb, var(--accent) 55%, var(--surface2))'
                       : 'var(--surface2)',
                 }}
-                title={maskText(`${fDate(t.date, 'short', 'always')} • ${fNum(t.units)} units`)}
+                title={maskText(
+                  tr('investments.equityTab.segTitle', {
+                    date: fDate(t.date, 'short', 'always'),
+                    units: fNum(t.units),
+                  }),
+                )}
               />
             ))}
           </div>
@@ -147,13 +163,19 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
           )}
         </div>
         <div className="eq-dr-meta">
-          <div className="eq-dr-meta-k">Next vest</div>
+          <div className="eq-dr-meta-k">{tr('investments.equityTab.nextVest')}</div>
           <div className="eq-dr-meta-v">
-            {nextT ? fDate(nextT.date, 'short', 'always') : 'Fully vested'}
+            {nextT ? fDate(nextT.date, 'short', 'always') : tr('investments.equityTab.fullyVested')}
           </div>
           {nextT && (
             <div className="eq-dr-meta-sub">
-              {nextT.sub} • <span className="money">{fNum(nextT.units)}</span> units
+              <Trans
+                k="investments.equityTab.subUnits"
+                values={{
+                  sub: nextT.sub,
+                  units: <span className="money">{fNum(nextT.units)}</span>,
+                }}
+              />
             </div>
           )}
         </div>
@@ -177,19 +199,19 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
         {deleteState === 'idle' ? (
           <>
             <button className="eq-link" onClick={() => setEditOpen(true)}>
-              Edit grant
+              {tr('investments.equityTab.editGrant')}
             </button>
             <button className="eq-link eq-link--danger" onClick={() => setDeleteState('confirm')}>
-              Delete grant
+              {tr('investments.equityTab.deleteGrant')}
             </button>
           </>
         ) : (
           <>
             <Button variant="danger" size="sm" onClick={handleDelete}>
-              Confirm delete?
+              {tr('investments.equityTab.confirmDelete')}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setDeleteState('idle')}>
-              Cancel
+              {tr('investments.equityTab.cancel')}
             </Button>
           </>
         )}
@@ -210,9 +232,12 @@ function EqDrawer({ gvm, rawGrant, onMark, onRefetch }: DrawerProps) {
         data={
           confirmUndo
             ? {
-                title: 'Undo this vest?',
-                body: `Reverses the ${fNum(confirmUndo.units)}-unit vest recorded on ${fDate(confirmUndo.vest_date, 'short', 'always')} — re-locks the units and removes the FMV lot (and the income row, if this vest was recorded before 22 Sep 2026).`,
-                confirmLabel: 'Undo vest',
+                title: tr('investments.equityTab.undoTitle'),
+                body: tr('investments.equityTab.undoBody', {
+                  units: fNum(confirmUndo.units),
+                  date: fDate(confirmUndo.vest_date, 'short', 'always'),
+                }),
+                confirmLabel: tr('investments.equityTab.undoVest'),
                 danger: true,
               }
             : null
@@ -236,6 +261,7 @@ interface TlRowProps {
 }
 
 function TlRow({ t, rawGrant, onMark, onUndo, undoing, undoError }: TlRowProps) {
+  const tr = useT()
   function handleMark() {
     const rawTranche = rawGrant.tranches.find((rt) => rt.id === t.id)
     if (rawTranche) onMark({ grant: rawGrant, tranche: rawTranche })
@@ -249,7 +275,10 @@ function TlRow({ t, rawGrant, onMark, onUndo, undoing, undoError }: TlRowProps) 
       <div>
         <div className="eq-tl-date">{fDate(t.date, 'short', 'always')}</div>
         <div className="eq-tl-sub">
-          <span className="money">{fNum(t.units)}</span> units • {t.sub}
+          <Trans
+            k="investments.equityTab.unitsSub"
+            values={{ units: <span className="money">{fNum(t.units)}</span>, sub: t.sub }}
+          />
         </div>
         {undoError && <div className="eq-tl-err">{undoError}</div>}
       </div>
@@ -257,11 +286,11 @@ function TlRow({ t, rawGrant, onMark, onUndo, undoing, undoError }: TlRowProps) 
       <div className="eq-tl-act">
         {t.vested ? (
           <button className="eq-link" onClick={() => onUndo(t.id)} disabled={undoing}>
-            {undoing ? 'Undoing…' : 'Undo'}
+            {undoing ? tr('investments.equityTab.undoing') : tr('investments.equityTab.undo')}
           </button>
         ) : (
           <button className="eq-link" onClick={handleMark}>
-            Mark vested
+            {tr('investments.equityTab.markVested')}
           </button>
         )}
       </div>
@@ -280,8 +309,9 @@ interface UpcomingProps {
 const MAX_UPCOMING = 6
 
 function UpcomingVestsList({ upcoming, rawGrants, onMark }: UpcomingProps) {
+  const tr = useT()
   if (upcoming.length === 0) {
-    return <div className="mk-empty-filter">No upcoming vests.</div>
+    return <div className="mk-empty-filter">{tr('investments.equityTab.noUpcoming')}</div>
   }
 
   return (
@@ -289,10 +319,13 @@ function UpcomingVestsList({ upcoming, rawGrants, onMark }: UpcomingProps) {
       {upcoming.slice(0, MAX_UPCOMING).map((u) => (
         <div className="eq-up-row" key={`${u.grantId}-${u.trancheId}`}>
           <div className="eq-up-l">
-            {u.overdue && <Badge tone="neg">Overdue</Badge>}
+            {u.overdue && <Badge tone="neg">{tr('investments.equityTab.overdue')}</Badge>}
             <span className="eq-up-date">{fDate(u.date, 'short', 'always')}</span>
             <span className="eq-up-meta">
-              {u.symbol} • <span className="money">{fNum(u.units)}</span> units
+              <Trans
+                k="investments.equityTab.symbolUnits"
+                values={{ symbol: u.symbol, units: <span className="money">{fNum(u.units)}</span> }}
+              />
             </span>
           </div>
           <button
@@ -303,13 +336,13 @@ function UpcomingVestsList({ upcoming, rawGrants, onMark }: UpcomingProps) {
               if (grant && tranche) onMark({ grant, tranche })
             }}
           >
-            Mark vested
+            {tr('investments.equityTab.markVested')}
           </button>
         </div>
       ))}
       {upcoming.length > MAX_UPCOMING && (
         <div className="mk-field-help" style={{ marginTop: 10 }}>
-          +{upcoming.length - MAX_UPCOMING} more — open each grant's tranches for the full schedule.
+          {tr('investments.equityTab.moreUpcoming', { count: upcoming.length - MAX_UPCOMING })}
         </div>
       )}
     </div>
@@ -327,31 +360,34 @@ function VestHistoryPanel({
   rows: VestHistoryVM[]
   onRelease: (item: PendingReleaseItem) => void
 }) {
+  const tr = useT()
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? rows : rows.slice(0, MAX_HISTORY)
 
   return (
     <div className="mk-panel">
       <div className="mk-panel-head">
-        <span className="mk-panel-title">Vest history</span>
+        <span className="mk-panel-title">{tr('investments.equityTab.vestHistory')}</span>
         <span className="mk-panel-spacer" />
-        <span className="mk-panel-sub">{rows.length} recorded</span>
+        <span className="mk-panel-sub">
+          {tr('investments.equityTab.recorded', { count: rows.length })}
+        </span>
       </div>
       <div className="mk-panel-body">
         {rows.length === 0 ? (
           <EmptyState
-            title="No vest history yet"
-            body="Vests appear here after you mark a tranche vested."
+            title={tr('investments.equityTab.noHistoryTitle')}
+            body={tr('investments.equityTab.noHistoryBody')}
           />
         ) : (
           <>
             <div className="inv-event-table inv-event-table--vest">
               <div className="inv-event-head" aria-hidden="true">
-                <span>Date vested</span>
-                <span>Symbol</span>
-                <span>Units</span>
-                <span>Price at vest</span>
-                <span>Status</span>
+                <span>{tr('investments.equityTab.col.dateVested')}</span>
+                <span>{tr('investments.equityTab.col.symbol')}</span>
+                <span>{tr('investments.equityTab.col.units')}</span>
+                <span>{tr('investments.equityTab.col.priceAtVest')}</span>
+                <span>{tr('investments.equityTab.col.status')}</span>
               </div>
               {/* EntityRow renders the host <div> itself and stamps data-entity-id + draggable
                   + data-ctx-*, making a recorded vest @-mentionable, right-clickable
@@ -373,7 +409,10 @@ function VestHistoryPanel({
                     units: it.units,
                   })}
                   search={`${row.symbol} vest ${row.date}`}
-                  sublabel={`${fNum(row.units)} units • ${fDate(row.date, 'short', 'always')}`}
+                  sublabel={tr('investments.equityTab.unitsDate', {
+                    units: fNum(row.units),
+                    date: fDate(row.date, 'short', 'always'),
+                  })}
                 >
                   <time className="inv-event-date" dateTime={row.date}>
                     {fDate(row.date, 'short', 'always')}
@@ -382,7 +421,10 @@ function VestHistoryPanel({
                     <strong>{row.symbol}</strong>
                     <span className="inv-event-mobile-meta">
                       {' '}
-                      • <span className="money">{fNum(row.units)}</span> units
+                      <Trans
+                        k="investments.equityTab.bulletUnits"
+                        values={{ units: <span className="money">{fNum(row.units)}</span> }}
+                      />
                       {row.fmvPerUnit != null && row.fmvCurrency && (
                         <>
                           {' • '}
@@ -404,23 +446,27 @@ function VestHistoryPanel({
                       className="inv-event-badges"
                       title={
                         row.releaseStatus === 'released' && row.releasedOn
-                          ? `Released ${fDate(row.releasedOn, 'short', 'always')}`
+                          ? tr('investments.equityTab.releasedOn', {
+                              date: fDate(row.releasedOn, 'short', 'always'),
+                            })
                           : row.releaseStatus === 'not_released'
-                            ? 'Release not recorded'
+                            ? tr('investments.equityTab.releaseNotRecorded')
                             : row.expectedReleaseDate
-                              ? `Expected ${fDate(row.expectedReleaseDate, 'short', 'always')}`
-                              : 'Release date not set'
+                              ? tr('investments.equityTab.expectedOn', {
+                                  date: fDate(row.expectedReleaseDate, 'short', 'always'),
+                                })
+                              : tr('investments.equityTab.releaseDateNotSet')
                       }
                     >
                       <Badge tone={row.releaseStatus === 'released' ? 'pos' : 'warn'}>
                         {row.releaseStatus === 'released'
-                          ? 'Released'
+                          ? tr('investments.equityTab.released')
                           : row.releaseStatus === 'awaiting_release'
-                            ? 'Awaiting release'
-                            : 'Not released'}
+                            ? tr('investments.equityTab.awaitingRelease')
+                            : tr('investments.equityTab.notReleased')}
                       </Badge>
                       {row.releaseStatus === 'awaiting_release' && row.overdue && (
-                        <Badge tone="neg">Overdue</Badge>
+                        <Badge tone="neg">{tr('investments.equityTab.overdue')}</Badge>
                       )}
                     </span>
                     <span className="inv-event-action">
@@ -430,7 +476,7 @@ function VestHistoryPanel({
                           size="dense"
                           onClick={() => onRelease(row.releaseItem!)}
                         >
-                          Mark released
+                          {tr('investments.equityTab.markReleased')}
                         </Button>
                       )}
                     </span>
@@ -445,7 +491,9 @@ function VestHistoryPanel({
                 className="inv-event-toggle"
                 onClick={() => setShowAll((value) => !value)}
               >
-                {showAll ? 'Show top 8 only' : `Show all ${rows.length} vests`}
+                {showAll
+                  ? tr('investments.equityTab.showTop8')
+                  : tr('investments.equityTab.showAllVests', { count: rows.length })}
               </Button>
             )}
           </>
@@ -464,18 +512,23 @@ function EquityEmpty({
   onAdd: () => void
   onAskLucius?: (text: string) => void
 }) {
+  const tr = useT()
   return (
     <EmptyState
       fill
       icon={<Building2 size={28} strokeWidth={1.5} aria-hidden="true" />}
-      title="No equity grants yet"
-      body="Add an RSU, ESOW or LTIP grant and Lucius tracks your vesting schedule, upcoming tranches, and the gain at each vest."
+      title={tr('investments.equityTab.emptyTitle')}
+      body={tr('investments.equityTab.emptyBody')}
       action={
         <Cluster gap="--space-3" justify="center">
           <Button variant="primary" size="sm" onClick={onAdd}>
-            Add grant
+            {tr('investments.equityTab.addGrant')}
           </Button>
-          <LuciusCta label="Add with Lucius" message={GRANTS_MESSAGE} onAskLucius={onAskLucius} />
+          <LuciusCta
+            label={tr('investments.equityTab.addWithLucius')}
+            message={GRANTS_MESSAGE}
+            onAskLucius={onAskLucius}
+          />
         </Cluster>
       }
     />
@@ -485,6 +538,7 @@ function EquityEmpty({
 // ── EquityTab root ────────────────────────────────────────────────────────────
 
 export function EquityTab({ rows = [], onAskLucius }: Props) {
+  const tr = useT()
   const vm = useEquityView(rows)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [vestTarget, setVestTarget] = useState<VestTarget | null>(null)
@@ -511,7 +565,7 @@ export function EquityTab({ rows = [], onAskLucius }: Props) {
       {/* Grants panel */}
       <div className="mk-panel">
         <div className="mk-panel-head">
-          <span className="mk-panel-title">Grants</span>
+          <span className="mk-panel-title">{tr('investments.equityTab.grants')}</span>
           <span className="mk-panel-spacer" />
           {!isEmpty && (
             <Button
@@ -520,14 +574,22 @@ export function EquityTab({ rows = [], onAskLucius }: Props) {
               iconLeft={<Plus size={14} aria-hidden="true" />}
               onClick={() => setAddOpen(true)}
             >
-              Add grant
+              {tr('investments.equityTab.addGrant')}
             </Button>
           )}
         </div>
         <div className="mk-panel-body" style={{ overflowX: 'auto' }}>
-          {isLoading && <TabSkeleton variant="equity" label="Loading grants…" header={false} />}
+          {isLoading && (
+            <TabSkeleton
+              variant="equity"
+              label={tr('investments.equityTab.loadingGrants')}
+              header={false}
+            />
+          )}
 
-          {hasError && <ErrorState message="Couldn't load grants." onRetry={vm.refetch} />}
+          {hasError && (
+            <ErrorState message={tr('investments.equityTab.loadFailed')} onRetry={vm.refetch} />
+          )}
 
           {isEmpty && <EquityEmpty onAdd={() => setAddOpen(true)} onAskLucius={onAskLucius} />}
 
@@ -535,15 +597,15 @@ export function EquityTab({ rows = [], onAskLucius }: Props) {
             <table className="eq-table">
               <thead>
                 <tr>
-                  <th className="l">Symbol</th>
-                  <th className="l">Granted</th>
-                  <th>Grant price</th>
-                  <th>Total</th>
-                  <th>Vested</th>
-                  <th>Unvested</th>
-                  <th className="l">Next vest</th>
-                  <th className="l">Status</th>
-                  <th aria-label="Expand" />
+                  <th className="l">{tr('investments.equityTab.col.symbol')}</th>
+                  <th className="l">{tr('investments.equityTab.col.granted')}</th>
+                  <th>{tr('investments.equityTab.col.grantPrice')}</th>
+                  <th>{tr('investments.equityTab.col.total')}</th>
+                  <th>{tr('investments.equityTab.col.vested')}</th>
+                  <th>{tr('investments.equityTab.col.unvested')}</th>
+                  <th className="l">{tr('investments.equityTab.nextVest')}</th>
+                  <th className="l">{tr('investments.equityTab.col.status')}</th>
+                  <th aria-label={tr('investments.equityTab.col.expand')} />
                 </tr>
               </thead>
               <tbody>
@@ -586,7 +648,9 @@ export function EquityTab({ rows = [], onAskLucius }: Props) {
                           {g.nextVest ? (
                             <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
                               {fDate(g.nextVest, 'short', 'always')}
-                              {g.hasOverdue && <Badge tone="neg">Overdue</Badge>}
+                              {g.hasOverdue && (
+                                <Badge tone="neg">{tr('investments.equityTab.overdue')}</Badge>
+                              )}
                             </span>
                           ) : (
                             '—'
@@ -628,7 +692,7 @@ export function EquityTab({ rows = [], onAskLucius }: Props) {
       {!isLoading && !hasError && !isEmpty && (
         <div className="mk-panel">
           <div className="mk-panel-head">
-            <span className="mk-panel-title">Upcoming vests</span>
+            <span className="mk-panel-title">{tr('investments.equityTab.upcomingVests')}</span>
           </div>
           <div className="mk-panel-body">
             <UpcomingVestsList

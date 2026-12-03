@@ -13,6 +13,7 @@ import { SAFE_MARKDOWN_COMPONENTS } from '../../ui/safeMarkdown'
 import remarkGfm from 'remark-gfm'
 import { ChevronDown, LuciusMark } from '../../../ui/icons'
 import { previewText } from './previewText'
+import { useT } from '../../../i18n'
 
 /** The row itself, for use INSIDE an existing `.msg-toolact__rail`. */
 export function ThinkingRow({
@@ -26,6 +27,7 @@ export function ThinkingRow({
    *  thought they chose to read when the turn ends. */
   onUserToggle?: (open: boolean) => void
 }) {
+  const t = useT()
   // ONE line, always, until you tap it — streaming included. While it is being written the
   // line shows the newest words as they arrive; tap it to read the whole thought live.
   //
@@ -75,7 +77,9 @@ export function ThinkingRow({
               text rendered in full directly beneath it, so leaving it up prints those lines
               twice (owner report, 2026-08-22). */}
           {!showPreview ? (
-            <span className="msg-toolact__text">{streaming ? 'Thinking…' : 'Thought process'}</span>
+            <span className="msg-toolact__text">
+              {streaming ? t('chat.tool.thinking') : t('chat.tool.thoughtProcess')}
+            </span>
           ) : (
             /* Never pre-shortened here: a truncation done in JS would bake a different
                sentence into the DOM. CSS clips it, and the full text is one click away. */

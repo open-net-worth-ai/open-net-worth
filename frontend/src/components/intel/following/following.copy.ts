@@ -1,424 +1,785 @@
 import type { FollowKind } from '../../../api/followedPortfolios'
-const PAST_WINDOW = (window: string) =>
-  `Price return of the holdings in the newest filing, at their filed weights, over ${window}. It is not the fund's own return: it applies today's holdings to the past, so recent winners flatter it.`
+import { t } from '../../../i18n'
+
+// Every value is read when a screen renders (a getter or a function), never at module load, so
+// it follows the interface language.
+const K = 'intel.following.'
+const s = (key: string, vars?: Record<string, string | number>) => t(K + key, vars)
+const kindWord = (kind: FollowKind) =>
+  kind === 'house_member' ? 'member' : kind === 'etf_daily' ? 'etf' : 'fund'
+const RANGE_KEYS = ['1W', '1M', '3M', '6M', 'YTD', '1Y', '2Y', '3Y']
 
 export const COPY = {
-  discoverTitle: 'Copy Trading',
-  filterLabel: 'Filter',
-  filterTitle: 'Filter',
-  showLabel: 'Show',
-  sortTitle: 'Sort by',
-  holdingsFilterLabel: 'Show holdings',
-  filterAllHoldings: 'All',
-  filterOwned: 'Owned by you',
-  holdingsSearch: 'Search holdings',
-  noHoldingMatch: (q: string) => `No holding matches "${q}".`,
-  periodLabel: 'Period',
-  noMovesInPeriod: 'No moves in this period.',
-  tradeDetails: 'Trade details',
-  tradeDetailsOf: (symbol: string) => `Every move in ${symbol}`,
+  get discoverTitle() {
+    return s('discoverTitle')
+  },
+  get filterLabel() {
+    return s('filterLabel')
+  },
+  get filterTitle() {
+    return s('filterTitle')
+  },
+  get showLabel() {
+    return s('showLabel')
+  },
+  get sortTitle() {
+    return s('sortTitle')
+  },
+  get holdingsFilterLabel() {
+    return s('holdingsFilterLabel')
+  },
+  get filterAllHoldings() {
+    return s('filterAllHoldings')
+  },
+  get filterOwned() {
+    return s('filterOwned')
+  },
+  get holdingsSearch() {
+    return s('holdingsSearch')
+  },
+  noHoldingMatch: (q: string) => s('noHoldingMatch', { q }),
+  get periodLabel() {
+    return s('periodLabel')
+  },
+  get noMovesInPeriod() {
+    return s('noMovesInPeriod')
+  },
+  get tradeDetails() {
+    return s('tradeDetails')
+  },
+  tradeDetailsOf: (symbol: string) => s('tradeDetailsOf', { symbol }),
   /** The overview chart's headline: what the figure beside it is the return OF. */
-  allMovesTitle: "today's holdings, this period",
-  latestTitle: 'Latest moves',
-  latestInfoLabel: 'What these moves are',
-  latestInfoTrades:
-    'Recent trades: a fund that owns more than 10% of a company must file each trade in it within 2 business days. Exact day, shares and price, but only for its biggest stakes.',
-  latestInfoReport:
-    'Quarterly report: everything it held at the quarter’s end, compared with the report before. It shows what it bought or sold, not the day or the price, and is filed up to 45 days after the quarter ends.',
-  allMovesSection: 'All Moves',
-  backToAllMoves: 'Back to all moves',
-  bySectorTitle: 'By Sector',
-  legendSector: 'Sector',
-  legendStock: 'Stock',
-  legendWeight: 'Weight',
+  get allMovesTitle() {
+    return s('allMovesTitle')
+  },
+  get latestTitle() {
+    return s('latestTitle')
+  },
+  get latestInfoLabel() {
+    return s('latestInfoLabel')
+  },
+  get latestInfoTrades() {
+    return s('latestInfoTrades')
+  },
+  get latestInfoReport() {
+    return s('latestInfoReport')
+  },
+  get allMovesSection() {
+    return s('allMovesSection')
+  },
+  get backToAllMoves() {
+    return s('backToAllMoves')
+  },
+  get bySectorTitle() {
+    return s('bySectorTitle')
+  },
+  get legendSector() {
+    return s('legendSector')
+  },
+  get legendStock() {
+    return s('legendStock')
+  },
+  get legendWeight() {
+    return s('legendWeight')
+  },
   // The change in shares held since the previous report, across the slice's holdings.
-  legendChange: 'vs last qtr',
+  get legendChange() {
+    return s('legendChange')
+  },
   /** A sector (or stock) held for the first time this quarter. */
-  legendNew: 'New',
-  bySizeTitle: 'By Size',
-  allHoldingsTitle: (n: number) => `All Holdings (${n})`,
-  returnTitle: 'Performance',
+  get legendNew() {
+    return s('legendNew')
+  },
+  get bySizeTitle() {
+    return s('bySizeTitle')
+  },
+  allHoldingsTitle: (n: number) => s('allHoldingsTitle', { n }),
+  get returnTitle() {
+    return s('returnTitle')
+  },
   /** A fund's dated trades: the filings it must make within 2 business days of each one. */
-  recentTrades: 'Recent trades',
+  get recentTrades() {
+    return s('recentTrades')
+  },
   /** A quarter's changes: from the quarterly report, which gives no trade days. */
-  boughtReported: (day: string) => `Bought in the ${day} report`,
-  soldReported: (day: string) => `Sold in the ${day} report`,
-  youOwn: 'You own',
-  openStock: (symbol: string) => `Open ${symbol}`,
+  boughtReported: (day: string) => s('boughtReported', { day }),
+  soldReported: (day: string) => s('soldReported', { day }),
+  get youOwn() {
+    return s('youOwn')
+  },
+  openStock: (symbol: string) => s('openStock', { symbol }),
   /** A range in words, after a figure: "+12.3% past year". */
   rangeWords: (range: string) =>
-    ({
-      '1W': 'past week',
-      '1M': 'past month',
-      '3M': 'past 3 months',
-      '6M': 'past 6 months',
-      YTD: 'this year',
-      '1Y': 'past year',
-      '2Y': 'past 2 years',
-      '3Y': 'past 3 years',
-    })[range] ?? 'since the start',
-  breadcrumbLabel: 'Breadcrumb',
-  cancel: 'Cancel',
-  save: 'Save',
-  tradesTitle: 'Trades',
-  form4Title: 'Exact trades since the filing',
+    RANGE_KEYS.includes(range) ? s(`range.${range}`) : s('range.sinceStart'),
+  get breadcrumbLabel() {
+    return s('breadcrumbLabel')
+  },
+  get cancel() {
+    return s('cancel')
+  },
+  get save() {
+    return s('save')
+  },
+  get tradesTitle() {
+    return s('tradesTitle')
+  },
+  get form4Title() {
+    return s('form4Title')
+  },
   changesTitle: (kind: FollowKind) =>
-    kind === 'etf_daily' ? 'Changes since the previous day' : 'Changes last quarter',
-  noTicker: 'No ticker',
-  holdingActions: (symbol: string) => `Actions for ${symbol}`,
-  tickerSetAction: 'Set ticker',
-  tickerFixAction: 'Wrong ticker?',
-  tickerFixFor: (symbol: string) => `Wrong ticker? Fix ${symbol}`,
-  tickerSetTitle: 'Set the ticker',
-  tickerFixTitle: 'Correct the ticker',
-  tickerLabel: 'Ticker',
-  tickerPlaceholder: 'Search a company or type a ticker',
-  tickerSearchLabel: 'Search for the stock',
-  tickerResultsLabel: 'Matching stocks',
-  tickerNoResults: 'No stock matches. Type the ticker if you know it.',
-  tickerUse: (symbol: string) => `Use ${symbol}`,
-  tickerFiledAs: (name: string) => `The filing lists this holding as ${name}.`,
-  tickerHelp:
-    'We could not match it to a stock, so it is left out of anything copied. Pick it above; we check it has a price before saving.',
-  tickerClearHelp: 'Leave it empty to go back to the ticker we looked up.',
-  tickerWatchesToo: 'Saving also starts watching this portfolio, which is where the fix is kept.',
+    kind === 'etf_daily' ? s('changesTitleDaily') : s('changesTitleQuarter'),
+  get noTicker() {
+    return s('noTicker')
+  },
+  holdingActions: (symbol: string) => s('holdingActions', { symbol }),
+  get tickerSetAction() {
+    return s('tickerSetAction')
+  },
+  get tickerFixAction() {
+    return s('tickerFixAction')
+  },
+  tickerFixFor: (symbol: string) => s('tickerFixFor', { symbol }),
+  get tickerSetTitle() {
+    return s('tickerSetTitle')
+  },
+  get tickerFixTitle() {
+    return s('tickerFixTitle')
+  },
+  get tickerLabel() {
+    return s('tickerLabel')
+  },
+  get tickerPlaceholder() {
+    return s('tickerPlaceholder')
+  },
+  get tickerSearchLabel() {
+    return s('tickerSearchLabel')
+  },
+  get tickerResultsLabel() {
+    return s('tickerResultsLabel')
+  },
+  get tickerNoResults() {
+    return s('tickerNoResults')
+  },
+  tickerUse: (symbol: string) => s('tickerUse', { symbol }),
+  tickerFiledAs: (name: string) => s('tickerFiledAs', { name }),
+  get tickerHelp() {
+    return s('tickerHelp')
+  },
+  get tickerClearHelp() {
+    return s('tickerClearHelp')
+  },
+  get tickerWatchesToo() {
+    return s('tickerWatchesToo')
+  },
   about: (f: { kind: FollowKind; name: string; subtitle: string }) =>
     f.kind === 'house_member'
-      ? `${f.name}'s stock trades, from the disclosures House members must file within 45 days of a trade.`
+      ? s('aboutMember', { name: f.name })
       : f.kind === 'etf_daily'
-        ? `${f.name}'s holdings, from the list ARK publishes every trading day.`
-        : `${f.name}'s US stock holdings${f.subtitle ? `, run by ${f.subtitle}` : ''}, as it reports them to the SEC each quarter, within 45 days of the quarter's end.`,
-  colStock: 'Name',
-  colChange: 'Change (USD)',
-  colShares: 'Shares',
-  colTraded: 'Traded',
-  colFiled: 'Filed',
-  colDate: 'Date',
-  colAvgPrice: 'Avg price',
-  kpiValue: 'Holdings value',
-  kpiCount: 'Stocks held',
-  priceLabel: 'Price',
+        ? s('aboutEtf', { name: f.name })
+        : f.subtitle
+          ? s('aboutFundRunBy', { name: f.name, by: f.subtitle })
+          : s('aboutFund', { name: f.name }),
+  get colStock() {
+    return s('colStock')
+  },
+  get colChange() {
+    return s('colChange')
+  },
+  get colShares() {
+    return s('colShares')
+  },
+  get colTraded() {
+    return s('colTraded')
+  },
+  get colFiled() {
+    return s('colFiled')
+  },
+  get colDate() {
+    return s('colDate')
+  },
+  get colAvgPrice() {
+    return s('colAvgPrice')
+  },
+  get kpiValue() {
+    return s('kpiValue')
+  },
+  get kpiCount() {
+    return s('kpiCount')
+  },
+  get priceLabel() {
+    return s('priceLabel')
+  },
   /** A picked move's latest close, said as such: not the price they paid. */
-  priceNow: (price: string) => `now ${price}`,
-  stocksCount: (n: number) => `${n} ${n === 1 ? 'stock' : 'stocks'}`,
-  kpiReturn: '1Y return',
-  kpiSincePrevious: (change: string) => `${change} since the previous filing`,
-  colWeight: '% Portfolio',
-  colSharesHeld: 'Shares held',
-  colLastTrade: 'Last trade',
-  sortLabel: 'Sort portfolios',
-  noPriceSince: 'No price since it was filed',
-  sectionsLabel: (name: string) => `${name} sections`,
-  activityFilter: { all: 'All', buy: 'Bought', sell: 'Sold' },
-  openLabel: (name: string) => `Open ${name}`,
+  priceNow: (price: string) => s('priceNow', { price }),
+  stocksCount: (n: number) => s('stocksCount', { n }),
+  get kpiReturn() {
+    return s('kpiReturn')
+  },
+  kpiSincePrevious: (change: string) => s('kpiSincePrevious', { change }),
+  get colWeight() {
+    return s('colWeight')
+  },
+  get colSharesHeld() {
+    return s('colSharesHeld')
+  },
+  get colLastTrade() {
+    return s('colLastTrade')
+  },
+  get sortLabel() {
+    return s('sortLabel')
+  },
+  get noPriceSince() {
+    return s('noPriceSince')
+  },
+  sectionsLabel: (name: string) => s('sectionsLabel', { name }),
+  get activityFilter() {
+    return {
+      all: s('activityFilter.all'),
+      buy: s('activityFilter.buy'),
+      sell: s('activityFilter.sell'),
+    }
+  },
+  openLabel: (name: string) => s('openLabel', { name }),
   /** After a card's return: a year of copying each report as it was filed. */
-  oneYear: '1Y return',
-  cardUnavailable: 'No figures yet',
-  backToAll: 'Copy Trading',
-  crumbThis: (kind: FollowKind) =>
-    kind === 'house_member' ? 'This member' : kind === 'etf_daily' ? 'This ETF' : 'This fund',
-  backToAllLabel: 'Back to Copy Trading',
-  loadingPage: 'Loading the portfolio…',
+  get oneYear() {
+    return s('oneYear')
+  },
+  get cardUnavailable() {
+    return s('cardUnavailable')
+  },
+  get backToAll() {
+    return s('backToAll')
+  },
+  crumbThis: (kind: FollowKind) => s(`crumbThis.${kindWord(kind)}`),
+  get backToAllLabel() {
+    return s('backToAllLabel')
+  },
+  get loadingPage() {
+    return s('loadingPage')
+  },
   /** A first look is slow because the app reads the source itself; the floating banner says
    *  so once the wait is real (the asset page's pattern). */
   fetchPageTitle: (kind: FollowKind, given: string) =>
-    `Loading ${
-      // Opened from its address alone, a page may not know the name until it loads.
-      given.trim() ||
-      (kind === 'house_member' ? 'this member' : kind === 'etf_daily' ? 'this ETF' : 'this fund')
-    }`,
+    // Opened from its address alone, a page may not know the name until it loads.
+    given.trim()
+      ? s('fetchPageTitle', { name: given.trim() })
+      : s(`fetchPageTitleThis.${kindWord(kind)}`),
   fetchPageSub: (kind: FollowKind, seconds: number) =>
     kind === 'fund_13f'
-      ? `Reading its reports from the SEC and pricing every holding · ${seconds}s`
+      ? s('fetchPageSub.fund', { seconds })
       : kind === 'house_member'
-        ? `Reading their disclosures from the House Clerk and pricing every trade · ${seconds}s`
-        : `Reading the fund's holdings file and pricing every holding · ${seconds}s`,
-  fetchCardsTitle: (n: number) => (n === 1 ? 'Loading 1 portfolio' : `Loading ${n} portfolios`),
-  fetchCardsSub:
-    'Reading their reports from the SEC or the House and pricing them. A portfolio opened before loads faster.',
-  searchSlowTitle: 'Searching the SEC and the House',
-  searchSlowSub: 'A new search takes a couple of seconds. The same one again is instant.',
-  pageErrorBody: "The filing didn't load. Try again.",
+        ? s('fetchPageSub.member', { seconds })
+        : s('fetchPageSub.etf', { seconds }),
+  fetchCardsTitle: (n: number) => s('fetchCardsTitle', { n }),
+  get fetchCardsSub() {
+    return s('fetchCardsSub')
+  },
+  get searchSlowTitle() {
+    return s('searchSlowTitle')
+  },
+  get searchSlowSub() {
+    return s('searchSlowSub')
+  },
+  get pageErrorBody() {
+    return s('pageErrorBody')
+  },
   /** The date line names the source too: what was published, and when. */
-  updated: (kind: FollowKind, day: string) =>
-    kind === 'house_member'
-      ? `Disclosure filed ${day}`
-      : kind === 'etf_daily'
-        ? `Daily holdings ${day}`
-        : `Disclosed ${day}`,
-  latestTrade: (day: string) => `Latest trade ${day}`,
+  updated: (kind: FollowKind, day: string) => s(`updated.${kindWord(kind)}`, { day }),
+  latestTrade: (day: string) => s('latestTrade', { day }),
   /** A Discover card's date line: one word for every source, as Moomoo's cards say it. */
-  cardUpdated: (day: string) => `Updated ${day}`,
+  cardUpdated: (day: string) => s('cardUpdated', { day }),
   /** The snapshot every tab but Trading Activity is built on. */
-  holdingsOn: (day: string) => `Holdings on ${day}`,
+  holdingsOn: (day: string) => s('holdingsOn', { day }),
   /** A fund's snapshot, named by the filing it comes from (hover: the day it describes). */
-  quarterlyFiled: (day: string) => `Quarterly report filed ${day}`,
+  quarterlyFiled: (day: string) => s('quarterlyFiled', { day }),
   /** The header's short form; the full wording is its tooltip. */
-  filedShort: (day: string) => `Filed ${day}`,
-  holdingsAsOf: (day: string) => `Holdings as of ${day}`,
-  disclosedOn: (day: string) => `Disclosed ${day}`,
+  filedShort: (day: string) => s('filedShort', { day }),
+  holdingsAsOf: (day: string) => s('holdingsAsOf', { day }),
+  disclosedOn: (day: string) => s('disclosedOn', { day }),
   /** A quarter whose filing deadline passed with no holdings report from them. */
-  notDisclosed: (quarter: string) => `${quarter} not disclosed`,
-  watch: 'Watch',
-  watching: 'Watching',
-  watchLabel: 'Watch: get an Intel story when they file',
-  unwatchLabel: 'Stop watching',
-  unwatch: 'Stop watching',
+  notDisclosed: (quarter: string) => s('notDisclosed', { quarter }),
+  get watch() {
+    return s('watch')
+  },
+  get watching() {
+    return s('watching')
+  },
+  get watchLabel() {
+    return s('watchLabel')
+  },
+  get unwatchLabel() {
+    return s('unwatchLabel')
+  },
+  get unwatch() {
+    return s('unwatch')
+  },
   /** Said once after the bell is tapped, so the tap is never silent. */
-  watchedNotice: (kind: FollowKind, name: string) =>
-    `Watching ${name}. You'll get an Intel story ${
-      kind === 'house_member'
-        ? 'each time they disclose a trade'
-        : kind === 'etf_daily'
-          ? 'on days its holdings change'
-          : 'each time they file a new quarterly report'
-    }.`,
-  unwatchedNotice: (name: string) =>
-    `Stopped watching ${name}. You won't get stories about it any more.`,
-  tabActivity: 'Trading Activity',
+  watchedNotice: (kind: FollowKind, name: string) => s(`watchedNotice.${kindWord(kind)}`, { name }),
+  unwatchedNotice: (name: string) => s('unwatchedNotice', { name }),
+  get tabActivity() {
+    return s('tabActivity')
+  },
   // The tab with who they are, their key figures and what they hold (owner, 2026-11-13).
-  tabHoldings: 'Overview',
-  tabOverview: 'Overview',
-  tabCompare: 'Comparison',
-  aboutLabel: (name: string) => `About ${name}`,
-  aboutMore: 'More',
-  aboutLess: 'Less',
+  get tabHoldings() {
+    return s('tabHoldings')
+  },
+  get tabOverview() {
+    return s('tabOverview')
+  },
+  get tabCompare() {
+    return s('tabCompare')
+  },
+  aboutLabel: (name: string) => s('aboutLabel', { name }),
+  get aboutMore() {
+    return s('aboutMore')
+  },
+  get aboutLess() {
+    return s('aboutLess')
+  },
   /** Since the day it became public: the first day a copier could have acted. */
-  sinceFiled: (_source: string, day: string) => `since it became public on ${day}`,
-  sinceFiledCol: 'Since filed',
+  sinceFiled: (_source: string, day: string) => s('sinceFiled', { day }),
+  get sinceFiledCol() {
+    return s('sinceFiledCol')
+  },
 
-  listTitle: 'Portfolios you follow',
-  follow: 'Follow a portfolio',
-  followShort: 'Follow',
-  loadingList: 'Loading followed portfolios…',
-  listErrorTitle: "Couldn't load your followed portfolios",
-  listErrorBody: "We couldn't reach the server. Check your connection and try again.",
-  dialogIntro: 'Pick a fund or a House member. We read their public filings.',
-  searchLabel: 'Search funds and House members',
-  searchPlaceholder: 'Fund or member name',
-  featured: 'Featured',
-  results: (q: string) => `Results for “${q}”`,
-  followAction: 'Follow',
-  following: 'Following',
-  followBusy: 'Following…',
-  tryAgain: 'Try again',
-  fetching: 'Fetching the latest filing. This can take a few seconds.',
-  followFailed: (name: string, why: string) => `Couldn't follow ${name}. ${why}`,
-  searching: 'Searching…',
-  searchErrorTitle: "Couldn't search",
-  searchErrorBody: "The directory didn't answer. Try again.",
-  searchingFilings: 'Searching SEC filings…',
-  noMatch: (q: string) => `No match for “${q}”. Try the name as it appears on the filing.`,
-  close: 'Close',
-  fund: 'Fund',
-  member: 'House member',
-  memberShort: 'Member',
-  upToDate: 'Up to date',
-  outOfDate: 'Out of date',
-  couldNotUpdate: 'Could not update',
-  noDataYet: 'No data yet',
-  estimated: 'Estimated',
+  get listTitle() {
+    return s('listTitle')
+  },
+  get follow() {
+    return s('follow')
+  },
+  get followShort() {
+    return s('followShort')
+  },
+  get loadingList() {
+    return s('loadingList')
+  },
+  get listErrorTitle() {
+    return s('listErrorTitle')
+  },
+  get listErrorBody() {
+    return s('listErrorBody')
+  },
+  get dialogIntro() {
+    return s('dialogIntro')
+  },
+  get searchLabel() {
+    return s('searchLabel')
+  },
+  get searchPlaceholder() {
+    return s('searchPlaceholder')
+  },
+  get featured() {
+    return s('featured')
+  },
+  results: (q: string) => s('results', { q }),
+  get followAction() {
+    return s('followAction')
+  },
+  get following() {
+    return s('following')
+  },
+  get followBusy() {
+    return s('followBusy')
+  },
+  get tryAgain() {
+    return s('tryAgain')
+  },
+  get fetching() {
+    return s('fetching')
+  },
+  followFailed: (name: string, why: string) => s('followFailed', { name, why }),
+  get searching() {
+    return s('searching')
+  },
+  get searchErrorTitle() {
+    return s('searchErrorTitle')
+  },
+  get searchErrorBody() {
+    return s('searchErrorBody')
+  },
+  get searchingFilings() {
+    return s('searchingFilings')
+  },
+  noMatch: (q: string) => s('noMatch', { q }),
+  get close() {
+    return s('close')
+  },
+  get fund() {
+    return s('fund')
+  },
+  get member() {
+    return s('member')
+  },
+  get memberShort() {
+    return s('memberShort')
+  },
+  get upToDate() {
+    return s('upToDate')
+  },
+  get outOfDate() {
+    return s('outOfDate')
+  },
+  get couldNotUpdate() {
+    return s('couldNotUpdate')
+  },
+  get noDataYet() {
+    return s('noDataYet')
+  },
+  get estimated() {
+    return s('estimated')
+  },
   /** The key figures atop Holdings: a small name over each. */
-  figValue: 'Value',
-  figStocks: 'Stocks',
-  figFiled: 'Report filed',
-  figHoldingsOn: 'Holdings on',
-  figLatestTrade: 'Latest trade',
-  estimatedSubtitle:
-    'Estimated from disclosed trades over the last 36 months. Members report ranges, not exact amounts.',
-  refresh: 'Refresh',
-  unfollow: 'Unfollow',
-  unfollowTitle: (name: string) => `Stop watching ${name}?`,
-  unfollowBody:
-    'You will no longer get a story when they file. Your accounts and any copy automation are not touched.',
+  get figValue() {
+    return s('figValue')
+  },
+  get figStocks() {
+    return s('figStocks')
+  },
+  get figFiled() {
+    return s('figFiled')
+  },
+  get figHoldingsOn() {
+    return s('figHoldingsOn')
+  },
+  get figLatestTrade() {
+    return s('figLatestTrade')
+  },
+  get estimatedSubtitle() {
+    return s('estimatedSubtitle')
+  },
+  get refresh() {
+    return s('refresh')
+  },
+  get unfollow() {
+    return s('unfollow')
+  },
+  unfollowTitle: (name: string) => s('unfollowTitle', { name }),
+  get unfollowBody() {
+    return s('unfollowBody')
+  },
   /** Stop watching while an Auto-copy of it is running: it would keep running every week. */
-  unfollowAutoCopyBody: (n: number) =>
-    `You will no longer get a story when they file. ${
-      n === 1 ? 'An Auto-copy automation copies' : `${n} Auto-copy automations copy`
-    } this portfolio: without it followed, ${n === 1 ? 'it' : 'they'} can't trade, so pausing is the clean stop. Your accounts are not touched.`,
-  unfollowPauseAutoCopy: (n: number) => (n === 1 ? 'Also pause Auto-copy' : `Also pause all ${n}`),
-  unwatchedPausedNotice: (name: string) => `Stopped watching ${name} and paused its Auto-copy.`,
-  unwatchedPauseFailed: (name: string) =>
-    `Stopped watching ${name}, but its Auto-copy could not be paused. Pause it in Automations.`,
-  staleFund: (age: string) =>
-    `This is the latest filing we have, and it is ${age.replace(/ ago$/, '')} old. Copying it may not reflect what they hold today.`,
-  staleMember: 'No trades were filed in the last 36 months.',
-  updateFailed: (error: string, asOf: string) =>
-    `We couldn't update this portfolio: ${error}. Showing the last good version from ${asOf}.`,
-  refreshFailed: (error: string) => `Couldn't refresh. ${error}`,
-  saveFailed: (error: string) => `Couldn't save. ${error}`,
-  loadFailedTitle: "Couldn't load this portfolio",
-  nothingYetTitle: 'Nothing to show yet',
-  nothingYetBody:
-    "We haven't found a filing for this portfolio. Try Refresh, or check back after its next report.",
-  holdingsTitle: 'Holdings',
-  mapBySector: 'Holdings by sector. Tap a sector to list only its holdings.',
-  mapByStock: 'Holdings by size. Tap one to find it in the list.',
-  showAll: 'Show all',
-  notCounted: 'Option or other asset, not counted in the weights',
-  showAllTrades: (n: number) => `Show all ${n} trades`,
-  refreshing: 'Checking for a newer filing…',
-  viewFiling: 'SEC filing',
-  viewReport: 'House Clerk report',
-  positionsAsOf: (day: string, age: string) => `Positions as of ${day}${age ? `, ${age}` : ''}`,
-  lastReport: (day: string, age: string) => `Last report ${day}, ${age}`,
-  checked: (ago: string) => `Checked ${ago}`,
-  checkedInfo: (when: string) =>
-    `Last checked for a newer filing on ${when}. The app checks automatically twice a day while it is running, and whenever you choose Refresh in the menu. A new filing also appears as a story in Intel. The chart uses daily prices, which update separately through the day.`,
-  moreActions: (name: string) => `More actions for ${name}`,
-  changeBasis:
-    'Share changes are between two quarter-ends. The report gives no trade dates or prices, so dollar figures use the quarter-end price and are approximate.',
-  noTrades: 'No trades filed in the last 36 months.',
-  unreadReports: (n: number) => `${n} reports could not be read and are left out.`,
-  unmatched: (n: number) =>
-    `${n} ${n === 1 ? 'holding has' : 'holdings have'} no ticker we could match and are left out:`,
-  copyCta: 'Auto-copy',
-  paperCopyCta: 'Paper-copy',
-  paperCopyPitch: 'Copy it with pretend money first, in Paper Trading',
-  copyPitch:
-    'Lucius buys and sells in your broker account to match this portfolio, every week. You set the amount and your rules, and you can have it ask before every order.',
-  askLucius: 'Ask Lucius',
-  copyTrade: 'Copy trade',
-  copyTradeLabel: (what: string) => `Copy this trade: ${what}`,
-  askLabel: (name: string) => `Ask Lucius about ${name}`,
-  movesTitle: 'Latest moves',
-  noMoves: 'No change in the holdings shown since the previous filing.',
-  showAllMoves: (n: number) => `Show all ${n} moves`,
-  perfLine: 'These holdings',
-  perfOn: (day: string) => `These holdings from the start of the window to ${day}`,
-  perfPeriodLabel: 'Performance window',
+  unfollowAutoCopyBody: (n: number) => s('unfollowAutoCopyBody', { n }),
+  unfollowPauseAutoCopy: (n: number) => s('unfollowPauseAutoCopy', { n }),
+  unwatchedPausedNotice: (name: string) => s('unwatchedPausedNotice', { name }),
+  unwatchedPauseFailed: (name: string) => s('unwatchedPauseFailed', { name }),
+  staleFund: (age: string) => s('staleFund', { age: age.replace(/ ago$/, '') }),
+  get staleMember() {
+    return s('staleMember')
+  },
+  updateFailed: (error: string, asOf: string) => s('updateFailed', { error, asOf }),
+  refreshFailed: (error: string) => s('refreshFailed', { error }),
+  saveFailed: (error: string) => s('saveFailed', { error }),
+  get loadFailedTitle() {
+    return s('loadFailedTitle')
+  },
+  get nothingYetTitle() {
+    return s('nothingYetTitle')
+  },
+  get nothingYetBody() {
+    return s('nothingYetBody')
+  },
+  get holdingsTitle() {
+    return s('holdingsTitle')
+  },
+  get mapBySector() {
+    return s('mapBySector')
+  },
+  get mapByStock() {
+    return s('mapByStock')
+  },
+  get showAll() {
+    return s('showAll')
+  },
+  get notCounted() {
+    return s('notCounted')
+  },
+  showAllTrades: (n: number) => s('showAllTrades', { n }),
+  get refreshing() {
+    return s('refreshing')
+  },
+  get viewFiling() {
+    return s('viewFiling')
+  },
+  get viewReport() {
+    return s('viewReport')
+  },
+  positionsAsOf: (day: string, age: string) =>
+    age ? s('positionsAsOfAge', { day, age }) : s('positionsAsOf', { day }),
+  lastReport: (day: string, age: string) => s('lastReport', { day, age }),
+  checked: (ago: string) => s('checked', { ago }),
+  checkedInfo: (when: string) => s('checkedInfo', { when }),
+  moreActions: (name: string) => s('moreActions', { name }),
+  get changeBasis() {
+    return s('changeBasis')
+  },
+  get noTrades() {
+    return s('noTrades')
+  },
+  unreadReports: (n: number) => s('unreadReports', { n }),
+  unmatched: (n: number) => s('unmatched', { n }),
+  get copyCta() {
+    return s('copyCta')
+  },
+  get paperCopyCta() {
+    return s('paperCopyCta')
+  },
+  get paperCopyPitch() {
+    return s('paperCopyPitch')
+  },
+  get copyPitch() {
+    return s('copyPitch')
+  },
+  get askLucius() {
+    return s('askLucius')
+  },
+  get copyTrade() {
+    return s('copyTrade')
+  },
+  copyTradeLabel: (what: string) => s('copyTradeLabel', { what }),
+  askLabel: (name: string) => s('askLabel', { name }),
+  get movesTitle() {
+    return s('movesTitle')
+  },
+  get noMoves() {
+    return s('noMoves')
+  },
+  showAllMoves: (n: number) => s('showAllMoves', { n }),
+  get perfLine() {
+    return s('perfLine')
+  },
+  perfOn: (day: string) => s('perfOn', { day }),
+  get perfPeriodLabel() {
+    return s('perfPeriodLabel')
+  },
   /** After the return figure, the range in words. */
   returnWhen: (range: string) =>
-    `today's holdings, ${
-      {
-        '1W': 'past week',
-        '1M': 'past month',
-        '3M': 'past 3 months',
-        '6M': 'past 6 months',
-        YTD: 'this year',
-        '1Y': 'past year',
-        '2Y': 'past 2 years',
-        '3Y': 'past 3 years',
-      }[range] ?? 'all time'
-    }`,
-  yourPortfolio: 'Your portfolio',
+    s('returnWhen', {
+      range: RANGE_KEYS.includes(range) ? s(`range.${range}`) : s('range.allTime'),
+    }),
+  get yourPortfolio() {
+    return s('yourPortfolio')
+  },
   /** The Overview's "You vs." section: everything that compares them with your book. */
-  vsTitle: (name: string) => `You vs. ${name}`,
-  vsLoading: 'Comparing with your portfolio',
-  vsUnavailable: "The comparison with your portfolio didn't load. Try again later.",
-  yourBand: (band: string) => `Your ${band.replace(/^\w/, (c) => c.toLowerCase())}`,
-  compareWith: 'Compare with',
+  vsTitle: (name: string) => s('vsTitle', { name }),
+  get vsLoading() {
+    return s('vsLoading')
+  },
+  get vsUnavailable() {
+    return s('vsUnavailable')
+  },
+  /** "Your stocks & ETFs": your side of the comparison, limited to one band. */
+  yourBand: (band: 'equity' | 'crypto' | 'commodity' | 'all_assets') => s(`yourBand.${band}`),
+  get compareWith() {
+    return s('compareWith')
+  },
   // The menu changes only YOUR side, and says so: theirs is always their whole report.
-  compareAll: 'All your investments',
+  get compareAll() {
+    return s('compareAll')
+  },
   // Your investments plus what you own (a home, a car): shown only when you own one.
-  compareAllAssets: 'All your assets',
-  compareBand: {
-    equity: 'Stocks & ETFs',
-    crypto: 'Crypto',
-    commodity: 'Commodities',
-    all_assets: 'Assets',
-  } as const,
+  get compareAllAssets() {
+    return s('compareAllAssets')
+  },
+  get compareBand() {
+    return {
+      equity: s('compareBand.equity'),
+      crypto: s('compareBand.crypto'),
+      commodity: s('compareBand.commodity'),
+      all_assets: s('compareBand.all_assets'),
+    } as const
+  },
   // Under the risk table when your line includes what you own.
-  riskOwnedAssetsCaveat:
-    'Property and other assets are valued only when you record a value, so their swings look calmer than they are.',
-  riskTitle: 'Risk over this range',
-  riskSwings: 'Swings',
-  riskSwingsTip:
-    'How much the line moves up and down in a typical year (annualised volatility of its weekly returns). Lower is steadier.',
-  riskWorstFall: 'Worst fall',
-  riskWorstFallTip: 'The deepest drop from a high to a later low within this range.',
-  riskBeta: 'Moves with market',
-  riskBetaTip:
-    'How much the line tends to move when the benchmark moves 1%. 1.00 moves in step; below 1 moves less.',
-  riskExplain:
-    'Swings: how much it moves up and down in a typical year. Worst fall: the deepest drop from a high. Moves with market: 1.00 moves in step with the benchmark. Return per risk: the yearly return for each unit of swing (Sharpe); higher is better.',
-  riskSharpe: 'Return per risk',
-  riskYou: 'You',
-  riskThem: 'Them',
+  get riskOwnedAssetsCaveat() {
+    return s('riskOwnedAssetsCaveat')
+  },
+  get riskTitle() {
+    return s('riskTitle')
+  },
+  get riskSwings() {
+    return s('riskSwings')
+  },
+  get riskSwingsTip() {
+    return s('riskSwingsTip')
+  },
+  get riskWorstFall() {
+    return s('riskWorstFall')
+  },
+  get riskWorstFallTip() {
+    return s('riskWorstFallTip')
+  },
+  get riskBeta() {
+    return s('riskBeta')
+  },
+  get riskBetaTip() {
+    return s('riskBetaTip')
+  },
+  get riskExplain() {
+    return s('riskExplain')
+  },
+  get riskSharpe() {
+    return s('riskSharpe')
+  },
+  get riskYou() {
+    return s('riskYou')
+  },
+  get riskThem() {
+    return s('riskThem')
+  },
   /** How your line and theirs move together, read as a sentence (Pearson, weekly). */
   riskCorrelation: (name: string, yours: string, c: number) => {
-    const how =
-      c >= 0.7
-        ? 'closely, so adding their stocks would barely spread your risk'
-        : c >= 0.3
-          ? 'partly, so adding their stocks would spread your risk a little'
-          : c > -0.3
-            ? 'almost independently, so adding their stocks would spread your risk'
-            : 'in opposite directions, so adding their stocks would offset some of your risk'
-    return `${name} and ${yours.replace(/^Your/, 'your')} move ${how} (correlation ${c.toFixed(2)}).`
+    const how = c >= 0.7 ? 'close' : c >= 0.3 ? 'partly' : c > -0.3 ? 'independent' : 'opposite'
+    // `yours` is a label ("Your portfolio"); mid-sentence it starts in lower case.
+    return s(`riskCorrelation.${how}`, {
+      name,
+      yours: yours.replace(/^\S/, (ch) => ch.toLowerCase()),
+      c: c.toFixed(2),
+    })
   },
-  riskTooShort: 'Pick a longer range: under two months is too short to judge swings.',
-  overlapTitle: 'What you share',
+  get riskTooShort() {
+    return s('riskTooShort')
+  },
+  get overlapTitle() {
+    return s('overlapTitle')
+  },
   overlapLead: (shared: number, total: number, heldPct: string) =>
-    `You hold ${shared} of their ${total} stocks: ${heldPct} of their portfolio.`,
-  overlapNone: (name: string) => `You don't hold any of ${name}'s stocks.`,
-  overlapSame: 'Overlap',
-  overlapShared: 'Shared stocks',
-  overlapTotal: 'Total',
+    s('overlapLead', { shared, total, heldPct }),
+  overlapNone: (name: string) => s('overlapNone', { name }),
+  get overlapSame() {
+    return s('overlapSame')
+  },
+  get overlapShared() {
+    return s('overlapShared')
+  },
+  get overlapTotal() {
+    return s('overlapTotal')
+  },
   overlapUnmatched: (n: number, pct: string) =>
-    `${n.toLocaleString('en-US')} of their holdings (${pct} of the portfolio) don't have a ticker yet, so they can't be compared with yours. They're matched over time.`,
-  overlapOfTheirs: 'Shared, as % of theirs',
-  overlapOfYours: 'Shared, as % of yours',
-  overlapBoth: 'You both own',
-  overlapTheirs: 'Theirs',
-  overlapYours: 'Yours',
-  overlapMissing: (list: string) => `Their biggest you don't own: ${list}`,
-  spreadTitle: 'How each is spread',
-  sectorsTitle: 'Sectors',
-  topFiveTitle: 'Top 5 holdings',
-  topFiveOf: (who: string) => `${who}'s top 5 holdings`,
-  spreadCount: 'Holdings',
-  spreadTop5: 'Top 5',
-  spreadLargest: 'Largest',
-  spreadLargestOf: (symbol: string) => `Largest: ${symbol}`,
-  sectorsOf: (who: string) => `${who} by sector`,
-  sectorsRest: 'Rest',
-  sectorsMore: (n: number) => `${n} more`,
-  sectorsLess: 'Show fewer',
-  sectorStocks: (sector: string) => `Stocks in ${sector}`,
-  sectorShowAll: (n: number) => `Show all ${n.toLocaleString()}`,
-  loadingYours: 'Loading your return',
+    s('overlapUnmatched', { n: n.toLocaleString('en-US'), pct }),
+  get overlapOfTheirs() {
+    return s('overlapOfTheirs')
+  },
+  get overlapOfYours() {
+    return s('overlapOfYours')
+  },
+  get overlapBoth() {
+    return s('overlapBoth')
+  },
+  get overlapTheirs() {
+    return s('overlapTheirs')
+  },
+  get overlapYours() {
+    return s('overlapYours')
+  },
+  overlapMissing: (list: string) => s('overlapMissing', { list }),
+  get spreadTitle() {
+    return s('spreadTitle')
+  },
+  get sectorsTitle() {
+    return s('sectorsTitle')
+  },
+  get topFiveTitle() {
+    return s('topFiveTitle')
+  },
+  topFiveOf: (who: string) => s('topFiveOf', { who }),
+  get spreadCount() {
+    return s('spreadCount')
+  },
+  get spreadTop5() {
+    return s('spreadTop5')
+  },
+  get spreadLargest() {
+    return s('spreadLargest')
+  },
+  spreadLargestOf: (symbol: string) => s('spreadLargestOf', { symbol }),
+  sectorsOf: (who: string) => s('sectorsOf', { who }),
+  get sectorsRest() {
+    return s('sectorsRest')
+  },
+  sectorsMore: (n: number) => s('sectorsMore', { n }),
+  get sectorsLess() {
+    return s('sectorsLess')
+  },
+  sectorStocks: (sector: string) => s('sectorStocks', { sector }),
+  sectorShowAll: (n: number) => s('sectorShowAll', { n: n.toLocaleString() }),
+  get loadingYours() {
+    return s('loadingYours')
+  },
   /** Your line starts after the range does: from your history's first day. */
-  yourSince: (day: string) => `From ${day}, where your history in this app starts`,
-  holdingsShort: 'Holdings',
-  perfLineToday: "Today's holdings",
+  yourSince: (day: string) => s('yourSince', { day }),
+  get holdingsShort() {
+    return s('holdingsShort')
+  },
+  get perfLineToday() {
+    return s('perfLineToday')
+  },
   /** How the portfolio's line is worked out, on its name. */
-  perfLineCopiedTip:
-    'Worked out from its reports: each one bought on the day it was filed and held until the next, before costs and dividends.',
-  perfChartLabelFor: (line: string) =>
-    `${line}, your portfolio and the benchmark over the chosen range`,
-  perfCaption: {
-    '1M': 'These holdings over the past month',
-    '6M': 'These holdings over the past 6 months',
-    '12M': 'These holdings over the past 12 months',
-    FILING: 'These holdings since the filing',
+  get perfLineCopiedTip() {
+    return s('perfLineCopiedTip')
+  },
+  perfChartLabelFor: (line: string) => s('perfChartLabelFor', { line }),
+  get perfCaption() {
+    return {
+      '1M': s('perfCaption.1M'),
+      '6M': s('perfCaption.6M'),
+      '12M': s('perfCaption.12M'),
+      FILING: s('perfCaption.FILING'),
+    }
   },
   // Each stock's own price return over the window (not the fund's gain on it).
-  perfColumn: { '1M': '1M return', '6M': '6M return', '12M': '1Y return', FILING: 'Since filing' },
-  perfInfo: {
-    '1M': PAST_WINDOW('the past month'),
-    '6M': PAST_WINDOW('the past 6 months'),
-    '12M': PAST_WINDOW('the past 12 months'),
-    FILING:
-      'What copying this portfolio on the day it was filed would have returned since, before costs and dividends.',
+  get perfColumn() {
+    return {
+      '1M': s('perfColumn.1M'),
+      '6M': s('perfColumn.6M'),
+      '12M': s('perfColumn.12M'),
+      FILING: s('perfColumn.FILING'),
+    }
   },
-  perfUnavailable: 'Price history is not available for these holdings right now.',
-  perfErrorTitle: "Couldn't load performance",
-  perfErrorBody: 'The price history did not load. Try again.',
-  sinceTradeHead: 'and the stock since',
-  sinceTradeTitle: "The stock's price change since the trade date.",
-  galleryTitle: 'Pick a portfolio to follow',
-  gallerySub: 'From public filings, so weeks or months old.',
-  gallerySearch: 'Search funds, members…',
-  notAdvice: 'Not financial advice. Filings are public, delayed and can be incomplete.',
+  get perfInfo() {
+    const past = (window: string) => s('perfInfoPast', { window })
+    return {
+      '1M': past(s('perfWindow.1M')),
+      '6M': past(s('perfWindow.6M')),
+      '12M': past(s('perfWindow.12M')),
+      FILING: s('perfInfo.FILING'),
+    }
+  },
+  get perfUnavailable() {
+    return s('perfUnavailable')
+  },
+  get perfErrorTitle() {
+    return s('perfErrorTitle')
+  },
+  get perfErrorBody() {
+    return s('perfErrorBody')
+  },
+  get sinceTradeHead() {
+    return s('sinceTradeHead')
+  },
+  get sinceTradeTitle() {
+    return s('sinceTradeTitle')
+  },
+  get galleryTitle() {
+    return s('galleryTitle')
+  },
+  get gallerySub() {
+    return s('gallerySub')
+  },
+  get gallerySearch() {
+    return s('gallerySearch')
+  },
+  get notAdvice() {
+    return s('notAdvice')
+  },
 }
 
+// Prompts Lucius reads and acts on: kept in English, the language its tools are written in.
 export const askPrompt = (name: string) =>
-  `What does ${name} hold, what changed in the latest filing, and how does it compare with my own portfolio?`
+  `What does ${name} hold, what changed in the latest filing, and how does it compare with my own portfolio?` // i18n-ignore
 
 const COPY_TRADE_STEPS =
-  'Check my broker account and what I already hold, suggest a size that makes sense for me, then draft the order with my broker for me to approve. If no broker is connected, tell me what to connect.'
+  'Check my broker account and what I already hold, suggest a size that makes sense for me, then draft the order with my broker for me to approve. If no broker is connected, tell me what to connect.' // i18n-ignore
 
 /** Sent to Lucius by a row's "Copy trade": one trade, now, sized for the owner. */
 export const copyTradePrompt = (who: string, what: string) =>
-  `I want to copy this trade from ${who}: ${what}. ${COPY_TRADE_STEPS}`
+  `I want to copy this trade from ${who}: ${what}. ${COPY_TRADE_STEPS}` // i18n-ignore

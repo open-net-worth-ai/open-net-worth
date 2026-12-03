@@ -9,6 +9,8 @@ import { PMSelect } from './ds'
 import { fDate } from '../../../utils/format'
 import { AddCategoryField } from './pickers'
 import { usePayeeUsage } from './usePayeeUsage'
+import { Trans } from '../../../i18n/Trans'
+import { useT } from '../../../i18n'
 import { Plus, ChevronRight, ChevronLeft, X } from '../../../ui/icons'
 
 // Format ISO date for display; returns '' for null/undefined.
@@ -25,6 +27,7 @@ interface PMConfirmData {
 }
 
 function PMConfirmDialog({ data, onClose }: { data: PMConfirmData | null; onClose: () => void }) {
+  const t = useT()
   if (!data) return null
   return (
     <Modal
@@ -36,7 +39,7 @@ function PMConfirmDialog({ data, onClose }: { data: PMConfirmData | null; onClos
       footer={
         <div className="pm-confirm-actions">
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('accounts.payees.cancel')}
           </Button>
           <Button
             size="sm"
@@ -95,6 +98,7 @@ export function PayeesModal({
   onApplyPayeeRules,
   onRemoveAlias,
 }: PayeesModalProps) {
+  const t = useT()
   const { payees, status: usageStatus } = usePayeeUsage(listedPayees)
   const usageKnown = usageStatus === 'ready'
   const isMobile = useIsMobile()
@@ -179,10 +183,10 @@ export function PayeesModal({
   // cross-kind labels that are still legal to pick (income refunds carry an expense category;
   // a transfer/investment may carry any label). Grouped by kind so the natural picks lead.
   const KIND_LABEL: Record<string, string> = {
-    expense: 'Expense',
-    income: 'Income',
-    transfer: 'Transfer',
-    investment: 'Investment',
+    expense: t('accounts.payees.kind.expense'),
+    income: t('accounts.payees.kind.income'),
+    transfer: t('accounts.payees.kind.transfer'),
+    investment: t('accounts.payees.kind.investment'),
   }
   const optsForKind = (kind: string) => {
     const order =
@@ -194,9 +198,9 @@ export function PayeesModal({
     const out: Array<Category & { group: string }> = [
       {
         id: '',
-        label: 'None',
+        label: t('accounts.payees.none'),
         color: 'transparent',
-        group: KIND_LABEL[kind] || 'Other',
+        group: KIND_LABEL[kind] || t('accounts.payees.other'),
         kind: kind as Category['kind'],
       },
     ]
@@ -205,10 +209,10 @@ export function PayeesModal({
     return out
   }
   const DEFAULT_KINDS: Array<{ kind: string; label: string }> = [
-    { kind: 'expense', label: 'Expense' },
-    { kind: 'income', label: 'Income' },
-    { kind: 'transfer', label: 'Transfer' },
-    { kind: 'investment', label: 'Investment' },
+    { kind: 'expense', label: t('accounts.payees.kind.expense') },
+    { kind: 'income', label: t('accounts.payees.kind.income') },
+    { kind: 'transfer', label: t('accounts.payees.kind.transfer') },
+    { kind: 'investment', label: t('accounts.payees.kind.investment') },
   ]
   // The current per-kind map.
   const perKindMap = (p: Payee): Record<string, string> => ({ ...(p.defaultCategories || {}) })
@@ -229,7 +233,7 @@ export function PayeesModal({
       return
     }
     if (nameTaken(name)) {
-      setCreateErr('A payee named "' + name + '" already exists.')
+      setCreateErr(t('accounts.payees.createErrTaken', { name }))
       return
     }
     const id = onAdd(name)
@@ -241,17 +245,17 @@ export function PayeesModal({
 
   function editName(v: string) {
     setNameDraft(v)
-    const t = v.trim()
-    if (!t) {
-      setNameErr('Name cannot be empty.')
+    const trimmed = v.trim()
+    if (!trimmed) {
+      setNameErr(t('accounts.payees.nameEmpty'))
       return
     }
-    if (nameTaken(t, sel!.id)) {
-      setNameErr('Another payee already uses this name.')
+    if (nameTaken(trimmed, sel!.id)) {
+      setNameErr(t('accounts.payees.nameTaken'))
       return
     }
     setNameErr('')
-    onChange(sel!.id, { name: t })
+    onChange(sel!.id, { name: trimmed })
   }
 
   // Hydrate rules from the server-loaded payees (re-syncs after every add/remove → refresh).
@@ -269,7 +273,7 @@ export function PayeesModal({
       try {
         new RegExp(v)
       } catch {
-        setRuleErr('Invalid regular expression.')
+        setRuleErr(t('accounts.payees.invalidRegex'))
         return
       }
     }
@@ -301,12 +305,16 @@ export function PayeesModal({
   function requestDelete() {
     if (!sel) return
     setConfirm({
-      title: 'Delete payee?',
+      title: t('accounts.payees.deleteTitle'),
       body:
         sel.txnCount > 0
-          ? `${sel.name}'s ${sel.txnCount} transaction${sel.txnCount !== 1 ? 's' : ''} will be reassigned to ${(others.find((o) => o.id === reassignTo) || {}).name}, then ${sel.name} is permanently deleted. This can't be undone.`
-          : `${sel.name} has no transactions and will be permanently deleted. This can't be undone.`,
-      confirmLabel: 'Delete payee',
+          ? t('accounts.payees.deleteBodyReassign', {
+              name: sel.name,
+              count: sel.txnCount,
+              target: String((others.find((o) => o.id === reassignTo) || {}).name),
+            })
+          : t('accounts.payees.deleteBodyEmpty', { name: sel.name }),
+      confirmLabel: t('accounts.payees.deletePayee'),
       danger: true,
       onConfirm: doDelete,
     })
@@ -317,10 +325,10 @@ export function PayeesModal({
       open={open}
       onClose={onClose}
       size="xl"
-      title="Manage payees"
+      title={t('accounts.payees.title')}
       footer={
         <Button size="sm" variant="primary" className="pm-done" onClick={onClose}>
-          Done
+          {t('accounts.payees.done')}
         </Button>
       }
     >
@@ -331,7 +339,7 @@ export function PayeesModal({
         >
           <div className="pm-tools">
             <TextField
-              placeholder="Search payees…"
+              placeholder={t('accounts.payees.searchPlaceholder')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -344,7 +352,7 @@ export function PayeesModal({
                 setNewName('')
               }}
             >
-              <Plus size={13} aria-hidden="true" /> New
+              <Plus size={13} aria-hidden="true" /> {t('accounts.payees.new')}
             </Button>
           </div>
           {creating && (
@@ -352,7 +360,7 @@ export function PayeesModal({
               <TextField
                 autoFocus
                 invalid={!!createErr}
-                placeholder="Payee name…"
+                placeholder={t('accounts.payees.namePlaceholder')}
                 value={newName}
                 onChange={(e) => {
                   setNewName(e.target.value)
@@ -369,7 +377,7 @@ export function PayeesModal({
               {createErr && <div className="pm-err">{createErr}</div>}
               <div className="pm-create-row">
                 <Button size="sm" variant="primary" onClick={createPayee}>
-                  Create
+                  {t('accounts.payees.create')}
                 </Button>
                 <Button
                   size="sm"
@@ -379,7 +387,7 @@ export function PayeesModal({
                     setCreateErr('')
                   }}
                 >
-                  Cancel
+                  {t('accounts.payees.cancel')}
                 </Button>
               </div>
             </div>
@@ -391,29 +399,31 @@ export function PayeesModal({
                 className={'pm-seg-btn' + (fmode === 'all' ? ' on' : '')}
                 onClick={() => setFmode('all')}
               >
-                All
+                {t('accounts.payees.filterAll')}
               </button>
               <button
                 type="button"
                 className={'pm-seg-btn' + (fmode === 'uncat' ? ' on' : '')}
                 onClick={() => setFmode('uncat')}
               >
-                {isMobile ? 'Uncategorized' : 'Uncat.'}
+                {isMobile
+                  ? t('accounts.payees.filterUncategorized')
+                  : t('accounts.payees.filterUncatShort')}
               </button>
               <button
                 type="button"
                 className={'pm-seg-btn' + (fmode === 'hidden' ? ' on' : '')}
                 onClick={() => setFmode('hidden')}
               >
-                Hidden
+                {t('accounts.payees.filterHidden')}
               </button>
             </div>
             <PMSelect
               compact
               className="pm-sort"
               options={[
-                { value: 'count', label: 'Most used' },
-                { value: 'name', label: 'A–Z' },
+                { value: 'count', label: t('accounts.payees.sortMostUsed') },
+                { value: 'name', label: t('accounts.payees.sortAZ') },
               ]}
               value={sortBy}
               onChange={(v) => setSortBy(v)}
@@ -455,8 +465,8 @@ export function PayeesModal({
                 <span className="pm-item-tx">
                   <span className="pm-item-nm">{p.name}</span>
                   <span className="pm-item-sub">
-                    {catLabel(p.defaultCategories?.expense) || 'Uncategorized'}
-                    {p.hidden ? ' • hidden' : ''}
+                    {catLabel(p.defaultCategories?.expense) || t('accounts.payees.uncategorized')}
+                    {p.hidden ? t('accounts.payees.hiddenSuffix') : ''}
                   </span>
                 </span>
                 <span className="pm-item-ct">{usageKnown ? p.txnCount : '–'}</span>
@@ -469,33 +479,33 @@ export function PayeesModal({
             ))}
             {visible.length === 0 && (
               <div className="pm-empty">
-                {payees.length === 0 ? 'No payees yet.' : 'No payees match.'}
+                {payees.length === 0
+                  ? t('accounts.payees.emptyNone')
+                  : t('accounts.payees.emptyNoMatch')}
               </div>
             )}
           </div>
           {historyMsg && <div className="pm-foot-msg">{historyMsg}</div>}
           <div className="pm-foot">
-            <span>
-              {payees.length} payee{payees.length !== 1 ? 's' : ''}
-            </span>
+            <span>{t('accounts.payees.count', { count: payees.length })}</span>
             {onApplyRules && (
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() =>
                   setConfirm({
-                    title: 'Apply all rules to history?',
-                    body: `Re-runs every payee's renaming rules across all ${totalTxns} transactions and re-assigns payees on matches. Manual payee assignments may be overwritten.`,
-                    confirmLabel: 'Apply to history',
+                    title: t('accounts.payees.historyTitle'),
+                    body: t('accounts.payees.historyBody', { total: totalTxns }),
+                    confirmLabel: t('accounts.payees.historyConfirm'),
                     onConfirm: () => {
                       onApplyRules!()
-                      setHistoryMsg(`Rules applied across all ${totalTxns} transactions.`)
+                      setHistoryMsg(t('accounts.payees.historyDone', { total: totalTxns }))
                       setTimeout(() => setHistoryMsg(''), 4000)
                     },
                   })
                 }
               >
-                Apply rules to history
+                {t('accounts.payees.historyButton')}
               </Button>
             )}
           </div>
@@ -512,9 +522,9 @@ export function PayeesModal({
                 variant="ghost"
                 className="pm-mobile-back"
                 onClick={() => setMobileView('list')}
-                aria-label="Back to payees"
+                aria-label={t('accounts.payees.backAria')}
               >
-                <ChevronLeft size={14} aria-hidden="true" /> Payees
+                <ChevronLeft size={14} aria-hidden="true" /> {t('accounts.payees.back')}
               </Button>
             </div>
           )}
@@ -536,10 +546,8 @@ export function PayeesModal({
                     <line x1="7" y1="7" x2="7.01" y2="7" />
                   </svg>
                 </span>
-                <div className="pm-emptybig-title">No payees yet</div>
-                <div className="pm-emptybig-sub">
-                  Payees appear here automatically as you tag transactions — or add one manually.
-                </div>
+                <div className="pm-emptybig-title">{t('accounts.payees.emptyTitle')}</div>
+                <div className="pm-emptybig-sub">{t('accounts.payees.emptySub')}</div>
                 <Button
                   size="sm"
                   variant="primary"
@@ -548,11 +556,11 @@ export function PayeesModal({
                     setNewName('')
                   }}
                 >
-                  <Plus size={14} aria-hidden="true" /> New payee
+                  <Plus size={14} aria-hidden="true" /> {t('accounts.payees.newPayee')}
                 </Button>
               </div>
             ) : (
-              <div className="pm-editor-empty">Select a payee to edit its details.</div>
+              <div className="pm-editor-empty">{t('accounts.payees.selectPrompt')}</div>
             )
           ) : (
             <div key={sel.id}>
@@ -562,26 +570,26 @@ export function PayeesModal({
                   <div className="pm-ed-sub">
                     {!usageKnown
                       ? usageStatus === 'error'
-                        ? 'Usage unavailable'
-                        : 'Counting transactions…'
+                        ? t('accounts.payees.usageUnavailable')
+                        : t('accounts.payees.counting')
                       : fmtDate(sel.lastUsed)
-                        ? `Last used ${fmtDate(sel.lastUsed)}`
-                        : 'Never used'}
+                        ? t('accounts.payees.lastUsed', { date: fmtDate(sel.lastUsed) })
+                        : t('accounts.payees.neverUsed')}
                   </div>
                 </div>
                 {!usageKnown ? null : sel.txnCount > 0 ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => onView(sel.name)}
-                  >{`Show ${sel.txnCount} transaction${sel.txnCount !== 1 ? 's' : ''}`}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => onView(sel.name)}>
+                    {t('accounts.payees.showTransactions', { count: sel.txnCount })}
+                  </Button>
                 ) : (
-                  <span className="pm-ed-count">{`${sel.txnCount} txns`}</span>
+                  <span className="pm-ed-count">
+                    {t('accounts.payees.txnsShort', { count: sel.txnCount })}
+                  </span>
                 )}
               </div>
 
               <div className="pm-field">
-                <label className="pm-label">Display name</label>
+                <label className="pm-label">{t('accounts.payees.displayName')}</label>
                 <TextField
                   invalid={!!nameErr}
                   value={nameDraft}
@@ -591,11 +599,8 @@ export function PayeesModal({
               </div>
 
               <div className="pm-field">
-                <label className="pm-label">Default category by kind</label>
-                <p className="pm-sec-hint">
-                  A default is applied to new transactions of its own kind only — an expense default
-                  never lands on income, a transfer, or an investment.
-                </p>
+                <label className="pm-label">{t('accounts.payees.defaultByKind')}</label>
+                <p className="pm-sec-hint">{t('accounts.payees.defaultByKindHint')}</p>
                 {DEFAULT_KINDS.map(({ kind, label }) => (
                   <div className="pm-kindrow" key={kind}>
                     <span className="pm-kindlabel">{label}</span>
@@ -619,17 +624,17 @@ export function PayeesModal({
 
               <div className="pm-checks">
                 <Checkbox
-                  label="Apply default categories to new transactions"
+                  label={t('accounts.payees.autocategorize')}
                   checked={sel.autocategorize !== false}
                   onChange={(e) => onChange(sel.id, { autocategorize: e.target.checked })}
                 />
                 <Checkbox
-                  label="Hide from payee suggestions"
+                  label={t('accounts.payees.hideFromSuggestions')}
                   checked={!!sel.hidden}
                   onChange={(e) => onChange(sel.id, { hidden: e.target.checked })}
                 />
               </div>
-              <div className="pm-autohint">Changes above save automatically.</div>
+              <div className="pm-autohint">{t('accounts.payees.autosaveHint')}</div>
 
               {Object.keys(perKindMap(sel)).length > 0 && sel.txnCount > 0 && (
                 <div className="pm-subaction">
@@ -638,19 +643,20 @@ export function PayeesModal({
                     variant="secondary"
                     onClick={() =>
                       setConfirm({
-                        title: 'Apply defaults to existing transactions?',
-                        body: `Each of ${sel.name}'s transactions will be re-categorized to that kind's default (e.g. expenses → "${catLabel(perKindMap(sel).expense) || '—'}") — this overwrites their current category.`,
-                        confirmLabel: 'Apply defaults',
+                        title: t('accounts.payees.applyDefaultsTitle'),
+                        body: t('accounts.payees.applyDefaultsBody', {
+                          name: sel.name,
+                          category: catLabel(perKindMap(sel).expense) || '—',
+                        }),
+                        confirmLabel: t('accounts.payees.applyDefaultsConfirm'),
                         onConfirm: () => {
                           onApplyCategory?.(sel.id)
-                          setApplyCatMsg(
-                            'Re-categorized existing transactions to their per-kind defaults.',
-                          )
+                          setApplyCatMsg(t('accounts.payees.applyDefaultsDone'))
                         },
                       })
                     }
                   >
-                    Apply defaults to existing transactions
+                    {t('accounts.payees.applyDefaultsButton')}
                   </Button>
                   {applyCatMsg && <span className="pm-ok">{applyCatMsg}</span>}
                 </div>
@@ -659,11 +665,12 @@ export function PayeesModal({
               <hr className="pm-divider" />
 
               <div className="pm-section">
-                <div className="pm-sec-title">Auto-matched descriptions</div>
+                <div className="pm-sec-title">{t('accounts.payees.aliasesTitle')}</div>
                 <p className="pm-sec-hint">
-                  These normalized strings already route to this payee automatically — built up as
-                  transactions were imported. Remove any that were folded in by mistake; to add new
-                  patterns, use <strong>Renaming rules</strong> below.
+                  <Trans
+                    k="accounts.payees.aliasesHint"
+                    values={{ b: (c) => <strong>{c}</strong> }}
+                  />
                 </p>
                 <div className="pm-chips">
                   {aliasesFor(sel).map((a) => (
@@ -672,7 +679,7 @@ export function PayeesModal({
                       {sel.aliases.length > 0 && (
                         <button
                           className="pm-chip-x"
-                          aria-label={`Remove auto-match ${a}`}
+                          aria-label={t('accounts.payees.removeAlias', { alias: a })}
                           onClick={() => removeAlias(a)}
                         >
                           <X size={11} aria-hidden="true" />
@@ -684,15 +691,11 @@ export function PayeesModal({
               </div>
 
               <div className="pm-section">
-                <div className="pm-sec-title">Renaming rules</div>
-                <p className="pm-sec-hint">
-                  Imported descriptions that match any rule are routed to this payee — before
-                  normalization. Use this to handle processor prefixes or reference IDs (e.g. "Grab*
-                  A-9BEIP3LGWFBJAV" → contains "grab").
-                </p>
+                <div className="pm-sec-title">{t('accounts.payees.rulesTitle')}</div>
+                <p className="pm-sec-hint">{t('accounts.payees.rulesHint')}</p>
                 <div className="pm-chips">
                   {rules.length === 0 ? (
-                    <span className="pm-chips-empty">No rules yet.</span>
+                    <span className="pm-chips-empty">{t('accounts.payees.noRules')}</span>
                   ) : (
                     rules.map((r, i) => (
                       <span className="pm-chip pm-chip-rule" key={i}>
@@ -700,7 +703,7 @@ export function PayeesModal({
                         {r.value}
                         <button
                           className="pm-chip-x"
-                          aria-label="Remove rule"
+                          aria-label={t('accounts.payees.removeRule')}
                           onClick={() => removeRule(i)}
                         >
                           <X size={11} aria-hidden="true" />
@@ -722,7 +725,7 @@ export function PayeesModal({
                   />
                   <TextField
                     invalid={!!ruleErr}
-                    placeholder="Pattern to match…"
+                    placeholder={t('accounts.payees.patternPlaceholder')}
                     value={ruleVal}
                     onChange={(e) => {
                       setRuleVal(e.target.value)
@@ -733,7 +736,7 @@ export function PayeesModal({
                     }}
                   />
                   <Button size="sm" variant="secondary" onClick={addRule}>
-                    Add
+                    {t('accounts.payees.add')}
                   </Button>
                 </div>
                 {ruleErr && <div className="pm-err">{ruleErr}</div>}
@@ -744,21 +747,22 @@ export function PayeesModal({
                       variant="secondary"
                       onClick={() =>
                         setConfirm({
-                          title: 'Apply rules to existing transactions?',
-                          body: `Scans all ${totalTxns} transactions and re-points any that match ${sel.name}'s renaming rules to this payee. Existing assignments on matches will change.`,
-                          confirmLabel: 'Apply rules',
+                          title: t('accounts.payees.applyRulesTitle'),
+                          body: t('accounts.payees.applyRulesBody', {
+                            total: totalTxns,
+                            name: sel.name,
+                          }),
+                          confirmLabel: t('accounts.payees.applyRulesConfirm'),
                           onConfirm: () => {
                             onApplyPayeeRules?.(sel.id)
                             setApplyRulesMsg(
-                              'Re-pointed existing transactions matching ' +
-                                sel.name +
-                                "'s rules to this payee.",
+                              t('accounts.payees.applyRulesDone', { name: sel.name }),
                             )
                           },
                         })
                       }
                     >
-                      Apply rules to existing transactions
+                      {t('accounts.payees.applyRulesButton')}
                     </Button>
                     {applyRulesMsg && <span className="pm-ok">{applyRulesMsg}</span>}
                   </div>
@@ -766,22 +770,24 @@ export function PayeesModal({
               </div>
 
               <div className="pm-danger">
-                <div className="pm-danger-head">Danger zone</div>
+                <div className="pm-danger-head">{t('accounts.payees.dangerZone')}</div>
                 <div className="pm-danger-body">
                   <div>
-                    <div className="pm-danger-lbl">Merge into another payee</div>
+                    <div className="pm-danger-lbl">{t('accounts.payees.mergeLabel')}</div>
                     <p className="pm-sec-hint" style={{ margin: 0 }}>
-                      Folds all aliases and renaming rules from this payee into the target and
-                      re-points all transactions. This payee is permanently deleted.
+                      {t('accounts.payees.mergeHint')}
                     </p>
                     <div className="pm-danger-row">
                       <PMSelect
                         searchable
                         options={[
-                          { value: '', label: 'Pick target payee…' },
+                          { value: '', label: t('accounts.payees.pickTarget') },
                           ...others.map((o) => ({
                             value: o.id,
-                            label: o.name + ' (' + o.txnCount + ' txns)',
+                            label: t('accounts.payees.payeeOption', {
+                              name: o.name,
+                              count: o.txnCount,
+                            }),
                           })),
                         ]}
                         value={mergeTo}
@@ -795,9 +801,13 @@ export function PayeesModal({
                           const tgt = others.find((o) => o.id === mergeTo)
                           if (!tgt) return
                           setConfirm({
-                            title: 'Merge payee?',
-                            body: `${sel.name}'s aliases, renaming rules, and ${sel.txnCount} transaction${sel.txnCount !== 1 ? 's' : ''} will move to ${tgt.name}. ${sel.name} will be permanently deleted — this can't be undone.`,
-                            confirmLabel: 'Merge',
+                            title: t('accounts.payees.mergeTitle'),
+                            body: t('accounts.payees.mergeBody', {
+                              name: sel.name,
+                              count: sel.txnCount,
+                              target: tgt.name,
+                            }),
+                            confirmLabel: t('accounts.payees.merge'),
                             danger: true,
                             onConfirm: () => {
                               onMerge(sel.id, mergeTo)
@@ -807,25 +817,25 @@ export function PayeesModal({
                           })
                         }}
                       >
-                        Merge
+                        {t('accounts.payees.merge')}
                       </Button>
                     </div>
                   </div>
                   <div>
-                    <div className="pm-danger-lbl">Delete payee</div>
+                    <div className="pm-danger-lbl">{t('accounts.payees.deletePayee')}</div>
                     <p className="pm-sec-hint" style={{ margin: 0 }}>
                       {!usageKnown
                         ? usageStatus === 'error'
-                          ? "Couldn't count this payee's transactions — close and reopen to try again."
-                          : 'Counting transactions…'
+                          ? t('accounts.payees.countFailed')
+                          : t('accounts.payees.counting')
                         : sel.txnCount > 0
-                          ? `Has ${sel.txnCount} transaction${sel.txnCount !== 1 ? 's' : ''} — pick a payee to reassign them to, then delete.`
-                          : 'No transactions; this payee will be permanently removed.'}
+                          ? t('accounts.payees.hasTransactions', { count: sel.txnCount })
+                          : t('accounts.payees.noTransactions')}
                     </p>
                     {!usageKnown ? (
                       <div className="pm-danger-row">
                         <Button size="sm" variant="danger" disabled>
-                          Delete payee
+                          {t('accounts.payees.deletePayee')}
                         </Button>
                       </div>
                     ) : sel.txnCount > 0 ? (
@@ -833,7 +843,7 @@ export function PayeesModal({
                         <PMSelect
                           searchable
                           options={[
-                            { value: '', label: 'Reassign transactions to…' },
+                            { value: '', label: t('accounts.payees.reassignTo') },
                             ...others.map((o) => ({ value: o.id, label: o.name })),
                           ]}
                           value={reassignTo}
@@ -845,13 +855,13 @@ export function PayeesModal({
                           disabled={!reassignTo}
                           onClick={requestDelete}
                         >
-                          Delete payee
+                          {t('accounts.payees.deletePayee')}
                         </Button>
                       </div>
                     ) : (
                       <div className="pm-danger-row">
                         <Button size="sm" variant="danger" onClick={requestDelete}>
-                          Delete payee
+                          {t('accounts.payees.deletePayee')}
                         </Button>
                       </div>
                     )}

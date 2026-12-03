@@ -4,6 +4,8 @@ import { Stack, Text, FormField, PasswordField } from '../../ui'
 import { useConnectorSave, useTouched } from './formSave'
 import { ConnectorStatusLine } from './ConnectorStatusLine'
 import { ConnectorAccountsList } from './ConnectorAccountsList'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // SimpleFIN connector config over /api/simplefin/* (per-provider plane), mirroring
 // YodleeSection. The access URL is a WRITE-ONLY, MACHINE-MINTED credential — it is what
@@ -41,6 +43,7 @@ function simplefinFormOf(): SimpleFinForm {
 }
 
 export function SimpleFinSection() {
+  const t = useT()
   const [cfg, setCfg] = useState<SimpleFinStatus | null>(null)
   const [form, setForm] = useState<SimpleFinForm | null>(null)
   const [error, setError] = useState(false)
@@ -74,14 +77,14 @@ export function SimpleFinSection() {
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save. The setup token may be invalid or already used.')
+        setSaveErr(d.detail || t('connectors.simpleFinSection.saveError'))
         return false
       }
       setForm((f) => f && { ...f, setup_token: '' })
       load()
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.simpleFinSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -103,14 +106,14 @@ export function SimpleFinSection() {
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the SimpleFIN connector status.
+        {t('connectors.simpleFinSection.loadError')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -121,41 +124,44 @@ export function SimpleFinSection() {
   return (
     <Stack gap="--space-4">
       <Text size="sm" tone="faint">
-        Aggregate your bank &amp; card balances and transactions automatically via{' '}
-        <a href="https://www.simplefin.org/" target="_blank" rel="noreferrer">
-          SimpleFIN
-        </a>{' '}
-        (US / Canada, ~$15/yr — no OAuth). Create a SimpleFIN access at your provider, then paste
-        the one-time <strong>setup token</strong> below. Fetching and booking transactions is
-        Lucius's job — automate it with a template below.
+        <Trans
+          k="connectors.simpleFinSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://www.simplefin.org/" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+            b: (c) => <strong>{c}</strong>,
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.simpleFinSection.pausedNote')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Setup token"
+        label={t('connectors.simpleFinSection.tokenLabel')}
         htmlFor="conn-sf-token"
         required
         help={
           cfg.has_access_url
-            ? 'An access token is saved. Leave blank to keep it; paste a new setup token to re-link.'
-            : 'A one-time base64 token from your SimpleFIN provider (e.g. SimpleFIN Bridge).'
+            ? t('connectors.simpleFinSection.tokenSaved')
+            : t('connectors.simpleFinSection.tokenHelp')
         }
         error={
           setupTokenTouched.touched && !setupTokenValid
-            ? 'A SimpleFIN setup token is required.'
+            ? t('connectors.simpleFinSection.tokenRequired')
             : undefined
         }
       >

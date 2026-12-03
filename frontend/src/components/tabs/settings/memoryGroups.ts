@@ -1,27 +1,49 @@
 // How the stored facts are laid out: sections in a fixed order, topics inside them, and the facts
 // the sort hasn't filed yet. Facts moved out of memory are kept 30 days but not shown.
 import type { MemoryFact, MemoryTopicSummary } from '../../../hooks/useMemoryFacts'
+import { t } from '../../../i18n'
+
+export type MemorySectionInfo = {
+  key: string
+  readonly label: string
+  flat?: boolean
+  readonly note?: string
+}
+
+// `label` and `note` are read when shown, never frozen at module load, so they follow the language.
+function section(key: string, labelKey: string, noteKey?: string, flat?: boolean) {
+  return {
+    key,
+    ...(flat ? { flat } : {}),
+    get label() {
+      return t(labelKey)
+    },
+    get note() {
+      return noteKey ? t(noteKey) : undefined
+    },
+  }
+}
 
 // The fixed sections, in display order. `flat` sections list their facts directly (no topics).
-export const SECTIONS: readonly { key: string; label: string; flat?: boolean; note?: string }[] = [
-  { key: 'you', label: 'You' },
-  { key: 'money', label: 'Money' },
-  { key: 'plans', label: 'Plans' },
-  {
-    key: 'open_items',
-    label: 'Recent',
-    flat: true,
-    note: 'Decided or in flight over the last two weeks, from your chats — every Lucius run, a Capture or an automation included, sees these and acts on them. Each lapses on its date or once it is done.',
-  },
-  { key: 'other', label: 'Other' },
+export const SECTIONS: readonly MemorySectionInfo[] = [
+  section('you', 'settings.memory.section.you'),
+  section('money', 'settings.memory.section.money'),
+  section('plans', 'settings.memory.section.plans'),
+  section(
+    'open_items',
+    'settings.memory.section.recent',
+    'settings.memory.section.recent.note',
+    true,
+  ),
+  section('other', 'settings.memory.section.other'),
 ]
 // Facts saved before sections and topics existed, until the sort files them.
-export const UNSORTED = {
-  key: 'unsorted',
-  label: 'Older memories',
-  flat: true,
-  note: 'Saved before memory had sections. Lucius is moving them into the new format in the background — filing each under a section and topic, or out of memory if it belongs elsewhere. You can still edit or forget them.',
-}
+export const UNSORTED: MemorySectionInfo = section(
+  'unsorted',
+  'settings.memory.section.unsorted',
+  'settings.memory.section.unsorted.note',
+  true,
+)
 
 // A topic name is stored at most this long (the backend's `TOPIC_MAX_CHARS`).
 const TOPIC_MAX_CHARS = 60
@@ -92,7 +114,10 @@ export function topicsOf(facts: MemoryFact[]): Topic[] {
   const byKey = new Map<string, { name: string; facts: MemoryFact[] }>()
   for (const f of facts) {
     const key = topicKey(f.topic) || NO_TOPIC_KEY
-    const group = byKey.get(key) ?? { name: (f.topic ?? '').trim() || 'General', facts: [] }
+    const group = byKey.get(key) ?? {
+      name: (f.topic ?? '').trim() || t('settings.memory.generalTopic'),
+      facts: [],
+    }
     group.facts.push(f)
     byKey.set(key, group)
   }

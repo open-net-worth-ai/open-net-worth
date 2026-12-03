@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useBrand } from '../brand-context'
+import { useT } from '../i18n'
 
 // A server with no password yet answers "not required, not signed in" to every other device:
 // on purpose it only opens on its own machine, so nobody else can claim it first. A login
@@ -13,6 +14,7 @@ interface Status {
 type Outcome = 'idle' | 'checking' | 'still-none' | 'unreachable'
 
 export function NoPasswordYet({ onRetry }: { onRetry: () => Promise<Status | null> }) {
+  const t = useT()
   const brand = useBrand()
   const [outcome, setOutcome] = useState<Outcome>('idle')
 
@@ -29,15 +31,12 @@ export function NoPasswordYet({ onRetry }: { onRetry: () => Promise<Status | nul
     <div className="login-screen" role="alert">
       <div className="login-card">
         <div className="login-brand">{brand.app_name.toUpperCase()}</div>
-        <h1 className="no-password-title">Set a password first</h1>
-        <p className="login-sub">
-          This server doesn&rsquo;t have a password yet, so it only opens on the computer it runs
-          on. That way nobody else can claim it first.
-        </p>
+        <h1 className="no-password-title">{t('shell.noPassword.title')}</h1>
+        <p className="login-sub">{t('shell.noPassword.body')}</p>
         <ol className="no-password-steps">
-          <li>On that computer, open {brand.app_name}.</li>
-          <li>Go to Settings &rarr; Security and set a password.</li>
-          <li>Come back here and sign in.</li>
+          <li>{t('shell.noPassword.step1', { app: brand.app_name })}</li>
+          <li>{t('shell.noPassword.step2')}</li>
+          <li>{t('shell.noPassword.step3')}</li>
         </ol>
         <button
           type="button"
@@ -45,16 +44,16 @@ export function NoPasswordYet({ onRetry }: { onRetry: () => Promise<Status | nul
           disabled={outcome === 'checking'}
           onClick={() => void retry()}
         >
-          I&rsquo;ve set it, sign in
+          {t('shell.noPassword.retry')}
         </button>
         {outcome === 'still-none' && (
           <p className="login-error" role="status">
-            Still no password on that server. Set one there first, then try again.
+            {t('shell.noPassword.stillNone')}
           </p>
         )}
         {outcome === 'unreachable' && (
           <p className="login-error" role="status">
-            Could not reach the server. Try again.
+            {t('shell.login.unreachable')}
           </p>
         )}
       </div>

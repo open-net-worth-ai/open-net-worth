@@ -12,6 +12,7 @@ import {
 import { fBaseCompact } from '../../utils/format'
 import { cssToken } from '../../utils/chartTheme'
 import { useTheme } from '../../theme'
+import { useT } from '../../i18n'
 
 Chart.register(
   LineElement,
@@ -49,6 +50,7 @@ export function TrajectoryChart({
   trajectoryRef.current = trajectory
   const { resolved: theme } = useTheme()
   const themeAtBuild = useRef(theme)
+  const t = useT()
 
   useEffect(() => {
     if (!chartRef.current || trajectory.length === 0) return
@@ -76,7 +78,7 @@ export function TrajectoryChart({
 
     const datasets: Chart['data']['datasets'] = [
       {
-        label: 'Net worth',
+        label: t('shared.trajectory.netWorth'),
         data: nwValues,
         borderColor: '#34b08a',
         backgroundColor: 'rgba(52,176,138,0.08)',
@@ -89,7 +91,7 @@ export function TrajectoryChart({
         tension: 0.3,
       },
       {
-        label: `FIRE target ${fBaseCompact(fireNumber)}`,
+        label: t('shared.trajectory.fireTarget', { amount: fBaseCompact(fireNumber) }),
         data: fireTarget,
         borderColor: 'rgba(224,160,50,0.7)',
         borderWidth: 1.5,
@@ -128,14 +130,18 @@ export function TrajectoryChart({
                 const first = items[0]
                 if (!first) return ''
                 const p = trajectoryRef.current[first.dataIndex]
-                return `Age ${p?.age.toFixed(0) ?? first.label}`
+                return t('shared.trajectory.age', { age: p?.age.toFixed(0) ?? first.label })
               },
               label: (item) => {
                 // Show FIRE target label differently
                 if (item.datasetIndex === 1) {
-                  return ` FIRE target: ${fBaseCompact(item.raw as number)}`
+                  return t('shared.trajectory.tooltipFire', {
+                    amount: fBaseCompact(item.raw as number),
+                  })
                 }
-                return ` Net worth: ${fBaseCompact(item.raw as number)}`
+                return t('shared.trajectory.tooltipNetWorth', {
+                  amount: fBaseCompact(item.raw as number),
+                })
               },
             },
           },
@@ -157,7 +163,7 @@ export function TrajectoryChart({
         },
       },
     })
-  }, [trajectory, fireNumber, theme])
+  }, [trajectory, fireNumber, theme, t])
 
   useEffect(() => {
     return () => {

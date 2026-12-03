@@ -2,6 +2,8 @@
 // through the ONE server decision pipeline; the manual mapping is sent to the server as a
 // TEACH (saved as the source's format profile) before the same decision preview runs.
 import { LuciusMark } from '../../../ui/LuciusMark'
+import { useT, type MessageKey } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 import { Fragment, useState, useRef, useMemo, useEffect, useLayoutEffect } from 'react'
 import { authFetch } from '../../../api/client'
 import {
@@ -94,22 +96,22 @@ const FILE_WIDTH_KEY = 'onw.import.fileWidth'
 const FILE_MIN_PX = 280
 const REVIEW_MIN_PX = 420
 
-const READ_PHASES = [
-  'Reading the statement',
-  'Finding the transaction table',
-  'Checking the statement against its own balances',
-  'Applying your instructions',
-  'Checking every row against your ledger',
+const READ_PHASES: MessageKey[] = [
+  'accounts.import.phase.reading',
+  'accounts.import.phase.findingTable',
+  'accounts.import.phase.checkingBalances',
+  'accounts.import.phase.applyingInstructions',
+  'accounts.import.phase.checkingLedger',
 ]
 
 // Mirrors TxnDetail.tsx's own KIND_LABEL — the matched-ledger-entry's kind, shown on the
 // collapsed match line so its date + kind are visible without expanding.
-const MATCH_KIND_LABEL: Record<string, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  transfer: 'Transfer',
-  investment: 'Investment',
-  adjustment: 'Balance adjustment',
+const MATCH_KIND_LABEL: Record<string, MessageKey> = {
+  expense: 'accounts.import.kind.expense',
+  income: 'accounts.import.kind.income',
+  transfer: 'accounts.import.kind.transfer',
+  investment: 'accounts.import.kind.investment',
+  adjustment: 'accounts.import.kind.adjustment',
 }
 /** Roughly how many characters `.imp3-arow-name` shows before its ellipsis bites: a fixed 252px
  * rail (statementImport.css `.imp3-arow-main`) at 12.5px/600. An expanded body restates the
@@ -137,6 +139,7 @@ function ImpSelect({
   placeholder?: string
   ariaLabel?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const cur = options.find((o) => o.value === value)
@@ -166,7 +169,7 @@ function ImpSelect({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="acct-acctsel-nm" style={cur ? undefined : { color: 'var(--faint)' }}>
-          {cur ? cur.label : placeholder || 'Select…'}
+          {cur ? cur.label : placeholder || t('accounts.import.select.placeholder')}
         </span>
         <svg
           className="acct-acctsel-caret"
@@ -235,6 +238,7 @@ function KindFilterButton({
   category: string
   onCategoryChange: (key: string) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -254,9 +258,9 @@ function KindFilterButton({
   }, [open])
   const options = (
     [
-      { v: 'expense', label: 'Expense', n: counts.expense },
-      { v: 'income', label: 'Income', n: counts.income },
-      { v: 'transfer', label: 'Transfer', n: counts.transfer },
+      { v: 'expense', label: t('accounts.import.kind.expense'), n: counts.expense },
+      { v: 'income', label: t('accounts.import.kind.income'), n: counts.income },
+      { v: 'transfer', label: t('accounts.import.kind.transfer'), n: counts.transfer },
     ] satisfies Array<{ v: 'expense' | 'income' | 'transfer'; label: string; n: number }>
   ).filter((o) => o.n > 0)
   const showKinds = options.length >= 2
@@ -270,11 +274,15 @@ function KindFilterButton({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Filter by type or category"
+        aria-label={t('accounts.import.filter.label')}
         title={
           active
-            ? `Filtering by ${[value !== 'all' ? value : null, catLabel].filter(Boolean).join(' · ')}`
-            : 'Filter by type or category'
+            ? t('accounts.import.filter.active', {
+                what: [value !== 'all' ? t(MATCH_KIND_LABEL[value] as MessageKey) : null, catLabel]
+                  .filter(Boolean)
+                  .join(' · '),
+              })
+            : t('accounts.import.filter.label')
         }
         className={'imp3-kindfilter-btn' + (active ? ' on' : '')}
         onClick={() => setOpen((o) => !o)}
@@ -295,8 +303,8 @@ function KindFilterButton({
       {open && (
         <div className="imp3-kindfilter-pop">
           {showKinds && (
-            <div role="listbox" aria-label="Type">
-              <div className="imp3-kindfilter-group">Type</div>
+            <div role="listbox" aria-label={t('accounts.import.filter.type')}>
+              <div className="imp3-kindfilter-group">{t('accounts.import.filter.type')}</div>
               <button
                 type="button"
                 role="option"
@@ -307,7 +315,7 @@ function KindFilterButton({
                   setOpen(false)
                 }}
               >
-                All types
+                {t('accounts.import.filter.allTypes')}
               </button>
               {options.map((o) => (
                 <button
@@ -327,8 +335,12 @@ function KindFilterButton({
             </div>
           )}
           {showCategories && (
-            <div role="listbox" aria-label="Category" className="imp3-kindfilter-cats">
-              <div className="imp3-kindfilter-group">Category</div>
+            <div
+              role="listbox"
+              aria-label={t('accounts.import.filter.category')}
+              className="imp3-kindfilter-cats"
+            >
+              <div className="imp3-kindfilter-group">{t('accounts.import.filter.category')}</div>
               <button
                 type="button"
                 role="option"
@@ -339,7 +351,7 @@ function KindFilterButton({
                   setOpen(false)
                 }}
               >
-                All categories
+                {t('accounts.import.filter.allCategories')}
               </button>
               {categories.map((c) => (
                 <button
@@ -395,6 +407,7 @@ function EditDraftModal({
   onSetTransfer: (accountId: string | null) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [payee, setPayee] = useState(d.payee || '')
   const [category, setCategory] = useState(d.category || '')
   const outflow = d.amount < 0
@@ -402,7 +415,7 @@ function EditDraftModal({
   const routedTo = d.routed ? (outflow ? d.routed.to_account_id : d.routed.from_account_id) : ''
   const [type, setType] = useState<'plain' | 'transfer'>(d.routed ? 'transfer' : 'plain')
   const [transferTo, setTransferTo] = useState(routedTo || '')
-  const plainLabel = outflow ? 'Expense' : 'Income'
+  const plainLabel = outflow ? t('accounts.import.kind.expense') : t('accounts.import.kind.income')
   const differentCurrency = (a?: Account) =>
     !!a && (a.currency || '').toUpperCase() !== (d.currency || '').toUpperCase()
   const save = () => {
@@ -418,12 +431,12 @@ function EditDraftModal({
     <Modal
       open
       onClose={onClose}
-      title="Edit payee & category"
+      title={t('accounts.import.edit.title')}
       size="sm"
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('accounts.import.common.cancel')}
           </Button>
           <Button
             size="sm"
@@ -431,7 +444,7 @@ function EditDraftModal({
             disabled={type === 'transfer' && !transferTo}
             onClick={save}
           >
-            Save
+            {t('accounts.import.common.save')}
           </Button>
         </>
       }
@@ -444,12 +457,12 @@ function EditDraftModal({
             type?"): Transfer swaps Payee + Category for the other account — a transfer between
             your own accounts books no payee or category; the other account is its counterpart. */}
         <div className="acct-edit-field">
-          <div className="acct-edit-label">Type</div>
+          <div className="acct-edit-label">{t('accounts.import.filter.type')}</div>
           <SegmentedControl
-            ariaLabel="Type"
+            ariaLabel={t('accounts.import.filter.type')}
             options={[
               { value: 'plain', label: plainLabel },
-              { value: 'transfer', label: 'Transfer' },
+              { value: 'transfer', label: t('accounts.import.kind.transfer') },
             ]}
             value={type}
             onChange={setType}
@@ -457,7 +470,7 @@ function EditDraftModal({
         </div>
         {type === 'plain' && (
           <div className="acct-edit-field">
-            <div className="acct-edit-label">Payee</div>
+            <div className="acct-edit-label">{t('accounts.import.edit.payee')}</div>
             <AddPayeeField
               value={payee}
               onChange={(v) => setPayee(v)}
@@ -472,12 +485,20 @@ function EditDraftModal({
         )}
         {type === 'transfer' ? (
           <div className="acct-edit-field">
-            <div className="acct-edit-label">{outflow ? 'To account' : 'From account'}</div>
+            <div className="acct-edit-label">
+              {outflow
+                ? t('accounts.import.edit.toAccount')
+                : t('accounts.import.edit.fromAccount')}
+            </div>
             <Select
-              aria-label={outflow ? 'To account' : 'From account'}
+              aria-label={
+                outflow
+                  ? t('accounts.import.edit.toAccount')
+                  : t('accounts.import.edit.fromAccount')
+              }
               value={transferTo}
               onChange={(e) => setTransferTo(e.target.value)}
-              placeholder="Choose an account"
+              placeholder={t('accounts.import.edit.chooseAccount')}
               options={transferAccounts.map((a) => ({
                 value: a.id,
                 label: differentCurrency(a) ? `${a.name} (${a.currency})` : a.name,
@@ -485,15 +506,15 @@ function EditDraftModal({
             />
             <div className="imp3-edit-hint">
               {transferAccounts.length === 0
-                ? 'No other account to transfer with.'
+                ? t('accounts.import.edit.noOtherAccount')
                 : differentCurrency(transferAccounts.find((a) => a.id === transferTo))
-                  ? 'Books one transfer between the two accounts — never spending or income. The other side is converted at the latest exchange rate.'
-                  : 'Books one transfer between the two accounts — never spending or income.'}
+                  ? t('accounts.import.edit.transferHintFx')
+                  : t('accounts.import.edit.transferHint')}
             </div>
           </div>
         ) : (
           <div className="acct-edit-field">
-            <div className="acct-edit-label">Category</div>
+            <div className="acct-edit-label">{t('accounts.import.filter.category')}</div>
             <AddCategoryField
               value={category}
               onChange={(k) => setCategory(k)}
@@ -557,6 +578,7 @@ function LinkPicker({
    *  action shares one family, never a bare underlined text link). */
   variant?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [pos, setPos] = useState<Record<string, number | string> | null>(null)
@@ -630,8 +652,8 @@ function LinkPicker({
           autoFocus={!isMobile}
           className="imp3-lpick-search"
           type="text"
-          placeholder="Search entries"
-          aria-label="Search entries"
+          placeholder={t('accounts.import.linkPicker.search')}
+          aria-label={t('accounts.import.linkPicker.search')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onMouseDown={(e) => e.stopPropagation()}
@@ -639,7 +661,9 @@ function LinkPicker({
       )}
       {shown.length === 0 ? (
         <div className="imp3-lpick-empty">
-          {options.length === 0 ? 'No uncovered entries in this period.' : 'Nothing matches'}
+          {options.length === 0
+            ? t('accounts.import.linkPicker.noEntries')
+            : t('accounts.import.linkPicker.noMatch')}
         </div>
       ) : (
         shown.map((o) => (
@@ -687,7 +711,7 @@ function LinkPicker({
               <button
                 type="button"
                 className="imp3-lpick-sheet-x"
-                aria-label="Close"
+                aria-label={t('accounts.import.common.close')}
                 onClick={() => setOpen(false)}
               >
                 <X size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -724,6 +748,7 @@ function LinkPicker({
  * multi-currency wallet routing — in the design's own panel. Nothing renders when the server
  * said nothing (no empty violet box). */
 function LuciusNote({ preview }: { preview: ImportPreviewResult }) {
+  const t = useT()
   const fp = preview.formatProfile
   // The "already known, nothing changed" case is deliberately NOT a profile fact here — it's
   // the lowest-value case (no news: same format as always) and already redundant with the
@@ -733,16 +758,16 @@ function LuciusNote({ preview }: { preview: ImportPreviewResult }) {
   const profile = !fp
     ? null
     : fp.learned
-      ? 'Learned this file’s format — next time it imports instantly, no AI needed.'
+      ? t('accounts.import.note.learned')
       : fp.relearned
-        ? 'This source changed its layout — re-learned and saved.'
+        ? t('accounts.import.note.relearned')
         : null
   const a = preview.anomaly || { intra_batch_duplicate: 0, amount_anomaly: 0 }
   const flagged = [
-    a.intra_batch_duplicate ? `${a.intra_batch_duplicate} repeated in the file` : null,
-    a.amount_anomaly
-      ? `${a.amount_anomaly} unusually large amount${a.amount_anomaly === 1 ? '' : 's'}`
+    a.intra_batch_duplicate
+      ? t('accounts.import.note.repeated', { count: a.intra_batch_duplicate })
       : null,
+    a.amount_anomaly ? t('accounts.import.note.largeAmounts', { count: a.amount_anomaly }) : null,
   ]
     .filter(Boolean)
     .join(' • ')
@@ -758,20 +783,16 @@ function LuciusNote({ preview }: { preview: ImportPreviewResult }) {
         {profile && <span>{profile}</span>}
         {flagged && (
           <span>
-            <b>{flagged}.</b> They’ll still be imported — just marked “needs review” in your
-            register so you can check them.
+            <b>{flagged}.</b> {t('accounts.import.note.flaggedStill')}
           </span>
         )}
         {routing && (
           <span>
-            Multi-currency statement — rows route to the wallet holding each currency:{' '}
+            {t('accounts.import.note.multiCurrency')}{' '}
             {Object.entries(routing).map(([ccy, r], i) => (
               <span key={ccy}>
                 {i > 0 ? ' • ' : ''}
-                {ccy} →{' '}
-                {r
-                  ? r.account_name || r.account_id
-                  : 'no account — pick per row or they stay left out'}
+                {ccy} → {r ? r.account_name || r.account_id : t('accounts.import.note.noWallet')}
               </span>
             ))}
           </span>
@@ -794,14 +815,15 @@ function fSize(bytes: number): string {
  *  how long it can take (owner, 2026-10-26: the old "Opening your review" only repeated the
  *  title above it). */
 function OpeningReviewLine() {
+  const t = useT()
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     const started = Date.now()
     const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000)
     return () => clearInterval(id)
   }, [])
-  if (seconds < 4) return <>Usually a few seconds</>
-  return <>Still opening — {seconds}s. A long statement can take up to 30 seconds.</>
+  if (seconds < 4) return <>{t('accounts.import.opening.usually')}</>
+  return <>{t('accounts.import.opening.still', { seconds })}</>
 }
 
 export interface ReopenOptions {
@@ -1048,6 +1070,7 @@ export function ImportModal({
   onLoadTxnSourceEntries,
   onDetachTxnSourceRef,
 }: ImportModalProps) {
+  const tr = useT()
   const [step, setStep] = useState<
     'source' | 'choose' | 'processing' | 'configure' | 'preview' | 'done'
   >(() => (resumeStatementId ? 'processing' : 'source'))
@@ -1345,8 +1368,11 @@ export function ImportModal({
   )
   const fileSize = file ? fSize(file.size) : ''
   const colOpts = useMemo(
-    () => [{ value: '', label: '— none —' }, ...columns.map((c) => ({ value: c, label: c }))],
-    [columns],
+    () => [
+      { value: '', label: tr('accounts.import.map.none') },
+      ...columns.map((c) => ({ value: c, label: c })),
+    ],
+    [columns, tr],
   )
   const acctOpts = useMemo(
     () =>
@@ -1823,9 +1849,7 @@ export function ImportModal({
         // CTA, the Configure step's mapping shortcuts), so this is not the normal path \u2014 only
         // reachable if the chosen account stopped resolving between selection and this call
         // (e.g. deleted concurrently). Surface it plainly rather than silently proceeding.
-        setError(
-          'Couldn\u2019t preview this statement for the selected account \u2014 choose a different one and try again (the file is already read, no extra AI cost).',
-        )
+        setError(tr('accounts.import.error.needsAccount'))
         setStep('choose')
         return
       }
@@ -1874,7 +1898,7 @@ export function ImportModal({
           msg = e.message
         }
       }
-      setError(msg || 'Could not read the file — try again or map columns yourself.')
+      setError(msg || tr('accounts.import.error.readFailed'))
       setStep(routeKind === 'manual' ? 'configure' : 'choose')
     }
   }
@@ -2167,7 +2191,7 @@ export function ImportModal({
       return
     }
     if (!rows.length || !mapComplete(currentMap())) {
-      setError('Complete the column mapping first.')
+      setError(tr('accounts.import.error.mapFirst'))
       return
     }
     // The mapping is SAVED server-side as this source's format profile (SI-16), then the
@@ -2352,7 +2376,7 @@ export function ImportModal({
         } catch {
           /* raw text is fine */
         }
-        setError(msg || 'Import failed — nothing was booked. Check the rows and try again.')
+        setError(msg || tr('accounts.import.error.importFailed'))
         setCommitting(false)
         return
       }
@@ -2389,7 +2413,7 @@ export function ImportModal({
     }
     // Every server preview carries a statement_id (the decision pipeline caches the parse);
     // a missing one means the preview is stale — re-run it, never fall back to a side door.
-    setError('This preview is stale — run the preview again before importing.')
+    setError(tr('accounts.import.error.stale'))
   }
 
   // "Mark all as reviewed" (SI-79 Done-screen action) — a real write, not local-only state
@@ -2433,9 +2457,7 @@ export function ImportModal({
       setReviewMarkState('done')
     } catch (e) {
       setReviewMarkState('idle')
-      setReviewMarkError(
-        e instanceof Error ? e.message : 'Could not mark rows as reviewed — try again.',
-      )
+      setReviewMarkError(e instanceof Error ? e.message : tr('accounts.import.error.markReviewed'))
     }
   }
 
@@ -2506,7 +2528,7 @@ export function ImportModal({
   // drawer's own inline error + Retry) — there's no safe no-op for a write, so this throws
   // rather than silently no-op-refreshing.
   async function detachDrawerSourceRef(txn: Txn, source: string, ref: string) {
-    if (!onDetachTxnSourceRef) throw new Error('Unlink is unavailable here')
+    if (!onDetachTxnSourceRef) throw new Error(tr('accounts.import.error.unlinkUnavailable'))
     await onDetachTxnSourceRef(txn, source, ref)
     await openExistingTxn(txn.id)
   }
@@ -2524,10 +2546,7 @@ export function ImportModal({
       })
       if (!r.ok) throw new Error(await r.text())
       const body = (await r.json()) as { saved: boolean; text: string }
-      if (!body.saved && body.text)
-        throw new Error(
-          'Couldn’t remember these for this source (it has no stable fingerprint) — typed instructions still apply at upload time.',
-        )
+      if (!body.saved && body.text) throw new Error(tr('accounts.import.error.noFingerprint'))
       const text = body.text
       setPreview((p) =>
         p
@@ -2553,7 +2572,7 @@ export function ImportModal({
       } catch {
         /* raw text is fine */
       }
-      setInstrErr(msg || 'Could not save instructions.')
+      setInstrErr(msg || tr('accounts.import.error.saveInstructions'))
       return false
     } finally {
       setInstrSaving(false)
@@ -2592,7 +2611,7 @@ export function ImportModal({
       if (!r.ok) throw new Error(await r.text())
       await runServerPreview(route, undefined, undefined, undefined, undefined, true)
     } catch {
-      setError('Could not change the row type — try again.')
+      setError(tr('accounts.import.error.rowType'))
     } finally {
       setLuciusUndoing((m) => ({ ...m, [row]: false }))
     }
@@ -2855,7 +2874,7 @@ export function ImportModal({
   const outcomeLine = (d: ImportPreviewDraft, i: number): string | null => {
     const act = actionFor(d, i)
     if (act === 'skip') return null
-    if (act === 'new') return 'Adds a second transaction next to the one you already have'
+    if (act === 'new') return tr('accounts.import.outcome.addsSecond')
     const resolved = resolveExisting(d)
     if (!resolved) return null
     const flagType = resolvedFlagType(d, resolved)
@@ -2865,16 +2884,17 @@ export function ImportModal({
       // other, so only that leg is re-amounted (ledger.apply_import_merge, facts="statement").
       const legDrifted = typeof ex?.amount === 'number' && Math.abs(ex.amount - d.amount) > 0.004
       return legDrifted
-        ? `Links to your existing transfer • this side adopts the statement’s ${fCur(Math.abs(d.amount), d.currency, { cents: true })} • the other leg stays as booked`
-        : 'Links to your existing transfer • its legs stay as booked'
+        ? tr('accounts.import.outcome.transferAdopts', {
+            amount: fCur(Math.abs(d.amount), d.currency, { cents: true }),
+          })
+        : tr('accounts.import.outcome.transferKeeps')
     }
     // transfer_pair merge (decision_commit → apply_import_merge, facts="statement"): the two
     // legs carry DIFFERENT kinds (expense vs income) by construction, so the merge's own
     // kind-match gate never fires — date/amount are NOT rewritten, no transfer is rebuilt. Say
     // what actually happens: the existing row is marked cleared and absorbs the statement's
     // reference (future re-imports dedupe against it); this statement row itself never books.
-    if (flagType === 'transfer_pair')
-      return 'Marks it cleared & links the statement’s reference • date, amount, category & notes stay as they are • this row won’t be booked on its own'
+    if (flagType === 'transfer_pair') return tr('accounts.import.outcome.transferPair')
     const dateChanged = !!ex?.date && ex.date !== d.date
     const amountChanged = typeof ex?.amount === 'number' && Math.abs(ex.amount - d.amount) > 0.004
     // Foreign-charge gap-fill (apply_import_merge: "copied in when the existing row lacks
@@ -2890,10 +2910,12 @@ export function ImportModal({
       )
     if (addsOriginal)
       frags.push(
-        `adds the original charge (${fCur(draftOrigAmt!, draftOrigCcy!, { cents: true })})`,
+        tr('accounts.import.outcome.addsOriginal', {
+          amount: fCur(draftOrigAmt!, draftOrigCcy!, { cents: true }),
+        }),
       )
-    if (!frags.length) frags.push('Marks it settled')
-    frags.push('keeps your category & notes')
+    if (!frags.length) frags.push(tr('accounts.import.outcome.marksSettled'))
+    frags.push(tr('accounts.import.outcome.keepsCategory'))
     return frags.join(' • ')
   }
   // SI-64 per-row ledger effect — mirrors confirmImport's decision ladder EXACTLY (keep the
@@ -3026,7 +3048,9 @@ export function ImportModal({
     if (!drift) return null
     return (
       <span className="imp-offby" title={offByTitle(verdictInputs[i]!) || undefined}>
-        Off by {fCur(Math.abs(drift.diff), currency, { cents: true })}
+        {tr('accounts.import.offBy', {
+          amount: fCur(Math.abs(drift.diff), currency, { cents: true }),
+        })}
       </span>
     )
   }
@@ -3064,7 +3088,9 @@ export function ImportModal({
   const heldHint = (d: ImportPreviewDraft, entryId: string) => {
     const holder = heldByOther(d, entryId)
     return holder
-      ? `• linked to ${rowTitle(holder)} (${fCur(holder.amount, holder.currency, { cents: true })})`
+      ? tr('accounts.import.linkPicker.linkedTo', {
+          row: `${rowTitle(holder)} (${fCur(holder.amount, holder.currency, { cents: true })})`,
+        })
       : undefined
   }
   /** Run a row-side link pick; an entry another row holds is moved only after a confirm, and
@@ -3075,7 +3101,7 @@ export function ImportModal({
     const from = holder.rowIndex
     const entry = checkRowById.get(entryId)
     const entryLabel =
-      (entry?.note || 'This entry') +
+      (entry?.note || tr('accounts.import.relink.thisEntry')) +
       (entry?.amount != null
         ? ` (${fCur(entry.amount, entry.currency || d.currency, { cents: true })})`
         : '')
@@ -3084,7 +3110,11 @@ export function ImportModal({
       row: holderLabel,
       from: entryLabel,
       to: `${rowTitle(d)} (${fCur(d.amount, d.currency, { cents: true })})`,
-      body: `${entryLabel} is linked to ${holderLabel}. Link it to ${rowTitle(d)} (${fCur(d.amount, d.currency, { cents: true })}) instead? ${holderLabel} loses the link.`,
+      body: tr('accounts.import.relink.body', {
+        entry: entryLabel,
+        holder: holderLabel,
+        row: `${rowTitle(d)} (${fCur(d.amount, d.currency, { cents: true })})`,
+      }),
       run: () => {
         const drop = <T,>(current: Record<number, T>) => {
           const next = { ...current }
@@ -3107,19 +3137,21 @@ export function ImportModal({
     const label = `${rowTitle(d)} (${fCur(d.amount, d.currency, { cents: true })})`
     const op = d.lucius?.op
     const to = accounts.find((a) => a.id === d.lucius?.account_id)?.name
-    const call =
+    const body =
       op === 'route_transfer'
-        ? `booked ${label} as a transfer${to ? ` with ${to}` : ''}`
+        ? to
+          ? tr('accounts.import.undoLucius.bodyTransferWith', { label, to })
+          : tr('accounts.import.undoLucius.bodyTransfer', { label })
         : op === 'skip'
-          ? `left ${label} out`
-          : `matched ${label} to another entry`
+          ? tr('accounts.import.undoLucius.bodySkip', { label })
+          : tr('accounts.import.undoLucius.bodyMatch', { label })
     setRelinkAsk({
       row: label,
       from: '',
       to: '',
-      title: 'Undo Lucius’s call?',
-      confirmLabel: 'Undo and link',
-      body: `Lucius ${call}. Linking it here undoes that for this row first.`,
+      title: tr('accounts.import.undoLucius.title'),
+      confirmLabel: tr('accounts.import.undoLucius.confirm'),
+      body,
       run: () => void undoLucius(row).then((ok) => ok && apply()),
     })
   }
@@ -3325,7 +3357,10 @@ export function ImportModal({
     return Array.from(counts, ([key, n]) => ({
       key,
       n,
-      label: key === UNCATEGORIZED_KEY ? 'Uncategorized' : catMapProp[key]?.label || key,
+      label:
+        key === UNCATEGORIZED_KEY
+          ? tr('accounts.import.uncategorized')
+          : catMapProp[key]?.label || key,
       color: key === UNCATEGORIZED_KEY ? 'var(--faint)' : catMapProp[key]?.color || 'var(--faint)',
     })).sort((a, b) =>
       a.key === UNCATEGORIZED_KEY
@@ -3456,14 +3491,20 @@ export function ImportModal({
         ? 1
         : 2
   const progress = (
-    <span className="imp3-crumbs" aria-label="Import progress">
-      {['Choose', 'Read', 'Decide'].map((label, i) => (
+    <span className="imp3-crumbs" aria-label={tr('accounts.import.crumbs.label')}>
+      {(
+        [
+          'accounts.import.crumbs.choose',
+          'accounts.import.crumbs.read',
+          'accounts.import.crumbs.decide',
+        ] as const
+      ).map((label, i) => (
         <span
           key={label}
           className={'imp3-crumb' + (i === stepIdx ? ' on' : '') + (i < stepIdx ? ' done' : '')}
         >
           <i aria-hidden="true" />
-          <span>{label}</span>
+          <span>{tr(label)}</span>
         </span>
       ))}
     </span>
@@ -3488,25 +3529,30 @@ export function ImportModal({
   // Back from a reopened statement's review: its own file, not an empty picker.
   const reopenChoose = resuming && !file
   const reopenSub = [
-    resumeUploadedAt ? `Read ${fDate(resumeUploadedAt)}` : null,
-    preview ? `${preview.total} row${preview.total === 1 ? '' : 's'}` : null,
+    resumeUploadedAt
+      ? tr('accounts.import.reopen.readOn', { date: fDate(resumeUploadedAt) })
+      : null,
+    preview ? tr('accounts.import.rows', { count: preview.total }) : null,
   ]
     .filter(Boolean)
     .join(' · ')
   const liveStage = activeProgress?.stages[activeProgress.stages.length - 1] ?? null
   const readingPhase = activeProgress
     ? activeStale
-      ? 'Still working — losing touch with the progress feed.'
+      ? tr('accounts.import.phase.stale')
       : progressPhaseLabel(
           liveStage?.stage || '',
           liveStage?.page,
           liveStage?.pages,
           liveStage?.label,
         )
-    : READ_PHASES[Math.min(phase, READ_PHASES.length - 1)]
+    : tr(READ_PHASES[Math.min(phase, READ_PHASES.length - 1)] as MessageKey)
   const readingRetryText =
     liveStage && liveStage.stage === 'read' && liveStage.retry
-      ? `Retrying page ${liveStage.page} (attempt ${liveStage.retry + 1} of 3)`
+      ? tr('accounts.import.phase.retrying', {
+          page: liveStage.page ?? '',
+          attempt: liveStage.retry + 1,
+        })
       : null
   const readingHint =
     !!liveStage &&
@@ -3523,7 +3569,7 @@ export function ImportModal({
       return (
         <>
           <Button size="sm" variant="ghost" onClick={() => setStep('choose')}>
-            Back
+            {tr('accounts.import.common.back')}
           </Button>
           <Button
             size="sm"
@@ -3531,7 +3577,7 @@ export function ImportModal({
             disabled={!canManualPreview}
             onClick={runManualPreview}
           >
-            Preview import
+            {tr('accounts.import.map.preview')}
           </Button>
         </>
       )
@@ -3539,8 +3585,8 @@ export function ImportModal({
       // Footer CTA grammar (§7.2): links lead, then imports — describes what commit actually
       // DOES, never a "still pending" count (needs-you rows default to skip, invisible here).
       const frags: string[] = []
-      if (links > 0) frags.push(`link ${links}`)
-      if (imports > 0) frags.push(`import ${imports}`)
+      if (links > 0) frags.push(tr('accounts.import.foot.linkLower', { count: links }))
+      if (imports > 0) frags.push(tr('accounts.import.foot.import', { count: imports }))
       const deletes = markedForDelete.length
       // Staged deletions ARE an outcome: a statement with nothing to book but 8 marked
       // duplicates must still be confirmable, and must not read "Nothing to book".
@@ -3551,10 +3597,12 @@ export function ImportModal({
       const closeOnly = canFile && !!preview?.alreadyImported
       const leaveOuts = excludedRows.length
       const outcomeFrags = [
-        links > 0 ? `Link ${links}` : null,
-        imports > 0 ? `import ${imports}` : null,
-        leaveOuts > 0 ? `leave out ${leaveOuts}` : null,
-        awaitingDecisions > 0 ? `${awaitingDecisions} awaiting you` : null,
+        links > 0 ? tr('accounts.import.foot.link', { count: links }) : null,
+        imports > 0 ? tr('accounts.import.foot.import', { count: imports }) : null,
+        leaveOuts > 0 ? tr('accounts.import.foot.leaveOut', { count: leaveOuts }) : null,
+        awaitingDecisions > 0
+          ? tr('accounts.import.foot.awaiting', { count: awaitingDecisions })
+          : null,
       ].filter((fragment): fragment is string => !!fragment)
       // Just "Confirm" — the footer note right next to it already spells out the
       // link/import/leave-out breakdown, so repeating it on the button itself was redundant.
@@ -3562,12 +3610,12 @@ export function ImportModal({
       // equivalent for, so it keeps its own honest label instead of reading as a no-op.
       const label =
         frags.length || deletes > 0
-          ? 'Confirm'
+          ? tr('accounts.import.foot.confirm')
           : closeOnly
-            ? 'Close'
+            ? tr('accounts.import.common.close')
             : canFile
-              ? 'File statement — nothing new'
-              : 'Nothing to book'
+              ? tr('accounts.import.foot.fileNothingNew')
+              : tr('accounts.import.foot.nothingToBook')
       // ONE honest outcome sentence on the left, the commit CTA on the right — green (`ready`)
       // only once every row is decided, otherwise the primary blue.
       const ready = awaitingDecisions === 0 && !nothingHappens
@@ -3576,11 +3624,11 @@ export function ImportModal({
           <span className="imp3-foot-note">
             {closeOnly ? (
               <>
-                <b>Already filed</b> — nothing new to book.
+                <Trans k="accounts.import.foot.alreadyFiled" values={{ b: (c) => <b>{c}</b> }} />
               </>
             ) : (
               <>
-                <b>{outcomeFrags.join(' • ') || 'Nothing to book'}</b>
+                <b>{outcomeFrags.join(' • ') || tr('accounts.import.foot.nothingToBook')}</b>
                 {/* Deletions are DESTRUCTIVE and get their own emphasised term rather than another
                 comma-separated fragment — buried in the run of "link 1 · import 3" it reads as
                 one more bookkeeping outcome. "from your ledger" is load-bearing: it is what
@@ -3588,22 +3636,23 @@ export function ImportModal({
                 {deletes > 0 && (
                   <>
                     {' • '}
-                    <b className="imp3-foot-del">delete {deletes} from your ledger</b>
+                    <b className="imp3-foot-del">
+                      {tr('accounts.import.foot.delete', { count: deletes })}
+                    </b>
                   </>
                 )}{' '}
-                — nothing is written until you confirm.
+                {tr('accounts.import.foot.nothingWritten')}
                 {awaitingDecisions > 0 && (
                   <span className="imp3-foot-wait">
                     {' '}
-                    {awaitingDecisions} undecided row{awaitingDecisions === 1 ? '' : 's'} book the
-                    shown default{awaitingDecisions === 1 ? '' : 's'}.
+                    {tr('accounts.import.foot.undecided', { count: awaitingDecisions })}
                   </span>
                 )}
               </>
             )}
           </span>
           <button type="button" className="imp3-btn2" disabled={committing} onClick={requestBack}>
-            Back
+            {tr('accounts.import.common.back')}
           </button>
           <button
             type="button"
@@ -3613,7 +3662,7 @@ export function ImportModal({
             onClick={closeOnly ? close : () => void confirmImport()}
           >
             {committing && <span className="imp3-commit-spin" aria-hidden="true" />}
-            {committing ? 'Booking…' : label}
+            {committing ? tr('accounts.import.foot.booking') : label}
           </button>
         </div>
       )
@@ -3633,7 +3682,7 @@ export function ImportModal({
         open={open}
         onClose={requestClose}
         size={modalSize}
-        title="Import a statement"
+        title={tr('accounts.import.title')}
         subtitle={progress}
         footer={renderFooter()}
         closeOnBackdrop={false}
@@ -3642,10 +3691,10 @@ export function ImportModal({
         headerActions={
           fileStatementId && isMobile ? (
             <SegmentedControl
-              ariaLabel="Review or statement file"
+              ariaLabel={tr('accounts.import.phoneView.label')}
               options={[
-                { value: 'review', label: 'Review' },
-                { value: 'file', label: 'File' },
+                { value: 'review', label: tr('accounts.import.phoneView.review') },
+                { value: 'file', label: tr('accounts.import.phoneView.file') },
               ]}
               value={phoneView}
               onChange={setPhoneView}
@@ -3671,7 +3720,7 @@ export function ImportModal({
               <button
                 type="button"
                 className={'imp3-drop' + (dragOver ? ' over' : '')}
-                aria-label="Choose a statement file or drop it here"
+                aria-label={tr('accounts.import.drop.label')}
                 onDragOver={(e) => {
                   e.preventDefault()
                   setDragOver(true)
@@ -3702,11 +3751,12 @@ export function ImportModal({
                   <path d="M12 3v12" />
                 </svg>
                 <span className="imp3-drop-t">
-                  Drop a statement here, or <span className="lk">browse</span>
+                  <Trans
+                    k="accounts.import.drop.title"
+                    values={{ lk: (c) => <span className="lk">{c}</span> }}
+                  />
                 </span>
-                <span className="imp3-drop-d">
-                  PDF, CSV, XLSX, OFX, QIF, MT940, CAMT — scanned PDFs work too
-                </span>
+                <span className="imp3-drop-d">{tr('accounts.import.drop.formats')}</span>
               </button>
               <input
                 ref={fileRef}
@@ -3714,7 +3764,7 @@ export function ImportModal({
                 type="file"
                 accept={ACCEPT}
                 tabIndex={-1}
-                aria-label="Statement file"
+                aria-label={tr('accounts.import.drop.fileInput')}
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) pickFile(f)
@@ -3725,7 +3775,7 @@ export function ImportModal({
                 <div className="imp3-urlbox">
                   <input
                     type="url"
-                    aria-label="Statement URL"
+                    aria-label={tr('accounts.import.url.label')}
                     placeholder="https://docs.google.com/…/pub?output=csv"
                     value={url}
                     onChange={(e) => {
@@ -3736,9 +3786,7 @@ export function ImportModal({
                     }}
                   />
                   <div className="imp3-urlbox-acts">
-                    <span className="imp3-drop-cost">
-                      A hosted CSV, OFX, QIF, MT940, CAMT, XLSX or PDF link.
-                    </span>
+                    <span className="imp3-drop-cost">{tr('accounts.import.url.hint')}</span>
                     <button
                       type="button"
                       className="imp3-btn2"
@@ -3747,7 +3795,7 @@ export function ImportModal({
                         setError('')
                       }}
                     >
-                      Cancel
+                      {tr('accounts.import.common.cancel')}
                     </button>
                     <button
                       type="button"
@@ -3755,7 +3803,7 @@ export function ImportModal({
                       disabled={!url.trim()}
                       onClick={loadUrl}
                     >
-                      Load
+                      {tr('accounts.import.url.load')}
                     </button>
                   </div>
                 </div>
@@ -3768,7 +3816,7 @@ export function ImportModal({
                     setError('')
                   }}
                 >
-                  or paste a URL / Google Sheet link
+                  {tr('accounts.import.url.open')}
                 </button>
               )}
             </div>
@@ -3783,7 +3831,9 @@ export function ImportModal({
                     {FORMAT_LABEL[detectFormat(resumeFilename || '')]}
                   </span>
                   <div>
-                    <div className="imp3-file-nm">{resumeFilename || 'Statement'}</div>
+                    <div className="imp3-file-nm">
+                      {resumeFilename || tr('accounts.import.statement')}
+                    </div>
                     {reopenSub && <div className="imp3-file-sub">{reopenSub}</div>}
                   </div>
                 </div>
@@ -3802,7 +3852,7 @@ export function ImportModal({
                       setUrlOpen(!file)
                     }}
                   >
-                    Change
+                    {tr('accounts.import.file.change')}
                   </button>
                 </div>
               )}
@@ -3813,7 +3863,7 @@ export function ImportModal({
               {peekState === 'pending' && !reopenChoose && (
                 <div className="imp3-known pending" role="status" aria-live="polite">
                   <span className="imp3-known-spin" aria-hidden="true" />
-                  <div className="imp3-known-t">Checking if this source is remembered…</div>
+                  <div className="imp3-known-t">{tr('accounts.import.known.checking')}</div>
                 </div>
               )}
               {sourceKnown && !reopenChoose && (
@@ -3826,18 +3876,15 @@ export function ImportModal({
                     Date") that reads as noise here — and on the Decide step's LuciusNote too
                     (2026-07-27 fix: dropped there as well, not just here). */}
                   <div className="imp3-known-t">
-                    <b>I know this source.</b> Layout is remembered.
+                    <Trans k="accounts.import.known.title" values={{ b: (c) => <b>{c}</b> }} />
                   </div>
-                  <label
-                    className="imp3-known-cb"
-                    title="Forget everything remembered about this source for this run: re-detect the format from scratch AND re-read the file instead of reusing the cached parse."
-                  >
+                  <label className="imp3-known-cb" title={tr('accounts.import.known.freshTitle')}>
                     <input
                       type="checkbox"
                       checked={fresh}
                       onChange={(e) => setFresh(e.target.checked)}
                     />{' '}
-                    Re-read from scratch
+                    {tr('accounts.import.known.fresh')}
                   </label>
                 </div>
               )}
@@ -3846,23 +3893,20 @@ export function ImportModal({
                 withholding its checkbox would take the ONLY control that sets `force_relearn`
                 — the one escape from a stuck format profile — away over a network hiccup. */}
               {peekState === 'unavailable' && !reopenChoose && (
-                <label
-                  className="imp3-remember"
-                  title="Forget everything remembered about this source for this run: re-detect the format from scratch AND re-read the file instead of reusing the cached parse."
-                >
+                <label className="imp3-remember" title={tr('accounts.import.known.freshTitle')}>
                   <input
                     type="checkbox"
                     checked={fresh}
                     onChange={(e) => setFresh(e.target.checked)}
                   />{' '}
-                  Re-read from scratch
+                  {tr('accounts.import.known.fresh')}
                 </label>
               )}
               <div className="imp3-cfg">
                 <div className="imp3-cfg-row">
                   <span className="imp3-cfg-l">
-                    Into accounts
-                    <em>a statement can cover several — each row routes to the right one</em>
+                    {tr('accounts.import.cfg.into')}
+                    <em>{tr('accounts.import.cfg.intoHint')}</em>
                   </span>
                   <div className="imp3-acctchips">
                     {acctIds.map((id) => {
@@ -3873,7 +3917,7 @@ export function ImportModal({
                           {a.name}
                           <button
                             type="button"
-                            aria-label={`Remove ${a.name}`}
+                            aria-label={tr('accounts.import.cfg.remove', { name: a.name })}
                             onClick={() => removeAccount(id)}
                           >
                             <X size={11} aria-hidden="true" />
@@ -3890,14 +3934,18 @@ export function ImportModal({
                         >
                           {acctIds.length ? (
                             <>
-                              <Plus size={12} aria-hidden="true" /> Add account
+                              <Plus size={12} aria-hidden="true" /> {tr('accounts.import.cfg.add')}
                             </>
                           ) : (
-                            'Select account'
+                            tr('accounts.import.cfg.select')
                           )}
                         </button>
                         {acctPickOpen && (
-                          <div className="imp3-lpick-pop" role="listbox" aria-label="Accounts">
+                          <div
+                            className="imp3-lpick-pop"
+                            role="listbox"
+                            aria-label={tr('accounts.import.cfg.accounts')}
+                          >
                             {accounts
                               .filter((a) => !acctIds.includes(a.id))
                               .map((a) => (
@@ -3923,20 +3971,16 @@ export function ImportModal({
                   layout), and carrying it would mean allowlisting a generic global token. */}
                 <div className="imp3-cfg-row">
                   <span className="imp3-cfg-l">
-                    Tell Lucius
-                    <em>
-                      bank quirks, context, corrections — these make the read noticeably better
-                    </em>
+                    {tr('accounts.import.cfg.tell')}
+                    <em>{tr('accounts.import.cfg.tellHint')}</em>
                   </span>
                   <div className="imp3-cfg-note">
                     <textarea
                       ref={instrTextareaRef}
                       rows={3}
                       maxLength={1000}
-                      aria-label="Tell Lucius"
-                      placeholder={
-                        'e.g. Rows with MOMO.0352 are transfers to my wallet, never expenses.\nDates are DD/MM. Amounts in the ‘Foreign’ column are the original currency, not SGD.'
-                      }
+                      aria-label={tr('accounts.import.cfg.tell')}
+                      placeholder={tr('accounts.import.cfg.tellPlaceholder')}
                       value={instructions}
                       onChange={(e) => {
                         instrTyped.current = true
@@ -3953,38 +3997,39 @@ export function ImportModal({
                       instructions.trim() !== savedInstructions.trim() &&
                       !fresh && (
                         <div className="imp3-cache-hint">
-                          <Spark /> Instructions changed — Lucius processes the file again with
-                          these.
+                          <Spark /> {tr('accounts.import.cfg.changed')}
                         </div>
                       )}
                     <label
                       className="imp3-remember"
-                      title="Checked: saved on this source's format profile and auto-applied to every future import of it. Unchecked: applies to this import only."
+                      title={tr('accounts.import.cfg.rememberTitle')}
                     >
                       <input
                         type="checkbox"
                         checked={rememberInstr}
                         onChange={(e) => setRememberInstr(e.target.checked)}
                       />{' '}
-                      Remember for this source
+                      {tr('accounts.import.cfg.remember')}
                     </label>
                   </div>
                 </div>
                 <div className="imp3-cfg-row">
                   <span className="imp3-cfg-l">
-                    Model
-                    <em>this import only — your Statement import setting stays as it is</em>
+                    {tr('accounts.import.cfg.model')}
+                    <em>{tr('accounts.import.cfg.modelHint')}</em>
                   </span>
                   <div className="imp3-read-ctl">
                     <ModelPicker
                       className="imp3-read-model"
-                      label="Model for this statement"
-                      title="The model that reads this statement — this import only"
+                      label={tr('accounts.import.cfg.modelLabel')}
+                      title={tr('accounts.import.cfg.modelTitle')}
                       models={modelInfo.models}
                       value={readModel}
-                      defaultLabel="Default"
+                      defaultLabel={tr('accounts.import.cfg.modelDefault')}
                       defaultModelId={savedImportModel || modelInfo.defaultModel}
-                      annotate={(m) => (m.vision === false ? '— no vision' : undefined)}
+                      annotate={(m) =>
+                        m.vision === false ? tr('accounts.import.cfg.noVision') : undefined
+                      }
                       onChange={setReadModel}
                     />
                     {/* Its own control, not a pane inside the model menu: both choices stay
@@ -3992,20 +4037,24 @@ export function ImportModal({
                       (never a native select, whose menu is the OS's), with a chip trigger
                       matching the model picker beside it. */}
                     <ActionMenu
-                      label="Effort"
+                      label={tr('accounts.import.cfg.effort')}
                       className="imp3-effort-menu"
                       triggerClassName="mp-trigger imp3-effort-chip"
                       trigger={
                         <>
-                          <span className="imp3-effort-k">Effort</span>
+                          <span className="imp3-effort-k">{tr('accounts.import.cfg.effort')}</span>
                           <span className="mp-trigger-text">
-                            {effectiveEffort ? effortChoiceLabel(effectiveEffort) : 'Auto'}
+                            {effectiveEffort
+                              ? effortChoiceLabel(effectiveEffort)
+                              : tr('accounts.import.cfg.effortAuto')}
                           </span>
                           <ChevronDown size={13} aria-hidden="true" />
                         </>
                       }
                       items={(['', ...readEffortChoices] as (EffortChoice | '')[]).map((lvl) => ({
-                        label: lvl ? effortChoiceLabel(lvl) : 'Auto — each step picks its own',
+                        label: lvl
+                          ? effortChoiceLabel(lvl)
+                          : tr('accounts.import.cfg.effortAutoLong'),
                         icon: (
                           <Check
                             size={14}
@@ -4037,15 +4086,17 @@ export function ImportModal({
                     disabled={!acctIds.length || rereading}
                     onClick={() => void readAgain()}
                   >
-                    {rereading ? 'Starting…' : 'Read again'}
+                    {rereading
+                      ? tr('accounts.import.reopen.starting')
+                      : tr('accounts.import.reopen.readAgain')}
                   </Button>
                   <Button variant="primary" disabled={!preview} onClick={() => setStep('preview')}>
-                    Back to review
+                    {tr('accounts.import.reopen.backToReview')}
                   </Button>
                 </div>
               ) : (
                 <div className="imp3-drop-cta">
-                  <span className="imp3-drop-cost">You review everything before it books</span>
+                  <span className="imp3-drop-cost">{tr('accounts.import.cta.reviewFirst')}</span>
                   <Button
                     variant="primary"
                     className="fi-lucius"
@@ -4053,7 +4104,7 @@ export function ImportModal({
                     disabled={!acctIds.length}
                     onClick={() => runLucius()}
                   >
-                    Read the statement
+                    {tr('accounts.import.cta.read')}
                   </Button>
                 </div>
               )}
@@ -4064,20 +4115,28 @@ export function ImportModal({
           {step === 'processing' && resuming && reopenFailed && (
             <div className="imp3-body imp3-reading" role="alert">
               <div className="imp3-reading-t">
-                Couldn’t open <b>{resumeFilename || 'this statement'}</b>
+                <Trans
+                  k="accounts.import.reopen.failed"
+                  values={{
+                    file: <b>{resumeFilename || tr('accounts.import.reopen.thisStatement')}</b>,
+                  }}
+                />
               </div>
               <div className="imp3-phase">
                 {reopenFailed.kind === 'account'
-                  ? 'Which account is this statement for? Nothing is re-read — the review opens for it.'
+                  ? tr('accounts.import.reopen.whichAccount')
                   : reopenFailed.kind === 'read'
-                    ? 'Its read didn’t finish. Re-run it from the account’s Statements list.'
-                    : 'The review didn’t load. Nothing was lost — try again.'}
+                    ? tr('accounts.import.reopen.readUnfinished')
+                    : tr('accounts.import.reopen.loadFailed')}
               </div>
               {reopenFailed.kind === 'account' && (
                 <div className="imp3-reopen-acct">
-                  <FormField label="Account">
+                  <FormField label={tr('accounts.import.reopen.account')}>
                     <Select
-                      options={[{ value: '', label: 'Choose an account' }, ...acctOpts]}
+                      options={[
+                        { value: '', label: tr('accounts.import.edit.chooseAccount') },
+                        ...acctOpts,
+                      ]}
                       value={reopenAccount}
                       onChange={(e) => setReopenAccount(e.target.value)}
                     />
@@ -4086,7 +4145,7 @@ export function ImportModal({
               )}
               {reopenFailed.kind === 'read' ? (
                 <Button variant="secondary" size="sm" onClick={close}>
-                  Close
+                  {tr('accounts.import.common.close')}
                 </Button>
               ) : (
                 <Button
@@ -4097,7 +4156,9 @@ export function ImportModal({
                     void resumeReopen(activeResumeId as string, reopenAccount || undefined)
                   }
                 >
-                  {reopenFailed.kind === 'account' ? 'Open review' : 'Try again'}
+                  {reopenFailed.kind === 'account'
+                    ? tr('accounts.import.reopen.openReview')
+                    : tr('accounts.import.reopen.tryAgain')}
                 </Button>
               )}
             </div>
@@ -4108,8 +4169,24 @@ export function ImportModal({
                 <Spark />
               </div>
               <div className="imp3-reading-t">
-                {openingReview ? 'Opening' : 'Lucius is reading'}{' '}
-                <b>{file ? file.name : resuming ? resumeFilename || 'your file' : 'your file'}</b>
+                <Trans
+                  k={
+                    openingReview
+                      ? 'accounts.import.reading.opening'
+                      : 'accounts.import.reading.title'
+                  }
+                  values={{
+                    file: (
+                      <b>
+                        {file
+                          ? file.name
+                          : resuming
+                            ? resumeFilename || tr('accounts.import.reading.yourFile')
+                            : tr('accounts.import.reading.yourFile')}
+                      </b>
+                    ),
+                  }}
+                />
               </div>
               <div
                 className={'imp3-phase' + (activeStale ? ' imp3-phase--stale' : '')}
@@ -4126,7 +4203,7 @@ export function ImportModal({
                   <div
                     className="imp3-stagebar"
                     role="img"
-                    aria-label={`Progress: ${readingPhase}`}
+                    aria-label={tr('accounts.import.reading.progress', { phase: readingPhase })}
                   >
                     {PROGRESS_STAGE_ORDER.map((s) => (
                       <span
@@ -4137,11 +4214,11 @@ export function ImportModal({
                     ))}
                   </div>
                   {readingRetryText && <div className="imp3-retry">{readingRetryText}</div>}
-                  <div className="imp3-elapsed">{formatElapsed(activeElapsedS)} elapsed</div>
+                  <div className="imp3-elapsed">
+                    {tr('accounts.import.reading.elapsed', { time: formatElapsed(activeElapsedS) })}
+                  </div>
                   {readingHint && (
-                    <div className="imp3-hint">
-                      This page is taking longer than usual — still working.
-                    </div>
+                    <div className="imp3-hint">{tr('accounts.import.reading.slowPage')}</div>
                   )}
                 </>
               ) : null}
@@ -4153,7 +4230,9 @@ export function ImportModal({
                   disabled={bgPending}
                   onClick={() => continueInBackground()}
                 >
-                  {bgPending ? 'Continuing…' : 'Continue in background'}
+                  {bgPending
+                    ? tr('accounts.import.reading.continuing')
+                    : tr('accounts.import.reading.background')}
                 </Button>
               )}
             </div>
@@ -4168,22 +4247,22 @@ export function ImportModal({
                 <span className="imp-srcname">{file ? file.name : url}</span>
                 <span className="imp-srcfmt">{FORMAT_LABEL[format]}</span>
                 <button className="imp-srcchange" onClick={() => setStep('choose')}>
-                  Back
+                  {tr('accounts.import.common.back')}
                 </button>
               </div>
-              <FormField label="Import into account">
+              <FormField label={tr('accounts.import.map.intoAccount')}>
                 <ImpSelect
                   options={acctOpts}
                   value={accountId}
                   onChange={setAnchorAccount}
-                  placeholder="Choose an account…"
-                  ariaLabel="Import into account"
+                  placeholder={tr('accounts.import.map.chooseAccount')}
+                  ariaLabel={tr('accounts.import.map.intoAccount')}
                 />
               </FormField>
               {needsMapping(format) && columns.length ? (
                 <>
                   <div className="imp-maphead">
-                    <span className="imp-maphead-t">Map columns</span>
+                    <span className="imp-maphead-t">{tr('accounts.import.map.title')}</span>
                     <Button
                       size="sm"
                       variant="primary"
@@ -4192,18 +4271,18 @@ export function ImportModal({
                       disabled={!accountId}
                       onClick={() => runLucius()}
                     >
-                      Let Lucius do it instead
+                      {tr('accounts.import.map.letLucius')}
                     </Button>
                   </div>
                   <div className="imp-map">
-                    <FormField label="Date column">
+                    <FormField label={tr('accounts.import.map.date')}>
                       <Select
                         options={colOpts}
                         value={map.date}
                         onChange={(e) => setMap((m) => ({ ...m, date: e.target.value }))}
                       />
                     </FormField>
-                    <FormField label="Description column">
+                    <FormField label={tr('accounts.import.map.description')}>
                       <Select
                         options={colOpts}
                         value={map.description}
@@ -4211,24 +4290,24 @@ export function ImportModal({
                       />
                     </FormField>
                   </div>
-                  <FormField label="Amount">
+                  <FormField label={tr('accounts.import.map.amount')}>
                     <div className="imp-amtmode">
                       <button
                         className={'imp-seg' + (amountMode === 'single' ? ' on' : '')}
                         onClick={() => setAmountMode('single')}
                       >
-                        Single column
+                        {tr('accounts.import.map.single')}
                       </button>
                       <button
                         className={'imp-seg' + (amountMode === 'split' ? ' on' : '')}
                         onClick={() => setAmountMode('split')}
                       >
-                        Inflow / outflow
+                        {tr('accounts.import.map.split')}
                       </button>
                     </div>
                   </FormField>
                   {amountMode === 'single' ? (
-                    <FormField label="Amount column">
+                    <FormField label={tr('accounts.import.map.amountColumn')}>
                       <Select
                         options={colOpts}
                         value={map.amount}
@@ -4237,14 +4316,14 @@ export function ImportModal({
                     </FormField>
                   ) : (
                     <div className="imp-map">
-                      <FormField label="Money in (inflow)">
+                      <FormField label={tr('accounts.import.map.inflow')}>
                         <Select
                           options={colOpts}
                           value={map.inflow}
                           onChange={(e) => setMap((m) => ({ ...m, inflow: e.target.value }))}
                         />
                       </FormField>
-                      <FormField label="Money out (outflow)">
+                      <FormField label={tr('accounts.import.map.outflow')}>
                         <Select
                           options={colOpts}
                           value={map.outflow}
@@ -4254,14 +4333,14 @@ export function ImportModal({
                     </div>
                   )}
                   <div className="imp-map">
-                    <FormField label="Category column (optional)">
+                    <FormField label={tr('accounts.import.map.category')}>
                       <Select
                         options={colOpts}
                         value={map.category}
                         onChange={(e) => setMap((m) => ({ ...m, category: e.target.value }))}
                       />
                     </FormField>
-                    <FormField label="Status column (optional)">
+                    <FormField label={tr('accounts.import.map.status')}>
                       <Select
                         options={colOpts}
                         value={map.status}
@@ -4270,10 +4349,7 @@ export function ImportModal({
                     </FormField>
                   </div>
                   {map.status && (
-                    <div className="imp-lucard-note">
-                      Rows whose status differs from this column&apos;s most common value (e.g. a
-                      failed or reversed transaction) are skipped automatically.
-                    </div>
+                    <div className="imp-lucard-note">{tr('accounts.import.map.statusNote')}</div>
                   )}
                 </>
               ) : (
@@ -4283,12 +4359,14 @@ export function ImportModal({
                   </span>
                   <div>
                     <div className="imp-structured-t">
-                      {FORMAT_LABEL[format]} — no column mapping
+                      {tr('accounts.import.map.noMapping', { format: FORMAT_LABEL[format] ?? '' })}
                     </div>
                     <div className="imp-structured-d">
                       {needsMapping(format)
-                        ? 'Couldn’t read columns from this file directly.'
-                        : FORMAT_LABEL[format] + ' is a structured format.'}
+                        ? tr('accounts.import.map.noColumns')
+                        : tr('accounts.import.map.structured', {
+                            format: FORMAT_LABEL[format] ?? '',
+                          })}
                     </div>
                     <Button
                       size="sm"
@@ -4299,7 +4377,7 @@ export function ImportModal({
                       disabled={!accountId}
                       onClick={() => runLucius()}
                     >
-                      Import with Lucius instead
+                      {tr('accounts.import.map.withLucius')}
                     </Button>
                   </div>
                 </div>
@@ -4356,7 +4434,7 @@ export function ImportModal({
                 if (!resolved || actionFor(d, i) !== 'merge') return null
                 const amt = resolved.summary.amount
                 return (
-                  (resolved.summary.note || 'another entry') +
+                  (resolved.summary.note || tr('accounts.import.ledgerOnly.anotherEntry')) +
                   (amt != null
                     ? ` (${fCur(amt, resolved.summary.currency || d.currency, { cents: true })})`
                     : '')
@@ -4374,7 +4452,9 @@ export function ImportModal({
                       `${fMonthDay(d.date)} • ${rowTitle(d)} • ${fCur(d.amount, d.currency, { cents: true })}` +
                       (original ? ` (${original})` : ''),
                     taken: false,
-                    hint: holds ? `• linked to ${holds}` : undefined,
+                    hint: holds
+                      ? tr('accounts.import.linkPicker.linkedTo', { row: holds })
+                      : undefined,
                     holds,
                     title: `${rowTitle(d)} (${fCur(d.amount, d.currency, { cents: true })})`,
                   }
@@ -4432,10 +4512,10 @@ export function ImportModal({
                 const kase = ledgerOnlyCase(r)
                 const explanation =
                   kase === 'booked'
-                    ? 'Probably a duplicate — your ledger already has this from an earlier import.'
+                    ? tr('accounts.import.ledgerOnly.booked')
                     : r.kind === 'transfer'
-                      ? 'A transfer between your own accounts — it may simply be recorded on the other account’s statement. Open it to check both legs before deleting.'
-                      : 'A real card charge should appear on its own statement — if it’s not on the next one either, it’s likely a double-booking. Open it to inspect.'
+                      ? tr('accounts.import.ledgerOnly.transfer')
+                      : tr('accounts.import.ledgerOnly.orphan')
                 const opening = !!drawerLoading[r.id]
                 const expanded = !!ledgerExpanded[r.id]
                 // Which of YOUR accounts holds this entry. It held the closed line's one free line
@@ -4455,7 +4535,9 @@ export function ImportModal({
                 const transferIdentity = transferLine(r, accounts, catMapProp)
                 const catLabel =
                   transferIdentity ??
-                  (r.category ? catMapProp[r.category]?.label || r.category : 'Uncategorized')
+                  (r.category
+                    ? catMapProp[r.category]?.label || r.category
+                    : tr('accounts.import.uncategorized'))
                 /* `acct-stmtview-check-row` (accounts.css) is a legacy FLAT one-line row —
                `display: flex; align-items: center` — meant for StatementsSection's own
                summary rows and the boundary rows below (both non-expandable). This row has
@@ -4472,7 +4554,7 @@ export function ImportModal({
                       type="button"
                       className="imp3-arow-line"
                       aria-expanded={expanded}
-                      aria-label={r.note || 'Ledger transaction'}
+                      aria-label={r.note || tr('accounts.import.ledgerOnly.txn')}
                       onClick={() =>
                         setLedgerExpanded((current) => ({ ...current, [r.id]: !current[r.id] }))
                       }
@@ -4502,11 +4584,17 @@ export function ImportModal({
                         {/* A marked row states its STAGED outcome where its status normally reads —
                         the same slot every other row uses to say what confirm will do to it. */}
                         {marked ? (
-                          <span className="imp3-dchip willdelete">Will delete</span>
+                          <span className="imp3-dchip willdelete">
+                            {tr('accounts.import.ledgerOnly.willDelete')}
+                          </span>
                         ) : keptLedger[r.id] ? (
-                          <span className="imp3-dchip keep">Will keep</span>
+                          <span className="imp3-dchip keep">
+                            {tr('accounts.import.ledgerOnly.willKeep')}
+                          </span>
                         ) : (
-                          <span className="imp3-dchip ledger">Ledger only</span>
+                          <span className="imp3-dchip ledger">
+                            {tr('accounts.import.ledgerOnly.ledgerOnly')}
+                          </span>
                         )}
                         {/* "Not on this statement" usually means "it's on the adjacent one" — this
                         chip is what tells those two apart. Server-decided edge + distance; the
@@ -4538,10 +4626,7 @@ export function ImportModal({
                         {(() => {
                           const o = originalCharge(r, r.currency || 'SGD')
                           return o ? (
-                            <span
-                              className="imp3-orig"
-                              title="Original charge — before currency conversion"
-                            >
+                            <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                               {o}
                             </span>
                           ) : null
@@ -4586,7 +4671,11 @@ export function ImportModal({
                             desc,
                             acctName,
                             r.on_statements?.label,
-                            r.on_statements?.reference ? `ref ${r.on_statements.reference}` : null,
+                            r.on_statements?.reference
+                              ? tr('accounts.import.ledgerOnly.ref', {
+                                  ref: r.on_statements.reference,
+                                })
+                              : null,
                           ].filter(Boolean)
                           return parts.length ? (
                             <div className="imp3-lc-facts">{parts.join(' • ')}</div>
@@ -4595,9 +4684,7 @@ export function ImportModal({
                         {/* A marked row replaces its hint with what confirm will DO — the hint reasons
                       about whether to act, and that question is answered once marked. */}
                         <div className="imp3-lc-hint">
-                          {marked
-                            ? 'Marked — this will be deleted from your ledger when you confirm.'
-                            : explanation}
+                          {marked ? tr('accounts.import.ledgerOnly.marked') : explanation}
                         </div>
                         <div className="imp3-lc-acts">
                           <button
@@ -4606,12 +4693,13 @@ export function ImportModal({
                             disabled={opening}
                             onClick={() => openExistingTxn(r.id)}
                           >
-                            Open{opening ? '…' : ''}
+                            {tr('accounts.import.ledgerOnly.open')}
+                            {opening ? '…' : ''}
                           </button>
                           {!marked && linkableDrafts.length > 0 && (
                             <LinkPicker
-                              label="Link to a new row"
-                              listLabel="Link a statement row to this entry"
+                              label={tr('accounts.import.ledgerOnly.linkRow')}
+                              listLabel={tr('accounts.import.ledgerOnly.linkRowList')}
                               options={linkableDrafts}
                               onPick={(idx) => {
                                 const rowIndex = Number(idx)
@@ -4655,7 +4743,7 @@ export function ImportModal({
                                     row: option.title,
                                     from: option.holds,
                                     to:
-                                      (r.note || 'this entry') +
+                                      (r.note || tr('accounts.import.ledgerOnly.thisEntry')) +
                                       (r.amount != null
                                         ? ` (${fCur(r.amount, r.currency || account?.currency || 'SGD', { cents: true })})`
                                         : ''),
@@ -4674,7 +4762,7 @@ export function ImportModal({
                               className="imp3-lc-btn"
                               onClick={() => toggleDeleteMark(r.id)}
                             >
-                              Undo
+                              {tr('accounts.import.common.undo')}
                             </button>
                           ) : (
                             <button
@@ -4682,7 +4770,7 @@ export function ImportModal({
                               className="imp3-lc-btn danger"
                               onClick={() => toggleDeleteMark(r.id)}
                             >
-                              Delete
+                              {tr('accounts.import.common.delete')}
                             </button>
                           )}
                           {!marked &&
@@ -4698,7 +4786,7 @@ export function ImportModal({
                                   })
                                 }
                               >
-                                Undo
+                                {tr('accounts.import.common.undo')}
                               </button>
                             ) : (
                               <button
@@ -4709,12 +4797,14 @@ export function ImportModal({
                                   setLedgerExpanded((current) => ({ ...current, [r.id]: false }))
                                 }}
                               >
-                                Leave it
+                                {tr('accounts.import.ledgerOnly.leaveIt')}
                               </button>
                             ))}
                         </div>
                         {drawerFailed[r.id] && (
-                          <div className="acct-stmtview-check-err">Couldn’t open — try again.</div>
+                          <div className="acct-stmtview-check-err">
+                            {tr('accounts.import.openFailed')}
+                          </div>
                         )}
                       </div>
                     )}
@@ -4737,7 +4827,9 @@ export function ImportModal({
                 // there is no statement side to name its counter-leg from), never "Uncategorized".
                 const catLabel =
                   transferLine(r, accounts, catMapProp) ??
-                  (r.category ? catMapProp[r.category]?.label || r.category : 'Uncategorized')
+                  (r.category
+                    ? catMapProp[r.category]?.label || r.category
+                    : tr('accounts.import.uncategorized'))
                 return [acctName, catLabel, r.on_statements?.label, r.near_cutoff?.label]
                   .filter(Boolean)
                   .join(' • ')
@@ -4755,23 +4847,24 @@ export function ImportModal({
                         onClick={() => openExistingTxn(r.id)}
                       >
                         {r.note || '—'}
-                        {opening ? ' • opening…' : ''}
+                        {opening ? tr('accounts.import.boundary.opening') : ''}
                       </button>
                       <div className="imp-desc-sub">{boundaryDetail(r)}</div>
                       {drawerFailed[r.id] && (
-                        <div className="acct-stmtview-check-err">Couldn’t open — try again.</div>
+                        <div className="acct-stmtview-check-err">
+                          {tr('accounts.import.openFailed')}
+                        </div>
                       )}
                     </span>
-                    <span className="imp-uncat">{r.source || r.kind || 'row'}</span>
+                    <span className="imp-uncat">
+                      {r.source || r.kind || tr('accounts.import.boundary.row')}
+                    </span>
                     <span className="nums">
                       {r.amount != null ? fCur(r.amount, r.currency || 'SGD', { cents: true }) : ''}
                       {(() => {
                         const o = originalCharge(r, r.currency || 'SGD')
                         return o ? (
-                          <span
-                            className="imp3-orig"
-                            title="Original charge — before currency conversion"
-                          >
+                          <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                             {o}
                           </span>
                         ) : null
@@ -4802,8 +4895,7 @@ export function ImportModal({
                       aria-expanded={boundaryOpen}
                     >
                       <span className="acct-stmtview-check-boundary-t">
-                        {boundary.length} entr{boundary.length === 1 ? 'y sits' : 'ies sit'} near
-                        the cut-off — likely the previous/next statement.
+                        {tr('accounts.import.boundary.head', { count: boundary.length })}
                       </span>
                       <span className="acct-stmtview-check-caret">
                         {boundaryOpen ? (
@@ -4817,13 +4909,13 @@ export function ImportModal({
                       <>
                         {opening.length > 0 && (
                           <div className="acct-stmtview-check-group">
-                            Near the opening cut-off — likely the previous statement
+                            {tr('accounts.import.boundary.opening.group')}
                           </div>
                         )}
                         {opening.map(renderBoundaryRow)}
                         {closing.length > 0 && (
                           <div className="acct-stmtview-check-group">
-                            Near the closing cut-off — likely the next statement
+                            {tr('accounts.import.boundary.closing.group')}
                           </div>
                         )}
                         {closing.map(renderBoundaryRow)}
@@ -4844,8 +4936,7 @@ export function ImportModal({
                       aria-expanded={otherStatementOpen}
                     >
                       <span className="acct-stmtview-check-boundary-t">
-                        {n} entr{n === 1 ? 'y is' : 'ies are'} on another statement you imported —
-                        nothing to fix.
+                        {tr('accounts.import.otherStatement.head', { count: n })}
                       </span>
                       <span className="acct-stmtview-check-caret">
                         {otherStatementOpen ? (
@@ -4899,7 +4990,7 @@ export function ImportModal({
                     id: alt.id,
                     line: matchOptionLine(alt.existing ?? {}, d.amount, d.currency),
                     selected: alt.id === resolved.id,
-                    hint: alt.id === resolved.id ? '• current' : undefined,
+                    hint: alt.id === resolved.id ? tr('accounts.import.match.current') : undefined,
                   }))
                 // Re-point onto one of the row's own alternatives — an ordinary `matchOverride`,
                 // the ONE override concept (the retired `twinPick` used to be a second one).
@@ -4948,14 +5039,23 @@ export function ImportModal({
                 // decision CHIP still says Link/Import/Leave out: it names the outcome, and the
                 // outcome is identical across bands.
                 const chips: Array<[MatchAction, string]> = [
-                  ['merge', band === 'weak' ? 'Same one — link' : 'Link'],
-                  ['new', 'Import'],
-                  ['skip', 'Leave out'],
+                  [
+                    'merge',
+                    band === 'weak'
+                      ? tr('accounts.import.decision.sameLink')
+                      : tr('accounts.import.decision.link'),
+                  ],
+                  ['new', tr('accounts.import.decision.import')],
+                  ['skip', tr('accounts.import.decision.leaveOut')],
                 ]
                 // The handoff's rule: the closed row's verdict chip uses the EXACT wording of the
                 // override control underneath it, so the two can never disagree.
                 const decisionLabel =
-                  act === 'merge' ? 'Link' : act === 'new' ? 'Import' : 'Leave out'
+                  act === 'merge'
+                    ? tr('accounts.import.decision.link')
+                    : act === 'new'
+                      ? tr('accounts.import.decision.import')
+                      : tr('accounts.import.decision.leaveOut')
                 const effectiveCategory =
                   act === 'skip'
                     ? null
@@ -4967,10 +5067,10 @@ export function ImportModal({
                   act === 'skip'
                     ? '—'
                     : isTransfer
-                      ? stmtTransfer || 'Transfer'
+                      ? stmtTransfer || tr('accounts.import.kind.transfer')
                       : effectiveCategory
                         ? catMapProp[effectiveCategory]?.label || effectiveCategory
-                        : 'Uncategorized'
+                        : tr('accounts.import.uncategorized')
                 // Off-by rows expand by default under their own filter — the whole point of that
                 // view is to review the drift without an extra click per row; an explicit
                 // collapse still overrides it.
@@ -4998,7 +5098,7 @@ export function ImportModal({
                 const dateDrifts = !!ledgerDate && ledgerDate !== d.date
                 const triggerDecision =
                   band === 'review' && !queueDecided[d.rowIndex ?? i]
-                    ? 'Needs decision'
+                    ? tr('accounts.import.decision.needsDecision')
                     : decisionLabel
                 return (
                   <article
@@ -5011,7 +5111,15 @@ export function ImportModal({
                       tabIndex={0}
                       className="imp3-arow-line"
                       aria-expanded={expanded}
-                      aria-label={`${rowTitle(d)}, ${triggerDecision}, ${categoryLabel}, ${fCur(d.amount, d.currency, { cents: true })}. Matched ledger transaction available. ${expanded ? 'Collapse details' : 'Expand details'}`}
+                      aria-label={tr('accounts.import.pair.rowLabel', {
+                        title: rowTitle(d),
+                        decision: triggerDecision,
+                        category: categoryLabel,
+                        amount: fCur(d.amount, d.currency, { cents: true }),
+                        toggle: expanded
+                          ? tr('accounts.import.row.collapse')
+                          : tr('accounts.import.row.expand'),
+                      })}
                       onClick={() =>
                         setExpandedRows((rows) => ({ ...rows, [d.rowIndex ?? i]: !expanded }))
                       }
@@ -5038,13 +5146,17 @@ export function ImportModal({
                           {decisionLabel}
                         </span>
                         {band === 'review' && !queueDecided[d.rowIndex ?? i] && (
-                          <span className="imp3-qchip open">needs you</span>
+                          <span className="imp3-qchip open">
+                            {tr('accounts.import.pair.needsYou')}
+                          </span>
                         )}
                         {/* Muted, never amber and never green: amber on this screen means "we are
                         blocking on you", and a weak row is explicitly NOT blocking — it
                         already carries a safe default (SIUM-WEAK-QUIET). */}
                         {band === 'weak' && (
-                          <span className="imp3-qchip maybe">Possible match</span>
+                          <span className="imp3-qchip maybe">
+                            {tr('accounts.import.pair.possibleMatch')}
+                          </span>
                         )}
                       </span>
                       <span className="imp3-arow-catcol">
@@ -5073,8 +5185,8 @@ export function ImportModal({
                         <button
                           type="button"
                           className="imp3-editpencil"
-                          title="Edit payee & category"
-                          aria-label={`Edit payee and category for ${rowTitle(d)}`}
+                          title={tr('accounts.import.edit.title')}
+                          aria-label={tr('accounts.import.edit.rowLabel', { title: rowTitle(d) })}
                           onClick={(e) => {
                             e.stopPropagation()
                             setEditingDraftIndex(i)
@@ -5142,13 +5254,17 @@ export function ImportModal({
                           type="button"
                           className="imp3-arow-maybe-main"
                           disabled={opening}
-                          aria-label={`Open possible ledger match ${ex.note || 'transaction'}`}
+                          aria-label={tr('accounts.import.pair.openMaybe', {
+                            note: ex.note || tr('accounts.import.pair.transaction'),
+                          })}
                           onClick={() => openExistingTxn(resolved.id)}
                         >
                           <span className="imp3-arow-maybe-ic" aria-hidden="true">
                             ?
                           </span>
-                          <span className="imp3-arow-maybe-tag">Maybe</span>
+                          <span className="imp3-arow-maybe-tag">
+                            {tr('accounts.import.pair.maybe')}
+                          </span>
                           <span className="imp3-arow-maybe-name">{ex.note || '—'}</span>
                           <span className="imp3-arow-maybe-facts">
                             <span>{ledgerDate ? fMonthDay(ledgerDate) : '—'}</span>
@@ -5161,10 +5277,7 @@ export function ImportModal({
                               ? fCur(ledgerAmount, ledgerCurrency, { cents: true })
                               : '—'}
                             {ledgerOriginal && (
-                              <span
-                                className="imp3-orig"
-                                title="Original charge — before currency conversion"
-                              >
+                              <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                                 {ledgerOriginal}
                               </span>
                             )}
@@ -5183,7 +5296,9 @@ export function ImportModal({
                         type="button"
                         className="imp3-arow-match"
                         disabled={opening}
-                        aria-label={`Open matched ledger entry ${ex.note || 'transaction'}`}
+                        aria-label={tr('accounts.import.pair.openMatched', {
+                          note: ex.note || tr('accounts.import.pair.transaction'),
+                        })}
                         onClick={() => openExistingTxn(resolved.id)}
                       >
                         <span className="imp3-arow-match-ic">
@@ -5191,7 +5306,9 @@ export function ImportModal({
                         </span>
                         <span className="imp3-arow-match-main">
                           <span className="imp3-arow-match-name">
-                            <span className="imp3-arow-match-tag">Ledger</span>
+                            <span className="imp3-arow-match-tag">
+                              {tr('accounts.import.pair.ledger')}
+                            </span>
                             {ex.note || '—'}
                           </span>
                           {/* Date + kind, always visible without expanding — enough to judge "is
@@ -5203,7 +5320,11 @@ export function ImportModal({
                               {ledgerDate ? fMonthDay(ledgerDate) : '—'}
                             </span>
                             <span aria-hidden="true">•</span>
-                            <span>{MATCH_KIND_LABEL[ex.kind || ''] || ex.kind || '—'}</span>
+                            <span>
+                              {MATCH_KIND_LABEL[ex.kind || '']
+                                ? tr(MATCH_KIND_LABEL[ex.kind || ''] as MessageKey)
+                                : ex.kind || '—'}
+                            </span>
                           </span>
                           {/* NO verdict sub-line. The "✓ Will link • via agent • <engine reason>"
                         line that used to sit here is gone for good (owner, 2026-07-29: "these,
@@ -5221,10 +5342,7 @@ export function ImportModal({
                             ? fCur(ledgerAmount, ledgerCurrency, { cents: true })
                             : '—'}
                           {ledgerOriginal && (
-                            <span
-                              className="imp3-orig"
-                              title="Original charge — before currency conversion"
-                            >
+                            <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                               {ledgerOriginal}
                             </span>
                           )}
@@ -5246,7 +5364,7 @@ export function ImportModal({
                       dashed mid rail carrying either `=` or the Δ drift pill. */}
                         <div className="imp3-cmp">
                           <div className="imp3-cmp-col imp-pair-side stmt">
-                            <div className="imp3-cmp-h">On the statement</div>
+                            <div className="imp3-cmp-h">{tr('accounts.import.cmp.statement')}</div>
                             <div className="imp3-cmp-name">{d.payee || d.description}</div>
                             {d.payee && d.description && d.payee !== d.description && (
                               <div className="imp3-cmp-src">{d.description}</div>
@@ -5254,10 +5372,7 @@ export function ImportModal({
                             <div className="imp3-cmp-facts">
                               <span className={dateDrifts ? 'hi' : ''}>{fMonthDay(d.date)}</span>
                               {origAmt && origCcy && origCcy !== d.currency ? (
-                                <span
-                                  className="imp3-orig"
-                                  title="Original charge — before currency conversion"
-                                >
+                                <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                                   {fCur(origAmt, origCcy, { cents: true })}
                                 </span>
                               ) : null}
@@ -5273,7 +5388,10 @@ export function ImportModal({
                               ledgerCurrency === d.currency ? (
                                 <span
                                   className="imp3-cmp-drift"
-                                  title={`Statement ${fCur(d.amount, d.currency, { cents: true })} • yours ${fCur(ledgerAmount, ledgerCurrency, { cents: true })}`}
+                                  title={tr('accounts.import.cmp.driftTitle', {
+                                    statement: fCur(d.amount, d.currency, { cents: true }),
+                                    yours: fCur(ledgerAmount, ledgerCurrency, { cents: true }),
+                                  })}
                                 >
                                   Δ{' '}
                                   {fCur(Math.abs(ledgerAmount - d.amount), d.currency, {
@@ -5286,9 +5404,9 @@ export function ImportModal({
                                 // an unrelated S$16.75 entry showed "Δ ₫325,670" — not a real amount).
                                 <span
                                   className="imp3-cmp-drift"
-                                  title="Different currencies — not directly comparable"
+                                  title={tr('accounts.import.cmp.diffCurrencyTitle')}
                                 >
-                                  ≠ different currency
+                                  {tr('accounts.import.cmp.diffCurrency')}
                                 </span>
                               )
                             ) : (
@@ -5298,12 +5416,12 @@ export function ImportModal({
                             )}
                           </div>
                           <div className="imp3-cmp-col imp-pair-side ledger">
-                            <div className="imp3-cmp-h">In your ledger</div>
+                            <div className="imp3-cmp-h">{tr('accounts.import.cmp.ledger')}</div>
                             <div className="imp3-cmp-name">
                               <button
                                 type="button"
                                 className="imp3-cmp-lk"
-                                title="Open this transaction"
+                                title={tr('accounts.import.cmp.openTxn')}
                                 disabled={opening}
                                 onClick={() => openExistingTxn(resolved.id)}
                               >
@@ -5321,7 +5439,7 @@ export function ImportModal({
                             </div>
                             {openFailed && (
                               <span className="imp-rowmatch-drawererr">
-                                Couldn’t open — try again.
+                                {tr('accounts.import.openFailed')}
                               </span>
                             )}
                             {/* Same slot, same class, same placement as the statement side's own
@@ -5331,10 +5449,7 @@ export function ImportModal({
                                 {ledgerDate ? fMonthDay(ledgerDate) : '—'}
                               </span>
                               {ledgerOriginal && (
-                                <span
-                                  className="imp3-orig"
-                                  title="Original charge — before currency conversion"
-                                >
+                                <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                                   {ledgerOriginal}
                                 </span>
                               )}
@@ -5352,7 +5467,7 @@ export function ImportModal({
                           <span
                             className="imp3-seg"
                             role="radiogroup"
-                            aria-label={`What happens to ${rowTitle(d)}`}
+                            aria-label={tr('accounts.import.whatHappens', { title: rowTitle(d) })}
                           >
                             {chips.map(([action, label]) => (
                               <button
@@ -5389,7 +5504,7 @@ export function ImportModal({
                                 })
                               }}
                             >
-                              Unlink
+                              {tr('accounts.import.match.unlink')}
                             </button>
                           )}
                           {/* ONE `Change match` control for every band, driven by the SERVER's
@@ -5399,9 +5514,9 @@ export function ImportModal({
                         claimed, so there is nothing to dim. */}
                           {pickOptions.length > 0 && d.rowIndex != null && (
                             <LinkPicker
-                              label="Change match"
+                              label={tr('accounts.import.match.change')}
                               variant="imp3-actbtn"
-                              listLabel="Match with a different ledger entry"
+                              listLabel={tr('accounts.import.match.changeList')}
                               options={pickOptions}
                               onPick={pickAlternative}
                             />
@@ -5413,9 +5528,9 @@ export function ImportModal({
                             d.rowIndex != null &&
                             manualLinkOptions(d).length > 0 && (
                               <LinkPicker
-                                label="Link to existing"
+                                label={tr('accounts.import.match.linkExisting')}
                                 variant="imp3-actbtn"
-                                listLabel="Link this row to a different ledger entry"
+                                listLabel={tr('accounts.import.match.linkExistingList')}
                                 options={manualLinkOptions(d)}
                                 onPick={(id) => {
                                   const summary = checkRowById.get(id)
@@ -5439,7 +5554,7 @@ export function ImportModal({
                             <button
                               type="button"
                               className="imp3-actbtn"
-                              aria-label="Back to Lucius's pick"
+                              aria-label={tr('accounts.import.backToLuciusAria')}
                               onClick={() =>
                                 setMatchOverride((current) => {
                                   const next = { ...current }
@@ -5448,7 +5563,7 @@ export function ImportModal({
                                 })
                               }
                             >
-                              Back to Lucius’s pick
+                              {tr('accounts.import.backToLucius')}
                             </button>
                           )}
                         </div>
@@ -5458,10 +5573,10 @@ export function ImportModal({
                         <div className="imp3-after">
                           <span className="imp3-after-l">
                             {act === 'merge'
-                              ? 'After link'
+                              ? tr('accounts.import.after.link')
                               : act === 'new'
-                                ? 'After import'
-                                : 'After'}
+                                ? tr('accounts.import.after.import')
+                                : tr('accounts.import.after.after')}
                             {proj.count ? ` • ${proj.count}` : ''}
                           </span>
                           {proj.records.map((rec, ri) => (
@@ -5496,7 +5611,9 @@ export function ImportModal({
                               )}
                               {rec.original && (
                                 <span className="imp-after-orig">
-                                  {rec.original.added ? '+ original charge ' : 'original '}
+                                  {rec.original.added
+                                    ? tr('accounts.import.after.plusOriginal')
+                                    : tr('accounts.import.after.original')}
                                   {rec.original.value}
                                 </span>
                               )}
@@ -5510,7 +5627,7 @@ export function ImportModal({
                         design deliberately doesn't restate it in prose. */}
                           {proj.records.length === 0 && (
                             <span className="imp3-after-none">
-                              {line || 'Nothing books — this row won’t be in your ledger.'}
+                              {line || tr('accounts.import.after.nothing')}
                             </span>
                           )}
                         </div>
@@ -5540,9 +5657,9 @@ export function ImportModal({
                 const subtitle = rowSubtitle(d)
                 const fullText = d.description || title
                 const reason = d.dup
-                  ? 'Already imported — protected by its external reference.'
+                  ? tr('accounts.import.plain.reasonDup')
                   : pairLeftOutWithPartner
-                    ? 'Left out because its paired transfer row is not represented in the ledger.'
+                    ? tr('accounts.import.plain.reasonPair')
                     : // Lucius's `reason` only explains an EXCLUSION when its op actually excluded the
                       // row (skip) — a set_category/route_transfer op's reason justifies what it did to
                       // the row, not why it's left out, and showing it here as if it were "why excluded"
@@ -5556,9 +5673,9 @@ export function ImportModal({
                       (d.lucius?.op === 'skip' ? d.lucius?.reason : null) ||
                       (d.notes || [])[0] ||
                       (excluded && d.needsEyes
-                        ? 'Low-confidence read, no matching entry — review before importing.'
+                        ? tr('accounts.import.plain.reasonLowConfidence')
                         : excluded
-                          ? 'Excluded by the current decision.'
+                          ? tr('accounts.import.plain.reasonExcluded')
                           : '')
                 // A row linked to a matched existing transfer (a weak twin or manual link picking
                 // one — the engine's own transfer_leg_echo/transfer_pair matches always carry a
@@ -5576,7 +5693,9 @@ export function ImportModal({
                     : null)
                 const category =
                   transferCategoryLine ||
-                  (d.category ? catMapProp[d.category]?.label || d.category : 'Uncategorized')
+                  (d.category
+                    ? catMapProp[d.category]?.label || d.category
+                    : tr('accounts.import.uncategorized'))
                 const ri = d.rowIndex ?? i
                 const includeRow = () => {
                   setPlainSkip((current) => {
@@ -5659,14 +5778,14 @@ export function ImportModal({
                               className="imp3-actbtn imp3-lc-btn imp"
                               onClick={includeRow}
                             >
-                              Import
+                              {tr('accounts.import.decision.import')}
                             </button>
                           )
                         ) : (
                           <span
                             className="imp3-seg"
                             role="radiogroup"
-                            aria-label={`What happens to ${title}`}
+                            aria-label={tr('accounts.import.whatHappens', { title })}
                           >
                             <button
                               type="button"
@@ -5675,7 +5794,7 @@ export function ImportModal({
                               className="on"
                               onClick={includeRow}
                             >
-                              Import
+                              {tr('accounts.import.decision.import')}
                             </button>
                             <button
                               type="button"
@@ -5683,7 +5802,7 @@ export function ImportModal({
                               aria-checked="false"
                               onClick={leaveOut}
                             >
-                              Leave out
+                              {tr('accounts.import.decision.leaveOut')}
                             </button>
                           </span>
                         )}
@@ -5691,16 +5810,16 @@ export function ImportModal({
                           <button
                             type="button"
                             className="imp3-actbtn"
-                            title="Correct a blurry or misread statement figure."
+                            title={tr('accounts.import.fix.title')}
                             onClick={beginAmountFix}
                           >
-                            Fix the amount
+                            {tr('accounts.import.fix.label')}
                           </button>
                         )}
                         {manualOptions.length > 0 && (
                           <LinkPicker
-                            label="Link to existing"
-                            listLabel="Link this row to an existing ledger entry"
+                            label={tr('accounts.import.match.linkExisting')}
+                            listLabel={tr('accounts.import.match.linkExistingPlain')}
                             variant="imp3-actbtn"
                             options={manualOptions}
                             onPick={(id) => {
@@ -5730,7 +5849,7 @@ export function ImportModal({
                         <div
                           className="imp3-fixrow"
                           role="group"
-                          aria-label={`Correct amount for ${title}`}
+                          aria-label={tr('accounts.import.fix.aria', { title })}
                         >
                           <span>{d.currency}</span>
                           <input
@@ -5739,7 +5858,7 @@ export function ImportModal({
                             type="number"
                             min="0"
                             step="0.01"
-                            aria-label={`Correct amount for ${title}`}
+                            aria-label={tr('accounts.import.fix.aria', { title })}
                             value={queueFixValue}
                             onChange={(event) => setQueueFixValue(event.target.value)}
                             onKeyDown={(event) => {
@@ -5750,7 +5869,7 @@ export function ImportModal({
                             }}
                           />
                           <button type="button" className="imp3-fixgo" onClick={applyAmountFix}>
-                            Use this
+                            {tr('accounts.import.fix.use')}
                           </button>
                           <button
                             type="button"
@@ -5760,19 +5879,19 @@ export function ImportModal({
                               setQueueFixValue('')
                             }}
                           >
-                            Cancel
+                            {tr('accounts.import.common.cancel')}
                           </button>
                         </div>
                       )}
                     </>
                   ) : null
                 const decisionLabel = absorbed
-                  ? 'Folded into transfer'
+                  ? tr('accounts.import.plain.folded')
                   : excluded
-                    ? 'Left out'
+                    ? tr('accounts.import.plain.leftOut')
                     : separatePairLeg
-                      ? 'Import separately'
-                      : 'Import'
+                      ? tr('accounts.import.plain.importSeparately')
+                      : tr('accounts.import.decision.import')
                 return (
                   <article
                     key={i}
@@ -5794,7 +5913,15 @@ export function ImportModal({
                       tabIndex={0}
                       className="imp3-arow-line"
                       aria-expanded={bodyOpen}
-                      aria-label={`${title}, ${decisionLabel}, ${excluded ? 'no category applied' : category}, ${fCur(d.amount, d.currency, { cents: true })}. ${bodyOpen ? 'Collapse details' : 'Expand details'}`}
+                      aria-label={tr('accounts.import.plain.rowLabel', {
+                        title,
+                        decision: decisionLabel,
+                        category: excluded ? tr('accounts.import.plain.noCategory') : category,
+                        amount: fCur(d.amount, d.currency, { cents: true }),
+                        toggle: bodyOpen
+                          ? tr('accounts.import.row.collapse')
+                          : tr('accounts.import.row.expand'),
+                      })}
                       onClick={() =>
                         setExpandedRows((current) => ({ ...current, [ri]: !bodyOpen }))
                       }
@@ -5837,7 +5964,7 @@ export function ImportModal({
                         d.dup directly too, or the badge lingers forever next to "Left out". */}
                         {d.needsEyes && !queueDecided[ri] && !d.dup && (
                           <span className="imp3-qchip open">
-                            Needs your eyes
+                            {tr('accounts.import.eyes')}
                             {typeof d.confidence === 'number'
                               ? ` • ${Math.round(d.confidence * 100)}%`
                               : ''}
@@ -5848,7 +5975,7 @@ export function ImportModal({
                         {luciusUndoing[d.rowIndex ?? -1] ? (
                           <span className="imp3-cat imp3-cat--busy">
                             <span className="imp3-commit-spin" aria-hidden="true" />
-                            <span>Updating…</span>
+                            <span>{tr('accounts.import.updating')}</span>
                           </span>
                         ) : (
                           !excluded && (
@@ -5872,8 +5999,8 @@ export function ImportModal({
                         <button
                           type="button"
                           className="imp3-editpencil"
-                          title="Edit payee & category"
-                          aria-label={`Edit payee and category for ${title}`}
+                          title={tr('accounts.import.edit.title')}
+                          aria-label={tr('accounts.import.edit.rowLabel', { title })}
                           onClick={(e) => {
                             e.stopPropagation()
                             setEditingDraftIndex(i)
@@ -5910,10 +6037,7 @@ export function ImportModal({
                         {(() => {
                           const o = originalCharge(d, d.currency)
                           return o ? (
-                            <span
-                              className="imp3-orig"
-                              title="Original charge — before currency conversion"
-                            >
+                            <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                               {o}
                             </span>
                           ) : null
@@ -5921,7 +6045,7 @@ export function ImportModal({
                         {d.routed?.other_leg && (
                           <span
                             className="imp3-orig"
-                            title="The other account's side, converted at the latest exchange rate — an estimate"
+                            title={tr('accounts.import.plain.otherSideTitle')}
                           >
                             {otherSideFlow(
                               d.routed.other_leg.amount,
@@ -5967,13 +6091,17 @@ export function ImportModal({
                             </span>
                             <span className="imp3-arow-match-main">
                               <span className="imp3-arow-match-name">
-                                <span className="imp3-arow-match-tag">Ledger</span>
+                                <span className="imp3-arow-match-tag">
+                                  {tr('accounts.import.pair.ledger')}
+                                </span>
                                 {existing && existingId ? (
                                   <button
                                     type="button"
                                     className="imp3-cmp-lk"
                                     disabled={!!drawerLoading[existingId]}
-                                    aria-label={`Open matched ledger entry ${existing.note || 'transaction'}`}
+                                    aria-label={tr('accounts.import.pair.openMatched', {
+                                      note: existing.note || tr('accounts.import.pair.transaction'),
+                                    })}
                                     onClick={() => openExistingTxn(existingId)}
                                   >
                                     {existing.note || '—'}
@@ -5989,10 +6117,10 @@ export function ImportModal({
                                   }
                                 >
                                   {action === 'merge'
-                                    ? 'will link'
+                                    ? tr('accounts.import.status.willLink')
                                     : action === 'new'
-                                      ? 'importing as new'
-                                      : 'left out'}
+                                      ? tr('accounts.import.status.importingNew')
+                                      : tr('accounts.import.status.leftOut')}
                                 </span>
                                 {existing &&
                                   ` • ${existingTxnLine(existing, accounts, catMapProp, d.currency, { anchorAccountId: d.destId || accountId, counterHint: d.routed?.to_account_id })}`}
@@ -6015,7 +6143,7 @@ export function ImportModal({
                                 return o ? (
                                   <span
                                     className="imp3-orig"
-                                    title="Original charge — before currency conversion"
+                                    title={tr('accounts.import.origTitle')}
                                   >
                                     {o}
                                   </span>
@@ -6049,10 +6177,10 @@ export function ImportModal({
                             <span className="imp3-lo-t">{reason}</span>
                             <span className="imp3-lo-open" aria-hidden="true">
                               {drawerLoading[d.dupOf] ? (
-                                'Opening…'
+                                tr('accounts.import.opening')
                               ) : (
                                 <>
-                                  Open <ChevronRight size={12} />
+                                  {tr('accounts.import.ledgerOnly.open')} <ChevronRight size={12} />
                                 </>
                               )}
                             </span>
@@ -6091,10 +6219,10 @@ export function ImportModal({
                                       }
                                     >
                                       {action === 'merge'
-                                        ? 'will link'
+                                        ? tr('accounts.import.status.willLink')
                                         : action === 'new'
-                                          ? 'importing as new'
-                                          : 'left out'}
+                                          ? tr('accounts.import.status.importingNew')
+                                          : tr('accounts.import.status.leftOut')}
                                     </span>
                                     {outcome && <span> • {outcome}</span>}
                                     {offByChip(i, d.currency)}
@@ -6106,22 +6234,27 @@ export function ImportModal({
                             {(d.flags || []).map((flag, index) => (
                               <div key={index} className="imp3-detail-note">
                                 <span className={'imp-flag ' + flag.type}>
-                                  {FLAG_LABEL[flag.type] || flag.type}
+                                  {FLAG_LABEL[flag.type]
+                                    ? tr(FLAG_LABEL[flag.type] as MessageKey)
+                                    : flag.type}
                                 </span>
                               </div>
                             ))}
                             {d.routed && (
                               <div className="imp3-detail-note">
                                 <span>
-                                  Books as transfer: {d.routed.from_account_name || '?'} →{' '}
-                                  {d.routed.to_account_name || '?'}
+                                  {tr('accounts.import.plain.booksAsTransfer', {
+                                    from: d.routed.from_account_name || '?',
+                                    to: d.routed.to_account_name || '?',
+                                  })}
                                   {d.routed.other_leg && (
                                     <>
                                       {' • '}
                                       {crossCurrencyAmounts(d)}
                                       {' • '}
-                                      {d.routed.other_leg.currency.toUpperCase()} amount uses the
-                                      latest exchange rate, which can differ from your bank’s
+                                      {tr('accounts.import.plain.fxNote', {
+                                        currency: d.routed.other_leg.currency.toUpperCase(),
+                                      })}
                                     </>
                                   )}
                                 </span>
@@ -6142,8 +6275,10 @@ export function ImportModal({
                                       <span className="imp3-commit-spin" aria-hidden="true" />
                                     )}
                                     {luciusUndoing[d.rowIndex ?? -1]
-                                      ? 'Updating…'
-                                      : `Not a transfer — book as ${d.amount < 0 ? 'an expense' : 'income'} instead`}
+                                      ? tr('accounts.import.updating')
+                                      : d.amount < 0
+                                        ? tr('accounts.import.plain.notTransferExpense')
+                                        : tr('accounts.import.plain.notTransferIncome')}
                                   </button>
                                 )}
                               </div>
@@ -6151,21 +6286,21 @@ export function ImportModal({
                             {d.pair?.role === 'in' &&
                               (pairLeftOutWithPartner ? (
                                 <div className="imp3-detail-note">
-                                  Left out with its paired transfer row; restore the OUT decision
-                                  before folding this leg.
+                                  {tr('accounts.import.plain.pairLeftOut')}
                                 </div>
                               ) : ordinaryPairConflict ? (
                                 <div className="imp3-detail-note">
-                                  Reviewed separately because one paired leg matches an ordinary
-                                  ledger entry, not a two-leg transfer.
+                                  {tr('accounts.import.plain.pairConflict')}
                                 </div>
                               ) : (
                                 <div className="imp3-detail-note">
                                   <span>
-                                    Folds into the transfer on row{' '}
-                                    {preview.drafts.findIndex(
-                                      (row) => row.rowIndex === d.pair!.partner_index,
-                                    ) + 1 || ''}
+                                    {tr('accounts.import.plain.foldsInto', {
+                                      row:
+                                        preview.drafts.findIndex(
+                                          (row) => row.rowIndex === d.pair!.partner_index,
+                                        ) + 1 || '',
+                                    })}
                                   </span>
                                   <button
                                     type="button"
@@ -6193,7 +6328,9 @@ export function ImportModal({
                                       }
                                     }}
                                   >
-                                    {pairInclude[ri] ? 'Fold in' : 'Book separately'}
+                                    {pairInclude[ri]
+                                      ? tr('accounts.import.plain.foldIn')
+                                      : tr('accounts.import.plain.bookSeparately')}
                                   </button>
                                 </div>
                               ))}
@@ -6231,7 +6368,7 @@ export function ImportModal({
                 // statement window (books-close)"). Owner: "please stop showing these
                 // thing/reason to users". Falls through to the parser's own row note, then an
                 // honest generic prompt; no replacement copy invented.
-                const reason = (d.notes || [])[0] || 'Check the statement row before booking it.'
+                const reason = (d.notes || [])[0] || tr('accounts.import.queue.reason')
                 const setQueueChoice = (choice: MatchAction) => {
                   if (resolved) setMatchAction((current) => ({ ...current, [ri]: choice }))
                   else {
@@ -6373,7 +6510,7 @@ export function ImportModal({
                 const existingAmount =
                   typeof existingValue === 'number'
                     ? fCur(existingValue, existingCurrency, { cents: true })
-                    : 'its current amount'
+                    : tr('accounts.import.queue.currentAmount')
                 // Handoff Cmp: BOTH sides of the comparison show a date + amount footer — the
                 // ledger side was missing its date entirely (owner, 2026-07-27: "why don't we show
                 // date for all on your ledger view").
@@ -6391,14 +6528,19 @@ export function ImportModal({
                 const receipt = resolved
                   ? action === 'merge'
                     ? mergeAdopts
-                      ? `linked • ${existingAmount} → ${statementAmount}`
-                      : `linked • yours stays ${existingAmount}`
+                      ? tr('accounts.import.queue.receiptLinkedUpdate', {
+                          from: existingAmount,
+                          to: statementAmount,
+                        })
+                      : tr('accounts.import.queue.receiptLinkedKeep', { amount: existingAmount })
                     : action === 'new'
-                      ? 'keeps both • 2 entries'
-                      : `left out • yours stays ${existingAmount}`
+                      ? tr('accounts.import.queue.receiptBoth')
+                      : tr('accounts.import.queue.receiptLeftOut', { amount: existingAmount })
                   : action === 'new'
-                    ? `${statementAmount} • confirmed${ri != null && queueAmountCorrected[ri] ? ' • corrected' : ''}`
-                    : 'left out'
+                    ? ri != null && queueAmountCorrected[ri]
+                      ? tr('accounts.import.queue.receiptCorrected', { amount: statementAmount })
+                      : tr('accounts.import.queue.receiptConfirmed', { amount: statementAmount })
+                    : tr('accounts.import.status.leftOut')
                 // Handoff `QueueCard`: stays FULLY EXPANDED whether decided or not — deciding
                 // never collapses or removes a card, so the list can't jump out from under the
                 // user. Once decided the chosen option highlights ('on'), and a ✓ receipt appears
@@ -6414,7 +6556,9 @@ export function ImportModal({
                 const queueTransfer = transferLine(d, accounts, catMapProp, { compact: true })
                 const queueCategory =
                   queueTransfer ||
-                  (d.category ? catMapProp[d.category]?.label || d.category : 'Uncategorized')
+                  (d.category
+                    ? catMapProp[d.category]?.label || d.category
+                    : tr('accounts.import.uncategorized'))
                 return (
                   <article
                     key={i}
@@ -6423,16 +6567,16 @@ export function ImportModal({
                   >
                     <div className="imp3-qcard-top">
                       <span className="imp3-qn">
-                        {position} of {queueItems.length}
+                        {tr('accounts.import.queue.position', {
+                          position,
+                          total: queueItems.length,
+                        })}
                       </span>
                       <span className="imp3-qtitle">
                         {title} • {fMonthDay(d.date)} •{' '}
                         <b>{fCur(d.amount, d.currency, { cents: true })}</b>
                         {origLine && (
-                          <span
-                            className="imp3-orig"
-                            title="Original charge — before currency conversion"
-                          >
+                          <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                             {' '}
                             ({origLine})
                           </span>
@@ -6446,7 +6590,7 @@ export function ImportModal({
                       ) : (
                         !resolved && (
                           <span className="imp3-conf">
-                            Needs your eyes
+                            {tr('accounts.import.eyes')}
                             {typeof d.confidence === 'number'
                               ? ` • ${Math.round(d.confidence * 100)}%`
                               : ''}
@@ -6459,8 +6603,8 @@ export function ImportModal({
                         <button
                           type="button"
                           className="imp3-editpencil"
-                          title="Edit payee & category"
-                          aria-label={`Edit payee and category for ${title}`}
+                          title={tr('accounts.import.edit.title')}
+                          aria-label={tr('accounts.import.edit.rowLabel', { title })}
                           onClick={() => setEditingDraftIndex(i)}
                         >
                           <svg
@@ -6480,23 +6624,20 @@ export function ImportModal({
                       )}
                       {decided && (
                         <button type="button" className="imp3-undo" onClick={undoQueueChoice}>
-                          Undo
+                          {tr('accounts.import.common.undo')}
                         </button>
                       )}
                     </div>
                     {resolved ? (
                       <div className="imp3-cmp">
                         <div className="imp3-cmp-col imp-pair-side stmt">
-                          <div className="imp3-cmp-h">On the statement</div>
+                          <div className="imp3-cmp-h">{tr('accounts.import.cmp.statement')}</div>
                           <div className="imp3-cmp-name">{d.payee || d.description}</div>
                           <div className="imp3-cmp-src">{d.description}</div>
                           <div className="imp3-cmp-facts">
                             <span>{fMonthDay(d.date)}</span>
                             {origLine && (
-                              <span
-                                className="imp3-orig"
-                                title="Original charge — before currency conversion"
-                              >
+                              <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                                 {origLine}
                               </span>
                             )}
@@ -6509,7 +6650,10 @@ export function ImportModal({
                             existingCurrency === d.currency ? (
                               <span
                                 className="imp3-cmp-drift"
-                                title={`Statement ${statementAmount} • yours ${existingAmount}`}
+                                title={tr('accounts.import.cmp.driftTitle', {
+                                  statement: statementAmount,
+                                  yours: existingAmount,
+                                })}
                               >
                                 Δ{' '}
                                 {fCur(Math.abs(existingValue - d.amount), d.currency, {
@@ -6519,9 +6663,9 @@ export function ImportModal({
                             ) : (
                               <span
                                 className="imp3-cmp-drift"
-                                title="Different currencies — not directly comparable"
+                                title={tr('accounts.import.cmp.diffCurrencyTitle')}
                               >
-                                ≠ different currency
+                                {tr('accounts.import.cmp.diffCurrency')}
                               </span>
                             )
                           ) : (
@@ -6531,12 +6675,12 @@ export function ImportModal({
                           )}
                         </div>
                         <div className="imp3-cmp-col imp-pair-side ledger">
-                          <div className="imp3-cmp-h">In your ledger</div>
+                          <div className="imp3-cmp-h">{tr('accounts.import.cmp.ledger')}</div>
                           <div className="imp3-cmp-name">
                             <button
                               type="button"
                               className="imp3-cmp-lk"
-                              title="Open this transaction"
+                              title={tr('accounts.import.cmp.openTxn')}
                               onClick={() => openExistingTxn(resolved.id)}
                             >
                               {resolved.summary.note || '—'}
@@ -6551,10 +6695,7 @@ export function ImportModal({
                           <div className="imp3-cmp-facts">
                             <span>{existingDate ? fMonthDay(existingDate) : '—'}</span>
                             {existingOriginal && (
-                              <span
-                                className="imp3-orig"
-                                title="Original charge — before currency conversion"
-                              >
+                              <span className="imp3-orig" title={tr('accounts.import.origTitle')}>
                                 {existingOriginal}
                               </span>
                             )}
@@ -6574,13 +6715,14 @@ export function ImportModal({
                     {resolved && hasChangeAlternative && (
                       <div className="imp3-actrow">
                         <LinkPicker
-                          label="Change match"
-                          listLabel={`Change the ledger match for ${title}`}
+                          label={tr('accounts.import.match.change')}
+                          listLabel={tr('accounts.import.queue.changeList', { title })}
                           options={changeOptions.map((o) => ({
                             id: o.id,
                             line: o.line,
                             selected: o.id === resolved.id,
-                            hint: o.id === resolved.id ? '• current' : o.hint,
+                            hint:
+                              o.id === resolved.id ? tr('accounts.import.match.current') : o.hint,
                           }))}
                           onPick={changeQueueMatch}
                         />
@@ -6588,7 +6730,7 @@ export function ImportModal({
                           <button
                             type="button"
                             className="imp3-lpick-btn"
-                            aria-label="Back to Lucius's pick"
+                            aria-label={tr('accounts.import.backToLuciusAria')}
                             onClick={() => {
                               if (d.rowIndex == null) return
                               setMatchOverride((current) => {
@@ -6600,7 +6742,7 @@ export function ImportModal({
                               setQueueDecided((current) => ({ ...current, [d.rowIndex!]: true }))
                             }}
                           >
-                            Back to Lucius’s pick
+                            {tr('accounts.import.backToLucius')}
                           </button>
                         )}
                       </div>
@@ -6608,7 +6750,7 @@ export function ImportModal({
                     <span
                       className="imp3-seg"
                       role="group"
-                      aria-label={`Choose what happens to ${title}`}
+                      aria-label={tr('accounts.import.queue.choose', { title })}
                     >
                       {resolved && (
                         <button
@@ -6616,16 +6758,21 @@ export function ImportModal({
                           aria-pressed={action === 'merge'}
                           className={action === 'merge' ? 'on' : ''}
                           title={
-                            (!decided && action === 'merge' ? 'Lucius’s call • ' : '') +
+                            (!decided && action === 'merge'
+                              ? tr('accounts.import.queue.luciusCall')
+                              : '') +
                             (mergeAdopts
-                              ? `${existingAmount} → ${statementAmount} • cleared ✓`
-                              : 'Stays as booked • cleared ✓')
+                              ? tr('accounts.import.queue.mergeAdoptsTitle', {
+                                  from: existingAmount,
+                                  to: statementAmount,
+                                })
+                              : tr('accounts.import.queue.mergeKeepsTitle'))
                           }
                           onClick={() => setQueueChoice('merge')}
                         >
                           {mergeAdopts
-                            ? `Same one — update to ${statementAmount}`
-                            : 'Same one — link'}
+                            ? tr('accounts.import.queue.sameUpdate', { amount: statementAmount })
+                            : tr('accounts.import.decision.sameLink')}
                         </button>
                       )}
                       <button
@@ -6633,20 +6780,26 @@ export function ImportModal({
                         aria-pressed={action === 'new'}
                         className={action === 'new' ? 'on' : ''}
                         title={
-                          (!decided && resolved && action === 'new' ? 'Lucius’s call • ' : '') +
-                          (resolved ? '2 entries' : 'flagged for review')
+                          (!decided && resolved && action === 'new'
+                            ? tr('accounts.import.queue.luciusCall')
+                            : '') +
+                          (resolved
+                            ? tr('accounts.import.queue.twoEntries')
+                            : tr('accounts.import.queue.flagged'))
                         }
                         onClick={() => setQueueChoice('new')}
                       >
-                        {resolved ? 'Different — keep both' : `Include ${statementAmount}`}
+                        {resolved
+                          ? tr('accounts.import.queue.keepBoth')
+                          : tr('accounts.import.queue.include', { amount: statementAmount })}
                       </button>
                       {!resolved && !twoChoicePairOut && !fixingAmount && (
                         <button
                           type="button"
-                          title="Correct a blurry or misread statement figure."
+                          title={tr('accounts.import.fix.title')}
                           onClick={beginAmountFix}
                         >
-                          Fix the amount
+                          {tr('accounts.import.fix.label')}
                         </button>
                       )}
                       <button
@@ -6654,21 +6807,23 @@ export function ImportModal({
                         aria-pressed={action === 'skip'}
                         className={action === 'skip' ? 'on' : ''}
                         title={
-                          (!decided && resolved && action === 'skip' ? 'Lucius’s call • ' : '') +
+                          (!decided && resolved && action === 'skip'
+                            ? tr('accounts.import.queue.luciusCall')
+                            : '') +
                           (resolved
-                            ? `Yours stays ${existingAmount}`
-                            : 'Nothing from this statement row will be booked.')
+                            ? tr('accounts.import.queue.yoursStays', { amount: existingAmount })
+                            : tr('accounts.import.queue.nothingBooked'))
                         }
                         onClick={() => setQueueChoice('skip')}
                       >
-                        Leave out
+                        {tr('accounts.import.decision.leaveOut')}
                       </button>
                     </span>
                     {!resolved && !twoChoicePairOut && fixingAmount && (
                       <div
                         className="imp3-fixrow"
                         role="group"
-                        aria-label={`Correct amount for ${title}`}
+                        aria-label={tr('accounts.import.fix.aria', { title })}
                       >
                         <span>{d.currency}</span>
                         <input
@@ -6677,7 +6832,7 @@ export function ImportModal({
                           type="number"
                           min="0"
                           step="0.01"
-                          aria-label={`Correct amount for ${title}`}
+                          aria-label={tr('accounts.import.fix.aria', { title })}
                           value={queueFixValue}
                           onChange={(event) => setQueueFixValue(event.target.value)}
                           onKeyDown={(event) => {
@@ -6688,7 +6843,7 @@ export function ImportModal({
                           }}
                         />
                         <button type="button" className="imp3-fixgo" onClick={applyAmountFix}>
-                          Use this
+                          {tr('accounts.import.fix.use')}
                         </button>
                         <button
                           type="button"
@@ -6698,7 +6853,7 @@ export function ImportModal({
                             setQueueFixValue('')
                           }}
                         >
-                          Cancel
+                          {tr('accounts.import.common.cancel')}
                         </button>
                       </div>
                     )}
@@ -6711,12 +6866,14 @@ export function ImportModal({
                     <div className="imp3-after">
                       <span className="imp3-after-l">
                         {action === 'merge'
-                          ? 'After link'
+                          ? tr('accounts.import.after.link')
                           : action === 'new'
-                            ? 'After import'
-                            : 'After'}
+                            ? tr('accounts.import.after.import')
+                            : tr('accounts.import.after.after')}
                         {projection && projection.records.length > 1
-                          ? ` • ${projection.records.length} records`
+                          ? tr('accounts.import.queue.records', {
+                              count: projection.records.length,
+                            })
                           : ''}
                       </span>
                       {projection && projection.records.length > 0 ? (
@@ -6742,7 +6899,9 @@ export function ImportModal({
                             card's copy silently dropped it. Same class, same wording. */}
                             {record.original && (
                               <span className="imp-after-orig">
-                                {record.original.added ? '+ original charge ' : 'original '}
+                                {record.original.added
+                                  ? tr('accounts.import.after.plusOriginal')
+                                  : tr('accounts.import.after.original')}
                                 {record.original.value}
                               </span>
                             )}
@@ -6757,12 +6916,17 @@ export function ImportModal({
                           <span>{fMonthDay(d.date)}</span>
                           <span>{queueCategory}</span>
                           <span className="amt">{statementAmount}</span>
-                          {origLine && <span className="imp-after-orig">original {origLine}</span>}
-                          <em>new entry</em>
+                          {origLine && (
+                            <span className="imp-after-orig">
+                              {tr('accounts.import.after.original')}
+                              {origLine}
+                            </span>
+                          )}
+                          <em>{tr('accounts.import.queue.newEntry')}</em>
                         </span>
                       ) : (
                         <span className="imp3-after-none">
-                          Nothing books — this row won’t be in your ledger.
+                          {tr('accounts.import.after.nothing')}
                         </span>
                       )}
                     </div>
@@ -6773,11 +6937,11 @@ export function ImportModal({
                 <div className="imp-pane imp-pane--ws imp3-scroll">
                   {preview.drafts.length === 0 ? (
                     <EmptyState
-                      title="No transactions found in this statement"
-                      body="Lucius couldn't find any rows to import — try a different file, or map columns yourself."
+                      title={tr('accounts.import.empty.title')}
+                      body={tr('accounts.import.empty.body')}
                       action={
                         <Button variant="secondary" size="sm" onClick={reset}>
-                          Try another file
+                          {tr('accounts.import.empty.tryAnother')}
                         </Button>
                       }
                     />
@@ -6813,37 +6977,45 @@ export function ImportModal({
                             {reconciled && (
                               <span
                                 className="imp3-facts-ok"
-                                title="Every row checks out against the statement’s own printed balances"
+                                title={tr('accounts.import.facts.reconciledTitle')}
                               >
-                                ✓ reconciled
+                                {tr('accounts.import.facts.reconciled')}
                               </span>
                             )}
                             {preview.meta?.payment_due_date && (
                               <span>
-                                Due {fDate(preview.meta.payment_due_date, 'short', 'always')}
+                                {tr('accounts.import.facts.due', {
+                                  date: fDate(preview.meta.payment_due_date, 'short', 'always'),
+                                })}
                                 {preview.meta.amount_due != null
                                   ? ` • ${fCur(preview.meta.amount_due, preview.meta.currency || account?.currency || 'SGD', { cents: true })}`
                                   : ''}
                                 {preview.meta.minimum_payment
-                                  ? ` • min ${fCur(preview.meta.minimum_payment, preview.meta.currency || account?.currency || 'SGD', { cents: true })}`
+                                  ? tr('accounts.import.facts.min', {
+                                      amount: fCur(
+                                        preview.meta.minimum_payment,
+                                        preview.meta.currency || account?.currency || 'SGD',
+                                        { cents: true },
+                                      ),
+                                    })
                                   : ''}
                               </span>
                             )}
                             {preview.meta?.rewards?.balance != null && (
                               <span>
                                 {preview.meta.rewards.balance.toLocaleString()}{' '}
-                                {preview.meta.rewards.unit || 'points'}
+                                {preview.meta.rewards.unit || tr('accounts.import.facts.points')}
                               </span>
                             )}
                             <span className="imp3-facts-dim">
-                              {rowsRead} row{rowsRead === 1 ? '' : 's'} read
+                              {tr('accounts.import.facts.rowsRead', { count: rowsRead })}
                             </span>
                             {dups > 0 && (
                               <span
                                 className="imp3-facts-dim"
-                                title="Booked by a previous import of this file (matched by reference id) — they will not import again"
+                                title={tr('accounts.import.facts.dupsTitle')}
                               >
-                                {dups} already imported
+                                {tr('accounts.import.facts.dups', { count: dups })}
                               </span>
                             )}
                             {/* "You've imported this exact file before" — a quiet fact on this
@@ -6854,9 +7026,9 @@ export function ImportModal({
                             {preview.alreadyImported && (
                               <span
                                 className="imp3-facts-dim"
-                                title="You've imported this exact file before. Anything already booked stays deduped."
+                                title={tr('accounts.import.facts.fileBeforeTitle')}
                               >
-                                file imported before
+                                {tr('accounts.import.facts.fileBefore')}
                                 {preview.alreadyImported.imported_at
                                   ? ` ${fDate(preview.alreadyImported.imported_at, 'short', 'always')}`
                                   : ''}
@@ -6864,35 +7036,39 @@ export function ImportModal({
                             )}
                             {nSkipped > 0 && (
                               <span className="imp3-facts-dim">
-                                {nSkipped} skipped •{' '}
+                                {tr('accounts.import.facts.skipped', { count: nSkipped })}{' '}
                                 <button
                                   type="button"
                                   className="imp3-facts-btn"
                                   aria-expanded={showSkipped}
                                   onClick={() => setShowSkipped((v) => !v)}
                                 >
-                                  {showSkipped ? 'hide' : 'view'}
+                                  {showSkipped
+                                    ? tr('accounts.import.facts.hide')
+                                    : tr('accounts.import.facts.view')}
                                 </button>
                               </span>
                             )}
                             {typeof preview.llmCostUsd === 'number' && (
                               <span
                                 className="imp3-facts-cost"
-                                title="What reading this file cost in AI calls — also counted in Settings → AI costs"
+                                title={tr('accounts.import.facts.costTitle')}
                               >
                                 {preview.llmCostUsd > 0
-                                  ? `AI read ≈ $${preview.llmCostUsd.toFixed(3)}`
-                                  : 'read from memory'}
+                                  ? tr('accounts.import.facts.cost', {
+                                      cost: preview.llmCostUsd.toFixed(3),
+                                    })
+                                  : tr('accounts.import.facts.fromMemory')}
                                 {' • '}
                                 <button
                                   type="button"
                                   className="imp3-facts-btn"
-                                  title="Re-runs the AI read of this file (under the current instructions) and bills again"
+                                  title={tr('accounts.import.facts.rereadTitle')}
                                   onClick={() =>
                                     runServerPreview(route, undefined, undefined, true)
                                   }
                                 >
-                                  Re-read
+                                  {tr('accounts.import.facts.reread')}
                                 </button>
                               </span>
                             )}
@@ -6905,21 +7081,24 @@ export function ImportModal({
                       {(preview.skipped ?? []).length > 0 && showSkipped && (
                         <div className="imp-skipped">
                           <div className="imp-skipped-t">
-                            {preview.skippedTotal ?? (preview.skipped ?? []).length} skipped row
-                            {(preview.skippedTotal ?? (preview.skipped ?? []).length) === 1
-                              ? ''
-                              : 's'}{' '}
-                            — not imported
+                            {tr('accounts.import.skipped.head', {
+                              count: preview.skippedTotal ?? (preview.skipped ?? []).length,
+                            })}
                             {/* The list itself is a bounded first-10 sample (`skip_samples` on the wire)
                       — say so once the true total runs past what's actually listed below,
                       rather than letting the count and the list quietly disagree. */}
                             {(preview.skippedTotal ?? 0) > (preview.skipped ?? []).length &&
-                              ` (showing first ${(preview.skipped ?? []).length})`}
+                              tr('accounts.import.skipped.showingFirst', {
+                                count: (preview.skipped ?? []).length,
+                              })}
                           </div>
                           {(preview.skipped ?? []).map((s, i) => (
                             <div key={i} className="imp-skipped-row">
                               <span className="imp-skipped-desc">
-                                {s.description || (s.line != null ? 'Row ' + s.line : 'Row')}
+                                {s.description ||
+                                  (s.line != null
+                                    ? tr('accounts.import.skipped.rowN', { line: s.line })
+                                    : tr('accounts.import.skipped.row'))}
                               </span>
                               <span className="imp-skipped-reason">{s.reason}</span>
                               {Number.isFinite(s.amount) && (
@@ -6966,12 +7145,16 @@ export function ImportModal({
                           // query, and the ledger-only section's own subtotal still reads them).
                           const covFrags = [
                             cov.linked > 0
-                              ? `${cov.linked} linked to entr${cov.linked === 1 ? 'y' : 'ies'} you already had`
+                              ? tr('accounts.import.verdict.linked', { count: cov.linked })
                               : null,
-                            cov.imported > 0 ? `${cov.imported} imported new` : null,
-                            cov.dups > 0 ? `${cov.dups} already booked` : null,
+                            cov.imported > 0
+                              ? tr('accounts.import.verdict.imported', { count: cov.imported })
+                              : null,
+                            cov.dups > 0
+                              ? tr('accounts.import.verdict.dups', { count: cov.dups })
+                              : null,
                             cov.absorbed > 0
-                              ? `${cov.absorbed} folded into transfer${cov.absorbed === 1 ? '' : 's'}`
+                              ? tr('accounts.import.verdict.absorbed', { count: cov.absorbed })
                               : null,
                           ]
                             .filter(Boolean)
@@ -7009,17 +7192,23 @@ export function ImportModal({
                                       <div>
                                         <b>
                                           {recon.status === 'off'
-                                            ? `Statement is off by ${fCur(Math.abs(recon.delta || 0), recon.currency || account?.currency || 'SGD', { cents: true })} against its own balances`
+                                            ? tr('accounts.import.verdict.reconOff', {
+                                                amount: fCur(
+                                                  Math.abs(recon.delta || 0),
+                                                  recon.currency || account?.currency || 'SGD',
+                                                  { cents: true },
+                                                ),
+                                              })
                                             : recon.status === 'ok_if_flipped'
-                                              ? 'Statement reconciles only with money in/out flipped'
-                                              : 'Balance check not available for this statement'}
+                                              ? tr('accounts.import.verdict.reconFlipped')
+                                              : tr('accounts.import.verdict.reconNone')}
                                         </b>
                                         <em>
                                           {recon.status === 'off'
-                                            ? 'Some rows may be missing or doubled — worth a look before booking.'
+                                            ? tr('accounts.import.verdict.reconOffHint')
                                             : recon.status === 'ok_if_flipped'
-                                              ? 'Check the amount direction on a row or two.'
-                                              : 'Nothing to check the read against, so nothing is proven complete.'}
+                                              ? tr('accounts.import.verdict.reconFlippedHint')
+                                              : tr('accounts.import.verdict.reconNoneHint')}
                                         </em>
                                       </div>
                                     </div>,
@@ -7037,10 +7226,11 @@ export function ImportModal({
                                     </span>
                                     <div>
                                       <b>
-                                        {awaitingDecisions} transaction
-                                        {awaitingDecisions === 1 ? '' : 's'} still need your call
+                                        {tr('accounts.import.verdict.awaiting', {
+                                          count: awaitingDecisions,
+                                        })}
                                       </b>
-                                      <em>Review each card below before booking.</em>
+                                      <em>{tr('accounts.import.verdict.awaitingHint')}</em>
                                     </div>
                                   </div>,
                                 )
@@ -7052,7 +7242,7 @@ export function ImportModal({
                                         ✓
                                       </span>
                                       <div>
-                                        <b>Every statement transaction will be in your ledger</b>
+                                        <b>{tr('accounts.import.verdict.covered')}</b>
                                         {covFrags && <em>{covFrags}</em>}
                                       </div>
                                     </div>,
@@ -7069,13 +7259,14 @@ export function ImportModal({
                                         onClick={() => jumpToChip('uncovered')}
                                       >
                                         <b>
-                                          {cov.uncovered} statement transaction
-                                          {cov.uncovered === 1 ? '' : 's'} won{'’'}t be anywhere
-                                          after import
+                                          {tr('accounts.import.verdict.uncovered', {
+                                            count: cov.uncovered,
+                                          })}
                                         </b>
                                         <em>
-                                          Left out with no ledger match. Click to see{' '}
-                                          {cov.uncovered === 1 ? 'it' : 'them'}.
+                                          {tr('accounts.import.verdict.uncoveredHint', {
+                                            count: cov.uncovered,
+                                          })}
                                         </em>
                                       </button>
                                     </div>,
@@ -7093,10 +7284,11 @@ export function ImportModal({
                                     </span>
                                     <div>
                                       <b>
-                                        Amounts settle once you decide the {awaitingDecisions} row
-                                        {awaitingDecisions === 1 ? '' : 's'} above
+                                        {tr('accounts.import.verdict.amountsWait', {
+                                          count: awaitingDecisions,
+                                        })}
                                       </b>
-                                      <em>Linking adopts the statement’s figures.</em>
+                                      <em>{tr('accounts.import.verdict.amountsWaitHint')}</em>
                                     </div>
                                   </div>,
                                 )
@@ -7109,10 +7301,11 @@ export function ImportModal({
                                           ✓
                                         </span>
                                         <div>
-                                          <b>Amounts match the statement to the cent</b>
+                                          <b>{tr('accounts.import.verdict.amountsOk')}</b>
                                           <em>
-                                            These transactions will total {perCur(amt.totals, true)}{' '}
-                                            in your ledger.
+                                            {tr('accounts.import.verdict.amountsOkHint', {
+                                              total: perCur(amt.totals, true),
+                                            })}
                                           </em>
                                         </div>
                                       </div>,
@@ -7130,17 +7323,21 @@ export function ImportModal({
                                         >
                                           <b>
                                             {Object.keys(amt.deltas).length > 0
-                                              ? `Your ledger ends ${offByAmount} off the statement`
-                                              : `${amt.kept} row${amt.kept === 1 ? '' : 's'} kept at your original figure${amt.kept === 1 ? '' : 's'}`}
+                                              ? tr('accounts.import.verdict.ledgerOff', {
+                                                  amount: offByAmount,
+                                                })
+                                              : tr('accounts.import.verdict.kept', {
+                                                  count: amt.kept,
+                                                })}
                                           </b>
                                           <em>
-                                            {amt.kept} row{amt.kept === 1 ? ' keeps' : 's keep'}{' '}
-                                            your older figure{amt.kept === 1 ? '' : 's'}
                                             {Object.keys(amt.deltas).length > 0
-                                              ? ''
-                                              : ' — the differences cancel out'}{' '}
-                                            — choose Link &amp; update to adopt the settled ones.
-                                            Click to see them.
+                                              ? tr('accounts.import.verdict.keptHint', {
+                                                  count: amt.kept,
+                                                })
+                                              : tr('accounts.import.verdict.keptHintCancel', {
+                                                  count: amt.kept,
+                                                })}
                                           </em>
                                         </button>
                                       </div>,
@@ -7164,14 +7361,14 @@ export function ImportModal({
                                       onClick={() => jumpToChip('ledger')}
                                     >
                                       <b>
-                                        {ledgerOnlyRows.length} ledger{' '}
-                                        {ledgerOnlyRows.length === 1 ? 'entry' : 'entries'} from
-                                        this period{' '}
-                                        {ledgerOnlyRows.length === 1 ? 'isn’t' : 'aren’t'} on this
-                                        statement
+                                        {tr('accounts.import.verdict.ledgerOnly', {
+                                          count: ledgerOnlyRows.length,
+                                        })}
                                       </b>
                                       <em>
-                                        Click to see {ledgerOnlyRows.length === 1 ? 'it' : 'them'}.
+                                        {tr('accounts.import.verdict.clickToSee', {
+                                          count: ledgerOnlyRows.length,
+                                        })}
                                       </em>
                                     </button>
                                   </div>,
@@ -7204,17 +7401,14 @@ export function ImportModal({
                                     </span>
                                     <div>
                                       <b>
-                                        {noRateCount === 1
-                                          ? '1 row you marked as a transfer will book as spending or income'
-                                          : `${noRateCount} rows you marked as transfers will book as spending or income`}
+                                        {tr('accounts.import.verdict.noRate', {
+                                          count: noRateCount,
+                                        })}
                                       </b>
                                       <em>
-                                        There’s no exchange rate for that account. Refresh exchange
-                                        rates and read the statement again, or keep{' '}
-                                        {noRateCount === 1
-                                          ? 'it as a plain row'
-                                          : 'them as plain rows'}
-                                        .
+                                        {tr('accounts.import.verdict.noRateHint', {
+                                          count: noRateCount,
+                                        })}
                                       </em>
                                     </div>
                                   </div>,
@@ -7250,12 +7444,12 @@ export function ImportModal({
                             links === 0 && imports === 0 && markedForDelete.length === 0
                           const summaryText =
                             waitCount > 0
-                              ? `${awaitingDecisions} transaction${awaitingDecisions === 1 ? '' : 's'} still need your call`
+                              ? tr('accounts.import.verdict.awaiting', { count: awaitingDecisions })
                               : warnCount > 0
-                                ? `${warnCount} thing${warnCount === 1 ? '' : 's'} to check before importing`
+                                ? tr('accounts.import.verdict.toCheck', { count: warnCount })
                                 : nothingToDo
-                                  ? 'Nothing new — this statement is already in your ledger'
-                                  : 'Looks good — ready to import'
+                                  ? tr('accounts.import.verdict.nothingNew')
+                                  : tr('accounts.import.verdict.ready')
                           return (
                             <>
                               <button
@@ -7279,6 +7473,7 @@ export function ImportModal({
                                   strokeLinejoin="round"
                                   aria-hidden="true"
                                 >
+                                  {/* i18n-ignore */}
                                   <path d={verdictOpen ? 'M18 15l-6-6-6 6' : 'M6 9l6 6 6-6'} />
                                 </svg>
                               </button>
@@ -7289,8 +7484,7 @@ export function ImportModal({
                                   ))}
                                   {!lc && (
                                     <div className="imp3-verdict-note">
-                                      No printed period on this statement — the ledger cross-check
-                                      needs one.
+                                      {tr('accounts.import.verdict.noPeriod')}
                                     </div>
                                   )}
                                 </div>
@@ -7310,27 +7504,22 @@ export function ImportModal({
                         (() => {
                           const lc = preview.ledgerCheck!
                           const n = lc.pages_incomplete || 0
-                          const s = n === 1 ? '' : 's'
                           const body =
                             lc.withheld === 'parse_incomplete'
-                              ? `${n} page${s} of this statement didn’t finish reading, so we ` +
-                                `can’t tell what’s missing from it yet. The rows we did read are ` +
-                                `shown above and are safe to import — re-read the file to try ` +
-                                `the incomplete page${s} again.`
+                              ? tr('accounts.import.withheld.incomplete', { count: n })
                               : lc.withheld === 'parse_unverified'
-                                ? `This statement was read before completeness checks existed, ` +
-                                  `so we can’t tell what’s missing from it yet. The rows are ` +
-                                  `still safe to import — re-read the file to enable the ` +
-                                  `ledger comparison.`
-                                : `This statement is off by ` +
-                                  `${fCur(Math.abs(lc.delta ?? 0), lc.currency || account?.currency || 'SGD', { cents: true })} ` +
-                                  `against its own balances, so we can’t trust a ledger-only ` +
-                                  `comparison yet. The rows above are still safe to import — ` +
-                                  `re-read the file, or double-check the statement’s totals.`
+                                ? tr('accounts.import.withheld.unverified')
+                                : tr('accounts.import.withheld.off', {
+                                    amount: fCur(
+                                      Math.abs(lc.delta ?? 0),
+                                      lc.currency || account?.currency || 'SGD',
+                                      { cents: true },
+                                    ),
+                                  })
                           return (
                             <div className="imp-recon">
                               <div className="imp-recon-txt">
-                                <b>Can’t check what’s already in your ledger yet</b> {body}
+                                <b>{tr('accounts.import.withheld.title')}</b> {body}
                               </div>
                               <div className="imp-recon-action">
                                 <button
@@ -7340,7 +7529,7 @@ export function ImportModal({
                                     runServerPreview(route, undefined, undefined, true)
                                   }
                                 >
-                                  Re-read the file
+                                  {tr('accounts.import.withheld.reread')}
                                 </button>
                               </div>
                             </div>
@@ -7358,9 +7547,11 @@ export function ImportModal({
                         <div className="imp-recon">
                           <div className="imp-recon-txt">
                             <b>
-                              {earlierRows.length} transaction
-                              {earlierRows.length === 1 ? ' is' : 's are'} dated before{' '}
-                              {account?.name} was last reconciled ({account?.lastReconciled}).
+                              {tr('accounts.import.earlier.title', {
+                                count: earlierRows.length,
+                                account: account?.name ?? '',
+                                date: account?.lastReconciled ?? '',
+                              })}
                             </b>
                           </div>
                           <label className="imp-recon-tog">
@@ -7369,8 +7560,7 @@ export function ImportModal({
                               checked={includeEarlier}
                               onChange={(e) => setIncludeEarlier(e.target.checked)}
                             />{' '}
-                            Include {earlierRows.length} earlier transaction
-                            {earlierRows.length === 1 ? '' : 's'}
+                            {tr('accounts.import.earlier.include', { count: earlierRows.length })}
                           </label>
                         </div>
                       )}
@@ -7388,22 +7578,47 @@ export function ImportModal({
                             n: number
                             cls: string
                           }> = [
-                            { key: 'all', label: 'All', n: preview.drafts.length, cls: '' },
+                            {
+                              key: 'all',
+                              label: tr('accounts.import.chip.all'),
+                              n: preview.drafts.length,
+                              cls: '',
+                            },
                             // Exception-first, per the handoff's own chip order (review3.jsx) and the
                             // stylesheet's own header comment: what needs you comes before what is settled.
-                            { key: 'needs', label: 'Needs you', n: chipPop.needs, cls: ' needs' },
-                            { key: 'strong', label: 'Will link', n: chipPop.strong, cls: ' link' },
-                            { key: 'new', label: 'Import', n: chipPop.new, cls: '' },
-                            { key: 'skip', label: 'Left out', n: chipPop.skip, cls: ' skip' },
+                            {
+                              key: 'needs',
+                              label: tr('accounts.import.chip.needs'),
+                              n: chipPop.needs,
+                              cls: ' needs',
+                            },
+                            {
+                              key: 'strong',
+                              label: tr('accounts.import.chip.willLink'),
+                              n: chipPop.strong,
+                              cls: ' link',
+                            },
+                            {
+                              key: 'new',
+                              label: tr('accounts.import.decision.import'),
+                              n: chipPop.new,
+                              cls: '',
+                            },
+                            {
+                              key: 'skip',
+                              label: tr('accounts.import.plain.leftOut'),
+                              n: chipPop.skip,
+                              cls: ' skip',
+                            },
                             {
                               key: 'uncovered',
-                              label: 'Not in ledger',
+                              label: tr('accounts.import.chip.notInLedger'),
                               n: uncoveredRows.length,
                               cls: ' skip',
                             },
                             {
                               key: 'ledger',
-                              label: 'Not on statement',
+                              label: tr('accounts.import.chip.notOnStatement'),
                               n: ledgerOnlyRows.length,
                               cls: '',
                             },
@@ -7419,7 +7634,10 @@ export function ImportModal({
                           // active = filled surface2 + border, and — on Needs you only — a warn `<em>`
                           // dot while anything is still undecided.
                           return (
-                            <nav className="imp3-filter" aria-label="Filter statement rows">
+                            <nav
+                              className="imp3-filter"
+                              aria-label={tr('accounts.import.chip.label')}
+                            >
                               <div className="imp3-filter-scroll">
                                 {chips.map((c) => (
                                   <button
@@ -7443,7 +7661,11 @@ export function ImportModal({
                                       </>
                                     )}
                                     {c.key === 'needs' && awaitingDecisions > 0 && (
-                                      <em title={`${awaitingDecisions} undecided`} />
+                                      <em
+                                        title={tr('accounts.import.chip.undecided', {
+                                          count: awaitingDecisions,
+                                        })}
+                                      />
                                     )}
                                   </button>
                                 ))}
@@ -7457,12 +7679,13 @@ export function ImportModal({
                                     type="button"
                                     aria-pressed={chip === 'offby'}
                                     className={'offby' + (chip === 'offby' ? ' on' : '')}
-                                    title="Rows whose post-import figure will differ from the statement — click to see only them"
+                                    title={tr('accounts.import.chip.offByTitle')}
                                     onClick={() =>
                                       setActiveChip(chip === 'offby' ? 'all' : 'offby')
                                     }
                                   >
-                                    Off by {offByAmount} <i>{chipPop.offby}</i>
+                                    {tr('accounts.import.offBy', { amount: offByAmount })}{' '}
+                                    <i>{chipPop.offby}</i>
                                     {chip === 'offby' && (
                                       <span className="x" aria-hidden="true">
                                         <X size={10} />
@@ -7481,10 +7704,10 @@ export function ImportModal({
                                     type="button"
                                     aria-pressed={chip === 'weak'}
                                     className={'maybe' + (chip === 'weak' ? ' on' : '')}
-                                    title="Rows the engine thinks MIGHT already be in your ledger — click to see only them"
+                                    title={tr('accounts.import.chip.weakTitle')}
                                     onClick={() => setActiveChip(chip === 'weak' ? 'all' : 'weak')}
                                   >
-                                    Possible matches <i>{chipPop.weak}</i>
+                                    {tr('accounts.import.chip.weak')} <i>{chipPop.weak}</i>
                                     {chip === 'weak' && (
                                       <span className="x" aria-hidden="true">
                                         <X size={10} />
@@ -7517,7 +7740,9 @@ export function ImportModal({
                                     onClick={toggleShowFile}
                                   >
                                     <Ic d={I_FILE} size={15} />
-                                    {showFile ? 'Hide file' : 'Show file'}
+                                    {showFile
+                                      ? tr('accounts.import.file.hide')
+                                      : tr('accounts.import.file.show')}
                                   </button>
                                 )}
                               </div>
@@ -7536,9 +7761,9 @@ export function ImportModal({
                         // One consistent word per action across the whole app — link, import, leave out —
                         // in the same order as every row's own decision control underneath.
                         const bulk: Array<[MatchAction, string]> = [
-                          ['merge', 'Link all'],
-                          ['new', 'Import all'],
-                          ['skip', 'Leave all out'],
+                          ['merge', tr('accounts.import.bulk.linkAll')],
+                          ['new', tr('accounts.import.bulk.importAll')],
+                          ['skip', tr('accounts.import.bulk.leaveAllOut')],
                         ]
                         return (
                           <div className="imp-pair-bandhead">
@@ -7561,11 +7786,16 @@ export function ImportModal({
                           // decided/total tally and the 1/2/3 keyboard hint, then the persistent cards.
                           <div className="imp3-queue" id="statement-import-needs">
                             <div className="imp3-queue-h">
-                              <span className="imp3-queue-t">Needs you</span>
+                              <span className="imp3-queue-t">
+                                {tr('accounts.import.chip.needs')}
+                              </span>
                               <span className="imp3-queue-n">
                                 {awaitingDecisions > 0
-                                  ? `${queueItems.length - awaitingDecisions} of ${queueItems.length} decided`
-                                  : 'all decided ✓'}
+                                  ? tr('accounts.import.queue.decided', {
+                                      done: queueItems.length - awaitingDecisions,
+                                      total: queueItems.length,
+                                    })
+                                  : tr('accounts.import.queue.allDecided')}
                               </span>
                             </div>
                             {queueItems.map((item, index) => renderQueueCard(item, index + 1))}
@@ -7593,29 +7823,35 @@ export function ImportModal({
                               chip === 'strong'
                                 ? {
                                     tone: 'link',
-                                    title: 'Already in your ledger — will link',
-                                    sub: 'categories & notes kept',
+                                    title: tr('accounts.import.sec.strong'),
+                                    sub: tr('accounts.import.sec.strongSub'),
                                   }
                                 : chip === 'new'
-                                  ? { tone: 'new', title: 'Import', sub: newSub }
+                                  ? {
+                                      tone: 'new',
+                                      title: tr('accounts.import.decision.import'),
+                                      sub: newSub,
+                                    }
                                   : chip === 'skip'
                                     ? {
                                         tone: 'skip',
-                                        title: 'Left out',
-                                        sub: 'won’t book — you can override',
+                                        title: tr('accounts.import.plain.leftOut'),
+                                        sub: tr('accounts.import.sec.skipSub'),
                                       }
                                     : chip === 'offby'
                                       ? {
                                           tone: 'skip',
-                                          title: 'Kept at your original figures',
-                                          sub: 'choose Link to adopt the settled ones',
+                                          title: tr('accounts.import.sec.offby'),
+                                          sub: tr('accounts.import.sec.offbySub'),
                                         }
                                       : {
                                           tone: 'stmt',
-                                          title: 'The statement — top to bottom',
+                                          title: tr('accounts.import.sec.statement'),
                                           sub:
                                             awaitingDecisions > 0
-                                              ? `${awaitingDecisions} need you`
+                                              ? tr('accounts.import.sec.needYou', {
+                                                  count: awaitingDecisions,
+                                                })
                                               : '',
                                         }
                             return (
@@ -7683,7 +7919,7 @@ export function ImportModal({
                               >
                                 <span className="imp3-sec-badge">{ledgerOnlyRows.length}</span>
                                 <span className="imp3-sec-t">
-                                  In your ledger, not on this statement
+                                  {tr('accounts.import.sec.ledgerOnly')}
                                 </span>
                                 {t0 && t0.uncovered_net !== 0 && (
                                   <span className="imp3-sec-sub">
@@ -7725,7 +7961,9 @@ export function ImportModal({
                                           )
                                         }
                                       >
-                                        Mark all {ledgerOnlyRows.length} for deletion
+                                        {tr('accounts.import.sec.markAll', {
+                                          count: ledgerOnlyRows.length,
+                                        })}
                                       </button>
                                       {markedForDelete.length > 0 && (
                                         <button
@@ -7738,7 +7976,7 @@ export function ImportModal({
                                             )
                                           }
                                         >
-                                          Clear marks
+                                          {tr('accounts.import.sec.clearMarks')}
                                         </button>
                                       )}
                                     </div>
@@ -7771,10 +8009,10 @@ export function ImportModal({
                             >
                               <span className="imp3-sec-badge">{uncoveredRows.length}</span>
                               <span className="imp3-sec-t">
-                                On the statement, not in your ledger
+                                {tr('accounts.import.sec.uncovered')}
                               </span>
                               <span className="imp3-sec-sub">
-                                not in your ledger — won’t be anywhere after import
+                                {tr('accounts.import.sec.uncoveredSub')}
                               </span>
                               <svg
                                 className={'imp3-chev' + (sectionOpen.uncovered ? ' open' : '')}
@@ -7814,7 +8052,7 @@ export function ImportModal({
                               <i>
                                 <LuciusMark size="1em" aria-hidden="true" />
                               </i>
-                              Saved — applies to future imports from this source.
+                              {tr('accounts.import.teach.saved')}
                             </span>
                           ) : (
                             <>
@@ -7822,8 +8060,9 @@ export function ImportModal({
                                 <i>
                                   <LuciusMark size="1em" aria-hidden="true" />
                                 </i>
-                                Remember something about {account?.name || 'this source'}’s
-                                statements?
+                                {tr('accounts.import.teach.ask', {
+                                  source: account?.name || tr('accounts.import.teach.thisSource'),
+                                })}
                               </span>
                               {teach === 'editing' ? (
                                 <div className="imp3-teach-edit">
@@ -7831,8 +8070,8 @@ export function ImportModal({
                                     autoFocus
                                     rows={2}
                                     maxLength={1000}
-                                    aria-label="Instruction for this source"
-                                    placeholder="e.g. Shopee orders often settle a few dollars higher with shipping — link them when the dates are close."
+                                    aria-label={tr('accounts.import.teach.label')}
+                                    placeholder={tr('accounts.import.teach.placeholder')}
                                     value={teachText}
                                     onChange={(e) => setTeachText(e.target.value)}
                                   />
@@ -7853,7 +8092,9 @@ export function ImportModal({
                                       })
                                     }}
                                   >
-                                    {instrSaving ? 'Saving…' : 'Save for this source'}
+                                    {instrSaving
+                                      ? tr('accounts.import.teach.saving')
+                                      : tr('accounts.import.teach.save')}
                                   </button>
                                 </div>
                               ) : (
@@ -7863,14 +8104,14 @@ export function ImportModal({
                                     className="imp3-teach-yes"
                                     onClick={() => setTeach('editing')}
                                   >
-                                    Add an instruction
+                                    {tr('accounts.import.teach.add')}
                                   </button>
                                   <button
                                     type="button"
                                     className="imp3-teach-no"
                                     onClick={() => setTeach('done')}
                                   >
-                                    No thanks
+                                    {tr('accounts.import.teach.no')}
                                   </button>
                                 </span>
                               )}
@@ -7887,7 +8128,9 @@ export function ImportModal({
           {step === 'done' && result && (
             <BookedScreen
               result={result}
-              filename={file?.name || resumeFilename || url || 'this statement'}
+              filename={
+                file?.name || resumeFilename || url || tr('accounts.import.reopen.thisStatement')
+              }
               context={bookedContext()}
               deleteErrors={deleteErrors}
               refusedDuplicates={refusedDuplicates}
@@ -7900,7 +8143,13 @@ export function ImportModal({
                   ? () =>
                       onViewImportBatch(
                         result.batchId!,
-                        `Import: ${file?.name || resumeFilename || url || 'this statement'}`,
+                        tr('accounts.import.batchLabel', {
+                          name:
+                            file?.name ||
+                            resumeFilename ||
+                            url ||
+                            tr('accounts.import.reopen.thisStatement'),
+                        }),
                       )
                   : undefined
               }
@@ -7916,7 +8165,7 @@ export function ImportModal({
             className="imp3-filesplit"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize the file pane"
+            aria-label={tr('accounts.import.file.resize')}
             tabIndex={0}
             onPointerDown={startFileResize}
             onKeyDown={nudgeFileWidth}
@@ -7926,23 +8175,30 @@ export function ImportModal({
         {fileWanted && (
           <aside
             className="imp3-filepane"
-            aria-label="Statement file"
+            aria-label={tr('accounts.import.drop.fileInput')}
             style={fileWidth != null && !isMobile ? { flex: `0 1 ${fileWidth}px` } : undefined}
           >
             <div className="imp3-filepane-head">
               <span className="imp3-file-badge">
                 {FORMAT_LABEL[detectFormat(filePaneItem?.filename || resumeFilename || '')] ||
-                  'FILE'}
+                  tr('accounts.import.file.badge')}
               </span>
               <span className="imp3-filepane-name">
-                {filePaneItem?.filename || resumeFilename || file?.name || 'Statement'}
+                {filePaneItem?.filename ||
+                  resumeFilename ||
+                  file?.name ||
+                  tr('accounts.import.statement')}
               </span>
-              {fileRow && <span className="imp3-filepane-row">Row {fileRow}</span>}
+              {fileRow && (
+                <span className="imp3-filepane-row">
+                  {tr('accounts.import.skipped.rowN', { line: fileRow })}
+                </span>
+              )}
               {!isMobile && (
                 <button
                   type="button"
                   className="imp3-filepane-close"
-                  aria-label="Close the file"
+                  aria-label={tr('accounts.import.file.close')}
                   onClick={toggleShowFile}
                 >
                   <X size={14} />
@@ -7957,9 +8213,7 @@ export function ImportModal({
                   pdfReaderIn=".imp3-filepane-body"
                 />
               ) : filePaneItem === null ? (
-                <div className="imp3-filepane-hint">
-                  This statement's file isn't stored, so it can't be shown here.
-                </div>
+                <div className="imp3-filepane-hint">{tr('accounts.import.file.notStored')}</div>
               ) : (
                 <PreviewLoading />
               )}
@@ -7985,7 +8239,13 @@ export function ImportModal({
           onClose={() => setDrawerTxn(null)}
           onSave={saveDrawerTxn}
           onDelete={(tx) => {
-            if (!window.confirm(`“${tx.description || 'This transaction'}” will be removed.`))
+            if (
+              !window.confirm(
+                tr('accounts.import.drawer.confirmDelete', {
+                  name: tx.description || tr('accounts.import.drawer.thisTxn'),
+                }),
+              )
+            )
               return
             void (onDeleteTxn ? onDeleteTxn(tx.id) : Promise.resolve()).then(() =>
               setDrawerTxn(null),
@@ -7996,7 +8256,10 @@ export function ImportModal({
           }}
           onManagePayees={onManagePayees ?? (() => {})}
           onCreateCategory={onCreateCategory ?? (() => {})}
-          onLoadActivity={onLoadTxnActivity ?? (async () => FALLBACK_ACTIVITY)}
+          onLoadActivity={
+            onLoadTxnActivity ??
+            (async () => ({ ...FALLBACK_ACTIVITY, addedBy: tr('accounts.import.drawer.you') }))
+          }
           onLoadSourceEntries={onLoadTxnSourceEntries ?? (async () => null)}
           onDetachSourceRef={detachDrawerSourceRef}
         />
@@ -8022,9 +8285,9 @@ export function ImportModal({
         background", not "abandon a paid read" — see requestClose/continueInBackground. */}
       <ConfirmModal
         open={deleteAskOpen}
-        title={`Delete ${markedForDelete.length} ${markedForDelete.length === 1 ? 'transaction' : 'transactions'} from your ledger?`}
-        body="They're removed when the import is booked. Undo import on the next screen brings them back."
-        confirmLabel="Delete and import"
+        title={tr('accounts.import.deleteAsk.title', { count: markedForDelete.length })}
+        body={tr('accounts.import.deleteAsk.body')}
+        confirmLabel={tr('accounts.import.deleteAsk.confirm')}
         danger
         onConfirm={() => {
           setDeleteAskOpen(false)
@@ -8034,15 +8297,19 @@ export function ImportModal({
       />
       <ConfirmModal
         open={relinkAsk !== null}
-        title={relinkAsk?.title ?? 'Move this link?'}
+        title={relinkAsk?.title ?? tr('accounts.import.relink.title')}
         body={
           relinkAsk?.body
             ? relinkAsk.body
             : relinkAsk
-              ? `${relinkAsk.row} is linked to ${relinkAsk.from}. Link it to ${relinkAsk.to} instead? ${relinkAsk.from} goes back to “In your ledger, not on this statement”.`
+              ? tr('accounts.import.relink.moveBody', {
+                  row: relinkAsk.row,
+                  from: relinkAsk.from,
+                  to: relinkAsk.to,
+                })
               : ''
         }
-        confirmLabel={relinkAsk?.confirmLabel ?? 'Move link'}
+        confirmLabel={relinkAsk?.confirmLabel ?? tr('accounts.import.relink.confirm')}
         onConfirm={() => {
           // Cleared BEFORE running: a run may ask the next question (move a link, then undo
           // Lucius's call on the row it lands on).
@@ -8055,10 +8322,16 @@ export function ImportModal({
       <ConfirmModal
         open={pendingExit !== null}
         title={
-          pendingExit === 'back' ? 'Go back and lose this review?' : 'Close and lose this review?'
+          pendingExit === 'back'
+            ? tr('accounts.import.exit.backTitle')
+            : tr('accounts.import.exit.closeTitle')
         }
-        body="Nothing has been booked yet — your row-by-row decisions (Import, Leave out, Link) on this statement aren't saved anywhere. Leaving now discards all of them; you'd need to read the file again."
-        confirmLabel={pendingExit === 'back' ? 'Go back' : 'Discard review'}
+        body={tr('accounts.import.exit.body')}
+        confirmLabel={
+          pendingExit === 'back'
+            ? tr('accounts.import.exit.back')
+            : tr('accounts.import.exit.discard')
+        }
         danger
         onConfirm={confirmExit}
         onClose={() => setPendingExit(null)}

@@ -1,6 +1,7 @@
 import type { ProposedChange } from '../../../../types/chat'
 import { ApprovalLead, ApprovalNote, ApprovalTable } from '../ApprovalCard'
 import { humanizeType, isRecord, plainText } from '../cardTypes'
+import { useT } from '../../../../i18n'
 
 // An id too long for a narrow column shows its head; the whole id is the hover.
 export function BatchCell({ field, value }: { field: string; value: unknown }) {
@@ -14,6 +15,7 @@ export function BatchCell({ field, value }: { field: string; value: unknown }) {
 /** The body of every `*_batch` card (`registry.stage_batch`): what the call does and how
  * many, then the rows themselves — they ARE the change, so the table is never folded. */
 export function BatchBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = (change.display || {}) as Record<string, unknown>
   const rows = (Array.isArray(d.rows) ? d.rows : []).filter(isRecord)
   const count = typeof d.count === 'number' ? d.count : rows.length
@@ -23,7 +25,7 @@ export function BatchBody({ change }: { change: ProposedChange }) {
 
   return (
     <>
-      <ApprovalLead>{`${count} ${count === 1 ? 'item' : 'items'}`}</ApprovalLead>
+      <ApprovalLead>{t('chat.approval.batch.items', { count })}</ApprovalLead>
       {columns.length > 0 && (
         <ApprovalTable
           head={columns.map(humanizeType)}
@@ -33,7 +35,9 @@ export function BatchBody({ change }: { change: ProposedChange }) {
           }))}
         />
       )}
-      {count > rows.length && <ApprovalNote>{`+${count - rows.length} more`}</ApprovalNote>}
+      {count > rows.length && (
+        <ApprovalNote>{t('chat.approval.batch.more', { count: count - rows.length })}</ApprovalNote>
+      )}
     </>
   )
 }

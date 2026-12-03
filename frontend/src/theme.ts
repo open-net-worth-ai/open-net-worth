@@ -24,10 +24,11 @@ const META_THEME_COLOR: Record<ResolvedTheme, string> = {
 }
 
 export const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
-  { value: 'system', label: 'System' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'warm', label: 'Warm' },
-  { value: 'light', label: 'Light' },
+  // i18n-ignore — rendered through the theme.* keys (AppearanceSection), never these labels
+  { value: 'system', label: 'System' }, // i18n-ignore
+  { value: 'dark', label: 'Dark' }, // i18n-ignore
+  { value: 'warm', label: 'Warm' }, // i18n-ignore
+  { value: 'light', label: 'Light' }, // i18n-ignore
 ]
 
 const THEME_PREFERENCES = new Set<ThemePreference>(THEME_OPTIONS.map(({ value }) => value))

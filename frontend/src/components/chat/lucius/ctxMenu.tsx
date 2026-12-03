@@ -17,6 +17,7 @@ import { LuciusMark } from '../../../ui/LuciusMark'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MentionRef } from '../../../types/mentions'
+import { useT } from '../../../i18n'
 
 export interface CtxMenuState {
   x: number
@@ -93,6 +94,7 @@ export function CtxMenu({
   onAsk: (ref: MentionRef) => void
   onClose: () => void
 }) {
+  const t = useT()
   const menuRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x: state.x, y: state.y })
 
@@ -148,7 +150,7 @@ export function CtxMenu({
         <span className="lx-ctxmenu-ic">
           <LuciusMark size="1em" aria-hidden="true" />
         </span>
-        Ask Lucius about this
+        {t('chat.lucius.ctx.ask')}
       </button>
     </div>,
     document.body,

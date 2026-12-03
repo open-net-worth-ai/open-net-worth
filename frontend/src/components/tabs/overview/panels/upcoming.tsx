@@ -9,14 +9,19 @@ import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { TimelineStrip } from '../Timeline'
 import type { PanelDefinition, PanelViewProps } from './panel'
 import type { UpcomingPanel } from './types'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 // The calendar's colours: money coming in is green, money going out red.
 const directionColor = (d: 'in' | 'out'): string => (d === 'in' ? 'var(--good)' : 'var(--bad)')
 
 function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewProps<UpcomingPanel>) {
+  const t = useT()
   const footer = onNavigate && (
     <button type="button" className="ov-panel-link" onClick={() => onNavigate('commitments')}>
-      {data?.no_dated_bills ? 'Add due dates' : 'All commitments'}
+      {data?.no_dated_bills
+        ? t('dashboard.widgets.overviewCashflowCore.addDueDates')
+        : t('dashboard.widgets.overviewCashflowCore.allCommitments')}
       <svg
         width="11"
         height="11"
@@ -45,7 +50,7 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
       onClick={onNavigate ? () => onNavigate('commitments') : undefined}
       disabled={!onNavigate}
     >
-      {data.overdue_count} overdue
+      {t('dashboard.widgets.overviewCashflowCore.overdue', { count: data.overdue_count })}
       {data.overdue_total_base > 0 && (
         <>
           {' · '}
@@ -61,10 +66,10 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
         <WidgetPlaceholder
           detail={
             data.no_dated_bills
-              ? 'No dated bills yet. Add due dates to a bill or installment and what is coming up shows here.'
+              ? t('dashboard.widgets.overviewCashflowCore.noDatedBillsLong')
               : data.overdue_count
-                ? 'Nothing else due to pay in the next 30 days.'
-                : 'Nothing due to pay in the next 30 days.'
+                ? t('dashboard.widgets.overviewCashflowCore.nothingElseDue')
+                : t('dashboard.widgets.overviewCashflowCore.nothingDue')
           }
         />
       </WidgetShell>
@@ -77,8 +82,8 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
     <TimelineStrip
       axis={[0, data.days]}
       ticks={[
-        { pos: 0, label: 'today' },
-        { pos: data.days, label: `+${data.days}d` },
+        { pos: 0, label: t('dashboard.widgets.overviewCashflowCore.today') },
+        { pos: data.days, label: t('dashboard.panels.upcoming.plusDays', { days: data.days }) },
       ]}
       events={data.rows.map((e) => ({
         pos: e.days,
@@ -92,19 +97,27 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
     <WidgetShell
       title={instance.title}
       base={def.title}
-      meta={data.no_dated_bills ? 'No dated bills yet' : undefined}
+      meta={
+        data.no_dated_bills ? t('dashboard.widgets.overviewCashflowCore.noDatedBills') : undefined
+      }
       subhead={strip}
       footer={footer}
     >
       <div className="ov-upcoming-totals">
         {!data.no_dated_bills && (
           <p className="ov-upcoming-out">
-            <Money as="span">{fBase(data.going_out_total_base)}</Money> going out
+            <Trans
+              k="dashboard.widgets.overviewCashflowCore.goingOut"
+              values={{ amount: <Money as="span">{fBase(data.going_out_total_base)}</Money> }}
+            />
           </p>
         )}
         {data.coming_in_total_base > 0 && (
           <p className="ov-upcoming-income">
-            <Money as="span">{fBase(data.coming_in_total_base)}</Money> coming in
+            <Trans
+              k="dashboard.widgets.overviewCashflowCore.comingIn"
+              values={{ amount: <Money as="span">{fBase(data.coming_in_total_base)}</Money> }}
+            />
           </p>
         )}
         {overdueLine}
@@ -119,12 +132,16 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
             </span>
             <span className="ov-upcoming-amt">
               {e.amount_base != null && <Money as="span">{fBase(e.amount_base)}</Money>}{' '}
-              {e.days === 0 ? 'today' : `in ${e.days}d`}
+              {e.days === 0
+                ? t('dashboard.widgets.overviewCashflowCore.today')
+                : t('dashboard.widgets.overviewCashflowCore.inDays', { days: e.days })}
             </span>
           </div>
         ))}
         {hidden.length > 0 && (
-          <div className="ov-more">+{hidden.length} more in the next 30 days</div>
+          <div className="ov-more">
+            {t('dashboard.widgets.overviewCashflowCore.moreNext30', { count: hidden.length })}
+          </div>
         )}
       </div>
     </WidgetShell>

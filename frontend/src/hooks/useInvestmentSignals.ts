@@ -8,6 +8,7 @@
 //
 // On any error the hook degrades silently to the on-track fallback.
 
+import { t } from '../i18n'
 import { querySource } from './serverState/dataQuery'
 import { useQueryCache } from '../state/queryCache'
 import type { InvestmentSignal } from '../types/investmentSignals'
@@ -24,8 +25,13 @@ const ONTRACK: InvestmentSignal = {
   kind: 'ontrack',
   tone: 'good',
   actionable: false,
-  tag: 'On track',
-  narrative: 'Your portfolio is within guidelines. No rebalancing or concentration alerts.',
+  // Getters: translated when read (render time), never frozen at module load.
+  get tag() {
+    return t('misc.signals.onTrackTag')
+  },
+  get narrative() {
+    return t('misc.signals.onTrackNarrative')
+  },
 }
 
 export function useInvestmentSignals(): SignalsResult {

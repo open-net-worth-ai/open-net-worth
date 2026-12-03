@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { GRANT_SCOPE_LABELS, type GrantScope } from '../../../api/toolPermissionsV2'
+import { type GrantScope } from '../../../api/toolPermissionsV2'
+import { useT } from '../../../i18n'
 import { ChevronDown } from '../../../ui/icons'
 
-const ALWAYS_NOTE = 'every future call, any amount • change in Settings'
+const ALWAYS_NOTE = 'chat.approval.grant.alwaysNoteV2'
 // Inside an Automation run, Always allow joins that Automation's own list, not the global table.
-const ALWAYS_NOTE_IN_AUTOMATION = 'every future run of this Automation • change on its page'
+const ALWAYS_NOTE_IN_AUTOMATION = 'chat.approval.grant.alwaysNoteAutomation'
 
 // The row needs this much width for [Deny] … [Allow once] [Always allow] on one line.
 const WIDE_MIN_PX = 300
@@ -31,7 +32,8 @@ export function GrantActionsV2({
   onDeny: () => void
   inAutomation?: boolean
 }) {
-  const alwaysNote = inAutomation ? ALWAYS_NOTE_IN_AUTOMATION : ALWAYS_NOTE
+  const t = useT()
+  const alwaysNote = t(inAutomation ? ALWAYS_NOTE_IN_AUTOMATION : ALWAYS_NOTE)
   const rowRef = useRef<HTMLDivElement | null>(null)
   const wide = useFitsWidth(rowRef, WIDE_MIN_PX)
   const locked = busy !== null || disabled
@@ -42,7 +44,7 @@ export function GrantActionsV2({
         disabled={busy !== null}
         onClick={onDeny}
       >
-        Deny
+        {t('chat.approval.grant.deny')}
       </button>
       <div className="change-grant-allow">
         {wide ? (
@@ -52,7 +54,7 @@ export function GrantActionsV2({
               disabled={locked}
               onClick={onOnce}
             >
-              {busy === 'once' ? 'Saving…' : GRANT_SCOPE_LABELS.once}
+              {busy === 'once' ? t('chat.approval.grant.saving') : t('chat.approval.grant.once')}
             </button>
             <button
               className="change-confirm-btn change-grant-btn change-grant-btn--always"
@@ -60,7 +62,9 @@ export function GrantActionsV2({
               title={alwaysNote}
               onClick={onAlways}
             >
-              {busy === 'always' ? 'Saving…' : GRANT_SCOPE_LABELS.always}
+              {busy === 'always'
+                ? t('chat.approval.grant.saving')
+                : t('chat.approval.grant.always')}
             </button>
           </>
         ) : (
@@ -93,6 +97,7 @@ function GrantSplit({
   onOnce: () => void
   onAlways: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
   // Closes on outside click and Escape — a permission menu that stays open after you look
@@ -121,14 +126,14 @@ function GrantSplit({
       >
         {/* The in-flight label lives on the visible button, not the menu item that started
             it: the menu closes on click, so a "Saving…" inside it would vanish at once. */}
-        {busy ? 'Saving…' : GRANT_SCOPE_LABELS.once}
+        {busy ? t('chat.approval.grant.saving') : t('chat.approval.grant.once')}
       </button>
       <button
         className="change-grant-btn grant-split__caret"
         disabled={locked}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Standing permission"
+        aria-label={t('chat.approval.grant.standing')}
         onClick={() => setOpen((v) => !v)}
       >
         <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
@@ -144,7 +149,7 @@ function GrantSplit({
               onAlways()
             }}
           >
-            <span className="grant-split__item-label">{GRANT_SCOPE_LABELS.always}</span>
+            <span className="grant-split__item-label">{t('chat.approval.grant.always')}</span>
             <span className="grant-split__item-note">{alwaysNote}</span>
           </button>
         </div>

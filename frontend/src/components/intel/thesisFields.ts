@@ -4,38 +4,44 @@
 import type { InvestmentThesis } from '../../types/assetDetail'
 import { numberSeparators, parseExact } from '../ui/amountText'
 import { getNumberLocale } from '../../utils/format'
+import { t, type MessageKey } from '../../i18n'
 
 export type Role = NonNullable<InvestmentThesis['role']>
 
-export const ROLES: { value: Role; label: string; help: string }[] = [
-  { value: 'core', label: 'Core', help: 'The long-term base of your portfolio.' },
-  { value: 'satellite', label: 'Satellite', help: 'An active bet around your core holdings.' },
+/** The roles; label and help are catalog KEYS, translated where they render. */
+export const ROLES: { value: Role; labelKey: MessageKey; helpKey: MessageKey }[] = [
+  { value: 'core', labelKey: 'intel.thesis.role.core', helpKey: 'intel.thesis.role.coreHelp' },
+  {
+    value: 'satellite',
+    labelKey: 'intel.thesis.role.satellite',
+    helpKey: 'intel.thesis.role.satelliteHelp',
+  },
   {
     value: 'speculative',
-    label: 'Speculative',
-    help: 'A small, high-risk bet you can afford to lose.',
+    labelKey: 'intel.thesis.role.speculative',
+    helpKey: 'intel.thesis.role.speculativeHelp',
   },
 ]
 
 export type PriceKey = 'stop_below' | 'buy_below' | 'buy_above' | 'fair_value' | 'trim_above'
 
-export const PRICE_LABELS: Record<PriceKey, string> = {
-  stop_below: 'Stop below',
-  trim_above: 'Trim above',
-  buy_below: 'Buy at or under',
-  buy_above: '…but not under',
-  fair_value: 'Fair value',
+/** Each price field's label — catalog KEYS, translated where they render. */
+export const PRICE_LABELS: Record<PriceKey, MessageKey> = {
+  stop_below: 'intel.thesis.price.stopBelow',
+  trim_above: 'intel.thesis.price.trimAbove',
+  buy_below: 'intel.thesis.price.buyBelow',
+  buy_above: 'intel.thesis.price.buyAbove',
+  fair_value: 'intel.thesis.price.fairValue',
 }
 
-export const reasonLabel = (held: boolean): string => (held ? 'Why you own it' : 'Why you’d buy it')
+export const reasonLabel = (held: boolean): string =>
+  held ? t('intel.thesis.reason.held') : t('intel.thesis.reason.watched')
 
 export const reasonExample = (held: boolean): string =>
-  held
-    ? 'e.g. Cloud revenue keeps growing 30%+ a year while margins hold. Holding 3+ years.'
-    : 'e.g. Leader in AI chips, but too expensive today.'
+  held ? t('intel.thesis.reason.heldExample') : t('intel.thesis.reason.watchedExample')
 
-export const BREAKS_IF_LABEL = 'Thesis breaks if'
-export const BREAKS_IF_EXAMPLE = 'e.g. Cloud growth slows two quarters in a row, or the CEO leaves.'
+export const BREAKS_IF_LABEL: MessageKey = 'intel.thesis.breaksIf'
+export const BREAKS_IF_EXAMPLE: MessageKey = 'intel.thesis.breaksIfExample'
 
 // Thesis prices are per share or per coin, so they're read and written in the user's own number
 // format (the same marks MoneyField uses) but never rounded to cents: a coin's 0.00001234 is the
@@ -86,14 +92,14 @@ export function thesisLevels(
   if (held && thesis.stop_below != null)
     out.push({
       key: 'stop',
-      label: 'Stop below',
+      label: t('intel.thesis.price.stopBelow'),
       value: fmt(thesis.stop_below),
       at: thesis.stop_below,
     })
   if (thesis.buy_below != null)
     out.push({
       key: 'zone',
-      label: 'Buy zone',
+      label: t('intel.thesis.price.buyZone'),
       value:
         thesis.buy_above != null
           ? `${fmt(thesis.buy_above)}–${fmt(thesis.buy_below)}`
@@ -103,14 +109,14 @@ export function thesisLevels(
   if (thesis.fair_value != null)
     out.push({
       key: 'fair',
-      label: 'Fair value',
+      label: t('intel.thesis.price.fairValue'),
       value: fmt(thesis.fair_value),
       at: thesis.fair_value,
     })
   if (held && thesis.trim_above != null)
     out.push({
       key: 'trim',
-      label: 'Trim above',
+      label: t('intel.thesis.price.trimAbove'),
       value: fmt(thesis.trim_above),
       at: thesis.trim_above,
     })

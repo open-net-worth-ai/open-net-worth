@@ -4,29 +4,30 @@ import type { BriefVerbosity } from '../../../../intel/monitoringConfig'
 import { verbosityOf } from '../../../../intel/monitoringConfig'
 import { Field, Panel, Select } from '../../ds'
 import type { PanelProps } from './fields'
+import { useT, type MessageKey } from '../../../../../i18n'
 
-const VERBOSITY_LABELS: Record<BriefVerbosity, string> = {
-  1: '1 · Headline',
-  2: '2 · Short',
-  3: '3 · Standard',
-  4: '4 · Detailed',
-  5: '5 · Written by Lucius',
+const VERBOSITY_LABELS: Record<BriefVerbosity, MessageKey> = {
+  1: 'settings.intel.pulse.level1',
+  2: 'settings.intel.pulse.level2',
+  3: 'settings.intel.pulse.level3',
+  4: 'settings.intel.pulse.level4',
+  5: 'settings.intel.pulse.level5',
 }
 
-const HOLDINGS_SAMPLES: Record<BriefVerbosity, string> = {
-  1: '“Your book is +S$120 (+0.4%) today.”',
-  2: '“Your book is +S$120 (+0.4%) today — NVDA led (+S$95), AAPL dragged (−S$30).”',
-  3: '“… You’re 1.9 pts ahead of SPY 1M.”',
-  4: '“… Top movers NVDA, AAPL, VWRA. The month’s biggest driver: NVDA (+S$410).”',
-  5: 'Three to five sentences Lucius writes from the same figures, fact-checked. Uses a model call about every 30 minutes while you have the tab open.',
+const HOLDINGS_SAMPLES: Record<BriefVerbosity, MessageKey> = {
+  1: 'settings.intel.pulse.holdings1',
+  2: 'settings.intel.pulse.holdings2',
+  3: 'settings.intel.pulse.holdings3',
+  4: 'settings.intel.pulse.holdings4',
+  5: 'settings.intel.pulse.holdings5',
 }
 
-const WATCHLIST_SAMPLES: Record<BriefVerbosity, string> = {
-  1: '“AMD fell 9.0% today — 3.1× its usual move.”',
-  2: '“… NVDA reports earnings in 3 days.”',
-  3: '“… Over the past month, AVGO did best against its comparison, INTC worst.”',
-  4: '“… Also this week: TSM (ex-dividend). 4 up, 2 down, 1 flagged.”',
-  5: 'Three to five sentences Lucius writes from the list’s rows, fact-checked. Uses a model call about every 30 minutes per list.',
+const WATCHLIST_SAMPLES: Record<BriefVerbosity, MessageKey> = {
+  1: 'settings.intel.pulse.watchlist1',
+  2: 'settings.intel.pulse.watchlist2',
+  3: 'settings.intel.pulse.watchlist3',
+  4: 'settings.intel.pulse.watchlist4',
+  5: 'settings.intel.pulse.watchlist5',
 }
 
 function VerbositySelect({
@@ -38,6 +39,7 @@ function VerbositySelect({
   value: BriefVerbosity
   onChange: (v: BriefVerbosity) => void
 }) {
+  const t = useT()
   return (
     <Select
       aria-label={label}
@@ -46,7 +48,7 @@ function VerbositySelect({
     >
       {([1, 2, 3, 4, 5] as BriefVerbosity[]).map((v) => (
         <option key={v} value={v}>
-          {VERBOSITY_LABELS[v]}
+          {t(VERBOSITY_LABELS[v])}
         </option>
       ))}
     </Select>
@@ -54,26 +56,28 @@ function VerbositySelect({
 }
 
 export function PulseSummaryPanel({ cfg, save }: PanelProps) {
+  const t = useT()
   const holdings = verbosityOf(cfg, 'holdings')
   const watchlist = verbosityOf(cfg, 'watchlist')
   return (
-    <Panel
-      title="Pulse summaries"
-      sub="How much the brief at the top of each Intel tab says. Levels 1–4 are instant; level 5 is written by Lucius."
-    >
+    <Panel title={t('settings.intel.pulse.title')} sub={t('settings.intel.pulse.sub')}>
       <div className="rd-formgrid">
-        <Field label="Holdings brief" help={HOLDINGS_SAMPLES[holdings]}>
+        <Field label={t('settings.intel.pulse.holdings')} help={t(HOLDINGS_SAMPLES[holdings])}>
           <VerbositySelect
-            label="Holdings brief detail"
+            label={t('settings.intel.pulse.holdings.detail')}
             value={holdings}
-            onChange={(v) => save({ holdings_brief_verbosity: v }, 'Holdings brief updated')}
+            onChange={(v) =>
+              save({ holdings_brief_verbosity: v }, t('settings.intel.pulse.holdings.updated'))
+            }
           />
         </Field>
-        <Field label="Watchlist briefs" help={WATCHLIST_SAMPLES[watchlist]}>
+        <Field label={t('settings.intel.pulse.watchlist')} help={t(WATCHLIST_SAMPLES[watchlist])}>
           <VerbositySelect
-            label="Watchlist brief detail"
+            label={t('settings.intel.pulse.watchlist.detail')}
             value={watchlist}
-            onChange={(v) => save({ watchlist_brief_verbosity: v }, 'Watchlist briefs updated')}
+            onChange={(v) =>
+              save({ watchlist_brief_verbosity: v }, t('settings.intel.pulse.watchlist.updated'))
+            }
           />
         </Field>
       </div>

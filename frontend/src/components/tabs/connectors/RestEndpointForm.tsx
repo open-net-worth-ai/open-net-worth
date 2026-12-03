@@ -1,3 +1,4 @@
+import { useT } from '../../../i18n'
 import { Checkbox } from '../../ui'
 import { Trash2 } from '../../../ui/icons'
 import { Icons } from './icons'
@@ -10,10 +11,10 @@ import type { RestEndpoint, RestMethod, RestParam, RestParamPlace } from './rest
 // what it is for, and its parameters (which become the tool's arguments). In the connectors
 // screen's own form language, like the rest of the form (./restFormParts).
 
-const PLACES: { value: RestParamPlace; label: string }[] = [
-  { value: 'query', label: 'Query' },
-  { value: 'path', label: 'Path' },
-  { value: 'body', label: 'Body' },
+const PLACES: { value: RestParamPlace; labelKey: string }[] = [
+  { value: 'query', labelKey: 'connectors.restEndpointForm.placeQuery' },
+  { value: 'path', labelKey: 'connectors.restEndpointForm.placePath' },
+  { value: 'body', labelKey: 'connectors.restEndpointForm.placeBody' },
 ]
 
 function newParam(): RestParam {
@@ -28,45 +29,46 @@ interface ParamRowProps {
 }
 
 function ParamRow({ id, param, onChange, onRemove }: ParamRowProps) {
+  const t = useT()
   return (
     <div className="rest-param-row">
       <input
         className="rd-input"
-        aria-label="Parameter name"
-        placeholder="name"
+        aria-label={t('connectors.restEndpointForm.paramName')}
+        placeholder={t('connectors.restEndpointForm.paramNamePlaceholder')}
         value={param.name}
         onChange={(e) => onChange({ ...param, name: e.target.value })}
       />
       <select
         className="rd-select"
-        aria-label="Where the parameter goes"
+        aria-label={t('connectors.restEndpointForm.paramPlace')}
         value={param.in}
         onChange={(e) => onChange({ ...param, in: e.target.value as RestParamPlace })}
       >
         {PLACES.map((p) => (
           <option key={p.value} value={p.value}>
-            {p.label}
+            {t(p.labelKey)}
           </option>
         ))}
       </select>
       <input
         className="rd-input"
-        aria-label="What the parameter means"
-        placeholder="What it means, e.g. start date, YYYY-MM-DD"
+        aria-label={t('connectors.restEndpointForm.paramMeaning')}
+        placeholder={t('connectors.restEndpointForm.paramMeaningPlaceholder')}
         value={param.description}
         onChange={(e) => onChange({ ...param, description: e.target.value })}
       />
       <Checkbox
         id={`${id}-req`}
-        label="Required"
+        label={t('connectors.restEndpointForm.required')}
         checked={param.required}
         onChange={(e) => onChange({ ...param, required: e.target.checked })}
       />
       <button
         type="button"
         className="rest-ep-icon rest-ep-icon--remove"
-        title="Remove"
-        aria-label="Remove parameter"
+        title={t('connectors.common.remove')}
+        aria-label={t('connectors.restEndpointForm.removeParam')}
         onClick={onRemove}
       >
         <Trash2 size={15} aria-hidden />
@@ -85,6 +87,7 @@ interface EndpointFormProps {
 }
 
 export function EndpointForm({ id, endpoint, onChange, onRemove, onDone }: EndpointFormProps) {
+  const t = useT()
   const setParam = (i: number, next: RestParam) =>
     onChange({ ...endpoint, params: endpoint.params.map((p, j) => (j === i ? next : p)) })
   return (
@@ -92,7 +95,7 @@ export function EndpointForm({ id, endpoint, onChange, onRemove, onDone }: Endpo
       <div className="rest-ep-line">
         <select
           className={`rd-select rest-method-select rest-method--${endpoint.method.toLowerCase()}`}
-          aria-label="Method"
+          aria-label={t('connectors.restEndpointForm.method')}
           value={endpoint.method}
           onChange={(e) => onChange({ ...endpoint, method: e.target.value as RestMethod })}
         >
@@ -104,7 +107,7 @@ export function EndpointForm({ id, endpoint, onChange, onRemove, onDone }: Endpo
         </select>
         <input
           className="rd-input rest-path"
-          aria-label="Path"
+          aria-label={t('connectors.restEndpointForm.path')}
           placeholder="/accounts/{account_id}/transactions"
           value={endpoint.path}
           autoFocus={!endpoint.path}
@@ -112,22 +115,22 @@ export function EndpointForm({ id, endpoint, onChange, onRemove, onDone }: Endpo
         />
       </div>
       <RestField
-        label="Description"
+        label={t('connectors.restEndpointForm.description')}
         htmlFor={`${id}-desc`}
         full={false}
-        help="What it returns or does. Lucius reads this to decide when to call it."
+        help={t('connectors.restEndpointForm.descriptionHelp')}
       >
         <input
           id={`${id}-desc`}
           className="rd-input"
-          placeholder="Transactions of one account, newest first"
+          placeholder={t('connectors.restEndpointForm.descriptionPlaceholder')}
           value={endpoint.description}
           onChange={(e) => onChange({ ...endpoint, description: e.target.value })}
         />
       </RestField>
       {endpoint.params.length > 0 && (
         <div className="rd-field">
-          <span className="rd-label">Parameters</span>
+          <span className="rd-label">{t('connectors.restEndpointForm.parameters')}</span>
           {endpoint.params.map((param, i) => (
             <ParamRow
               key={i}
@@ -146,13 +149,13 @@ export function EndpointForm({ id, endpoint, onChange, onRemove, onDone }: Endpo
           variant="ghost"
           onClick={() => onChange({ ...endpoint, params: [...endpoint.params, newParam()] })}
         >
-          <Icons.plus /> Add a parameter
+          <Icons.plus /> {t('connectors.restEndpointForm.addParam')}
         </Btn>
         <span className="rest-inline">
           <Btn variant="ghost" onClick={onRemove}>
-            Remove endpoint
+            {t('connectors.restEndpointForm.removeEndpoint')}
           </Btn>
-          <Btn onClick={onDone}>Done</Btn>
+          <Btn onClick={onDone}>{t('connectors.common.done')}</Btn>
         </span>
       </div>
     </div>

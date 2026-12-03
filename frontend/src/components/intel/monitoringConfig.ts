@@ -6,6 +6,7 @@ import { useCallback } from 'react'
 import { authFetch } from '../../api/client'
 import { setCachedQueryData, useQueryCache } from '../../state/queryCache'
 import { fDuration } from '../../utils/format'
+import { t } from '../../i18n'
 
 export interface CrashThresholds {
   equity: number
@@ -65,15 +66,30 @@ export function visibleChannels(channels: AlertChannel[], inUse: string[] = []):
 export type NotifyKind = 'price_alerts' | 'watch_alerts' | 'news'
 export type NotifyRoutes = Record<NotifyKind, string[]>
 
-export const NOTIFY_KINDS: { id: NotifyKind; label: string; sub: string }[] = [
-  {
-    id: 'price_alerts',
-    label: 'Price alerts',
-    sub: 'Default for new alerts. Each alert can change its own.',
-  },
-  { id: 'watch_alerts', label: 'Watch alerts', sub: 'Big moves on what you hold or watch.' },
-  { id: 'news', label: 'News analyses', sub: 'Lucius on news that moves your names.' },
-]
+// The option lists below keep `label` / `sub` / `help` as GETTERS over i18n keys: read at
+// render, so they follow the interface language without changing what their readers see.
+const labelled = <T extends object>(base: T, keys: Record<string, string>) => {
+  const out = { ...base }
+  for (const [prop, key] of Object.entries(keys)) {
+    Object.defineProperty(out, prop, { enumerable: true, get: () => t(key) })
+  }
+  return out
+}
+
+export const NOTIFY_KINDS = [
+  labelled(
+    { id: 'price_alerts' as NotifyKind },
+    { label: 'intel.config.notify.priceAlerts', sub: 'intel.config.notify.priceAlertsSub' },
+  ),
+  labelled(
+    { id: 'watch_alerts' as NotifyKind },
+    { label: 'intel.config.notify.watchAlerts', sub: 'intel.config.notify.watchAlertsSub' },
+  ),
+  labelled(
+    { id: 'news' as NotifyKind },
+    { label: 'intel.config.notify.news', sub: 'intel.config.notify.newsSub' },
+  ),
+] as { id: NotifyKind; label: string; sub: string }[]
 
 export function notifyRoutes(cfg: Pick<MonitoringConfig, 'notify_routes'> | null): NotifyRoutes {
   const r = cfg?.notify_routes ?? {}
@@ -86,35 +102,30 @@ export function notifyRoutes(cfg: Pick<MonitoringConfig, 'notify_routes'> | null
 
 // How far the AI's opinion goes (Settings › Intelligence) — the same three levels the backend
 // checks (monitoring/ai_opinion.py).
-export const OPINION_OPTIONS: { value: OpinionLevel; label: string; help: string }[] = [
-  {
-    value: 'information',
-    label: 'Information only',
-    help: 'Lucius explains what happened and what it could mean for you, and lists considerations. It never takes a side.',
-  },
-  {
-    value: 'lean',
-    label: 'Show a lean',
-    help: 'Adds Lucius’s overall lean — bullish, bearish or neutral — with its reason. Still no instructions to buy or sell.',
-  },
-  {
-    value: 'suggest',
-    label: 'Allow suggestions',
-    help: 'Adds the lean and at most one suggestion framed against your own thesis and buy zone. Never urgent, never a promise.',
-  },
-]
-
-export const NOT_ADVICE = "Lucius's view, not financial advice. The decision is always yours."
+export const OPINION_OPTIONS = [
+  labelled(
+    { value: 'information' as OpinionLevel },
+    { label: 'intel.config.opinion.information', help: 'intel.config.opinion.informationHelp' },
+  ),
+  labelled(
+    { value: 'lean' as OpinionLevel },
+    { label: 'intel.config.opinion.lean', help: 'intel.config.opinion.leanHelp' },
+  ),
+  labelled(
+    { value: 'suggest' as OpinionLevel },
+    { label: 'intel.config.opinion.suggest', help: 'intel.config.opinion.suggestHelp' },
+  ),
+] as { value: OpinionLevel; label: string; help: string }[]
 
 export const DEFAULT_CRASH: CrashThresholds = { equity: 12, commodity: 15, crypto: 25 }
 export const PRICE_OPTS = [60, 300, 900, 1800]
 export const NEWS_OPTS = [14400, 28800, 43200, 86400]
 
-export const FRESHNESS_OPTS: { value: 'off' | 'balanced' | 'fast'; label: string }[] = [
-  { value: 'off', label: 'Off (no fast poll)' },
-  { value: 'balanced', label: 'Balanced (15 min)' },
-  { value: 'fast', label: 'Fast (5 min)' },
-]
+export const FRESHNESS_OPTS = [
+  labelled({ value: 'off' as const }, { label: 'intel.config.freshness.off' }),
+  labelled({ value: 'balanced' as const }, { label: 'intel.config.freshness.balanced' }),
+  labelled({ value: 'fast' as const }, { label: 'intel.config.freshness.fast' }),
+] as { value: 'off' | 'balanced' | 'fast'; label: string }[]
 
 // A native <select> silently shows its first <option> when its value matches
 // none — which would misrepresent a cadence set off-menu (e.g. 1h via Lucius).

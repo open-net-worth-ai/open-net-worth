@@ -15,6 +15,7 @@
 // immediate poll tick rather than being treated as the answer itself.
 
 import { beginLunchFlowOAuth, pollLunchFlowOAuth } from './lunchFlowApi'
+import { t } from '../../../i18n'
 
 const POLL_MS = 1500
 const POPUP_NAME = 'onw-lunch-flow-oauth'
@@ -80,7 +81,7 @@ export function startLunchFlowOAuth(
   async function tick(flowId: string) {
     if (cancelled || polling) return
     if (popup && popup.closed) {
-      fail('The sign-in window was closed before finishing.')
+      fail(t('connectors.lunchFlowOAuth.windowClosed'))
       return
     }
     polling = true
@@ -95,19 +96,19 @@ export function startLunchFlowOAuth(
     const result = await beginLunchFlowOAuth()
     if (cancelled) return
     if (!result.ok) {
-      finish({ ok: false, error: result.error ?? 'Could not start the sign-in.' })
+      finish({ ok: false, error: result.error ?? t('connectors.lunchFlowOAuth.startError') })
       return
     }
     const flowId = result.flow_id
     const authorizeUrl = result.authorize_url
     if (!flowId || !authorizeUrl) {
-      fail('The sign-in could not be started.')
+      fail(t('connectors.lunchFlowOAuth.notStarted'))
       return
     }
     if (popup) popup.location.href = authorizeUrl
     else popup = window.open(authorizeUrl, POPUP_NAME, POPUP_FEATURES)
     if (!popup) {
-      fail('Your browser blocked the sign-in window. Allow pop-ups for this site and try again.')
+      fail(t('connectors.lunchFlowOAuth.popupBlocked'))
       return
     }
 

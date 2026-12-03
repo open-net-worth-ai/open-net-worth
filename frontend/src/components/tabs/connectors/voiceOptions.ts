@@ -1,4 +1,5 @@
 import { fDate } from '../../../utils/format'
+import { t as i18nT, type TFunction } from '../../../i18n'
 
 // The voices offered for a call, with what each costs. Mirrors the backend's
 // connectors/voice/tts_models.py for which languages each speaks.
@@ -16,6 +17,8 @@ interface Speaker {
 interface VoiceModel {
   value: string
   name: string
+  /** The model new settings start on, marked "(default)" in the list. */
+  isDefault?: boolean
   pricePerMillion: number
   /** Only for a voice that speaks fewer than all of the app's languages. */
   speaks?: readonly string[]
@@ -51,7 +54,8 @@ export const DEFAULT_VOICE_MODEL = 'inworld/inworld-tts-2-flash'
 const VOICE_MODELS: readonly VoiceModel[] = [
   {
     value: DEFAULT_VOICE_MODEL,
-    name: 'Inworld 2.0 Flash (default)',
+    name: 'Inworld 2.0 Flash',
+    isDefault: true,
     pricePerMillion: 15,
     voices: INWORLD_VOICES,
     defaultVoice: 'Dennis',
@@ -118,24 +122,38 @@ const VOICE_LIBRARIES: Record<string, { name: string; url: string }> = {
 
 export const OTHER_VOICE = 'other'
 
-function speakerLabel(speaker: Speaker, isDefault: boolean): string {
-  const details = [speaker.gender, isDefault && 'default'].filter(Boolean)
-  return details.length ? `${speaker.name} (${details.join(', ')})` : speaker.name
+function speakerLabel(speaker: Speaker, isDefault: boolean, t: TFunction): string {
+  const gender =
+    speaker.gender === 'male'
+      ? t('connectors.voiceOptions.male')
+      : speaker.gender === 'female'
+        ? t('connectors.voiceOptions.female')
+        : ''
+  const details = [gender, isDefault && t('connectors.voiceOptions.default')].filter(Boolean)
+  return details.length
+    ? t('connectors.voiceOptions.speakerWithDetails', {
+        name: speaker.name,
+        details: details.join(', '),
+      })
+    : speaker.name
 }
 
-/** The voices to pick from on this model: its default first, then "another voice" for the rest. */
-export function speakerOptions(model: string) {
+/** The voices to pick from on this model: its default first, then "another voice" for the rest.
+ *  `t` defaults to the current language; a component passes its own `useT()`. */
+export function speakerOptions(model: string, t: TFunction = i18nT) {
   const { voices = [], defaultVoice } = VOICE_MODELS.find((m) => m.value === model) ?? {}
   const standing = voices.find((s) => s.id === defaultVoice)
   return [
     {
       value: '',
-      label: standing ? speakerLabel(standing, true) : 'Default (LiveKit chooses)',
+      label: standing
+        ? speakerLabel(standing, true, t)
+        : t('connectors.voiceOptions.defaultLiveKitChooses'),
     },
     ...voices
       .filter((s) => s !== standing)
-      .map((s) => ({ value: s.id, label: speakerLabel(s, false) })),
-    { value: OTHER_VOICE, label: 'Another voice…' },
+      .map((s) => ({ value: s.id, label: speakerLabel(s, false, t) })),
+    { value: OTHER_VOICE, label: t('connectors.voiceOptions.anotherVoice') },
   ]
 }
 
@@ -184,10 +202,13 @@ export function voiceSpeaks(model: string, language: string): boolean {
 }
 
 /** The voices for this language, cost in the label, plus a saved model no longer on the list. */
-export function voiceOptions(language: string, current: string) {
+export function voiceOptions(language: string, current: string, t: TFunction = i18nT) {
   const options = VOICE_MODELS.filter((m) => voiceSpeaks(m.value, language)).map((m) => ({
     value: m.value,
-    label: `${m.name}: $${m.pricePerMillion} per 1M characters`,
+    label: t('connectors.voiceOptions.modelPrice', {
+      name: m.isDefault ? t('connectors.voiceOptions.defaultModel', { name: m.name }) : m.name,
+      price: m.pricePerMillion,
+    }),
   }))
   return VOICE_MODELS.some((m) => m.value === current)
     ? options
@@ -204,41 +225,50 @@ function cents(dollars: number): string {
 }
 
 /** What Lucius's voice comes to, in the words a person budgets with. */
-export function voiceCostLine(model: string): string | undefined {
+export function voiceCostLine(model: string, t: TFunction = i18nT): string | undefined {
   const perMinute = voiceCostPerMinute(model)
   if (perMinute === undefined) return undefined
-  return `Lucius's voice is about ${cents(perMinute)} a call minute. Longer answers cost more.`
+  return t('connectors.voiceOptions.costLine', { cents: cents(perMinute) })
 }
 
 export const DEFAULT_NOISE_FILTER = 'standard'
 
-export const NOISE_FILTER_OPTIONS = [
-  { value: 'off', label: 'Off' },
-  { value: DEFAULT_NOISE_FILTER, label: 'Standard (default)' },
-  { value: 'isolation', label: 'Voice isolation' },
+const NOISE_FILTERS = [
+  { value: 'off', labelKey: 'connectors.voiceOptions.noiseOff' },
+  { value: DEFAULT_NOISE_FILTER, labelKey: 'connectors.voiceOptions.noiseStandard' },
+  { value: 'isolation', labelKey: 'connectors.voiceOptions.noiseIsolation' },
 ]
 
-const NOISE_FILTER_HELP: Record<string, string> = {
-  off: "Only your browser's own noise suppression.",
-  standard: 'Krisp removes fans, traffic and music, and keeps every voice it hears. No extra cost.',
-  isolation:
-    `Krisp also removes other people talking near you. LiveKit's free plan includes ` +
-    `${BUILD_PLAN_ISOLATION_MINUTES} minutes a month; after that, new calls use Standard.`,
+export function noiseFilterOptions(t: TFunction = i18nT) {
+  return NOISE_FILTERS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
 }
 
-export function noiseFilterHelp(choice: string): string | undefined {
-  return NOISE_FILTER_HELP[choice]
+const NOISE_FILTER_HELP: Record<string, { helpKey: string }> = {
+  off: { helpKey: 'connectors.voiceOptions.noiseOffHelp' },
+  standard: { helpKey: 'connectors.voiceOptions.noiseStandardHelp' },
+  isolation: { helpKey: 'connectors.voiceOptions.noiseIsolationHelp' },
+}
+
+export function noiseFilterHelp(choice: string, t: TFunction = i18nT): string | undefined {
+  const help = NOISE_FILTER_HELP[choice]
+  return help && t(help.helpKey, { minutes: BUILD_PLAN_ISOLATION_MINUTES })
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Says so when LiveKit refused voice isolation and new calls are on Standard for now. */
-export function isolationStandInLine(until: string, now: number = Date.now()): string {
+export function isolationStandInLine(
+  until: string,
+  now: number = Date.now(),
+  t: TFunction = i18nT,
+): string {
   const retry = Date.parse(until)
   if (!until || Number.isNaN(retry)) return ''
-  const when =
-    retry - now < DAY_MS ? 'within the hour' : `on ${fDate(until.slice(0, 10), 'short', 'always')}`
-  return `LiveKit refused voice isolation, so new calls use Standard for now. It tries again ${when}.`
+  return retry - now < DAY_MS
+    ? t('connectors.voiceOptions.standInWithinHour')
+    : t('connectors.voiceOptions.standInOnDate', {
+        date: fDate(until.slice(0, 10), 'short', 'always'),
+      })
 }
 
 /** Both Krisp filters need LiveKit Cloud. No address yet reads as Cloud, what the form suggests. */
@@ -262,6 +292,7 @@ interface CallChoices {
  *  with, and what runs out first. None for a voice we have no price for. */
 export function freeMinutesEstimate(
   choices: CallChoices,
+  t: TFunction = i18nT,
 ): { headline: string; detail: string } | undefined {
   const voice = voiceCostPerMinute(choices.tts_model)
   if (voice === undefined) return undefined
@@ -273,15 +304,16 @@ export function freeMinutesEstimate(
   // New calls step down to Standard when voice isolation runs out, so it never ends the free calls.
   const isolation =
     choices.noise_filter === 'isolation' && minutes > BUILD_PLAN_ISOLATION_MINUTES
-      ? ` About the first ${BUILD_PLAN_ISOLATION_MINUTES} use voice isolation, then Standard.`
+      ? ' ' +
+        t('connectors.voiceOptions.estimateIsolation', { minutes: BUILD_PLAN_ISOLATION_MINUTES })
       : ''
   return {
-    headline: `Estimated free minutes: about ${minutes} a month`,
-    detail:
-      `On LiveKit's free plan, with these settings: its $${BUILD_PLAN_CREDIT.toFixed(2)} monthly ` +
-      `credit, at about ${cents(perMinute)} a call minute.${isolation} A call that talks more ` +
-      `uses it faster, and LiveKit sets the prices. Lucius's own model isn't counted: your AI ` +
-      `provider bills that.`,
+    headline: t('connectors.voiceOptions.estimateHeadline', { minutes }),
+    detail: t('connectors.voiceOptions.estimateDetail', {
+      credit: BUILD_PLAN_CREDIT.toFixed(2),
+      cents: cents(perMinute),
+      isolation,
+    }),
   }
 }
 
@@ -291,19 +323,34 @@ export function voiceIdAfterChange(from: string, to: string, voiceId: string): s
 }
 
 // Codes as LiveKit Inference takes them; mirrors backend LANGUAGES (db/voice_config_store.py).
-export const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English' },
-  { value: 'vi', label: 'Vietnamese' },
-  { value: 'zh', label: 'Chinese' },
-  { value: 'ja', label: 'Japanese' },
-  { value: 'ko', label: 'Korean' },
-  { value: 'hi', label: 'Hindi' },
-  { value: 'id', label: 'Indonesian' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'pt', label: 'Portuguese' },
+const LANGUAGES = [
+  { value: 'en', labelKey: 'connectors.voiceOptions.langEn' },
+  { value: 'vi', labelKey: 'connectors.voiceOptions.langVi' },
+  { value: 'zh', labelKey: 'connectors.voiceOptions.langZh' },
+  { value: 'ja', labelKey: 'connectors.voiceOptions.langJa' },
+  { value: 'ko', labelKey: 'connectors.voiceOptions.langKo' },
+  { value: 'hi', labelKey: 'connectors.voiceOptions.langHi' },
+  { value: 'id', labelKey: 'connectors.voiceOptions.langId' },
+  { value: 'es', labelKey: 'connectors.voiceOptions.langEs' },
+  { value: 'fr', labelKey: 'connectors.voiceOptions.langFr' },
+  { value: 'de', labelKey: 'connectors.voiceOptions.langDe' },
+  { value: 'pt', labelKey: 'connectors.voiceOptions.langPt' },
 ]
+
+export function languageOptions(t: TFunction = i18nT) {
+  return LANGUAGES.map((o) => ({ value: o.value, label: t(o.labelKey) }))
+}
+
+/** For callers outside this folder: each label reads the CURRENT language when it is used (a
+ *  getter), never frozen at module load. New code calls `languageOptions(t)`. */
+export const LANGUAGE_OPTIONS: readonly { value: string; readonly label: string }[] = LANGUAGES.map(
+  (o) => ({
+    value: o.value,
+    get label() {
+      return i18nT(o.labelKey)
+    },
+  }),
+)
 
 /** Models that hear only some languages: refused beside any other (backend STT_HEARS_ONLY). */
 const STT_HEARS_ONLY: Record<string, string[]> = {

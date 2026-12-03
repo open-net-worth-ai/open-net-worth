@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, PanelLeft } from 'lucide-react'
 import { Tooltip } from './ui/Tooltip'
+import { useT } from '../i18n'
 
 interface Props {
   sidebarExpanded: boolean
@@ -25,36 +26,48 @@ export function DesktopNavControls({
   onBack,
   onForward,
 }: Props) {
+  const t = useT()
   return (
-    <div className="desktop-nav" role="toolbar" aria-label="Navigation">
-      <Tooltip label={sidebarExpanded ? 'Hide sidebar' : 'Show sidebar'} shortcut={['Mod', 'B']}>
+    <div className="desktop-nav" role="toolbar" aria-label={t('shell.desktopNav.label')}>
+      <Tooltip
+        label={
+          sidebarExpanded ? t('shell.desktopNav.hideSidebar') : t('shell.desktopNav.showSidebar')
+        }
+        shortcut={['Mod', 'B']} // i18n-ignore — key names
+      >
         <button
           className="desktop-nav-btn"
           onClick={onToggleSidebar}
           onMouseEnter={onToggleHover}
           onMouseLeave={onToggleLeave}
-          aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+          aria-label={
+            sidebarExpanded
+              ? t('shell.desktopNav.collapseSidebar')
+              : t('shell.sidebar.expandSidebar')
+          }
           aria-pressed={sidebarExpanded}
         >
           <PanelLeft size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </Tooltip>
-      <Tooltip label="Back" shortcut={['Mod', '[']}>
+      {/* i18n-ignore — key names */}
+      <Tooltip label={t('shell.shortcuts.back')} shortcut={['Mod', '[']}>
         <button
           className="desktop-nav-btn"
           onClick={onBack}
           disabled={!canGoBack}
-          aria-label="Back"
+          aria-label={t('shell.shortcuts.back')}
         >
           <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </Tooltip>
-      <Tooltip label="Forward" shortcut={['Mod', ']']}>
+      {/* i18n-ignore — key names */}
+      <Tooltip label={t('shell.shortcuts.forward')} shortcut={['Mod', ']']}>
         <button
           className="desktop-nav-btn"
           onClick={onForward}
           disabled={!canGoForward}
-          aria-label="Forward"
+          aria-label={t('shell.shortcuts.forward')}
         >
           <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>

@@ -18,6 +18,7 @@ import { useAutomationActivity } from '../../../hooks/useAutomationActivity'
 import { useDataVersion } from '../../../hooks/useDataVersion'
 import { fScheduleWhen, timeAgo } from '../../../utils/format'
 import { AlertCircle, Ban, Bell, Check, ChevronRight, Clock } from '../../../ui/icons'
+import { useT, type MessageKey } from '../../../i18n'
 import './activity-panel.css'
 
 /** How many rows show before "Show more" — mirrors Inbox.tsx's SECTION_CAP convention. The
@@ -96,6 +97,7 @@ function NeedsAttentionSection({
   failed: FailedActivityItem[]
   onOpenRun: (automationId: string, runId?: string, sessionId?: string) => void
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   const count = (reviewTotal > 0 ? 1 : 0) + failed.length
   if (count === 0) return null
@@ -106,7 +108,7 @@ function NeedsAttentionSection({
     <section className="lx-activity-section">
       <div className="lx-activity-section-head">
         <Text as="span" size="xs" weight={600} tone="muted" className="lx-activity-section-title">
-          Needs attention
+          {t('lucius.activity.needsAttention')}
         </Text>
         <Badge tone="neutral">{count}</Badge>
       </div>
@@ -123,7 +125,9 @@ function NeedsAttentionSection({
           onClick={() => setExpanded((e) => !e)}
           className="lx-activity-show-more"
         >
-          {expanded ? 'Show less' : `Show ${overflow} more`}
+          {expanded
+            ? t('lucius.activity.showLess')
+            : t('lucius.activity.showMore', { count: overflow })}
         </Button>
       )}
     </section>
@@ -140,8 +144,9 @@ function FailedRow({
   item: FailedActivityItem
   onOpen: (automationId: string, runId?: string, sessionId?: string) => void
 }) {
+  const t = useT()
   const open = () => onOpen(item.automation_id, item.run_id, item.session_id ?? undefined)
-  const why = item.error || "The run didn't finish."
+  const why = item.error || t('lucius.activity.runDidNotFinish')
   return (
     <div className="lx-activity-row lx-activity-row--action-only">
       <span
@@ -152,7 +157,7 @@ function FailedRow({
       </span>
       <span className="lx-activity-row-body">
         <Text as="span" size="sm" weight={600} truncate title={item.automation_name}>
-          {`${item.automation_name} failed`}
+          {t('lucius.activity.automationFailed', { name: item.automation_name })}
         </Text>
         <Text as="span" size="xs" tone="muted">
           {`${why} • ${timeAgo(item.finished_at ?? item.started_at)}`}
@@ -162,10 +167,10 @@ function FailedRow({
         <Button
           variant="secondary"
           size="sm"
-          aria-label={`Open the failed run of ${item.automation_name}`}
+          aria-label={t('lucius.activity.openFailedRun', { name: item.automation_name })}
           onClick={open}
         >
-          Open
+          {t('lucius.activity.open')}
         </Button>
       </span>
     </div>
@@ -173,7 +178,8 @@ function FailedRow({
 }
 
 function ReviewRow({ total, onOpen }: { total: number; onOpen: () => void }) {
-  const label = `${total} transaction${total === 1 ? '' : 's'} to review`
+  const t = useT()
+  const label = t('lucius.activity.transactionsToReview', { count: total })
   return (
     <div className="lx-activity-row lx-activity-row--action-only">
       <span
@@ -187,12 +193,17 @@ function ReviewRow({ total, onOpen }: { total: number; onOpen: () => void }) {
           {label}
         </Text>
         <Text as="span" size="xs" tone="muted">
-          Check what was added while you were away
+          {t('lucius.activity.reviewHint')}
         </Text>
       </span>
       <span className="lx-activity-row-action">
-        <Button variant="secondary" size="sm" aria-label="Review transactions" onClick={onOpen}>
-          Review
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={t('lucius.activity.reviewTransactions')}
+          onClick={onOpen}
+        >
+          {t('lucius.activity.review')}
         </Button>
       </span>
     </div>
@@ -206,6 +217,7 @@ function ActiveSection({
   items: ActiveActivityItem[]
   onOpen: (automationId: string, runId?: string, sessionId?: string) => void
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   if (items.length === 0) return null
   const visible = expanded ? items : items.slice(0, SECTION_CAP)
@@ -215,7 +227,7 @@ function ActiveSection({
     <section className="lx-activity-section">
       <div className="lx-activity-section-head">
         <Text as="span" size="xs" weight={600} tone="muted" className="lx-activity-section-title">
-          Active
+          {t('lucius.activity.active')}
         </Text>
         <Badge tone="neutral">{items.length}</Badge>
       </div>
@@ -231,7 +243,9 @@ function ActiveSection({
           onClick={() => setExpanded((e) => !e)}
           className="lx-activity-show-more"
         >
-          {expanded ? 'Show less' : `Show ${overflow} more`}
+          {expanded
+            ? t('lucius.activity.showLess')
+            : t('lucius.activity.showMore', { count: overflow })}
         </Button>
       )}
     </section>
@@ -244,19 +258,19 @@ function ActiveSection({
  *  `finished_at` yet. */
 const ACTIVE_STATUS_META: Record<
   ActiveActivityItem['status'],
-  { label: string; dotClass: string }
+  { labelKey: MessageKey; dotClass: string }
 > = {
-  waiting: { label: 'Permissions needed', dotClass: 'waiting' },
-  running: { label: 'Running', dotClass: 'running' },
-  completed: { label: 'Completed', dotClass: 'completed' },
-  failed: { label: 'Failed', dotClass: 'failed' },
+  waiting: { labelKey: 'lucius.activity.status.waiting', dotClass: 'waiting' },
+  running: { labelKey: 'lucius.activity.status.running', dotClass: 'running' },
+  completed: { labelKey: 'lucius.activity.status.completed', dotClass: 'completed' },
+  failed: { labelKey: 'lucius.activity.status.failed', dotClass: 'failed' },
   // "Stopped", not "Cancelled" — matches AutomationHistory.tsx's own established label for
   // this exact status (owner report: showing "Cancelled" here and "Stopped" there for the
   // same run read as two different things happening). Covers both a deliberate user Stop and
   // a run cut short by a server restart/shutdown; the backend doesn't distinguish the two at
   // the status level (see ActiveActivityItem's own comment, api/automations.ts), so neither
   // does this label — same reasoning as AutomationHistory's.
-  cancelled: { label: 'Stopped', dotClass: 'cancelled' },
+  cancelled: { labelKey: 'lucius.activity.status.cancelled', dotClass: 'cancelled' },
 }
 
 function ActiveRow({
@@ -266,10 +280,11 @@ function ActiveRow({
   item: ActiveActivityItem
   onOpen: (automationId: string, runId?: string, sessionId?: string) => void
 }) {
+  const t = useT()
   const waiting = item.status === 'waiting'
   const meta = ACTIVE_STATUS_META[item.status]
   const when = item.finished_at ?? item.started_at
-  const subtitle = `${meta.label} • ${timeAgo(when)}`
+  const subtitle = `${t(meta.labelKey)} • ${timeAgo(when)}`
   const open = () => onOpen(item.automation_id, item.run_id, item.session_id ?? undefined)
   return (
     <div
@@ -302,7 +317,7 @@ function ActiveRow({
       {waiting ? (
         <span className="lx-activity-row-action" onClick={(e) => e.stopPropagation()}>
           <Button variant="secondary" size="sm" onClick={open}>
-            Review
+            {t('lucius.activity.review')}
           </Button>
         </span>
       ) : (
@@ -324,6 +339,7 @@ function ScheduledSection({
   items: ScheduledActivityItem[]
   onOpen: (automationId: string, runId?: string, sessionId?: string) => void
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   if (items.length === 0) return null
   const visible = expanded ? items : items.slice(0, SECTION_CAP)
@@ -333,7 +349,7 @@ function ScheduledSection({
     <section className="lx-activity-section">
       <div className="lx-activity-section-head">
         <Text as="span" size="xs" weight={600} tone="muted" className="lx-activity-section-title">
-          Scheduled
+          {t('lucius.activity.scheduled')}
         </Text>
         <Badge tone="neutral">{items.length}</Badge>
       </div>
@@ -379,7 +395,9 @@ function ScheduledSection({
           onClick={() => setExpanded((e) => !e)}
           className="lx-activity-show-more"
         >
-          {expanded ? 'Show less' : `Show ${overflow} more`}
+          {expanded
+            ? t('lucius.activity.showLess')
+            : t('lucius.activity.showMore', { count: overflow })}
         </Button>
       )}
     </section>

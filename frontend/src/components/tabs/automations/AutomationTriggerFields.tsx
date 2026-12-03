@@ -12,38 +12,41 @@ import {
 import { Input, OptionSelect, Row, Select } from './automationFormControls'
 import { TransactionConditionFields } from './AutomationConditionFields'
 import { TickerConfirm, TickerPicker, type PickedInstrument } from './TickerPicker'
+import { useT, type TFunction } from '../../../i18n'
+import { ordinal, weekdayName } from './rruleText'
 
-const DAYS = [
-  ['mon', 'Monday'],
-  ['tue', 'Tuesday'],
-  ['wed', 'Wednesday'],
-  ['thu', 'Thursday'],
-  ['fri', 'Friday'],
-  ['sat', 'Saturday'],
-  ['sun', 'Sunday'],
-] as const
+// Option lists hold label KEYS; `labelled` puts them in words where they render.
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 const SCHEDULES = [
-  ['manual', 'Manual'],
-  ['interval', 'Hourly'],
-  ['daily', 'Daily'],
-  ['weekdays', 'Weekdays'],
-  ['weekly', 'Weekly'],
-  ['monthly', 'Monthly'],
-  ['once', 'Once, on a date'],
-  ['custom', 'Custom'],
+  ['manual', 'automations.trigger.scheduleType.manual'],
+  ['interval', 'automations.trigger.scheduleType.interval'],
+  ['daily', 'automations.trigger.scheduleType.daily'],
+  ['weekdays', 'automations.trigger.scheduleType.weekdays'],
+  ['weekly', 'automations.trigger.scheduleType.weekly'],
+  ['monthly', 'automations.trigger.scheduleType.monthly'],
+  ['once', 'automations.trigger.scheduleType.once'],
+  ['custom', 'automations.trigger.custom'],
 ] as const
 // What each Run choice does — nothing that matches is dropped; it only changes how many runs.
 const RUN_HINT: Record<'each' | 'hour' | 'day', string> = {
-  each: 'A run for every match, one after another.',
-  hour: 'Runs on the first match; anything later in the hour waits and comes in one run.',
-  day: 'Runs on the first match; anything later in the day waits and comes in one run.',
+  each: 'automations.trigger.runHint.each',
+  hour: 'automations.trigger.runHint.hour',
+  day: 'automations.trigger.runHint.day',
 }
+const LIMITS = [
+  ['each', 'automations.trigger.limit.each'],
+  ['hour', 'automations.trigger.limit.hour'],
+  ['day', 'automations.trigger.limit.day'],
+] as const
 const HOURLY_SECONDS = 3600
 const EVENTS: Array<[AutomationEventType, string]> = [
-  ['txn', 'A transaction posts'],
-  ['balance', 'A balance crosses a threshold'],
-  ['price', 'A price moves'],
+  ['txn', 'automations.trigger.eventType.txn'],
+  ['balance', 'automations.trigger.eventType.balance'],
+  ['price', 'automations.trigger.eventType.price'],
 ]
+
+const labelled = (options: ReadonlyArray<readonly [string, string]>, t: TFunction) =>
+  options.map(([value, key]) => [value, t(key)] as const)
 
 export function AutomationTriggerFields({
   trigger,
@@ -61,6 +64,7 @@ export function AutomationTriggerFields({
   /** Hand the cadence to Lucius — the caller supplies the draft's context. */
   onAskForCadence?: () => void
 }) {
+  const t = useT()
   const missing = new Set(missingTriggerFields(trigger))
   // A ticker resolved from the market search this session — not in `options` until they reload.
   const [picked, setPicked] = useState<PickedInstrument[]>([])
@@ -119,7 +123,12 @@ export function AutomationTriggerFields({
 
   return (
     <div className="a3-trigger-details" id="a3-trigger-details" data-od-id="trigger-details">
-      <div className="a3-seg" role="radiogroup" aria-label="Trigger type" data-od-id="trigger-row">
+      <div
+        className="a3-seg"
+        role="radiogroup"
+        aria-label={t('automations.trigger.typeAria')}
+        data-od-id="trigger-row"
+      >
         <button
           type="button"
           role="radio"
@@ -127,7 +136,7 @@ export function AutomationTriggerFields({
           className={`a3-seg-btn${!eventMode ? ' on' : ''}`}
           onClick={() => setKind('schedule')}
         >
-          <Clock3 size={13} aria-hidden="true" /> Schedule
+          <Clock3 size={13} aria-hidden="true" /> {t('automations.trigger.schedule')}
         </button>
         <button
           type="button"
@@ -136,7 +145,7 @@ export function AutomationTriggerFields({
           className={`a3-seg-btn${eventMode ? ' on' : ''}`}
           onClick={() => setKind('event')}
         >
-          <Zap size={13} aria-hidden="true" /> Event
+          <Zap size={13} aria-hidden="true" /> {t('automations.trigger.event')}
         </button>
       </div>
       {optionsError && (
@@ -144,25 +153,30 @@ export function AutomationTriggerFields({
           <span>{optionsError}</span>
           {onRetryOptions && (
             <button type="button" className="a3-linkbtn" onClick={onRetryOptions}>
-              Retry
+              {t('automations.trigger.retry')}
             </button>
           )}
         </div>
       )}
       {eventMode && trigger.kind === 'event' ? (
         <div className="a3-trows">
-          <Row label="Event" htmlFor="automation-event" required>
+          <Row label={t('automations.trigger.event')} htmlFor="automation-event" required>
             <Select
               id="automation-event"
               value={transactionView?.custom ? 'custom' : trigger.event}
-              options={transactionView?.custom ? [...EVENTS, ['custom', 'Custom']] : EVENTS}
+              options={labelled(
+                transactionView?.custom
+                  ? [...EVENTS, ['custom', 'automations.trigger.custom']]
+                  : EVENTS,
+                t,
+              )}
               onChange={(value) => {
                 if (value !== 'custom') setEventType(value as AutomationEventType)
               }}
             />
           </Row>
           {transactionView?.custom && (
-            <Row label="Conditions" htmlFor="automation-custom-conditions">
+            <Row label={t('automations.trigger.conditions')} htmlFor="automation-custom-conditions">
               <output id="automation-custom-conditions" className="a3-muted">
                 {transactionView.exactConditions}
               </output>
@@ -179,27 +193,36 @@ export function AutomationTriggerFields({
           )}
           {trigger.event === 'balance' && (
             <>
-              <Row label="Account" htmlFor="automation-account" required>
+              <Row label={t('automations.trigger.account')} htmlFor="automation-account" required>
                 <OptionSelect
                   needed={missing.has('account')}
                   id="automation-account"
                   value={trigger.when.account}
                   options={options.accounts}
-                  placeholder="Choose an account"
+                  placeholder={t('automations.trigger.chooseAccount')}
                   onChange={(value) => setWhen({ account: value }, 'trigger.when.account')}
                 />
               </Row>
-              <Row label="Direction" htmlFor="automation-direction" required>
+              <Row
+                label={t('automations.trigger.direction')}
+                htmlFor="automation-direction"
+                required
+              >
                 <Select
                   needed={missing.has('direction')}
                   id="automation-direction"
                   value={String(trigger.when.direction ?? '')}
-                  placeholder="Choose a direction"
-                  options={CROSS_DIRECTION}
+                  placeholder={t('automations.trigger.chooseDirection')}
+                  options={labelled(CROSS_DIRECTION, t)}
                   onChange={(value) => setWhen({ direction: value }, 'trigger.when.direction')}
                 />
               </Row>
-              <Row label="Amount" htmlFor="automation-amount" required unit={amountCurrency}>
+              <Row
+                label={t('automations.trigger.amount')}
+                htmlFor="automation-amount"
+                required
+                unit={amountCurrency}
+              >
                 <Input
                   needed={missing.has('amount')}
                   id="automation-amount"
@@ -213,7 +236,7 @@ export function AutomationTriggerFields({
           {trigger.event === 'price' && (
             <>
               <Row
-                label="Ticker"
+                label={t('automations.trigger.ticker')}
                 htmlFor="automation-symbol"
                 required
                 below={
@@ -247,23 +270,27 @@ export function AutomationTriggerFields({
                   }}
                 />
               </Row>
-              <Row label="Direction" htmlFor="automation-price-direction" required>
+              <Row
+                label={t('automations.trigger.direction')}
+                htmlFor="automation-price-direction"
+                required
+              >
                 <Select
                   needed={missing.has('direction')}
                   id="automation-price-direction"
                   value={String(trigger.when.direction ?? '')}
-                  placeholder="Choose a direction"
-                  options={PRICE_DIRECTION}
+                  placeholder={t('automations.trigger.chooseDirection')}
+                  options={labelled(PRICE_DIRECTION, t)}
                   onChange={(value) => setWhen({ direction: value }, 'trigger.when.direction')}
                 />
               </Row>
               <Row
-                label="Threshold"
+                label={t('automations.trigger.threshold')}
                 htmlFor="automation-value"
                 required
                 unit={
                   PERCENT_PRICE_DIRECTIONS.has(String(trigger.when.direction ?? ''))
-                    ? '% vs. prior close'
+                    ? t('automations.trigger.vsPriorClose')
                     : triggerAmountCurrency('price', trigger.when, { ...options, instruments }) ||
                       undefined
                 }
@@ -275,8 +302,8 @@ export function AutomationTriggerFields({
                   min={0}
                   placeholder={
                     PERCENT_PRICE_DIRECTIONS.has(String(trigger.when.direction ?? ''))
-                      ? 'e.g. 5'
-                      : 'Price'
+                      ? t('automations.trigger.thresholdExample')
+                      : t('automations.trigger.price')
                   }
                   value={trigger.when.value}
                   onChange={(value) => setWhen({ value }, 'trigger.when.value')}
@@ -285,18 +312,14 @@ export function AutomationTriggerFields({
             </>
           )}
           <Row
-            label="Run"
+            label={t('automations.trigger.run')}
             htmlFor="automation-limit"
-            below={<span className="a3-muted">{RUN_HINT[trigger.limit]}</span>}
+            below={<span className="a3-muted">{t(RUN_HINT[trigger.limit])}</span>}
           >
             <Select
               id="automation-limit"
               value={trigger.limit}
-              options={[
-                ['each', 'each time'],
-                ['hour', 'at most once an hour'],
-                ['day', 'at most once a day'],
-              ]}
+              options={labelled(LIMITS, t)}
               onChange={(value) =>
                 onChange({ ...trigger, limit: value as 'each' | 'hour' | 'day' }, 'trigger.limit')
               }
@@ -306,7 +329,7 @@ export function AutomationTriggerFields({
       ) : (
         <div className="a3-trows">
           <Row
-            label="Repeats"
+            label={t('automations.trigger.repeats')}
             htmlFor="automation-schedule-type"
             required
             below={
@@ -317,7 +340,7 @@ export function AutomationTriggerFields({
                   onClick={onAskForCadence}
                 >
                   <LuciusMark size={12} aria-hidden="true" />
-                  Create via Lucius for a custom cadence
+                  {t('automations.trigger.askLucius')}
                 </button>
               ) : undefined
             }
@@ -325,28 +348,28 @@ export function AutomationTriggerFields({
             <Select
               id="automation-schedule-type"
               value={pickedSchedule}
-              options={SCHEDULES}
+              options={labelled(SCHEDULES, t)}
               onChange={setScheduleType}
             />
           </Row>
           {trigger.kind === 'schedule' && trigger.type === 'weekly' && (
-            <Row label="On" htmlFor="automation-weekday" required>
+            <Row label={t('automations.trigger.on')} htmlFor="automation-weekday" required>
               <Select
                 id="automation-weekday"
                 value={String(trigger.day ?? 'mon')}
-                options={DAYS}
+                options={DAYS.map((day) => [day, weekdayName(day, t)] as const)}
                 onChange={(value) => setSchedule({ day: value }, 'trigger.day')}
               />
             </Row>
           )}
           {trigger.kind === 'schedule' && trigger.type === 'monthly' && (
-            <Row label="On the" htmlFor="automation-monthday" required>
+            <Row label={t('automations.trigger.onThe')} htmlFor="automation-monthday" required>
               <Select
                 id="automation-monthday"
                 value={String(trigger.day ?? 1)}
                 options={Array.from(
                   { length: 28 },
-                  (_, index) => [String(index + 1), ordinal(index + 1)] as const,
+                  (_, index) => [String(index + 1), ordinal(index + 1, t)] as const,
                 )}
                 onChange={(value) => setSchedule({ day: Number(value) }, 'trigger.day')}
               />
@@ -354,7 +377,7 @@ export function AutomationTriggerFields({
           )}
           {trigger.kind === 'schedule' &&
             ['daily', 'weekdays', 'weekly', 'monthly'].includes(trigger.type) && (
-              <Row label="At" htmlFor="automation-hour" required>
+              <Row label={t('automations.trigger.at')} htmlFor="automation-hour" required>
                 <TimePick
                   value={trigger.time ?? '09:00'}
                   needed={missing.has('time')}
@@ -364,7 +387,7 @@ export function AutomationTriggerFields({
             )}
           {trigger.kind === 'schedule' && trigger.type === 'once' && (
             <>
-              <Row label="On" htmlFor="automation-once-date" required>
+              <Row label={t('automations.trigger.on')} htmlFor="automation-once-date" required>
                 <Input
                   needed={missing.has('date and time')}
                   id="automation-once-date"
@@ -378,7 +401,7 @@ export function AutomationTriggerFields({
                   }
                 />
               </Row>
-              <Row label="At" htmlFor="automation-once-hour" required>
+              <Row label={t('automations.trigger.at')} htmlFor="automation-once-hour" required>
                 <TimePick
                   value={(trigger.at ?? '').split('T')[1] || '09:00'}
                   needed={missing.has('date and time')}
@@ -400,17 +423,17 @@ export function AutomationTriggerFields({
 }
 
 const CROSS_DIRECTION = [
-  ['', 'Choose a direction'],
-  ['below', 'Drops below'],
-  ['above', 'Rises above'],
+  ['', 'automations.trigger.chooseDirection'],
+  ['below', 'automations.trigger.cross.below'],
+  ['above', 'automations.trigger.cross.above'],
 ] as const
 const PRICE_DIRECTION = [
-  ['', 'Choose a direction'],
-  ['below', 'Falls below a price'],
-  ['above', 'Rises above a price'],
-  ['fall', 'Falls more than %'],
-  ['rise', 'Rises more than %'],
-  ['move', 'Moves more than % (either way)'],
+  ['', 'automations.trigger.chooseDirection'],
+  ['below', 'automations.trigger.priceDir.below'],
+  ['above', 'automations.trigger.priceDir.above'],
+  ['fall', 'automations.trigger.priceDir.fall'],
+  ['rise', 'automations.trigger.priceDir.rise'],
+  ['move', 'automations.trigger.priceDir.move'],
 ] as const
 const PERCENT_PRICE_DIRECTIONS = new Set(['move', 'rise', 'fall'])
 
@@ -425,6 +448,7 @@ function TimePick({
   needed?: boolean
   idPrefix?: string
 }) {
+  const t = useT()
   const [hour24 = '09', minute = '00'] = value.split(':')
   const numericHour = Number(hour24)
   const period = numericHour >= 12 ? 'PM' : 'AM'
@@ -449,7 +473,7 @@ function TimePick({
       </select>
       <span className="sep">:</span>
       <select
-        aria-label="Minute"
+        aria-label={t('automations.trigger.minute')}
         className={`a3-mini-select${needed ? ' needed' : ''}`}
         value={minute}
         onChange={(event) => apply(hour, event.target.value, period)}
@@ -461,25 +485,16 @@ function TimePick({
         )}
       </select>
       <select
-        aria-label="AM or PM"
+        aria-label={t('automations.trigger.amPm')}
         className={`a3-mini-select${needed ? ' needed' : ''}`}
         value={period}
         onChange={(event) => apply(hour, minute, event.target.value)}
       >
-        <option>AM</option>
-        <option>PM</option>
+        <option value="AM">{t('automations.rrule.am')}</option>
+        <option value="PM">{t('automations.rrule.pm')}</option>
       </select>
     </div>
   )
-}
-
-function ordinal(value: number) {
-  const mod100 = value % 100
-  const suffix =
-    mod100 >= 11 && mod100 <= 13
-      ? 'th'
-      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[value % 10] ?? 'th')
-  return `${value}${suffix}`
 }
 
 function schedulePickerValue(trigger: AutomationTrigger): string {

@@ -9,24 +9,23 @@ import { useNavigate } from '@tanstack/react-router'
 import { Panel, row } from '../ds'
 import { useChatComposerOptional } from '../../../../state/chatComposer'
 import { openReportProblem } from '../../../../state/reportProblem'
+import { useT } from '../../../../i18n'
 
 const DOCS_URL = 'https://docs.opennetworth.ai'
 
 // No SectionProps: this section renders no data and raises no toast, and an unused
 // parameter is a lint error the section registry does not require anyone to pay.
 export function HelpSection() {
+  const t = useT()
   const navigate = useNavigate()
   const composer = useChatComposerOptional()
 
   return (
     <>
-      <Panel
-        title="Help center"
-        sub="Guides, concepts, and answers — bundled with the app, so they work offline."
-      >
+      <Panel title={t('settings.help.center.title')} sub={t('settings.help.center.sub')}>
         {row(
-          'Browse the docs',
-          'Installing it, the ideas behind it, every feature, and what Lucius can do on your behalf.',
+          t('settings.help.browse.title'),
+          t('settings.help.browse.help'),
           // A button, not an <a href="/help">: that was a real page load, which threw away the
           // whole app just to read a doc — and Help is now an overlay this navigation opens
           // over Settings, returning here when it closes.
@@ -35,22 +34,22 @@ export function HelpSection() {
             type="button"
             onClick={() => void navigate({ to: '/help' })}
           >
-            Open
+            {t('settings.help.browse.open')}
           </button>,
         )}
         {row(
-          'Docs on the web',
-          'The same pages, published — easier to send someone a link to.',
+          t('settings.help.web.title'),
+          t('settings.help.web.help'),
           <a className="rd-btn secondary" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
-            Visit
+            {t('settings.help.web.visit')}
           </a>,
         )}
       </Panel>
 
-      <Panel title="Ask Lucius" sub="He reads the same pages you do.">
+      <Panel title={t('settings.help.ask.title')} sub={t('settings.help.ask.sub')}>
         {row(
-          'Ask instead of searching',
-          'Lucius searches these docs before answering questions about how the app works, and cites the page he used.',
+          t('settings.help.ask.rowTitle'),
+          t('settings.help.ask.rowHelp'),
           // Opens a FRESH thread, for the same reason "Ask Lucius about <asset>" does: a
           // question about how the app works has nothing to do with whatever conversation
           // happens to be open. The composer is left empty — we don't know what they want to
@@ -63,19 +62,19 @@ export function HelpSection() {
             disabled={!composer}
             onClick={() => composer?.requestOpen(true)}
           >
-            Ask Lucius
+            {t('settings.help.ask.button')}
           </button>,
         )}
       </Panel>
 
-      <Panel title="Send feedback" sub="Report a bug or suggest a feature.">
+      <Panel title={t('settings.help.feedback.title')} sub={t('settings.help.feedback.sub')}>
         {row(
-          'Report a bug or request a feature',
-          'You see and can edit the whole report before it is sent. Never your book or your files.',
+          t('settings.help.feedback.rowTitle'),
+          t('settings.help.feedback.rowHelp'),
           // The dialog (or, in the desktop app, its native twin) is where the user reads and
           // edits the report; this row only opens it, so nothing here sends anything.
           <button className="rd-btn secondary" type="button" onClick={() => openReportProblem()}>
-            Send feedback…
+            {t('settings.help.feedback.button')}
           </button>,
         )}
       </Panel>

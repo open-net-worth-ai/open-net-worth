@@ -25,22 +25,26 @@ import { useSpendByWeek } from '../../../../hooks/serverState'
 import type { WidgetContentProps } from '../types'
 import { WidgetShell } from '../WidgetShell'
 import { WidgetPlaceholder } from '../WidgetPlaceholder'
+import { useT, type TFunction } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 
 // Any of these words in a transaction's description, payee, memo or category. "coffee" alone
 // missed most coffee shops: an "… Espresso" bar, a "Kopi …" stall, a café.
 const SEARCH_TERM = 'coffee|espresso|cafe|café|kopi|latte|cappuccino'
 const WEEK_COUNT = 6
 
-function weekLabel(iso: string): string {
-  return `w/c ${fDate(iso)}`
+function weekLabel(t: TFunction, iso: string): string {
+  return t('dashboard.widgets.luxCoffee.weekOf', { date: fDate(iso) })
 }
 
 export const LuxCoffee: ComponentType<WidgetContentProps> = ({ instance, def }) => {
   // The weekly buckets, the total, the average and the bar-scaling maximum are all summed by
   // the server (`GET /api/overview/spend-search`). The widget only labels the weeks.
+  const t = useT()
   const search = useSpendByWeek(SEARCH_TERM, WEEK_COUNT)
   const loading = search.initialLoading
-  const error = search.error && search.data == null ? "Couldn't load coffee spend." : ''
+  const error =
+    search.error && search.data == null ? t('dashboard.widgets.luxCoffee.loadError') : ''
   const spark = (
     <span className="ov-lucius-spark">
       <Spark size={15} />
@@ -60,7 +64,7 @@ export const LuxCoffee: ComponentType<WidgetContentProps> = ({ instance, def }) 
     return (
       <WidgetShell title={instance.title} base={def.title} lead={spark}>
         <WidgetPlaceholder
-          detail={error || `No coffee purchases in the last ${WEEK_COUNT} weeks.`}
+          detail={error || t('dashboard.widgets.luxCoffee.empty', { weeks: WEEK_COUNT })}
         />
       </WidgetShell>
     )
@@ -73,14 +77,15 @@ export const LuxCoffee: ComponentType<WidgetContentProps> = ({ instance, def }) 
       base={def.title}
       lead={spark}
       meta={
-        <>
-          avg <Money as="span">{fBase(avg)}</Money>/wk
-        </>
+        <Trans
+          k="dashboard.widgets.luxCoffee.avgPerWeek"
+          values={{ amount: <Money as="span">{fBase(avg)}</Money> }}
+        />
       }
     >
       {weeks.map((w) => (
         <div className="ov-env-row" key={w.key}>
-          <span className="ov-env-nm">{weekLabel(w.start)}</span>
+          <span className="ov-env-nm">{weekLabel(t, w.start)}</span>
           <span className="ov-env-bar">
             <span
               className="ov-env-fill"

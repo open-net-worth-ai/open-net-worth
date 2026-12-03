@@ -11,6 +11,7 @@ import { notePlaceholder } from './assetCategoryRules'
 import { fmt, monthYear, sharePct } from './assetsData'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 import { useSyncedDraft } from './useSyncedDraft'
+import { t, useT } from '../../../i18n'
 
 export interface ValueDraft {
   value: number | null
@@ -23,8 +24,8 @@ export type ValueErrors = Partial<Record<'value' | 'date', string>>
 /** `today` is the local ISO date. An empty date is left to the server (today, or unchanged). */
 function valueErrors(d: ValueDraft, today: string): ValueErrors {
   const errors: ValueErrors = {}
-  if (d.value == null || d.value <= 0) errors.value = 'Enter a value greater than 0.'
-  if (d.date && d.date > today) errors.date = "Pick a date that isn't in the future."
+  if (d.value == null || d.value <= 0) errors.value = t('assets.forms.valuePositive')
+  if (d.date && d.date > today) errors.date = t('assets.forms.notFuture')
   return errors
 }
 
@@ -63,6 +64,7 @@ interface ValueFieldsProps {
 /** New value · As of · Note — bounded by today and, when there is one, the purchase date. */
 function ValueFields(props: ValueFieldsProps) {
   const { a, label, dateHelp, draft, update, today, errors } = props
+  const tr = useT()
   const id = useId()
   const share = a.share_pct ?? 100
   return (
@@ -71,11 +73,7 @@ function ValueFields(props: ValueFieldsProps) {
         label={label}
         htmlFor={`${id}-value`}
         // A co-owner who typed their half here would halve what net worth counts.
-        help={
-          share < 100
-            ? `The whole asset's value — net worth counts your ${sharePct(share)}%.`
-            : undefined
-        }
+        help={share < 100 ? tr('assets.value.wholeHelp', { pct: sharePct(share) }) : undefined}
         error={errors.value}
       >
         <MoneyField
@@ -90,7 +88,12 @@ function ValueFields(props: ValueFieldsProps) {
           onInvalidChange={(bad) => props.onUnreadable?.('value', bad)}
         />
       </FormField>
-      <FormField label="As of" htmlFor={`${id}-date`} help={dateHelp} error={errors.date}>
+      <FormField
+        label={tr('assets.value.asOf')}
+        htmlFor={`${id}-date`}
+        help={dateHelp}
+        error={errors.date}
+      >
         <DateField
           id={`${id}-date`}
           invalid={!!errors.date}
@@ -100,7 +103,7 @@ function ValueFields(props: ValueFieldsProps) {
           onChange={(e) => update({ date: e.target.value })}
         />
       </FormField>
-      <FormField label="Note (optional)" htmlFor={`${id}-note`} error={errors.note}>
+      <FormField label={tr('assets.value.noteOptional')} htmlFor={`${id}-note`} error={errors.note}>
         <TextField
           id={`${id}-note`}
           invalid={!!errors.note}
@@ -116,6 +119,7 @@ function ValueFields(props: ValueFieldsProps) {
 
 function ValueForm(props: ValueFormProps) {
   const { a, initial, submit, onClose, onSaved } = props
+  const tr = useT()
   const today = localIso()
   const [draft, update, latest] = useSyncedDraft<ValueDraft>(initial)
   const { saving, save, check, errorFor, edited, unreadable, dialogError } = useEditorSave()
@@ -151,7 +155,7 @@ function ValueForm(props: ValueFormProps) {
                 disabled={!props.remove.removable || saving}
                 onClick={props.remove.onRemove}
               >
-                Remove value
+                {tr('assets.value.remove')}
               </Button>
             )
           }
@@ -180,7 +184,7 @@ function ValueForm(props: ValueFormProps) {
         />
         {props.remove && !props.remove.removable && (
           <Text as="p" size="xs" tone="muted">
-            An asset needs at least one value.
+            {tr('assets.value.needsOne')}
           </Text>
         )}
         <SaveError message={dialogError(FIELDS)} />
@@ -197,17 +201,20 @@ export interface UpdateValueDialogProps {
 }
 
 export function UpdateValueDialog({ a, onClose, onSaved }: UpdateValueDialogProps) {
+  const tr = useT()
   return (
     <ValueForm
       a={a}
-      title="Update value"
-      valueLabel="New value"
-      submitLabel="Update value"
+      title={tr('assets.detail.updateValue')}
+      valueLabel={tr('assets.value.newValue')}
+      submitLabel={tr('assets.detail.updateValue')}
       initial={{ value: null, date: localIso(), note: '' }}
       reference={
-        a.value == null ? null : `Current value: ${fmt(a.value)} · valued ${monthYear(a.valued_on)}`
+        a.value == null
+          ? null
+          : tr('assets.value.current', { value: fmt(a.value), date: monthYear(a.valued_on) })
       }
-      hint="This is saved as a new dated value — the old one stays in history."
+      hint={tr('assets.value.updateHint')}
       submit={(d) => () =>
         api.addMark(a.id, {
           value: d.value!,
@@ -216,7 +223,7 @@ export function UpdateValueDialog({ a, onClose, onSaved }: UpdateValueDialogProp
         })
       }
       onClose={onClose}
-      onSaved={() => onSaved('Value updated.')}
+      onSaved={() => onSaved(tr('assets.value.updated'))}
     />
   )
 }
@@ -232,6 +239,7 @@ export interface CorrectValueDialogProps extends UpdateValueDialogProps {
 
 export function CorrectValueDialog(props: CorrectValueDialogProps) {
   const { a, mark, onClose, onSaved } = props
+  const tr = useT()
   // Only what changed is sent: a correction that keeps a value's date must never be refused
   // for that date (a legacy value dated before the purchase stays correctable).
   const changes = (d: ValueDraft): api.CorrectMarkBody => ({
@@ -242,9 +250,9 @@ export function CorrectValueDialog(props: CorrectValueDialogProps) {
   return (
     <ValueForm
       a={a}
-      title="Correct this value"
-      valueLabel="Value"
-      submitLabel="Save correction"
+      title={tr('assets.value.correctTitle')}
+      valueLabel={tr('assets.common.value')}
+      submitLabel={tr('assets.value.saveCorrection')}
       initial={{ value: mark.value, date: mark.date, note: mark.note }}
       remove={{ removable: props.removable, onRemove: props.onRemove }}
       submit={(d) => {
@@ -252,7 +260,7 @@ export function CorrectValueDialog(props: CorrectValueDialogProps) {
         return Object.keys(body).length ? () => api.correctMark(a.id, mark.id, body) : null
       }}
       onClose={onClose}
-      onSaved={() => onSaved('Value corrected.')}
+      onSaved={() => onSaved(tr('assets.value.corrected'))}
     />
   )
 }

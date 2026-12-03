@@ -10,6 +10,7 @@ import { useQueryCache } from '../../../state/queryCache'
 import type { SignalKind } from '../../../types/investmentSignals'
 import { fBase, fBaseWhole, fMonth, fPct } from '../../../utils/format'
 import { useAnalytics, useCommitments, useFundingCoverage } from './useWidgetData'
+import { useT, type TFunction } from '../../../i18n'
 
 export type AttentionIcon = 'clock' | 'gap' | 'pie' | 'card' | 'cash'
 
@@ -24,22 +25,18 @@ export interface AttentionFlag {
 
 const REVIEW_COUNT_URL = '/api/transactions/recently-added?needs_review=true&limit=1'
 
-const DECISION_TITLE: Partial<Record<SignalKind, string>> = {
-  concentration: 'Position concentration',
-  rebalance: 'Portfolio off target',
-  vesting: 'Upcoming vest',
-}
-
-function plural(n: number, one: string, many: string): string {
-  return n === 1 ? one : many
+const DECISION_TITLE_KEY: Partial<Record<SignalKind, string>> = {
+  concentration: 'dashboard.attentionFlags.decision.concentration',
+  rebalance: 'dashboard.attentionFlags.decision.rebalance',
+  vesting: 'dashboard.attentionFlags.decision.vesting',
 }
 
 /** "due in 3 days", "due today", "overdue by 2 days". */
-function dueIn(days: number): string {
-  if (days < 0) return `overdue by ${-days} ${plural(-days, 'day', 'days')}`
-  if (days === 0) return 'due today'
-  if (days === 1) return 'due tomorrow'
-  return `due in ${days} days`
+function dueIn(t: TFunction, days: number): string {
+  if (days < 0) return t('dashboard.attentionFlags.overdueBy', { count: -days })
+  if (days === 0) return t('dashboard.attentionFlags.dueToday')
+  if (days === 1) return t('dashboard.attentionFlags.dueTomorrow')
+  return t('dashboard.attentionFlags.dueInDays', { days })
 }
 
 /** How many ledger transactions are waiting for review (added while the owner was away). */
@@ -54,6 +51,7 @@ function useReviewCount(): { count: number; loading: boolean } {
 }
 
 export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean } {
+  const t = useT()
   const { analytics: portfolio, loading } = useAnalytics()
   const { coverage, loading: coverageLoading } = useFundingCoverage()
   const { signals, loading: signalsLoading } = useInvestmentSignals()
@@ -74,17 +72,23 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       ? fMonth(coverage.lowest_balance_month, 'short', 'always')
       : null
     const timing = [
-      firstDip && `cash first dips below the floor in ${firstDip}`,
-      lowest && lowest !== firstDip && `bottoms out in ${lowest}`,
+      firstDip && t('dashboard.attentionFlags.firstDip', { month: firstDip }),
+      lowest && lowest !== firstDip && t('dashboard.attentionFlags.bottomsOut', { month: lowest }),
     ]
       .filter(Boolean)
-      .join(' and ')
+      .join(t('dashboard.attentionFlags.and'))
     flags.push({
       id: 'shortfall',
       sev: 'hi',
       icon: 'gap',
-      title: 'Funding shortfall',
-      desc: `Your commitments leave you ${fBaseWhole(coverage.total_shortfall_base)} short of your ${fBase(coverage.low_balance_threshold)} cash floor at the lowest point within the next ${coverage.horizon_months} months${coverage.spans_currencies ? ", at today's exchange rates" : ''}${timing ? `: ${timing}` : ''}.`,
+      title: t('dashboard.attentionFlags.shortfallTitle'),
+      desc: t('dashboard.attentionFlags.shortfallDesc', {
+        short: fBaseWhole(coverage.total_shortfall_base),
+        floor: fBase(coverage.low_balance_threshold),
+        months: coverage.horizon_months,
+        rates: coverage.spans_currencies ? t('dashboard.attentionFlags.shortfallRates') : '',
+        timing: timing ? t('dashboard.attentionFlags.shortfallTiming', { timing }) : '',
+      }),
       nav: { tab: 'commitments' },
     })
   }
@@ -93,11 +97,11 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'overdue',
       sev: 'hi',
       icon: 'clock',
-      title: `${overdueCount} overdue ${plural(overdueCount, 'payment', 'payments')}`,
+      title: t('dashboard.attentionFlags.overdueTitle', { count: overdueCount }),
       desc:
         overdueTotal > 0
-          ? `${fBase(overdueTotal)} is past due in Commitments.`
-          : 'Past their due date in Commitments.',
+          ? t('dashboard.attentionFlags.overdueDesc', { amount: fBase(overdueTotal) })
+          : t('dashboard.attentionFlags.overdueDescNoTotal'),
       nav: { tab: 'commitments' },
     })
   }
@@ -109,10 +113,14 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'card-bill-' + card.account_id,
       sev: days < 0 ? 'hi' : 'md',
       icon: 'card',
-      title: `${card.label}: ${fBase(card.amount_base)} ${dueIn(days)}`,
+      title: t('dashboard.attentionFlags.cardTitle', {
+        card: card.label,
+        amount: fBase(card.amount_base),
+        due: dueIn(t, days),
+      }),
       desc: card.estimated
-        ? "Estimated from the card's statement cycle."
-        : 'Still owed on the last statement.',
+        ? t('dashboard.attentionFlags.cardEstimated')
+        : t('dashboard.attentionFlags.cardOwed'),
       nav: { tab: 'accounts' },
     })
   }
@@ -121,8 +129,11 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'over-earmarked',
       sev: 'md',
       icon: 'cash',
-      title: 'Cash over-earmarked',
-      desc: `You've earmarked ${fBase(coverage.reconciliation.earmarked_base)} of cash but hold ${fBase(coverage.reconciliation.liquid_base)} liquid.`,
+      title: t('dashboard.attentionFlags.overEarmarkedTitle'),
+      desc: t('dashboard.attentionFlags.overEarmarkedDesc', {
+        earmarked: fBase(coverage.reconciliation.earmarked_base),
+        liquid: fBase(coverage.reconciliation.liquid_base),
+      }),
     })
   }
   // The open portfolio decisions are the Investments brief's own ("N to decide"): a concentration
@@ -133,7 +144,7 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'decision-' + sig.id,
       sev: sig.kind === 'concentration' ? 'hi' : 'md',
       icon: sig.kind === 'concentration' || sig.kind === 'rebalance' ? 'pie' : 'clock',
-      title: DECISION_TITLE[sig.kind] ?? sig.tag,
+      title: DECISION_TITLE_KEY[sig.kind] ? t(DECISION_TITLE_KEY[sig.kind]!) : sig.tag,
       desc: sig.narrative,
       nav: { tab: 'investments' },
     })
@@ -143,8 +154,8 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'contingent',
       sev: 'md',
       icon: 'clock',
-      title: `${fPct(a.contingent_pct)} contingent`,
-      desc: 'Depends on unvested equity or money owed to you.',
+      title: t('dashboard.attentionFlags.contingentTitle', { pct: fPct(a.contingent_pct) }),
+      desc: t('dashboard.attentionFlags.contingentDesc'),
     })
   }
   if (a?.thin_cash) {
@@ -152,11 +163,14 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'thin-cash',
       sev: 'md',
       icon: 'cash',
-      title: 'Thin cash buffer',
+      title: t('dashboard.attentionFlags.thinCashTitle'),
       desc:
         a.cash_months != null
-          ? `${fBase(a.cash_total)} in cash covers about ${a.cash_months} months of your spending.`
-          : `Only ${fBase(a.cash_total)} in liquid cash.`,
+          ? t('dashboard.attentionFlags.thinCashDesc', {
+              cash: fBase(a.cash_total),
+              months: a.cash_months,
+            })
+          : t('dashboard.attentionFlags.thinCashOnly', { cash: fBase(a.cash_total) }),
     })
   }
   if (reviewCount > 0) {
@@ -164,8 +178,8 @@ export function useAttentionFlags(): { flags: AttentionFlag[]; loading: boolean 
       id: 'review',
       sev: 'md',
       icon: 'clock',
-      title: `${reviewCount} ${plural(reviewCount, 'transaction', 'transactions')} to review`,
-      desc: 'Imported or added by Lucius. Approve them when you have a minute.',
+      title: t('dashboard.attentionFlags.reviewTitle', { count: reviewCount }),
+      desc: t('dashboard.attentionFlags.reviewDesc'),
       nav: { tab: 'accounts' },
     })
   }

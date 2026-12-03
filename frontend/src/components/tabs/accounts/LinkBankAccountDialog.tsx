@@ -13,6 +13,7 @@ import { Button, Modal, Text } from '../../ui'
 import { ConnectorNextStep } from '../connectors/ConnectorNextStep'
 import type { Account, ExternalId } from './types'
 import { matchScore, type BankAccount } from './linkBankMatch'
+import { useT } from '../../../i18n'
 
 interface ConnectorGroup {
   provider: string
@@ -34,6 +35,7 @@ export function LinkBankAccountDialog({
   /** The new link, for a screen that shows the account's links (Edit account). */
   onLinked?: (link: ExternalId) => void
 }) {
+  const t = useT()
   // id → name, to say which account a taken bank account already feeds.
   const { data: allAccounts } = useAccounts()
   const accountNames = Object.fromEntries((allAccounts ?? []).map((a) => [a.id, String(a.name)]))
@@ -94,7 +96,7 @@ export function LinkBankAccountDialog({
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setErr(d.detail || 'Could not link that account — try again.')
+        setErr(d.detail || t('accounts.linkBank.linkFailed'))
         return
       }
       setLinked({ provider: group.provider, label: group.provider_label, name: row.name })
@@ -109,7 +111,7 @@ export function LinkBankAccountDialog({
       })
       emitDataChanged(['accounts'])
     } catch {
-      setErr('Could not reach the server.')
+      setErr(t('accounts.linkBank.unreachable'))
     } finally {
       setBusy(null)
     }
@@ -124,14 +126,16 @@ export function LinkBankAccountDialog({
         <div className="link-bank-main">
           <span className="link-bank-name">
             {row.name}
-            {suggested === c && <span className="link-bank-tag">Suggested</span>}
+            {suggested === c && (
+              <span className="link-bank-tag">{t('accounts.linkBank.suggested')}</span>
+            )}
           </span>
           <span className="link-bank-sub">
             {[row.mask ? `•${row.mask}` : '', row.currency ?? '', row.institution ?? '']
               .filter(Boolean)
               .join(' · ')}
             {takenBy &&
-              ` · ${takenBy === account.id ? 'Linked to this account' : `Linked to “${accountNames[takenBy] ?? 'another account'}”`}`}
+              ` · ${takenBy === account.id ? t('accounts.linkBank.linkedHere') : t('accounts.linkBank.linkedTo', { name: accountNames[takenBy] ?? t('accounts.linkBank.anotherAccount') })}`}
           </span>
         </div>
         {!takenBy && (
@@ -140,10 +144,13 @@ export function LinkBankAccountDialog({
             variant={suggested === c ? 'primary' : 'secondary'}
             loading={busy === key}
             disabled={busy !== null}
-            aria-label={`Link ${account.name} to ${row.name}${row.mask ? ` •${row.mask}` : ''}`}
+            aria-label={t('accounts.linkBank.linkAria', {
+              account: account.name,
+              bank: `${row.name}${row.mask ? ` •${row.mask}` : ''}`,
+            })}
             onClick={() => void link(group, row)}
           >
-            Link
+            {t('accounts.linkBank.link')}
           </Button>
         )}
       </li>
@@ -154,18 +161,22 @@ export function LinkBankAccountDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Link ${account.name} to a bank account`}
+      title={t('accounts.linkBank.title', { name: account.name })}
       size="md"
       footer={
         <Button size="sm" variant={linked ? 'primary' : 'ghost'} onClick={onClose}>
-          {linked ? 'Done' : 'Cancel'}
+          {linked ? t('accounts.linkBank.done') : t('accounts.linkBank.cancel')}
         </Button>
       }
     >
       {linked ? (
         <div className="link-bank-done">
           <Text size="sm">
-            {account.name} is linked to {linked.name} through {linked.label}.
+            {t('accounts.linkBank.linkedDone', {
+              account: account.name,
+              bank: linked.name,
+              provider: linked.label,
+            })}
           </Text>
           <ConnectorNextStep
             provider={linked.provider}
@@ -176,21 +187,21 @@ export function LinkBankAccountDialog({
         </div>
       ) : loadErr ? (
         <Text size="sm" tone="bad">
-          Could not load your banks’ accounts.
+          {t('accounts.linkBank.loadFailed')}
         </Text>
       ) : groups === null ? (
         <Text size="sm" tone="faint">
-          Asking your banks which accounts they can see…
+          {t('accounts.linkBank.loading')}
         </Text>
       ) : free.length === 0 ? (
         <div className="link-bank-empty">
           <Text size="sm">
             {groups.length === 0
-              ? 'No bank or broker is connected yet.'
-              : 'Every account your connected banks can see is already linked.'}
+              ? t('accounts.linkBank.noneConnected')
+              : t('accounts.linkBank.allLinked')}
           </Text>
           <Button size="sm" variant="primary" onClick={onConnectBank}>
-            Connect a bank
+            {t('accounts.linkBank.connect')}
           </Button>
         </div>
       ) : (
@@ -199,7 +210,7 @@ export function LinkBankAccountDialog({
             <section key={g.provider} aria-label={g.provider_label}>
               <div className="link-bank-group-label">
                 {g.provider_label}
-                {g.status !== 'ok' && ' · not answering right now'}
+                {g.status !== 'ok' && ` · ${t('accounts.linkBank.notAnswering')}`}
               </div>
               <ul className="link-bank-list">
                 {candidates.filter((c) => c.group === g).map(rowView)}
@@ -212,7 +223,7 @@ export function LinkBankAccountDialog({
             </Text>
           )}
           <Button size="sm" variant="ghost" onClick={onConnectBank}>
-            Connect another bank
+            {t('accounts.linkBank.connectAnother')}
           </Button>
         </div>
       )}

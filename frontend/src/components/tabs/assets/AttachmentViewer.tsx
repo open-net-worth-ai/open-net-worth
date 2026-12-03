@@ -12,6 +12,7 @@ import { TablePreview } from '../../vault/TablePreview'
 import { formatSize, isPdf, isTable } from '../../vault/vaultFormat'
 import '../../vault/vault.css'
 import { monthYear } from './assetsData'
+import { useT } from '../../../i18n'
 
 export const docFileUrl = (doc: AssetDoc) => `/api/uploads/${encodeURIComponent(doc.ref_id)}/file`
 
@@ -61,11 +62,12 @@ export interface AttachmentViewerProps {
 }
 
 export function AttachmentViewer({ a, doc, onClose }: AttachmentViewerProps) {
+  const t = useT()
   // Its own file name only when a rename hides it, then its size and when it was added.
   const facts = [
     doc.filename && doc.filename !== doc.name ? doc.filename : null,
     formatSize(doc.size_bytes),
-    `Added ${monthYear(doc.added_on)}`,
+    t('assets.docs.addedOn', { date: monthYear(doc.added_on) }),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -80,10 +82,10 @@ export function AttachmentViewer({ a, doc, onClose }: AttachmentViewerProps) {
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
+            {t('assets.common.close')}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => download(doc)}>
-            Download
+            {t('assets.docs.download')}
           </Button>
         </>
       }

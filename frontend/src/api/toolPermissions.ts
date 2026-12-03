@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { translatedRecord } from '../utils/translatedRecord'
 import { authFetch } from './client'
 import { fetchCachedQuery, invalidateQueryCache } from '../state/queryCache'
 
@@ -75,7 +77,7 @@ export async function listToolPermissions(): Promise<DecisionsResponse> {
     '/api/tool-permissions',
     async () => {
       const res = await authFetch('/api/tool-permissions')
-      if (!res.ok) throw new Error(`Failed to load permissions (${res.status})`)
+      if (!res.ok) throw new Error(t('misc.permissions.loadFailed', { status: res.status }))
       return res.json()
     },
     { staleTime: 0 },
@@ -134,7 +136,7 @@ export async function clearToolPermission(
     `/api/tool-permissions/${encodeURIComponent(tool)}?connector_id=${encodeURIComponent(connectorId)}`,
     { method: 'DELETE' },
   )
-  if (!res.ok) throw new Error(`Failed to clear ${tool} (${res.status})`)
+  if (!res.ok) throw new Error(t('misc.permissions.clearFailed', { tool, status: res.status }))
   return res.json()
 }
 
@@ -182,10 +184,10 @@ export async function grantTool(req: GrantRequest): Promise<void> {
  * The label each scope carries on the card. Kept beside the type so a new scope cannot ship
  * with a button that does not say what it does.
  */
-export const GRANT_SCOPE_LABELS: Record<GrantScope, string> = {
-  once: 'Allow once',
-  always: 'Always allow',
-}
+export const GRANT_SCOPE_LABELS: Record<GrantScope, string> = translatedRecord({
+  once: 'misc.permissions.grant.once',
+  always: 'misc.permissions.grant.always',
+})
 
 /**
  * The suffix appended to a resolved "✓ Approved" chip so it names the grant that was given.

@@ -21,6 +21,7 @@ import {
 import { WatchCards, WatchTable } from './WatchBoard'
 import { WatchColumnsModal } from './WatchColumnsModal'
 import { columnsFor, loadWatchColumns, saveWatchColumns } from './watchColumns'
+import { useT } from '../../../i18n'
 
 const LIST_KEY = 'inv-watch-list'
 const DENSITY_KEY = 'inv-watch-density'
@@ -56,11 +57,10 @@ interface Props {
   onAskLucius?: (text: string) => void
 }
 
-const WATCHLIST_MESSAGE =
-  'Help me create a watchlist. Ask which companies, funds or coins I want to follow, then ' +
-  'add them. Ask me one thing at a time.'
+const WATCHLIST_MESSAGE = 'investments.watchlistTab.createPrompt'
 
 export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
+  const t = useT()
   const { board, loading, error, refresh } = useWatchlistBoard()
   // useNavigate, not useAssetNav(): Investments renders outside <AssetNavProvider>. Same
   // destination openAsset() picks for a ticker (the quote page resolves it once mounted).
@@ -137,12 +137,18 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
       search: { from: 'investments', label: r.name },
     })
   if (loading)
-    return <TabSkeleton variant="holdings" label="Loading your watchlists…" header={false} />
+    return (
+      <TabSkeleton
+        variant="holdings"
+        label={t('investments.watchlistTab.loading')}
+        header={false}
+      />
+    )
   if (error)
     return (
       <ErrorState
-        title="Couldn't load your watchlists"
-        message="The quote board didn't answer. Check your connection and try again."
+        title={t('investments.watchlistTab.loadErrorTitle')}
+        message={t('investments.watchlistTab.loadErrorBody')}
         onRetry={() => void refresh()}
       />
     )
@@ -151,18 +157,18 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
       <EmptyState
         fill
         icon={<Eye size={28} strokeWidth={1.5} aria-hidden="true" />}
-        title="No watchlists yet"
-        body="Create a watchlist on Intel and its tickers show up here with live quotes."
+        title={t('investments.watchlistTab.emptyTitle')}
+        body={t('investments.watchlistTab.emptyBody')}
         action={
           <Cluster gap="--space-3" justify="center">
             {onNavigate && (
               <Button variant="primary" size="sm" onClick={() => onNavigate('intel')}>
-                Go to Intel
+                {t('investments.watchlistTab.goToIntel')}
               </Button>
             )}
             <LuciusCta
-              label="Create with Lucius"
-              message={WATCHLIST_MESSAGE}
+              label={t('investments.watchlistTab.createWithLucius')}
+              message={t(WATCHLIST_MESSAGE)}
               onAskLucius={onAskLucius}
             />
           </Cluster>
@@ -190,8 +196,12 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
             </svg>
             <input
               className="mk-search"
-              aria-label="Search watchlist"
-              placeholder={isMobile ? 'Search…' : 'Search this watchlist…'}
+              aria-label={t('investments.watchlistTab.searchAria')}
+              placeholder={
+                isMobile
+                  ? t('investments.watchlistTab.searchShort')
+                  : t('investments.watchlistTab.searchLong')
+              }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -200,30 +210,34 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
             type="button"
             className={`mk-wtool${showSpark ? ' on' : ''}`}
             aria-pressed={showSpark}
-            title="Sparkline charts"
+            title={t('investments.watchlistTab.sparklineTitle')}
             onClick={toggleSpark}
           >
             <ChartLine size={15} strokeWidth={1.7} aria-hidden="true" />
-            {!isMobile && <span>Sparklines</span>}
+            {!isMobile && <span>{t('investments.watchlistTab.sparklines')}</span>}
           </button>
           {density === 'table' && (
             <button
               type="button"
               className="mk-wtool"
-              title="Manage columns"
+              title={t('investments.watchlistTab.manageColumns')}
               onClick={() => setColsOpen(true)}
             >
               <Columns3 size={15} strokeWidth={1.7} aria-hidden="true" />
-              {!isMobile && <span>Columns</span>}
+              {!isMobile && <span>{t('investments.watchlistTab.columns')}</span>}
             </button>
           )}
-          <div className="mk-density" role="radiogroup" aria-label="Watchlist density">
+          <div
+            className="mk-density"
+            role="radiogroup"
+            aria-label={t('investments.watchlistTab.densityAria')}
+          >
             <button
               type="button"
               role="radio"
               aria-checked={density === 'cards'}
-              aria-label="Card view"
-              title="Card view"
+              aria-label={t('investments.watchlistTab.cardView')}
+              title={t('investments.watchlistTab.cardView')}
               className={density === 'cards' ? 'on' : ''}
               onClick={() => setDensity('cards')}
             >
@@ -244,8 +258,8 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
               type="button"
               role="radio"
               aria-checked={density === 'table'}
-              aria-label="Table view"
-              title="Table view"
+              aria-label={t('investments.watchlistTab.tableView')}
+              title={t('investments.watchlistTab.tableView')}
               className={density === 'table' ? 'on' : ''}
               onClick={() => setDensity('table')}
             >
@@ -267,7 +281,11 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
         </div>
 
         <div className="intel-feed-bar">
-          <div className="mk-chips" role="tablist" aria-label="Watchlists">
+          <div
+            className="mk-chips"
+            role="tablist"
+            aria-label={t('investments.watchlistTab.listsAria')}
+          >
             {lists.map((l) => (
               <button
                 key={l.id}
@@ -287,7 +305,7 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
 
       {visible.length === 0 ? (
         <div className="mk-empty-filter">
-          {search ? 'No tickers match your search.' : 'This watchlist has no tickers yet.'}
+          {search ? t('investments.watchlistTab.noMatch') : t('investments.watchlistTab.noTickers')}
         </div>
       ) : density === 'cards' ? (
         <WatchCards

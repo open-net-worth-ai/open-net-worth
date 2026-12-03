@@ -33,6 +33,8 @@ vi.mock('../../../../utils/countries', () => {
     lookupByCode: (code: string) => FIXTURE_COUNTRIES.find((c) => c.code === code.toUpperCase()),
     lookupByName: (name: string) =>
       FIXTURE_COUNTRIES.find((c) => c.name.toLowerCase() === name.toLowerCase()),
+    countryDisplayName: (code: string) =>
+      FIXTURE_COUNTRIES.find((c) => c.code === code.toUpperCase())?.name ?? code,
   }
 })
 

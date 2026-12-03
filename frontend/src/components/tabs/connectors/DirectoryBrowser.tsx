@@ -31,6 +31,18 @@ import {
   type DirectorySort,
 } from './catalog'
 import { REST_LAUNCHER_ID } from './restApi'
+import { useT, type MessageKey } from '../../../i18n'
+import { categoryLabel } from './catalogText'
+
+/** The family tabs' labels, by key — `DIRECTORY_FAMILY_CHIPS` carries the English ones. */
+const FAMILY_LABEL_KEYS: Record<DirectoryFamilyFilter, MessageKey> = {
+  all: 'connectors.directoryBrowser.familyAll',
+  channels: 'connectors.directoryBrowser.familyChannels',
+  data: 'connectors.directoryBrowser.familyData',
+  web: 'connectors.directoryBrowser.familyWeb',
+  mcp: 'connectors.directoryBrowser.familyMcp',
+  apis: 'connectors.directoryBrowser.familyApis',
+}
 
 /** The shared floor for the results area AND every step of the MCP flow, so the dialog never
  *  jumps between them (spec §6 and §7 pin the same number). */
@@ -80,6 +92,7 @@ export function DirectoryBrowser({
   onPreview,
   onConfigure,
 }: DirectoryBrowserProps): JSX.Element {
+  const t = useT()
   const shown = filterDirectory(entries, family, query, sort, category)
   // Only the categories something in this family actually carries — an option that can only
   // ever produce "No matches" is a dead end.
@@ -168,9 +181,9 @@ export function DirectoryBrowser({
               FOR is a chip below. Two rows of identical pills read as one messy row, with a
               confusing "All" in each (owner review, 2026-10-31). */}
           <Tabs
-            tabs={DIRECTORY_FAMILY_CHIPS.map(([k, l]) => ({
+            tabs={DIRECTORY_FAMILY_CHIPS.map(([k]) => ({
               key: k,
-              label: l,
+              label: t(FAMILY_LABEL_KEYS[k]),
               count: familyCount(k),
             }))}
             value={family}
@@ -183,10 +196,10 @@ export function DirectoryBrowser({
             <input
               className="rd-input"
               type="search"
-              placeholder="Search connectors…"
+              placeholder={t('connectors.directoryBrowser.searchPlaceholder')}
               value={query}
               onChange={(e) => onQuery(e.target.value)}
-              aria-label="Search directory"
+              aria-label={t('connectors.directoryBrowser.searchLabel')}
             />
           </span>
           {/* Phone only: Sort as an icon beside search (the text select below is hidden there),
@@ -194,30 +207,38 @@ export function DirectoryBrowser({
               icon keeps the platform's own picker and its accessibility. */}
           {/* Phone only, like Sort: the category filter as an icon — the chip row below is
               hidden there, so the header is one line of family chips instead of two. */}
-          <label className={'cn-sorticon' + (category !== 'all' ? ' on' : '')} title="Category">
+          <label
+            className={'cn-sorticon' + (category !== 'all' ? ' on' : '')}
+            title={t('connectors.directoryBrowser.category')}
+          >
             <ListFilter size={16} aria-hidden />
             <select
               value={category}
               onChange={(e) => onCategory(e.target.value as ConnectorCategory | 'all')}
-              aria-label="Filter by category"
+              aria-label={t('connectors.directoryBrowser.filterByCategory')}
             >
-              <option value="all">All categories ({categoryCount('all')})</option>
+              <option value="all">
+                {t('connectors.directoryBrowser.allCategories', { count: categoryCount('all') })}
+              </option>
               {categories.map((c) => (
                 <option key={c} value={c}>
-                  {c} ({categoryCount(c)})
+                  {t('connectors.directoryBrowser.categoryOption', {
+                    category: categoryLabel(t, c),
+                    count: categoryCount(c),
+                  })}
                 </option>
               ))}
             </select>
           </label>
-          <label className="cn-sorticon" title="Sort">
+          <label className="cn-sorticon" title={t('connectors.directoryBrowser.sort')}>
             <ArrowUpDown size={16} aria-hidden />
             <select
               value={sort}
               onChange={(e) => onSort(e.target.value as DirectorySort)}
-              aria-label="Sort directory"
+              aria-label={t('connectors.directoryBrowser.sortLabel')}
             >
-              <option value="popular">Popular</option>
-              <option value="az">A–Z</option>
+              <option value="popular">{t('connectors.directoryBrowser.popular')}</option>
+              <option value="az">{t('connectors.directoryBrowser.az')}</option>
             </select>
           </label>
           <select
@@ -225,14 +246,18 @@ export function DirectoryBrowser({
             style={{ width: 'auto' }}
             value={sort}
             onChange={(e) => onSort(e.target.value as DirectorySort)}
-            aria-label="Sort directory"
+            aria-label={t('connectors.directoryBrowser.sortLabel')}
           >
-            <option value="popular">Sort: Popular</option>
-            <option value="az">Sort: A–Z</option>
+            <option value="popular">{t('connectors.directoryBrowser.sortPopular')}</option>
+            <option value="az">{t('connectors.directoryBrowser.sortAz')}</option>
           </select>
         </div>
         {categories.length > 1 ? (
-          <div className="cn-catrow" role="group" aria-label="Filter by category">
+          <div
+            className="cn-catrow"
+            role="group"
+            aria-label={t('connectors.directoryBrowser.filterByCategory')}
+          >
             {/* No "All" chip of its own: nothing picked IS all, and a picked chip clears
                 when tapped again. The tab above already says "All". */}
             {categories.map((c) => (
@@ -246,7 +271,7 @@ export function DirectoryBrowser({
                   onCategory(category === c ? 'all' : c)
                 }}
               >
-                {c}
+                {categoryLabel(t, c)}
                 <span className="cn-chipcount" aria-hidden>
                   {categoryCount(c)}
                 </span>
@@ -265,7 +290,11 @@ export function DirectoryBrowser({
         }}
       >
         {loading ? (
-          <TabSkeleton variant="connectors" label="Loading connectors…" header={false} />
+          <TabSkeleton
+            variant="connectors"
+            label={t('connectors.directoryBrowser.loading')}
+            header={false}
+          />
         ) : (
           <>
             {pinned ? (
@@ -276,8 +305,11 @@ export function DirectoryBrowser({
             ) : null}
 
             {showSuggested && (
-              <div className="cn-suggest" aria-label="Suggested connectors">
-                <div className="cn-suggest-h">Suggested</div>
+              <div
+                className="cn-suggest"
+                aria-label={t('connectors.directoryBrowser.suggestedLabel')}
+              >
+                <div className="cn-suggest-h">{t('connectors.directoryBrowser.suggested')}</div>
                 <div className="cn-suggestgrid swipe">
                   {suggested.map((d) => (
                     <DirectoryCard
@@ -296,7 +328,9 @@ export function DirectoryBrowser({
 
             {/* Labels the full, sortable list only when Suggested sits above it — otherwise the
                 grid is the whole view and needs no heading. */}
-            {showSuggested ? <div className="cn-suggest-h">All connectors</div> : null}
+            {showSuggested ? (
+              <div className="cn-suggest-h">{t('connectors.directoryBrowser.allConnectors')}</div>
+            ) : null}
             <div className="cn-dirgrid">
               {grid.map((d) => (
                 <DirectoryCard
@@ -311,21 +345,21 @@ export function DirectoryBrowser({
             </div>
             {grid.length === 0 && !pinned ? (
               <Empty
-                title="No matches"
+                title={t('connectors.directoryBrowser.noMatches')}
                 body={
                   custom || rest
-                    ? 'Try a different search or category — or connect it yourself, as a custom MCP server or a REST API.'
-                    : 'Try a different search or category.'
+                    ? t('connectors.directoryBrowser.noMatchesBodyOwn')
+                    : t('connectors.directoryBrowser.noMatchesBody')
                 }
               >
                 {custom ? (
                   <Btn variant="primary" onClick={() => onAdd(custom)}>
-                    <Icons.plus /> Add a custom MCP server
+                    <Icons.plus /> {t('connectors.directoryBrowser.addCustomMcp')}
                   </Btn>
                 ) : null}
                 {rest ? (
                   <Btn onClick={() => onAdd(rest)}>
-                    <Icons.plus /> Add a REST API
+                    <Icons.plus /> {t('connectors.directoryBrowser.addRestApi')}
                   </Btn>
                 ) : null}
               </Empty>

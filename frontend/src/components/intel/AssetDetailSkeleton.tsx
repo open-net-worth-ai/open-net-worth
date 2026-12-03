@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Panel, Skeleton } from '../ui'
+import { useT } from '../../i18n'
 
 /**
  * Skeleton of the "Stories & Analysis" panel — mirrors the real news grid so it
@@ -47,8 +48,14 @@ interface SkeletonProps {
  * have (name/code) renders for real — only the unknown parts shimmer.
  */
 export function AssetDetailSkeleton({ name, ticker, subTabs }: SkeletonProps = {}) {
+  const tr = useT()
   return (
-    <div className="asd-root" role="status" aria-busy="true" aria-label="Loading asset detail">
+    <div
+      className="asd-root"
+      role="status"
+      aria-busy="true"
+      aria-label={tr('intel.assetSkeleton.loading')}
+    >
       {/* Header: name + subline • follow/refresh */}
       <div className="asd-header">
         <div className="asd-header-left">

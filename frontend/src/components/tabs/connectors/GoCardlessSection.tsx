@@ -20,6 +20,8 @@ import { ConnectorAccountsList } from './ConnectorAccountsList'
 import { GoCardlessBanks } from './GoCardlessBanks'
 import { isPending, type GoCardlessBank } from './gocardlessBank'
 import { bankReturnUrl, openBankPageTab, useFinishingBankLink } from './bankPage'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 // GoCardless Bank Account Data connector config over /api/gocardless/*. A blank secret-key
 // field keeps the saved key; the GET echoes only `has_credentials`. One connector holds any
@@ -58,6 +60,7 @@ function goCardlessFormOf(c: GoCardlessStatus): GoCardlessForm {
 }
 
 export function GoCardlessSection({ initialCountry }: { initialCountry?: string }) {
+  const t = useT()
   const [cfg, setCfg] = useState<GoCardlessStatus | null>(null)
   const [form, setForm] = useState<GoCardlessForm | null>(null)
   const [error, setError] = useState(false)
@@ -88,16 +91,16 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       const r = await authFetch('/api/gocardless/check-link', { method: 'POST' })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
-        setLinkErr(d.detail || 'Could not check the bank links.')
+        setLinkErr(d.detail || t('connectors.goCardlessSection.checkFailed'))
         return
       }
       apply(d as GoCardlessStatus)
     } catch {
-      setLinkErr('Could not check the bank links — could not reach the server.')
+      setLinkErr(t('connectors.goCardlessSection.checkUnreachable'))
     } finally {
       setChecking(false)
     }
-  }, [apply])
+  }, [apply, t])
 
   const load = useCallback(() => {
     authFetch('/api/gocardless/status')
@@ -142,13 +145,13 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setSaveErr(d.detail || 'Could not save the credentials.')
+        setSaveErr(d.detail || t('connectors.goCardlessSection.saveFailed'))
         return false
       }
       apply((await r.json()) as GoCardlessStatus)
       return true
     } catch {
-      setSaveErr('Could not save — could not reach the server.')
+      setSaveErr(t('connectors.goCardlessSection.saveUnreachable'))
       return false
     } finally {
       setSaving(false)
@@ -165,14 +168,14 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       )
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
-        setLinkErr(d.detail || 'Could not list banks. Save your credentials first.')
+        setLinkErr(d.detail || t('connectors.goCardlessSection.listFailed'))
         return
       }
       const data = (await r.json()) as { institutions: Institution[] }
       setInstitutions(data.institutions || [])
       setInstitutionId(data.institutions?.[0]?.id ?? '')
     } catch {
-      setLinkErr('Could not list banks — could not reach the server.')
+      setLinkErr(t('connectors.goCardlessSection.listUnreachable'))
     } finally {
       setLoadingBanks(false)
     }
@@ -197,7 +200,7 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) {
-        setLinkErr(d.detail || 'Could not start the bank link.')
+        setLinkErr(d.detail || t('connectors.goCardlessSection.startFailed'))
         return
       }
       if (d.link) {
@@ -208,7 +211,7 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       autoChecked.current = true
       load()
     } catch {
-      setLinkErr('Could not start the bank link — could not reach the server.')
+      setLinkErr(t('connectors.goCardlessSection.startUnreachable'))
     } finally {
       if (!opened) tab.cancel()
       setLinking(false)
@@ -240,14 +243,14 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
   if (error) {
     return (
       <Text size="sm" tone="bad">
-        Could not load the GoCardless connector status.
+        {t('connectors.goCardlessSection.loadFailed')}
       </Text>
     )
   }
   if (!cfg || !form) {
     return (
       <Text size="sm" tone="faint">
-        Loading…
+        {t('connectors.common.loading')}
       </Text>
     )
   }
@@ -265,34 +268,40 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
   return (
     <Stack gap="--space-4" className="gc-form">
       <Text size="sm" tone="faint">
-        For an existing{' '}
-        <a href="https://bankaccountdata.gocardless.com" target="_blank" rel="noreferrer">
-          GoCardless Bank Account Data
-        </a>{' '}
-        account — GoCardless stopped taking new signups in 2025. Create a secret under User secrets,
-        paste it here, then link each of your banks and authorise access at the bank&apos;s own
-        site. Banks allow only a few reads a day per account.
+        <Trans
+          k="connectors.goCardlessSection.intro"
+          values={{
+            link: (c) => (
+              <a href="https://bankaccountdata.gocardless.com" target="_blank" rel="noreferrer">
+                {c}
+              </a>
+            ),
+          }}
+        />
       </Text>
 
       {cfg.configured && !cfg.enabled && (
         <Text size="xs" tone="warn">
-          Currently paused — saving here won&apos;t resume it. Use Resume on the connector card to
-          turn it back on.
+          {t('connectors.goCardlessSection.paused')}
         </Text>
       )}
 
       <ConnectorStatusLine lastSyncedAt={cfg.last_synced_at} lastStatus={cfg.last_status} />
       {cfg.last_error && (
         <Text size="xs" tone="bad">
-          Last error: {cfg.last_error}
+          {t('connectors.common.lastError')} {cfg.last_error}
         </Text>
       )}
 
       <FormField
-        label="Secret ID"
+        label={t('connectors.goCardlessSection.secretId')}
         htmlFor="conn-gc-id"
         required
-        error={secretIdTouched.touched && !secretIdValid ? 'A secret ID is required.' : undefined}
+        error={
+          secretIdTouched.touched && !secretIdValid
+            ? t('connectors.goCardlessSection.secretIdRequired')
+            : undefined
+        }
       >
         <TextField
           id="conn-gc-id"
@@ -304,13 +313,15 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       </FormField>
 
       <FormField
-        label="Secret key"
+        label={t('connectors.goCardlessSection.secretKey')}
         htmlFor="conn-gc-key"
         required
         help={secretKeyReveal.caption || undefined}
         error={
           secretKeyReveal.error ||
-          (secretKeyTouched.touched && !secretKeyValid ? 'A secret key is required.' : undefined)
+          (secretKeyTouched.touched && !secretKeyValid
+            ? t('connectors.goCardlessSection.secretKeyRequired')
+            : undefined)
         }
       >
         <PasswordField
@@ -332,18 +343,18 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
       {banks.length > 0 && (
         <Stack gap="--space-2" className="gc-section">
           <Text size="sm" tone="ink" weight={600}>
-            Your banks
+            {t('connectors.goCardlessSection.yourBanks')}
           </Text>
           <GoCardlessBanks banks={banks} onChanged={load} onLink={setBankLink} />
           {caution && (
             <Text size="xs" tone="warn">
-              Last fetch couldn&apos;t read everything — {caution}
+              {t('connectors.goCardlessSection.caution', { caution })}
             </Text>
           )}
           {banks.some(isPending) && (
             <Cluster gap="--space-3" align="center">
               <Button size="sm" variant="secondary" loading={checking} onClick={checkLink}>
-                Check links
+                {t('connectors.goCardlessSection.checkLinks')}
               </Button>
             </Cluster>
           )}
@@ -352,10 +363,12 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
 
       <Stack gap="--space-2" className="gc-section">
         <Text size="sm" tone="ink" weight={600}>
-          {banks.length ? 'Add a bank' : 'Link a bank'}
+          {banks.length
+            ? t('connectors.goCardlessSection.addABank')
+            : t('connectors.goCardlessSection.linkABank')}
         </Text>
         <Cluster gap="--space-2" align="end" wrap className="gc-pick-row">
-          <FormField label="Country" htmlFor="conn-gc-country">
+          <FormField label={t('connectors.goCardlessSection.country')} htmlFor="conn-gc-country">
             <TextField
               id="conn-gc-country"
               value={country}
@@ -372,19 +385,19 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
             disabled={!cfg.has_credentials}
             onClick={loadBanks}
           >
-            List banks
+            {t('connectors.goCardlessSection.listBanks')}
           </Button>
         </Cluster>
         {!cfg.has_credentials && (
           <Text size="xs" tone="faint">
-            Save your secret ID and key first.
+            {t('connectors.goCardlessSection.saveFirst')}
           </Text>
         )}
 
         {institutions.length > 0 && (
           <Cluster gap="--space-2" align="end" wrap className="gc-pick-row">
             <div className="gc-bank-pick">
-              <FormField label="Bank" htmlFor="conn-gc-bank">
+              <FormField label={t('connectors.goCardlessSection.bank')} htmlFor="conn-gc-bank">
                 <Select
                   id="conn-gc-bank"
                   value={institutionId}
@@ -400,7 +413,9 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
               disabled={!institutionId}
               onClick={linkBank}
             >
-              {banks.length ? 'Link this bank' : 'Link bank'}
+              {banks.length
+                ? t('connectors.goCardlessSection.linkThisBank')
+                : t('connectors.goCardlessSection.linkBank')}
             </Button>
           </Cluster>
         )}
@@ -420,7 +435,7 @@ export function GoCardlessSection({ initialCountry }: { initialCountry?: string 
 
       <div className="gc-section">
         {finishing ? (
-          <Loading label="Finishing the bank link…" />
+          <Loading label={t('connectors.goCardlessSection.finishing')} />
         ) : (
           <ConnectorAccountsList provider="gocardless" providerLabel="GoCardless" />
         )}

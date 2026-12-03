@@ -9,8 +9,10 @@ import { Button, Skeleton } from '../../../ui'
 import { Check } from './MethodCard'
 import { METHODS, methodById } from './methodsData'
 import type { BudgetLensState } from './useBudgetLens'
+import { useT } from '../../../../i18n'
 
 export function MethodMenu({ lens }: { lens: BudgetLensState }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -31,8 +33,10 @@ export function MethodMenu({ lens }: { lens: BudgetLensState }) {
 
   if (lens.loading) return <Skeleton width={120} height={30} radius="var(--radius-md)" />
   // An engine this menu has no card for still shows its own name, so the book can switch away.
-  const homeName =
-    methodById(lens.homeId)?.name ?? lens.engines.find((e) => e.id === lens.homeId)?.name
+  const homeMeta = methodById(lens.homeId)
+  const homeName = homeMeta
+    ? t(homeMeta.nameKey)
+    : lens.engines.find((e) => e.id === lens.homeId)?.name
   if (!homeName) return null
 
   return (
@@ -74,7 +78,7 @@ export function MethodMenu({ lens }: { lens: BudgetLensState }) {
                 if (m.id !== lens.homeId) lens.requestSwitch(m.id)
               }}
             >
-              {m.name}
+              {t(m.nameKey)}
               {m.id === lens.homeId && <Check size={12} />}
             </button>
           ))}
@@ -88,7 +92,7 @@ export function MethodMenu({ lens }: { lens: BudgetLensState }) {
               lens.openCompare()
             }}
           >
-            Compare methods…
+            {t('plan.lens.menu.compare')}
           </button>
         </div>
       )}

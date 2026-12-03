@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { useT } from '../../i18n'
 
 export interface EmptyStateProps {
   title: ReactNode
@@ -28,7 +29,9 @@ export interface LoadingProps {
 }
 
 /** Loading — centered spinner + optional label. */
-export function Loading({ label = 'Loading…' }: LoadingProps) {
+export function Loading({ label: labelProp }: LoadingProps) {
+  const t = useT()
+  const label = labelProp ?? t('ui.loading')
   return (
     <div className="ui-state" role="status" aria-live="polite">
       <div className="ui-state__spinner" aria-hidden="true" />
@@ -45,13 +48,14 @@ export interface ErrorStateProps {
 
 /** ErrorState — error message with an optional Retry. */
 export function ErrorState({ message, title, onRetry }: ErrorStateProps) {
+  const t = useT()
   return (
     <div className="ui-state" role="alert">
-      <div className="ui-state__title ui-state__error-title">{title ?? 'Something went wrong'}</div>
+      <div className="ui-state__title ui-state__error-title">{title ?? t('ui.error.title')}</div>
       <div className="ui-state__body">{message}</div>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
-          Retry
+          {t('ui.error.retry')}
         </Button>
       )}
     </div>

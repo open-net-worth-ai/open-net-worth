@@ -2,6 +2,7 @@
 // a paper portfolio is pretend money and never part of the real book (ADR
 // 2026-11-15-paper-trading-is-a-simulated-book-never-an-order-path).
 
+import { t } from '../i18n'
 import { authFetch } from './client'
 import { invalidateQueryCache } from '../state/queryCache'
 
@@ -370,7 +371,7 @@ async function send<T>(
       : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (!res.ok) {
-    let detail = 'The paper portfolio could not be changed.'
+    let detail = t('misc.paper.changeFailed')
     try {
       const err = (await res.json()) as { detail?: unknown }
       if (typeof err.detail === 'string' && err.detail) detail = err.detail
@@ -436,7 +437,7 @@ export const previewPaperOrder = async (id: string, asset: PaperAsset, d: OrderD
   })
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { detail?: unknown }
-    throw new Error(typeof err.detail === 'string' ? err.detail : 'No preview for this order.')
+    throw new Error(typeof err.detail === 'string' ? err.detail : t('misc.paper.noPreview'))
   }
   return (await res.json()) as PaperPreview
 }

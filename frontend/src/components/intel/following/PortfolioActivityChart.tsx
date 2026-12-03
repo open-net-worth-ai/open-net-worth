@@ -6,6 +6,7 @@ import { ActivityChart, type ChartColors } from './ActivityChart'
 import { allMoves, biggestPerQuarter } from './activityRows'
 import { evenSpacing } from './evenSpacing'
 import { shortDate, signedPct } from './following.format'
+import { useT } from '../../../i18n'
 
 // Fills of one order can run over a few weeks (a large stake bought in tranches).
 const SAME_ORDER_DAYS = 21
@@ -36,6 +37,7 @@ export function PortfolioActivityChart({
   /** Zooms to this span (the chosen period); the whole history when absent. */
   range?: { from: string; to: string }
 }) {
+  const t = useT()
   // A chosen period is drawn on its own: it starts at 0% on its first day (each point the return
   // since then), so the axis and the headline above it are the same figure. Zooming the whole
   // history kept the return since its start (+150% where the headline said +82%).
@@ -69,7 +71,15 @@ export function PortfolioActivityChart({
       const d = snap(q.date)
       if (!d) continue
       for (const m of q.top)
-        out.push({ date: d, ...m, named: true, why: `${q.during}, disclosed ${shortDate(q.date)}` })
+        out.push({
+          date: d,
+          ...m,
+          named: true,
+          why: t('intel.following.chart.duringDisclosed', {
+            during: q.during,
+            day: shortDate(q.date),
+          }),
+        })
     }
     const placed: { d: string; key: string }[] = []
     for (const m of moves) {
@@ -83,11 +93,11 @@ export function PortfolioActivityChart({
         symbol: m.symbol,
         up: m.up,
         named: false,
-        why: `traded ${shortDate(m.date)}`,
+        why: t('intel.following.chart.traded', { day: shortDate(m.date) }),
       })
     }
     return out
-  }, [moves, quarterly, series])
+  }, [moves, quarterly, series, t])
   // One arrow per day and side: several trades on one day are one marker (the first one's
   // name); the tooltip lists them all.
   const markers = useCallback(
@@ -100,11 +110,13 @@ export function PortfolioActivityChart({
             position: m.up ? 'belowBar' : 'aboveBar',
             shape: m.up ? 'arrowUp' : 'arrowDown',
             color: m.up ? c.good : c.bad,
-            text: m.named ? `${m.up ? 'B' : 'S'} ${m.symbol}` : '',
+            text: m.named
+              ? `${t(m.up ? 'intel.following.chart.markerBuy' : 'intel.following.chart.markerSell')} ${m.symbol}`
+              : '',
           }),
         )
         .sort((a, b) => Number(a.time) - Number(b.time)),
-    [marks],
+    [marks, t],
   )
   const tip = useCallback(
     (date: string) => {
@@ -115,14 +127,16 @@ export function PortfolioActivityChart({
           <div className="asd-chart-tip-date">{shortDate(date)}</div>
           {p && (
             <div className="asd-chart-tip-row">
-              <span className="asd-chart-tip-k">Holdings</span>
+              <span className="asd-chart-tip-k">{t('intel.following.chart.holdings')}</span>
               <span>{signedPct(p.portfolio)}</span>
             </div>
           )}
           {here.map((m) => (
             <div key={`${m.symbol}${m.up}`} className="fol-tip-move">
               <span className={m.up ? 'up' : 'down'}>
-                {m.up ? 'Bought' : 'Sold'} {m.symbol}
+                {t(m.up ? 'intel.following.chart.bought' : 'intel.following.chart.sold', {
+                  symbol: m.symbol,
+                })}
               </span>
               <span className="fol-tip-why">{m.why}</span>
             </div>
@@ -130,7 +144,7 @@ export function PortfolioActivityChart({
         </>
       )
     },
-    [marks, series],
+    [marks, series, t],
   )
   return (
     <ActivityChart
@@ -138,7 +152,7 @@ export function PortfolioActivityChart({
       markers={markers}
       percent
       tip={tip}
-      label={`${follow.name}: its holdings over the period, with each move marked`}
+      label={t('intel.following.chart.portfolioLabel', { name: follow.name })}
     />
   )
 }

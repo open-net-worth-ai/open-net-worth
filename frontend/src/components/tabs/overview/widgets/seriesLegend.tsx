@@ -6,6 +6,7 @@
 // (reports.css, `ov-sleg-*`).
 
 import { useState } from 'react'
+import { useT } from '../../../../i18n'
 
 export interface LegendItem {
   key: string
@@ -26,6 +27,7 @@ const PHONE_CAP = 2
 const MID_CAP = 3
 
 function LegendRow({ group }: { group: LegendGroup }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const { items } = group
   const more = (cap: number) =>
@@ -40,7 +42,9 @@ function LegendRow({ group }: { group: LegendGroup }) {
           .join(', ')}
         onClick={() => setOpen((o) => !o)}
       >
-        {open ? 'Show less' : `+${items.length - cap} more`}
+        {open
+          ? t('dashboard.widgets.seriesLegend.showLess')
+          : t('dashboard.widgets.seriesLegend.more', { count: items.length - cap })}
       </button>
     )
   return (

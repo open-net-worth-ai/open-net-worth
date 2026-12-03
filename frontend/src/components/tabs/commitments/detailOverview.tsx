@@ -11,12 +11,14 @@ import type { PositionMeta } from './fundingValue'
 import type { DetailMutations } from './detailTypes'
 import { CheckIcon, XIcon } from './icons'
 import { ArrowRight } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { Trans } from '../../../i18n/Trans'
 
 const STATUS_LABEL: Record<string, string> = {
-  paid: 'Paid',
-  due: 'Due',
-  overdue: 'Overdue',
-  upcoming: 'Upcoming',
+  paid: 'commitments.schedule.statusPaid',
+  due: 'commitments.schedule.statusDue',
+  overdue: 'commitments.common.overdue',
+  upcoming: 'commitments.schedule.statusUpcoming',
 }
 
 function dispStatus(dueDate: string, status: string): string {
@@ -37,6 +39,7 @@ interface OverviewProps {
 }
 
 export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }: OverviewProps) {
+  const t = useT()
   const tracker = isTracker(c)
   const unpaid = [...c.installments]
     .filter((i) => i.status !== 'paid')
@@ -52,17 +55,25 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
     <>
       <div className="c2-exp-sec">
         <div className="c2-exp-sec-h">
-          <span className="c2-exp-sec-t">{tracker ? 'Next contributions' : 'Next payments'}</span>
+          <span className="c2-exp-sec-t">
+            {tracker
+              ? t('commitments.overview.nextContributions')
+              : t('commitments.overview.nextPayments')}
+          </span>
           <span className="c2-exp-sec-note">
             <button className="c2-link" onClick={() => goTo('schedule')}>
-              Full {tracker ? 'contributions' : 'schedule'}{' '}
+              {tracker
+                ? t('commitments.overview.fullContributions')
+                : t('commitments.overview.fullSchedule')}{' '}
               <ArrowRight size={13} aria-hidden="true" />
             </button>
           </span>
         </div>
         {unpaid.length === 0 && (
           <div className="c2-fund-empty">
-            All {tracker ? 'contributions made' : 'payments made'}.
+            {tracker
+              ? t('commitments.overview.allContributions')
+              : t('commitments.overview.allPayments')}
           </div>
         )}
         {unpaid.map((i) => {
@@ -91,7 +102,7 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
                 {i.label}
                 {i.description ? <span className="c3-ov-desc"> • {i.description}</span> : null}
               </span>
-              <span className={'c2-si-badge ' + s}>{STATUS_LABEL[s]}</span>
+              <span className={'c2-si-badge ' + s}>{STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s}</span>
               <span className="c3-ov-amt money">{fDual(i.amount, c.currency, fx)}</span>
             </EntityRow>
           )
@@ -100,28 +111,35 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
 
       <div className="c2-exp-sec">
         <div className="c2-exp-sec-h">
-          <span className="c2-exp-sec-t">Funding</span>
+          <span className="c2-exp-sec-t">{t('commitments.detail.tabFunding')}</span>
           <span className="c2-exp-sec-note">
             {!tracker &&
               (gap > 0 ? (
                 <span className="c2-exp-sec-note bad" style={{ marginRight: 10 }}>
-                  <span className="money">{fBase(gap)}</span> unfunded
+                  <Trans
+                    k="commitments.funding.unfundedHead"
+                    values={{
+                      amount: fBase(gap),
+                      money: (ch) => <span className="money">{ch}</span>,
+                    }}
+                  />
                 </span>
               ) : (
                 <span className="c2-exp-sec-note good" style={{ marginRight: 10 }}>
-                  Fully funded
+                  {t('commitments.funding.fullyFunded')}
                 </span>
               ))}
             <button className="c2-link" onClick={() => goTo('funding')}>
-              {(c.funding_plan || []).length} source{(c.funding_plan || []).length === 1 ? '' : 's'}{' '}
+              {t('commitments.overview.sources', { count: (c.funding_plan || []).length })}{' '}
               <ArrowRight size={13} aria-hidden="true" />
             </button>
           </span>
         </div>
         {(c.funding_plan || []).length === 0 ? (
           <div className="c2-fund-empty">
-            No funding sources yet — ask Lucius how you'll cover these{' '}
-            {tracker ? 'contributions' : 'installments'}.
+            {tracker
+              ? t('commitments.overview.emptyContributions')
+              : t('commitments.overview.emptyInstallments')}
           </div>
         ) : !tracker ? (
           <FundingCoverageBar
@@ -141,14 +159,16 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
 
       <div className="c2-exp-sec">
         <div className="c2-exp-sec-h">
-          <span className="c2-exp-sec-t">Coming up</span>
+          <span className="c2-exp-sec-t">{t('commitments.overview.comingUp')}</span>
           <span className="c2-exp-sec-note">
             <button className="c2-link" onClick={() => goTo('actions')}>
-              All actions <ArrowRight size={13} aria-hidden="true" />
+              {t('commitments.overview.allActions')} <ArrowRight size={13} aria-hidden="true" />
             </button>
           </span>
         </div>
-        {acts.length === 0 && <div className="c2-fund-empty">No pending actions.</div>}
+        {acts.length === 0 && (
+          <div className="c2-fund-empty">{t('commitments.overview.noPending')}</div>
+        )}
         {acts.map((a) => {
           const od = !!a.due_date && daysUntil(a.due_date) < 0
           return (
@@ -171,7 +191,7 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
               sublabel={`${c.name} • ${fmtDate(a.due_date)}`}
             >
               <span className={'c3-ov-date' + (od ? ' od' : '')}>
-                {od ? 'Overdue • ' : ''}
+                {od ? `${t('commitments.common.overdue')} • ` : ''}
                 {a.due_date ? fmtDay(a.due_date) : '—'}
               </span>
               <span className="c3-ov-label">{a.label}</span>
@@ -184,16 +204,16 @@ export function OverviewTab({ commitment: c, fx, envelope, positions, goTo, m }:
               <span className="c3-ov-acts">
                 <button
                   className="c2-need-icon-btn pay"
-                  aria-label="Mark done"
-                  title="Mark done"
+                  aria-label={t('commitments.common.markDone')}
+                  title={t('commitments.common.markDone')}
                   onClick={() => void m.updateAction(a.id, { status: 'done' })}
                 >
                   <CheckIcon />
                 </button>
                 <button
                   className="c2-need-icon-btn miss"
-                  aria-label="Not happening"
-                  title="Not happening"
+                  aria-label={t('commitments.common.notHappening')}
+                  title={t('commitments.common.notHappening')}
                   onClick={() => void m.setActionMissed(a.id, a.funding_id, true)}
                 >
                   <XIcon />

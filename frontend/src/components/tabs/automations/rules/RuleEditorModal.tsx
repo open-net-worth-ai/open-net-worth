@@ -3,6 +3,8 @@
 // written until Save (or Apply to N, which writes only the ticked transactions).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Automation, RuleApplyResult } from '../../../../api/automations'
+import { Trans } from '../../../../i18n/Trans'
+import { useT } from '../../../../i18n'
 import { Button, Modal } from '../../../ui'
 import { TransactionConditionFields } from '../AutomationConditionFields'
 import { Select } from '../automationFormControls'
@@ -20,11 +22,6 @@ import {
   type RuleForm,
 } from './ruleModel'
 import './rules.css'
-
-const MATCH_OPTIONS = [
-  ['all', 'all'],
-  ['any', 'any'],
-] as const
 
 export interface RuleEditorProps {
   onClose: () => void
@@ -50,6 +47,11 @@ export function RuleEditorModal({
   onSubmit,
   onApplied,
 }: RuleEditorProps) {
+  const t = useT()
+  const matchOptions = [
+    ['all', t('automations.rules.editor.matchAll')],
+    ['any', t('automations.rules.editor.matchAny')],
+  ] as const
   const [form, setForm] = useState<RuleForm>(() =>
     rule ? formFromAutomation(rule) : (seed ?? blankRuleForm()),
   )
@@ -92,7 +94,7 @@ export function RuleEditorModal({
     () => ({ ...choices, baseCurrency: options.base_currency }),
     [choices, options.base_currency],
   )
-  const issues = ruleIssues(form)
+  const issues = ruleIssues(form, t)
   const slot = rule ? Number(rule.execution.position ?? position) : position
   const body = issues.previewable ? formToBody(form, slot) : null
   const patch = (next: Partial<RuleForm>) => setForm((current) => ({ ...current, ...next }))
@@ -107,7 +109,9 @@ export function RuleEditorModal({
         formToDraft(form, slot, labels, rule?.status === 'paused' ? 'paused' : 'active'),
       )
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'The rule could not be saved.')
+      setSubmitError(
+        error instanceof Error ? error.message : t('automations.rules.editor.saveFailed'),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -118,15 +122,15 @@ export function RuleEditorModal({
       open
       size="lg"
       className="a3-editor-modal rl-editor"
-      title={rule ? 'Edit rule' : 'New rule'}
+      title={t(rule ? 'automations.rules.editor.editTitle' : 'automations.rules.editor.newTitle')}
       onClose={onClose}
       footer={
         <>
           <Button size="sm" onClick={onClose}>
-            Cancel
+            {t('automations.rules.editor.cancel')}
           </Button>
           <Button size="sm" variant="primary" loading={submitting} onClick={() => void submit()}>
-            {rule ? 'Save changes' : 'Create rule'}
+            {t(rule ? 'automations.rules.editor.save' : 'automations.rules.editor.create')}
           </Button>
         </>
       }
@@ -135,27 +139,32 @@ export function RuleEditorModal({
         <div className="a3-editor-stack" ref={stackRef}>
           <div>
             <label className="a3-field-label" htmlFor="rule-name">
-              Name
+              {t('automations.rules.editor.name')}
             </label>
             <input
               id="rule-name"
               className="rd-input"
               data-autofocus
               value={form.name}
-              placeholder="Named from what it does when left blank"
+              placeholder={t('automations.rules.editor.namePlaceholder')}
               onChange={(event) => patch({ name: event.target.value })}
             />
           </div>
-          <section className="rl-clause" aria-label="Conditions">
+          <section className="rl-clause" aria-label={t('automations.rules.editor.conditions')}>
             <h3 className="rl-section-title">
-              If{' '}
-              <Select
-                id="rule-match"
-                value={form.match}
-                options={MATCH_OPTIONS}
-                onChange={(match) => patch({ match: match as 'all' | 'any' })}
-              />{' '}
-              of these match
+              <Trans
+                k="automations.rules.editor.ifMatch"
+                values={{
+                  select: (
+                    <Select
+                      id="rule-match"
+                      value={form.match}
+                      options={matchOptions}
+                      onChange={(match) => patch({ match: match as 'all' | 'any' })}
+                    />
+                  ),
+                }}
+              />
             </h3>
             <TransactionConditionFields
               layout="inline"
@@ -169,12 +178,12 @@ export function RuleEditorModal({
               onChange={(next) => patch({ when: { ...form.when, ...next } })}
             />
           </section>
-          <section className="rl-clause" aria-label="Actions">
-            <h3 className="rl-section-title">Then</h3>
+          <section className="rl-clause" aria-label={t('automations.rules.editor.actions')}>
+            <h3 className="rl-section-title">{t('automations.rules.editor.then')}</h3>
             <RuleActionFields form={form} choices={choices} onChange={patch} />
           </section>
           {((attempted && issues.blocking.length > 0) || issues.hints.length > 0) && (
-            <ul className="rl-issues" aria-label="Before you save">
+            <ul className="rl-issues" aria-label={t('automations.rules.editor.beforeSave')}>
               {attempted &&
                 issues.blocking.map((message) => (
                   <li key={message} className="rl-issue blocking">
@@ -191,7 +200,7 @@ export function RuleEditorModal({
           <RulePreviewPanel
             body={body}
             labels={labels}
-            incompleteHint="Finish the rule above to see which transactions it matches."
+            incompleteHint={t('automations.rules.editor.incompleteHint')}
             onApplied={onApplied}
           />
           {submitError && (

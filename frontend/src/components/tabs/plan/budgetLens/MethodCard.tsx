@@ -7,6 +7,8 @@ import * as PD from '../planData'
 import { FITS } from './methodsData'
 import type { FitId, MethodMeta } from './methodsData'
 import { LuciusMark } from '../../../../ui/LuciusMark'
+import { useT } from '../../../../i18n'
+import { Trans } from '../../../../i18n/Trans'
 import './methods.css'
 
 const { fSmart } = PD
@@ -78,6 +80,7 @@ function Row({
   tone?: 'zero' | 'warn' | 'pool'
   stop?: boolean
 }) {
+  const t = useT()
   return (
     <div className="bo-dg-row">
       <span className="n">{n}</span>
@@ -96,7 +99,7 @@ function Row({
           >
             <path d="M20 6 9 17l-5-5" />
           </svg>
-          Every dollar assigned
+          {t('plan.lens.card.everyDollarAssigned')}
         </span>
       ) : (
         <span className={'bo-track' + (stop ? ' empty' : '')}>
@@ -112,22 +115,24 @@ function Row({
 
 /** Zero-Based: one pool drains to zero into envelopes with targets. */
 function ZeroDiagram() {
+  const t = useT()
   return (
-    <div className="bo-dg" aria-label="Zero-based: income pool drained to zero into envelopes">
-      <Row n="To assign" pct={0} v={fSmart(0)} tone="zero" />
+    <div className="bo-dg" aria-label={t('plan.lens.card.zeroDiagram')}>
+      <Row n={t('plan.lens.card.toAssign')} pct={0} v={fSmart(0)} tone="zero" />
       <div className="bo-dg-rule" />
-      <Row n="Home" pct={100} v={fSmart(2800)} />
-      <Row n="Food" pct={100} v={fSmart(1150)} />
-      <Row n="Savings" pct={100} v={fSmart(900)} />
+      <Row n={t('plan.lens.card.home')} pct={100} v={fSmart(2800)} />
+      <Row n={t('plan.lens.card.food')} pct={100} v={fSmart(1150)} />
+      <Row n={t('plan.lens.card.savings')} pct={100} v={fSmart(900)} />
     </div>
   )
 }
 
 /** 50/30/20: one bar, three shares, targets as ticks. */
 function ProportionDiagram({ needs = 52, wants = 22, tNeeds = 50, tWants = 30 }) {
+  const t = useT()
   const save = Math.max(0, 100 - needs - wants)
   return (
-    <div aria-label={`50/30/20: ${needs}% needs, ${wants}% wants, ${save}% savings`}>
+    <div aria-label={t('plan.lens.card.propDiagram', { needs, wants, save })}>
       <div className="bo-barwrap">
         <div className="bo-bar">
           <span className="bo-bar-seg needs" style={{ flexBasis: needs + '%' }}>
@@ -150,15 +155,15 @@ function ProportionDiagram({ needs = 52, wants = 22, tNeeds = 50, tWants = 30 })
       <div className="bo-legend">
         <span>
           <i style={{ background: 'var(--bk-needs)' }} />
-          Needs
+          {t('plan.lens.card.needs')}
         </span>
         <span>
           <i style={{ background: 'var(--bk-wants)' }} />
-          Wants
+          {t('plan.lens.card.wants')}
         </span>
         <span>
           <i style={{ background: 'var(--bk-save)' }} />
-          Savings
+          {t('plan.lens.card.savings')}
         </span>
       </div>
     </div>
@@ -172,49 +177,62 @@ const DIAGRAM: Record<MethodMeta['id'], () => ReactElement> = {
 
 // ── Facts ───────────────────────────────────────────────────────────────────────────────
 
-const Dots = ({ n }: { n: number }) => (
-  <span className="bo-dots" aria-label={n + ' of 3'}>
-    {[1, 2, 3].map((i) => (
-      <i key={i} className={i <= n ? 'on' : ''} />
-    ))}
-  </span>
-)
+const Dots = ({ n }: { n: number }) => {
+  const t = useT()
+  return (
+    <span className="bo-dots" aria-label={t('plan.lens.card.dotsOf3', { n })}>
+      {[1, 2, 3].map((i) => (
+        <i key={i} className={i <= n ? 'on' : ''} />
+      ))}
+    </span>
+  )
+}
+
+const EFFORT_KEYS = [
+  '',
+  'plan.lens.card.effortLow',
+  'plan.lens.card.effortMedium',
+  'plan.lens.card.effortHigh',
+]
 
 function Facts({ m }: { m: MethodMeta }) {
+  const t = useT()
   return (
     <dl className="bo-facts">
-      <dt>Effort</dt>
+      <dt>{t('plan.lens.card.effort')}</dt>
       <dd>
         <Dots n={m.effort} />
-        <span className="dim">{['', 'Low', 'Medium', 'High'][m.effort]}</span>
+        <span className="dim">{t(EFFORT_KEYS[m.effort] as string)}</span>
       </dd>
-      <dt>If I overspend</dt>
+      <dt>{t('plan.lens.card.ifOverspend')}</dt>
       <dd className={m.stops === 'reports' ? 'dim' : ''}>
         {m.stops === 'must-resolve' ? (
           <>
             <span className="bo-ok">
               <Check size={11} />
             </span>
-            You move money to cover it
+            {t('plan.lens.card.youMoveMoney')}
           </>
         ) : (
           <>
-            <span className="bo-no">—</span>You see it at month end
+            <span className="bo-no">—</span>
+            {t('plan.lens.card.seeAtMonthEnd')}
           </>
         )}
       </dd>
-      <dt>Leftover money</dt>
+      <dt>{t('plan.lens.card.leftover')}</dt>
       <dd className={m.carry ? '' : 'dim'}>
         {m.carry === true ? (
           <>
             <span className="bo-ok">
               <Check size={11} />
             </span>
-            Stays in its envelope
+            {t('plan.lens.card.staysInEnvelope')}
           </>
         ) : (
           <>
-            <span className="bo-no">—</span>Not tracked
+            <span className="bo-no">—</span>
+            {t('plan.lens.card.notTracked')}
           </>
         )}
       </dd>
@@ -246,6 +264,7 @@ export function MethodCard({
   onSelect?: () => void
   onMore: () => void
 }) {
+  const t = useT()
   const pick = mode === 'pick'
   const Diagram = DIAGRAM[m.id]
   return (
@@ -267,15 +286,19 @@ export function MethodCard({
       }
     >
       <div className="bo-card-head">
-        <span className="bo-card-name">{m.name}</span>
-        {current && <span className="bo-tag bo-tag--cur">Current</span>}
-        {fit && !current && <span className="bo-tag bo-tag--fit">Fits you</span>}
+        <span className="bo-card-name">{t(m.nameKey)}</span>
+        {current && <span className="bo-tag bo-tag--cur">{t('plan.lens.card.current')}</span>}
+        {fit && !current && (
+          <span className="bo-tag bo-tag--fit">{t('plan.lens.card.fitsYou')}</span>
+        )}
         {!fit && !current && m.id === 'proportional' && pick && (
-          <span className="bo-tag bo-tag--fit">Easiest start</span>
+          <span className="bo-tag bo-tag--fit">{t('plan.lens.card.easiestStart')}</span>
         )}
         {pick && <span className="bo-radio" aria-hidden="true" />}
       </div>
-      <p className="bo-card-hook">{m.hook}</p>
+      <p className="bo-card-hook">
+        <Trans k={m.hookKey} values={{ b: (c) => <b>{c}</b> }} />
+      </p>
       <div className="bo-card-diagram">
         <Diagram />
       </div>
@@ -289,14 +312,14 @@ export function MethodCard({
             onMore()
           }}
         >
-          {more ? 'Less' : 'Is this for me?'}
+          {more ? t('plan.lens.card.less') : t('plan.lens.card.isThisForMe')}
         </button>
         {more && (
           <dl className="bo-card-detail">
-            <dt>Best if</dt>
-            <dd>{m.forWhom}</dd>
-            <dt>Effort</dt>
-            <dd>{m.cost}</dd>
+            <dt>{t('plan.lens.card.bestIf')}</dt>
+            <dd>{t(m.forWhomKey)}</dd>
+            <dt>{t('plan.lens.card.effort')}</dt>
+            <dd>{t(m.costKey)}</dd>
           </dl>
         )}
       </div>
@@ -312,8 +335,9 @@ export function FitPicker({
   value: FitId | null
   onChange: (f: FitId | null) => void
 }) {
+  const t = useT()
   return (
-    <div className="bo-fit" role="group" aria-label="What do you want from a budget?">
+    <div className="bo-fit" role="group" aria-label={t('plan.lens.card.fitQuestion')}>
       {FITS.map((f) => (
         <button
           key={f.id}
@@ -323,7 +347,7 @@ export function FitPicker({
           onClick={() => onChange(value === f.id ? null : f.id)}
         >
           <span className="bo-fit-ic">{FIT_ICON[f.id]}</span>
-          {f.label}
+          {t(f.labelKey)}
         </button>
       ))}
     </div>

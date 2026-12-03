@@ -16,6 +16,7 @@
 // itself, since it carries no outcome of its own.
 
 import { beginOAuth, pollOAuth, type OAuthBeginBody } from './mcpApi'
+import { t } from '../../../i18n'
 import { desktopBridge } from '../../../platform/desktop'
 
 const POLL_MS = 1500
@@ -107,7 +108,7 @@ export function startOAuthSignIn(
   async function tick(flowId: string) {
     if (cancelled || polling) return
     if (popup && popup.closed) {
-      fail('popup_closed', 'The sign-in window was closed before finishing.')
+      fail('popup_closed', t('connectors.oauthSignIn.popupClosed'))
       return
     }
     polling = true
@@ -131,7 +132,7 @@ export function startOAuthSignIn(
       finish({
         ok: false,
         reason: result.reason ?? null,
-        error: result.error ?? 'Could not start the sign-in.',
+        error: result.error ?? t('connectors.oauthSignIn.startFailed'),
         needsClientId: !!result.needs_client_id,
         redirectUris: result.redirect_uris ?? [],
       })
@@ -140,14 +141,14 @@ export function startOAuthSignIn(
     const flowId = result.flow_id
     const authorizeUrl = result.authorize_url
     if (!flowId || !authorizeUrl) {
-      fail('bad_response', 'The sign-in could not be started.')
+      fail('bad_response', t('connectors.oauthSignIn.badResponse'))
       return
     }
     if (desktop) {
       try {
         await desktop.openExternal(authorizeUrl)
       } catch {
-        fail('browser_launch_failed', 'Could not open your browser for sign-in. Try again.')
+        fail('browser_launch_failed', t('connectors.oauthSignIn.browserFailed'))
         return
       }
     } else if (popup) popup.location.href = authorizeUrl

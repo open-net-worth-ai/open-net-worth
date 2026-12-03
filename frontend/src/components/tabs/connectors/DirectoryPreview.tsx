@@ -34,8 +34,11 @@ import { ExternalLink, FIRST_PARTY_PUBLISHER, PublisherLine } from './VendorTrus
 import { MODAL_BODY_MIN_HEIGHT } from './DirectoryBrowser'
 import { previewEndpoint, type DirectoryRow } from './catalog'
 import { resolveToolList } from './toolList'
+import { promptLabel, statusLabel, tagLabel } from './adapter'
 import { useChatComposerOptional } from '../../../state/chatComposer'
 import { ArrowRight } from '../../../ui/icons'
+import { useT } from '../../../i18n'
+import { catalogText, categoryLabel } from './catalogText'
 
 export interface DirectoryPreviewProps {
   d: DirectoryRow
@@ -62,13 +65,14 @@ export function PreviewAction({
 }: Pick<DirectoryPreviewProps, 'd' | 'onAdd' | 'onConfigure'> & {
   className?: string
 }): JSX.Element {
+  const t = useT()
   return d.installed ? (
     <Btn size="lg" className={className} onClick={() => onConfigure(d)}>
-      Open settings
+      {t('connectors.directoryPreview.openSettings')}
     </Btn>
   ) : (
     <Btn size="lg" variant="primary" className={className} onClick={() => onAdd(d)}>
-      Add{d.mcp ? '' : ' connector'}
+      {d.mcp ? t('connectors.directoryPreview.add') : t('connectors.directoryPreview.addConnector')}
     </Btn>
   )
 }
@@ -108,6 +112,7 @@ function ChipRow({
   note?: string
   fold?: boolean
 }): JSX.Element | null {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   if (!items.length) return null
   const folded = fold && !expanded && items.length > CHIP_FOLD
@@ -143,7 +148,9 @@ function ChipRow({
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
           >
-            {expanded ? 'Show less' : `Show all ${items.length}`}
+            {expanded
+              ? t('connectors.directoryPreview.showLess')
+              : t('connectors.directoryPreview.showAll', { count: items.length })}
           </button>
         ) : null}
       </div>
@@ -155,6 +162,7 @@ function ChipRow({
  *  jsdom, so the failure is swallowed rather than thrown at the user — the value is on screen
  *  and selectable either way. */
 function CopyButton({ value }: { value: string }): JSX.Element {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(
@@ -166,8 +174,8 @@ function CopyButton({ value }: { value: string }): JSX.Element {
   return (
     <Btn
       size="xs"
-      aria-label={copied ? 'Copied' : 'Copy'}
-      title={copied ? 'Copied' : 'Copy'}
+      aria-label={copied ? t('connectors.common.copied') : t('connectors.common.copy')}
+      title={copied ? t('connectors.common.copied') : t('connectors.common.copy')}
       className="cn-copybtn"
       onClick={() => {
         navigator.clipboard?.writeText(value).catch(() => {})
@@ -188,12 +196,13 @@ function CopyButton({ value }: { value: string }): JSX.Element {
  * included, disappears when an entry has none of it.
  */
 function Details({ d }: { d: DirectoryRow }): JSX.Element | null {
+  const t = useT()
   const endpoint = previewEndpoint(d)
   const links: [string, string][] = []
-  if (d.homepageUrl) links.push(['Documentation', d.homepageUrl])
-  if (d.repoUrl) links.push(['Source repository', d.repoUrl])
-  if (d.supportUrl) links.push(['Support', d.supportUrl])
-  if (d.privacyUrl) links.push(['Privacy policy', d.privacyUrl])
+  if (d.homepageUrl) links.push([t('connectors.directoryPreview.documentation'), d.homepageUrl])
+  if (d.repoUrl) links.push([t('connectors.directoryPreview.sourceRepository'), d.repoUrl])
+  if (d.supportUrl) links.push([t('connectors.directoryPreview.support'), d.supportUrl])
+  if (d.privacyUrl) links.push([t('connectors.directoryPreview.privacyPolicy'), d.privacyUrl])
   if (!d.publisher && !endpoint && !links.length) return null
 
   const href = publisherHref(d)
@@ -207,7 +216,7 @@ function Details({ d }: { d: DirectoryRow }): JSX.Element | null {
       <hr className="rd-hr" />
       <div>
         <div className="cn-sublabel" style={{ marginBottom: 8 }}>
-          Details
+          {t('connectors.directoryPreview.details')}
         </div>
         <div className="cn-details-grid">
           {d.publisher ? (
@@ -215,14 +224,20 @@ function Details({ d }: { d: DirectoryRow }): JSX.Element | null {
             // connector's integration is ours — the named publisher just operates the API it
             // calls — so it reads "Vendor" instead (owner correction, 2026-08-21; same
             // `mcp`-bound distinction as `PublisherLine`'s "Developed by"/"Powered by" verb).
-            <Field label={d.mcp || d.publisher === FIRST_PARTY_PUBLISHER ? 'Author' : 'Vendor'}>
+            <Field
+              label={
+                d.mcp || d.publisher === FIRST_PARTY_PUBLISHER
+                  ? t('connectors.directoryPreview.author')
+                  : t('connectors.directoryPreview.vendor')
+              }
+            >
               <span style={{ fontSize: 'var(--text-base)', color: 'var(--muted)' }}>
                 {href ? <ExternalLink href={href}>{d.publisher}</ExternalLink> : d.publisher}
               </span>
             </Field>
           ) : null}
           {links.length ? (
-            <Field label="More info">
+            <Field label={t('connectors.directoryPreview.moreInfo')}>
               <span
                 style={{
                   display: 'flex',
@@ -241,7 +256,13 @@ function Details({ d }: { d: DirectoryRow }): JSX.Element | null {
             </Field>
           ) : null}
           {endpoint ? (
-            <Field label={isUrl ? 'Connector URL' : 'Command'}>
+            <Field
+              label={
+                isUrl
+                  ? t('connectors.directoryPreview.connectorUrl')
+                  : t('connectors.directoryPreview.command')
+              }
+            >
               <span style={{ display: 'flex', alignItems: 'stretch', gap: 8 }}>
                 <code className="rd-code" style={{ padding: '7px 10px', flex: 1, minWidth: 0 }}>
                   {endpoint}
@@ -268,17 +289,20 @@ function Header({
   status: ReactNode
   action: ReactNode
 }): JSX.Element {
+  const t = useT()
   return (
     <div className="cn-idhead">
       <Mono icon={d.icon} hue={d.hue} logo={d.logo} size="lg" />
       <div className="cn-idhead-main">
         <div className="cn-idhead-name">
-          {d.name}
-          {d.verification === 'verified' ? <span className="cn-verified-tag">Verified</span> : null}
-          {d.tag ? <span className="cn-tag">{d.tag}</span> : null}
+          {catalogText(t, d.id, 'name', d.name)}
+          {d.verification === 'verified' ? (
+            <span className="cn-verified-tag">{t('connectors.directoryPreview.verified')}</span>
+          ) : null}
+          {d.tag ? <span className="cn-tag">{tagLabel(t, d.tag)}</span> : null}
           {status}
         </div>
-        <div className="cn-idhead-sub">{d.sub}</div>
+        <div className="cn-idhead-sub">{catalogText(t, d.id, 'sub', d.sub)}</div>
       </div>
       {action ? <div className="cn-idhead-actions">{action}</div> : null}
     </div>
@@ -295,8 +319,9 @@ export function DirectoryPreview({
   actionInFooter = false,
   liveTools,
 }: DirectoryPreviewProps): JSX.Element {
+  const t = useT()
   const composer = useChatComposerOptional()
-  const toolList = resolveToolList(d, liveTools)
+  const toolList = resolveToolList(d, liveTools, t)
   return (
     <div
       style={{
@@ -308,7 +333,11 @@ export function DirectoryPreview({
     >
       <Header
         d={d}
-        status={d.installed && statusText ? <Badge tone={statusTone}>{statusText}</Badge> : null}
+        status={
+          d.installed && statusText ? (
+            <Badge tone={statusTone}>{statusLabel(t, statusText)}</Badge>
+          ) : null
+        }
         action={
           actionInFooter ? null : <PreviewAction d={d} onAdd={onAdd} onConfigure={onConfigure} />
         }
@@ -317,7 +346,7 @@ export function DirectoryPreview({
       <p
         style={{ fontSize: 'var(--text-base)', color: 'var(--muted)', lineHeight: 1.6, margin: 0 }}
       >
-        {d.desc}
+        {catalogText(t, d.id, 'desc', d.desc)}
       </p>
 
       <PublisherLine
@@ -334,13 +363,13 @@ export function DirectoryPreview({
         fold
       />
       <ChipRow
-        label="Prompt suggestions"
+        label={t('connectors.directoryPreview.promptSuggestions')}
         items={(prompts ?? []).map((p) => ({
-          ...plainChip(p),
+          ...plainChip(promptLabel(t, p)),
           // Same as on a connector's own page: the prompt lands in Lucius's composer, unsent.
           onClick: composer
             ? () => {
-                composer.setPendingText(p)
+                composer.setPendingText(promptLabel(t, p))
                 composer.requestOpen()
               }
             : undefined,
@@ -349,7 +378,10 @@ export function DirectoryPreview({
       {/* The connector's TOPICS, never its family. The family is the lane the reader is
           already browsing — printing it back as the sole "category" (Stripe → `MCP`) said
           nothing. `families` keeps its real job: the list sections and the directory filter. */}
-      <ChipRow label="Categories" items={d.categories.map(plainChip)} />
+      <ChipRow
+        label={t('connectors.directoryPreview.categories')}
+        items={d.categories.map((c) => ({ key: c, label: categoryLabel(t, c) }))}
+      />
 
       <Details d={d} />
     </div>

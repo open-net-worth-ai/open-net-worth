@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from '../../../api/client'
+import { useT, type TFunction } from '../../../i18n'
 import { invalidateQueryCache } from '../../../state/queryCache'
 import { Button, Cluster, Modal, PageTabs, Stack, Text } from '../../ui'
 import { PMSelect } from '../accounts/ds'
 import { YNAB_APP, type BudgetAppInfo } from '../automations/datasync/budgetApps'
+import { planNoun } from './planWord'
 import { Accounts, Meta, Placeholder, Transactions } from './ReviewPanes'
 import { CurrencyRow, ImportBlockReader, SettleAccounts } from './ReviewSettle'
 import { importBlockKey, useAccountTypes } from './reviewTypes'
@@ -40,11 +42,11 @@ type Pane = 'accounts' | 'categories' | 'transactions'
 
 const TYPES_SETTLE_MS = 400
 
-const syncOptions = (app: BudgetAppInfo): { value: SyncChoice; label: string }[] => [
-  { value: 'both', label: 'Keep in sync both ways' },
-  { value: 'from_ynab', label: `Sync from ${app.name} only` },
-  { value: 'to_ynab', label: `Sync to ${app.name} only` },
-  { value: 'off', label: 'Don’t sync, import once' },
+const syncOptions = (t: TFunction, app: BudgetAppInfo): { value: SyncChoice; label: string }[] => [
+  { value: 'both', label: t('imports.reviewModal.syncBoth') },
+  { value: 'from_ynab', label: t('imports.reviewModal.syncFrom', { name: app.name }) },
+  { value: 'to_ynab', label: t('imports.reviewModal.syncTo', { name: app.name }) },
+  { value: 'off', label: t('imports.reviewModal.syncOff') },
 ]
 
 export function YnabReview({
@@ -70,6 +72,7 @@ export function YnabReview({
   /** Where a budget that can't be read gets fixed. */
   onConnect?: () => void
 }) {
+  const t = useT()
   const [shownId, setShownId] = useState(runId)
   const [checkId, setCheckId] = useState<string | null>(null)
   const run = useRun(shownId).data
@@ -98,7 +101,7 @@ export function YnabReview({
     setShownId(checkId)
     setCheckId(null)
   } else if (checkId && check && check.status !== 'running') {
-    setError(check.error || 'Could not check that choice.')
+    setError(check.error || t('imports.reviewModal.checkFailed'))
     setCheckId(null)
   }
   const checking = checkId !== null
@@ -137,12 +140,12 @@ export function YnabReview({
       })
       const body = await r.json().catch(() => null)
       if (!r.ok) {
-        setError(messageOf(body, 'Could not check that choice.'))
+        setError(messageOf(body, t('imports.reviewModal.checkFailed')))
         return
       }
       setCheckId((body as { id: string }).id)
     } catch {
-      setError('Could not reach the server.')
+      setError(t('imports.common.unreachable'))
     } finally {
       setPosting(false)
     }
@@ -219,14 +222,14 @@ export function YnabReview({
         }),
       })
       if (!r.ok) {
-        setError(messageOf(await r.json().catch(() => null), 'Could not start the import.'))
+        setError(messageOf(await r.json().catch(() => null), t('imports.reviewModal.startFailed')))
         if (app.tellsImportBlock) invalidateQueryCache(importBlockKey(app, run.plan_id))
         return
       }
       onStarted()
       onClose()
     } catch {
-      setError('Could not reach the server.')
+      setError(t('imports.common.unreachable'))
     } finally {
       setBusy(false)
     }
@@ -249,20 +252,26 @@ export function YnabReview({
       open
       size="xl"
       onClose={onClose}
-      title={`Import ${p ? p.plan_name : planLabel}`}
-      subtitle={reading ? `Reading it from ${app.name}…` : p ? <Meta preview={p} /> : undefined}
+      title={t('imports.reviewModal.title', { name: p ? p.plan_name : planLabel })}
+      subtitle={
+        reading ? (
+          t('imports.reviewModal.reading', { name: app.name })
+        ) : p ? (
+          <Meta preview={p} />
+        ) : undefined
+      }
       footer={
         <Cluster justify="between" gap="--space-3" className="ynr-footer">
           <PMSelect
             className="ynr-sync"
-            ariaLabel="After import"
+            ariaLabel={t('imports.reviewModal.afterImport')}
             value={sync}
-            options={syncOptions(app)}
+            options={syncOptions(t, app)}
             onChange={(v) => setSync(v as SyncChoice)}
           />
           <Cluster gap="--space-2">
             <Button size="sm" variant="ghost" onClick={onClose}>
-              Cancel
+              {t('imports.common.cancel')}
             </Button>
             <Button
               size="sm"
@@ -270,9 +279,9 @@ export function YnabReview({
               disabled={cannotImport}
               loading={busy || (asks && (checking || posting))}
               onClick={importNow}
-              {...importBlockedProps(blocked, settling)}
+              {...importBlockedProps(t, blocked, settling)}
             >
-              Import
+              {t('imports.reviewModal.import')}
             </Button>
           </Cluster>
         </Cluster>
@@ -285,7 +294,7 @@ export function YnabReview({
         {failed ? (
           <>
             <Text size="sm" tone="bad">
-              {run?.error || `The ${app.planWord} could not be read.`}
+              {run?.error || t('imports.reviewModal.unreadable', { plan: planNoun(t, app) })}
             </Text>
             {asks && onConnect && (
               <div>
@@ -297,7 +306,7 @@ export function YnabReview({
                     onConnect()
                   }}
                 >
-                  Open the connection
+                  {t('imports.ynab.openConnection')}
                 </button>
               </div>
             )}
@@ -335,7 +344,7 @@ export function YnabReview({
         )}
         {app.key === 'actual_budget' && (sync === 'both' || sync === 'to_ynab') && (
           <Text size="xs" tone="faint">
-            {`The sync will write to your ${app.name} budget. Each sync that writes keeps ${app.name}'s budget from just before it, so you can undo it there, except for an encrypted budget: export that from ${app.name} first. To start without writing, choose Sync from ${app.name} only.`}
+            {t('imports.reviewModal.actualWrites', { name: app.name })}
           </Text>
         )}
         {error && !refusalIsBlock && (
@@ -348,13 +357,25 @@ export function YnabReview({
         {!failed && (
           <div>
             <PageTabs
-              ariaLabel={`What the ${app.planWord} holds`}
+              ariaLabel={t('imports.reviewModal.holds', { plan: planNoun(t, app) })}
               value={pane}
               onChange={setPane}
               tabs={[
-                { key: 'accounts', label: 'Accounts', badge: p?.accounts.length },
-                { key: 'categories', label: 'Categories', badge: p?.categories },
-                { key: 'transactions', label: 'Transactions', badge: p?.transactions },
+                {
+                  key: 'accounts',
+                  label: t('imports.results.accounts'),
+                  badge: p?.accounts.length,
+                },
+                {
+                  key: 'categories',
+                  label: t('imports.results.categories'),
+                  badge: p?.categories,
+                },
+                {
+                  key: 'transactions',
+                  label: t('imports.results.transactions'),
+                  badge: p?.transactions,
+                },
               ]}
             />
             <div
@@ -407,10 +428,10 @@ export function YnabReview({
 }
 
 /** Why Import is off, for the button: a reason said once, in the notes above it. */
-function importBlockedProps(blocked: string | null, settling: number) {
+function importBlockedProps(t: TFunction, blocked: string | null, settling: number) {
   if (!blocked && settling === 0) return {}
   return {
-    title: settling > 0 ? 'Check the account types first' : undefined,
+    title: settling > 0 ? t('imports.reviewModal.checkTypesFirst') : undefined,
     'aria-describedby': [blocked && BLOCKED_NOTE_ID, settling > 0 && TYPES_NOTE_ID]
       .filter(Boolean)
       .join(' '),

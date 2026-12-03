@@ -12,6 +12,7 @@ import { dismissBudgetLensIntro, saveMonthlyNetIncome, setHomeEngine } from './a
 import { configure } from './proportional/propApi'
 import { useBudgetEngines } from './useBudgetEngines'
 import type { BudgetEngineDescriptor, ProportionalTargets } from './types'
+import { t } from '../../../../i18n'
 
 export interface BudgetLensState {
   engines: BudgetEngineDescriptor[]
@@ -124,7 +125,7 @@ export function useBudgetLens(): BudgetLensState {
       setOnboarding(null)
       engineQuery.refresh()
     } catch (e) {
-      setOnboardError(e instanceof Error ? e.message : 'Could not set up 50/30/20 — try again.')
+      setOnboardError(e instanceof Error ? e.message : t('plan.lens.onboard.setupFailed'))
     } finally {
       setSwitching(false)
     }

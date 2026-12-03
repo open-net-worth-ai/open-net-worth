@@ -25,7 +25,8 @@ import {
   type CliHostPlatform,
   type CliSignInState,
 } from '../shared/CliSubscriptionHelp'
-import { NO_LOCAL_MODELS_NOTE, isLocalOnlyProvider } from '../shared/privateCloudCopy'
+import { NO_LOCAL_MODELS_NOTE_KEY, isLocalOnlyProvider } from '../shared/privateCloudCopy'
+import { useT, type MessageKey } from '../../i18n'
 
 interface CatalogEntry {
   key: string
@@ -40,13 +41,14 @@ interface CatalogEntry {
 }
 
 // The CLI transports that enrol by detection. Order is the order they are offered.
-const DETECTABLE: { key: string; label: string; blurb: string }[] = [
-  { key: 'claude_cli', label: 'Claude Code', blurb: 'Uses your existing Claude subscription.' },
-  { key: 'codex_cli', label: 'Codex', blurb: 'Uses your existing ChatGPT subscription.' },
+// Labels are product names and stay as written.
+const DETECTABLE: { key: string; label: string; blurbKey: MessageKey }[] = [
+  { key: 'claude_cli', label: 'Claude Code', blurbKey: 'onboarding.lucius.blurb.claude' }, // i18n-ignore
+  { key: 'codex_cli', label: 'Codex', blurbKey: 'onboarding.lucius.blurb.codex' }, // i18n-ignore
   {
     key: 'antigravity_cli',
-    label: 'Antigravity CLI',
-    blurb: 'Uses your existing Google Antigravity account.',
+    label: 'Antigravity CLI', // i18n-ignore
+    blurbKey: 'onboarding.lucius.blurb.antigravity',
   },
 ]
 
@@ -117,6 +119,7 @@ export function StepLucius({
   onStageChange,
   gatewayMode = false,
 }: StepLuciusProps) {
+  const t = useT()
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])
   const [detected, setDetected] = useState<Record<string, boolean>>({})
   const [paths, setPaths] = useState<Record<string, string>>({})
@@ -310,7 +313,7 @@ export function StepLucius({
   async function saveProvider(key: string) {
     const entry = entryFor(key)
     if (!entry) {
-      setError('That provider is not available here.')
+      setError(t('onboarding.lucius.unavailable'))
       return
     }
     setBusyKey(key)
@@ -325,7 +328,7 @@ export function StepLucius({
         })
         if (!res.ok) {
           const detail = await res.json().catch(() => null)
-          setError(detail?.detail || 'That key could not be stored. Try again.')
+          setError(detail?.detail || t('onboarding.lucius.keyNotStored'))
           return
         }
         setStoredKeys((keys) => ({ ...keys, [key]: true }))
@@ -358,14 +361,14 @@ export function StepLucius({
       // verify stops too, but offers to go on — the difference is whether the provider said
       // "no" or simply did not answer.
       if (data?.key_status === 'invalid') {
-        setError(data?.error || `That key was rejected by ${entry.label}.`)
+        setError(data?.error || t('onboarding.lucius.keyRejected', { provider: entry.label }))
         return
       }
       // A provider that cannot be proven to work is not configured. There is no "use anyway":
       // accepting it here only moves the failure to the first message Lucius cannot answer,
       // by which point nobody connects the two.
       if (data?.key_status !== 'valid') {
-        setError(data?.error || `Could not reach ${entry.label}.`)
+        setError(data?.error || t('onboarding.lucius.unreachable', { provider: entry.label }))
         return
       }
       // A CLI that runs but has no sign-in passes the check above (it only proves the binary),
@@ -399,7 +402,7 @@ export function StepLucius({
   async function saveModel(key: string) {
     const entry = entryFor(key)
     if (!entry) {
-      setError('That provider is not available here.')
+      setError(t('onboarding.lucius.unavailable'))
       return
     }
     setBusyKey(key)
@@ -423,7 +426,7 @@ export function StepLucius({
       })
       if (!res.ok) {
         const detail = await res.json().catch(() => null)
-        setError(detail?.detail || 'Could not save that. Check the details above and try again.')
+        setError(detail?.detail || t('onboarding.lucius.saveFailed'))
         return
       }
       setApiKey('')
@@ -439,12 +442,8 @@ export function StepLucius({
    *  debugging session masquerading as "the server is down". */
   function reportFailure(err: unknown) {
     const network = err instanceof TypeError
-    if (!network) console.error('model setup failed', err)
-    setError(
-      network
-        ? 'Could not reach the server. Check it is running and try again.'
-        : 'Something went wrong saving that. The details are in the browser console.',
-    )
+    if (!network) console.error('model setup failed', err) // i18n-ignore — a log line
+    setError(network ? t('onboarding.serverUnreachable') : t('onboarding.lucius.saveCrashed'))
   }
 
   // The probe has answered. There is no artificial hold: a PATH lookup returns in tens of
@@ -497,13 +496,11 @@ export function StepLucius({
   return (
     <Stack gap="--space-6">
       <Text as="p" tone="muted" className="firstrun-lead">
-        {gatewayMode
-          ? 'Lucius needs a model to think with — a provider’s API key. To use a Claude Code or Codex subscription instead, finish setup and open Settings → Terminal. Change it any time in Settings.'
-          : 'Lucius needs a model to think with — a subscription you already pay for, a provider’s key, or one running on this machine. Change it any time in Settings.'}
+        {gatewayMode ? t('onboarding.lucius.leadGateway') : t('onboarding.lucius.lead')}
       </Text>
       {gatewayMode && (
         <Text as="p" size="sm" tone="muted">
-          {NO_LOCAL_MODELS_NOTE}
+          {t(NO_LOCAL_MODELS_NOTE_KEY)}
         </Text>
       )}
 
@@ -511,7 +508,7 @@ export function StepLucius({
         <div className="firstrun-probing">
           {slow && (
             <div className="firstrun-progress">
-              <span className="firstrun-progress__label">Looking for a model on this machine</span>
+              <span className="firstrun-progress__label">{t('onboarding.lucius.probing')}</span>
               <span className="firstrun-progress__track" aria-hidden="true" />
             </div>
           )}
@@ -531,17 +528,19 @@ export function StepLucius({
                   <div className="firstrun-found__eyebrow">
                     <span>
                       {!detected[d.key]
-                        ? 'Connect a subscription'
+                        ? t('onboarding.lucius.connectSubscription')
                         : inContainer
-                          ? `${d.label} comes with this Docker install`
-                          : `Found ${d.label} on this machine`}
+                          ? t('onboarding.lucius.foundDocker', { provider: d.label })
+                          : t('onboarding.lucius.found', { provider: d.label })}
                     </span>
                   </div>
                   <div className="firstrun-found__body">
                     <div className="firstrun-found__info">
                       <div className="firstrun-found__name">{d.label}</div>
                       {paths[d.key] && <div className="firstrun-found__path">{paths[d.key]}</div>}
-                      <div className="firstrun-found__desc">{d.blurb} No API key needed.</div>
+                      <div className="firstrun-found__desc">
+                        {t(d.blurbKey)} {t('onboarding.lucius.noKeyNeeded')}
+                      </div>
                     </div>
                     {detected[d.key] && (
                       <Button
@@ -558,7 +557,7 @@ export function StepLucius({
                           void saveProvider(d.key)
                         }}
                       >
-                        Use this
+                        {t('onboarding.lucius.useThis')}
                       </Button>
                     )}
                   </div>
@@ -589,17 +588,17 @@ export function StepLucius({
           {keyedOptions.length === 0 && found.length === 0 && (
             <div className="firstrun-rows firstrun-settle">
               <div className="firstrun-row">
-                <span className="firstrun-row__label">Providers</span>
+                <span className="firstrun-row__label">{t('onboarding.lucius.providers')}</span>
                 <span className="firstrun-row__value">
                   <Text as="span" size="sm" tone="bad">
-                    Could not load the list of model providers.
+                    {t('onboarding.lucius.loadFailed')}
                   </Text>
                   <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-                    The app could not reach its own backend. Nothing is wrong with your setup.
+                    {t('onboarding.lucius.loadFailedNote')}
                   </Text>
                 </span>
                 <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
-                  Try again
+                  {t('onboarding.lucius.tryAgain')}
                 </Button>
               </div>
             </div>
@@ -610,14 +609,14 @@ export function StepLucius({
               {offered.length > 0 && (
                 <div className="firstrun-alt">
                   <span className="firstrun-alt__rule" aria-hidden="true" />
-                  <span className="firstrun-alt__label">or use a provider</span>
+                  <span className="firstrun-alt__label">{t('onboarding.lucius.orProvider')}</span>
                   <span className="firstrun-alt__rule" aria-hidden="true" />
                 </div>
               )}
               <div className="firstrun-rows firstrun-settle">
                 <div className="firstrun-row">
                   <label className="firstrun-row__label" htmlFor="fr-provider">
-                    Provider
+                    {t('onboarding.lucius.provider')}
                   </label>
                   <span className="firstrun-row__value">
                     <span className="firstrun-select-wrap" style={{ width: '100%' }}>
@@ -636,16 +635,14 @@ export function StepLucius({
                     </span>
                     {keyedChosen && keyedChosen.key !== 'openrouter' && (
                       <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-                        Running Lucius can get pricey.{' '}
-                        {keyedChosen.key === 'anthropic' &&
-                          'Claude Max and Team plans include monthly API credits. '}
-                        Consider a cheaper capable model like GLM or DeepSeek via OpenRouter.
+                        {keyedChosen.key === 'anthropic'
+                          ? t('onboarding.lucius.priceyAnthropic')
+                          : t('onboarding.lucius.pricey')}
                       </Text>
                     )}
                     {keyedChosen?.key === 'openrouter' && (
                       <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-                        Pick a model on par with Claude Sonnet 5.0, such as GLM 5.3 or Kimi. Lucius
-                        works in long chains of tool calls, and weaker models slip.
+                        {t('onboarding.lucius.openrouterNote')}
                       </Text>
                     )}
                   </span>
@@ -656,7 +653,7 @@ export function StepLucius({
                 {keyedChosen?.editable_base_url && (
                   <div className="firstrun-row">
                     <label className="firstrun-row__label" htmlFor="fr-base">
-                      Endpoint
+                      {t('onboarding.lucius.endpoint')}
                     </label>
                     <span className="firstrun-row__value">
                       <TextField
@@ -667,7 +664,7 @@ export function StepLucius({
                         onChange={(e) => setBaseUrl(e.target.value)}
                       />
                       <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
-                        Anything speaking the OpenAI API works.
+                        {t('onboarding.lucius.endpointNote')}
                       </Text>
                     </span>
                   </div>
@@ -676,7 +673,7 @@ export function StepLucius({
                 {keyedChosen?.needs_api_key && (
                   <div className="firstrun-row">
                     <label className="firstrun-row__label" htmlFor="fr-key">
-                      API key
+                      {t('onboarding.lucius.apiKey')}
                     </label>
                     {/* The hint sits UNDER the field: as a sibling it was flex-shrink:0, took
                         its width first, and truncated the key. And NOT "never returned" — the
@@ -689,7 +686,7 @@ export function StepLucius({
                         onChange={(e) => setApiKey(e.target.value)}
                         placeholder={
                           storedKeys[keyedChosen.key]
-                            ? 'Saved — leave blank to keep it'
+                            ? t('onboarding.lucius.keySaved')
                             : picked === 'anthropic'
                               ? 'sk-ant-…'
                               : 'sk-…'
@@ -697,8 +694,8 @@ export function StepLucius({
                       />
                       <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
                         {keyedChosen.optional_api_key
-                          ? 'Optional — only if your proxy was started with one. Kept on this machine.'
-                          : 'Kept on this machine'}
+                          ? t('onboarding.lucius.keyOptional')
+                          : t('onboarding.lucius.keyKept')}
                       </Text>
                     </span>
                   </div>
@@ -709,8 +706,10 @@ export function StepLucius({
                 {busy ? (
                   <span className="firstrun-actions__status">
                     {keyedChosen?.needs_api_key
-                      ? `Checking your key and fetching models from ${keyedChosen.label}`
-                      : `Asking ${keyedChosen?.label ?? 'the provider'} what it offers`}
+                      ? t('onboarding.lucius.checkingKey', { provider: keyedChosen.label })
+                      : keyedChosen
+                        ? t('onboarding.lucius.asking', { provider: keyedChosen.label })
+                        : t('onboarding.lucius.askingAny')}
                   </span>
                 ) : (
                   error && (
@@ -734,7 +733,7 @@ export function StepLucius({
                   }
                   onClick={() => keyedChosen && void saveProvider(keyedChosen.key)}
                 >
-                  Continue
+                  {t('onboarding.continue')}
                 </Button>
               </div>
             </>
@@ -748,7 +747,7 @@ export function StepLucius({
         <>
           <div className="firstrun-rows firstrun-settle">
             <div className="firstrun-row">
-              <span className="firstrun-row__label">Provider</span>
+              <span className="firstrun-row__label">{t('onboarding.lucius.provider')}</span>
               <span className="firstrun-row__value">
                 <span>{chosen.label}</span>
                 {picked && paths[picked] && (
@@ -760,10 +759,10 @@ export function StepLucius({
               <button
                 type="button"
                 className="firstrun-row__action"
-                aria-label="Change provider"
+                aria-label={t('onboarding.lucius.changeProvider')}
                 onClick={() => setStage('provider')}
               >
-                Change
+                {t('onboarding.welcome.change')}
               </button>
             </div>
 
@@ -772,46 +771,49 @@ export function StepLucius({
                   VALUE and a Change action (like the currency row), so the heading is a plain
                   span and the value carries its own accessible name. */}
               {modelOptions.length > 0 ? (
-                <span className="firstrun-row__label">Model</span>
+                <span className="firstrun-row__label">{t('onboarding.lucius.model')}</span>
               ) : (
                 <label className="firstrun-row__label" htmlFor="fr-model">
-                  Model
+                  {t('onboarding.lucius.model')}
                 </label>
               )}
               <span className="firstrun-row__value">
                 {modelOptions.length > 0 ? (
-                  <span aria-label="Model" style={{ fontFamily: MONO }}>
-                    {model || 'none'}
+                  <span aria-label={t('onboarding.lucius.model')} style={{ fontFamily: MONO }}>
+                    {model || t('onboarding.lucius.none')}
                   </span>
                 ) : (
                   <TextField
                     id="fr-model"
                     value={model}
                     spellCheck={false}
-                    placeholder="the model name this endpoint serves"
+                    placeholder={t('onboarding.lucius.modelPlaceholder')}
                     onChange={(e) => setModel(e.target.value)}
                   />
                 )}
                 <Text as="span" size="xs" tone="faint" className="firstrun-row__note">
                   {picked && cliDefaults[picked] && model === cliDefaults[picked]
-                    ? `${chosen.label}’s own default. Change it any time in Settings.`
+                    ? t('onboarding.lucius.ownDefault', { provider: chosen.label })
                     : liveModels
-                      ? `${liveModels.length} models available from ${chosen.label}. Change it any time in Settings.`
+                      ? t('onboarding.lucius.modelsAvailableNote', {
+                          count: liveModels.length,
+                          provider: chosen.label,
+                        })
                       : modelOptions.length > 0
-                        ? 'A sensible default is chosen for you. Change it any time in Settings.'
+                        ? t('onboarding.lucius.sensibleDefault')
                         : picked && CLI_KEYS.has(picked)
-                          ? `Leave blank to use whatever ${chosen.label} is set to on this machine.`
-                          : 'This provider ships no default, so name the model yourself.'}
+                          ? t('onboarding.lucius.leaveBlankCli', { provider: chosen.label })
+                          : t('onboarding.lucius.noDefault')}
                 </Text>
               </span>
               {modelOptions.length > 0 && (
                 <button
                   type="button"
                   className="firstrun-row__action"
-                  aria-label="Change model"
+                  aria-label={t('onboarding.lucius.changeModel')}
                   onClick={() => setPickingModel(true)}
                 >
-                  Change
+                  {t('onboarding.welcome.change')}
                 </button>
               )}
             </div>
@@ -819,18 +821,23 @@ export function StepLucius({
 
           {pickingModel && (
             <PickDialog
-              title="Model"
+              title={t('onboarding.lucius.model')}
               subtitle={
                 liveModels
-                  ? `${liveModels.length} models available from ${chosen.label}.`
-                  : `The models ${chosen.label} is known to serve.`
+                  ? t('onboarding.lucius.modelsAvailable', {
+                      count: liveModels.length,
+                      provider: chosen.label,
+                    })
+                  : t('onboarding.lucius.knownModels', { provider: chosen.label })
               }
-              searchPlaceholder="Search models…"
+              searchPlaceholder={t('onboarding.lucius.searchModels')}
               options={modelOptions.map((m) => ({
                 value: m,
                 code: m,
                 name:
-                  picked && m === cliDefaults[picked] ? `Default in ${chosen.label}` : undefined,
+                  picked && m === cliDefaults[picked]
+                    ? t('onboarding.lucius.defaultIn', { provider: chosen.label })
+                    : undefined,
               }))}
               value={model}
               onPick={(m) => {
@@ -838,7 +845,7 @@ export function StepLucius({
                 setPickingModel(false)
               }}
               onClose={() => setPickingModel(false)}
-              emptyLabel="No model matches “{q}”."
+              emptyLabel={t('onboarding.lucius.noModelMatch')}
             />
           )}
 
@@ -857,7 +864,7 @@ export function StepLucius({
               }
               onClick={() => picked && void saveModel(picked)}
             >
-              Continue
+              {t('onboarding.continue')}
             </Button>
           </div>
         </>

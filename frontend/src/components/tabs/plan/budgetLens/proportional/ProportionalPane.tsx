@@ -10,6 +10,7 @@ import type { RegisterFilter } from '../../budget'
 import type { BudgetEngineDescriptor } from '../types'
 import { MethodExplainer } from '../MethodExplainer'
 import { PropTable } from './PropTable'
+import { useT } from '../../../../../i18n'
 
 export function ProportionalPane({
   descriptor,
@@ -32,20 +33,18 @@ export function ProportionalPane({
   /** Bumped by Manage categories — a rename, merge or delete there re-reads the month. */
   categoriesVersion?: number
 }) {
+  const t = useT()
   if (!descriptor.configured) {
     return (
       <div className="bgl-setup">
         <div className="bgl-setup__head">
-          <h2 className="bgl-setup__title">Set up 50/30/20</h2>
-          <p className="bgl-setup__sub">
-            Your monthly net income, then a share of it for each of your groups — what's left is
-            savings.
-          </p>
+          <h2 className="bgl-setup__title">{t('plan.lens.propPane.setUp')}</h2>
+          <p className="bgl-setup__sub">{t('plan.lens.propPane.sub')}</p>
         </div>
         <MethodExplainer engineId="proportional" />
         <div>
           <Button variant="primary" size="sm" onClick={onSetup}>
-            Set up 50/30/20
+            {t('plan.lens.propPane.setUp')}
           </Button>
         </div>
       </div>

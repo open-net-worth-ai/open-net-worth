@@ -13,9 +13,11 @@ import {
   SummaryBar,
   Text,
 } from '../../ui'
+import { useT } from '../../../i18n'
 import { fTime } from '../../../utils/format'
 import { appForProvider, type BudgetAppInfo } from '../automations/datasync/budgetApps'
 import { ProblemList, ResultsTable, VerificationBody } from './ReportTables'
+import { planNoun } from './planWord'
 import { SyncSections } from './SyncReport'
 import {
   KIND_LABEL,
@@ -30,11 +32,11 @@ import {
   type RunRecord,
 } from './runs'
 
-const BOOK_STATE_LABEL = (app: BudgetAppInfo) => ({
-  fresh: 'First import',
-  rerun: `Re-import of this ${app.planWord}`,
-  foreign: 'Import alongside existing accounts',
-})
+const BOOK_STATE_LABEL: Record<NonNullable<RunRecord['book_state']>, string> = {
+  fresh: 'imports.report.bookFresh',
+  rerun: 'imports.report.bookRerun',
+  foreign: 'imports.report.bookForeign',
+}
 
 const titled = (word: string) => `${word[0]!.toUpperCase()}${word.slice(1)}`
 
@@ -42,23 +44,37 @@ const titled = (word: string) => `${word[0]!.toUpperCase()}${word.slice(1)}`
 // interrupted one shows everything it captured before it stopped.
 /** Everything under a run's header: its facts, outcome, problems, sections and log. */
 function RunReportBody({ r }: { r: RunRecord }) {
+  const t = useT()
   const app = appForProvider(r.provider)
   return (
     <>
       <SummaryBar
         cards={[
-          { label: 'Kind', value: KIND_LABEL[r.kind] },
-          { label: 'Trigger', value: r.trigger === 'scheduled' ? 'Scheduled' : 'Manual' },
-          { label: 'Started', value: formatWhen(r.started_at) },
-          { label: 'Duration', value: formatDuration(r) },
-          { label: titled(app.planWord), value: r.plan_name || r.plan_id },
+          { label: t('imports.report.kind'), value: KIND_LABEL[r.kind] },
+          {
+            label: t('imports.report.trigger'),
+            value:
+              r.trigger === 'scheduled'
+                ? t('imports.report.scheduled')
+                : t('imports.report.manual'),
+          },
+          { label: t('imports.report.started'), value: formatWhen(r.started_at) },
+          { label: t('imports.report.duration'), value: formatDuration(r) },
+          { label: titled(planNoun(t, app)), value: r.plan_name || r.plan_id },
           ...(app.showsRequests && r.kind === 'sync' && r.requests_used != null
-            ? [{ label: `${app.name} requests`, value: String(r.requests_used) }]
+            ? [
+                {
+                  label: t('imports.report.requests', { name: app.name }),
+                  value: String(r.requests_used),
+                },
+              ]
             : []),
         ]}
       />
       {r.outcome && <Text size="sm">{r.outcome}</Text>}
-      {r.status === 'failed' && <ErrorState title="This run failed" message={r.error} />}
+      {r.status === 'failed' && (
+        <ErrorState title={t('imports.report.runFailed')} message={r.error} />
+      )}
       {r.status === 'interrupted' && (
         <Text size="sm" tone="warn">
           {r.error}
@@ -74,6 +90,7 @@ function RunReportBody({ r }: { r: RunRecord }) {
 /** One run's report, as a modal over the page it was opened from (the YNAB data sync), so
  *  closing it returns to the step the user was on. The caller keeps it in the URL. */
 export function RunReportModal({ runId, onClose }: { runId: string; onClose: () => void }) {
+  const t = useT()
   const run = useRun(runId)
   const [actionError, setActionError] = useState<string | null>(null)
   const r = run.data
@@ -95,7 +112,7 @@ export function RunReportModal({ runId, onClose }: { runId: string; onClose: () 
             <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
           </Cluster>
         ) : (
-          'Run report'
+          t('imports.report.title')
         )
       }
       headerActions={
@@ -106,14 +123,14 @@ export function RunReportModal({ runId, onClose }: { runId: string; onClose: () 
             disabled={r.status === 'running'}
             onClick={() => void toggleArchive(r)}
           >
-            {r.archived_at ? 'Unarchive' : 'Archive'}
+            {r.archived_at ? t('imports.report.unarchive') : t('imports.report.archive')}
           </Button>
         ) : undefined
       }
     >
       {run.error ? (
         <ErrorState
-          message={run.error instanceof Error ? run.error.message : 'Could not load that run.'}
+          message={run.error instanceof Error ? run.error.message : t('imports.runs.loadRunFailed')}
           onRetry={() => void run.refresh()}
         />
       ) : !r ? (
@@ -133,9 +150,10 @@ export function RunReportModal({ runId, onClose }: { runId: string; onClose: () 
 }
 
 function Progress({ run }: { run: RunRecord }) {
+  const t = useT()
   const { done, total } = run.progress
   return (
-    <Panel title="Progress">
+    <Panel title={t('imports.report.progress')}>
       <Stack gap="--space-2">
         <Text size="sm" weight={600}>
           {run.phase}
@@ -143,8 +161,8 @@ function Progress({ run }: { run: RunRecord }) {
         {total > 0 && (
           <Meter
             value={(done / total) * 100}
-            ariaLabel="Run progress"
-            valueText={`${done} of ${total}`}
+            ariaLabel={t('imports.report.runProgress')}
+            valueText={t('imports.report.doneOf', { done, total })}
           />
         )}
       </Stack>
@@ -153,6 +171,7 @@ function Progress({ run }: { run: RunRecord }) {
 }
 
 function Sections({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
+  const t = useT()
   if (run.kind === 'sync') return <SyncSections app={app} run={run} />
   const problems = [...run.problems, ...run.warnings]
   return (
@@ -160,19 +179,22 @@ function Sections({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
       {run.kind === 'import' && <Setup app={app} run={run} />}
       {run.kind === 'preview' && run.preview && <WouldCreate preview={run.preview} />}
       {run.kind === 'import' && (
-        <Panel title="Results">
+        <Panel title={t('imports.report.results')}>
           <ResultsTable counts={run.counts} />
         </Panel>
       )}
       {problems.length > 0 && (
-        <Panel title="Needs attention" badge={problems.length}>
+        <Panel title={t('imports.report.needsAttention')} badge={problems.length}>
           <ProblemList problems={problems} />
         </Panel>
       )}
       {run.verification && (
         <Panel
-          title="Verification"
-          subtitle={`${run.verification.checks_total} checks, ${run.verification.checks_matching} match`}
+          title={t('imports.report.verification')}
+          subtitle={t('imports.report.checksSummary', {
+            total: run.verification.checks_total,
+            matching: run.verification.checks_matching,
+          })}
         >
           <VerificationBody app={app} verification={run.verification} />
         </Panel>
@@ -182,20 +204,23 @@ function Sections({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
 }
 
 function Setup({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
+  const t = useT()
   const navigate = useNavigate()
   return (
-    <Panel title="Setup">
+    <Panel title={t('imports.report.setup')}>
       <Stack gap="--space-2">
-        <Text size="sm">{run.book_state ? BOOK_STATE_LABEL(app)[run.book_state] : '—'}</Text>
+        <Text size="sm">
+          {run.book_state ? t(BOOK_STATE_LABEL[run.book_state], { plan: planNoun(t, app) }) : '—'}
+        </Text>
         {run.backup_name && (
           <Cluster gap="--space-2">
-            <Text size="sm">Backup taken first: {run.backup_name}.</Text>
+            <Text size="sm">{t('imports.report.backupFirst', { name: run.backup_name })}</Text>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => void navigate({ to: '/settings', search: { sub: 'data' } } as never)}
             >
-              Settings › Data
+              {t('imports.report.settingsData')}
             </Button>
           </Cluster>
         )}
@@ -205,14 +230,19 @@ function Setup({ app, run }: { app: BudgetAppInfo; run: RunRecord }) {
 }
 
 function WouldCreate({ preview: p }: { preview: Preview }) {
+  const t = useT()
   return (
-    <Panel title="Would create" subtitle="Nothing was written.">
+    <Panel title={t('imports.report.wouldCreate')} subtitle={t('imports.report.nothingWritten')}>
       <SummaryBar
         cards={[
-          { label: 'Accounts', value: String(p.accounts.length) },
-          { label: 'Transactions', value: String(p.transactions) },
-          { label: 'Categories', value: String(p.categories), caption: `${p.groups} groups` },
-          { label: 'Budget months', value: String(p.budget_months) },
+          { label: t('imports.results.accounts'), value: String(p.accounts.length) },
+          { label: t('imports.results.transactions'), value: String(p.transactions) },
+          {
+            label: t('imports.results.categories'),
+            value: String(p.categories),
+            caption: t('imports.report.groups', { n: p.groups }),
+          },
+          { label: t('imports.report.budgetMonths'), value: String(p.budget_months) },
         ]}
       />
     </Panel>
@@ -220,10 +250,16 @@ function WouldCreate({ preview: p }: { preview: Preview }) {
 }
 
 function Log({ run }: { run: RunRecord }) {
+  const t = useT()
   if (run.log.length === 0) return null
   const live = run.status === 'running'
   return (
-    <Panel title="Log" collapsible defaultCollapsed={!live} key={live ? 'live' : 'done'}>
+    <Panel
+      title={t('imports.report.log')}
+      collapsible
+      defaultCollapsed={!live}
+      key={live ? 'live' : 'done'}
+    >
       <Stack gap="--space-1">
         {run.log.map((e, i) => (
           <Text key={i} size="xs" tone="faint">

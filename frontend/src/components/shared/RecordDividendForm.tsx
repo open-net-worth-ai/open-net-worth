@@ -16,6 +16,7 @@ import {
   Button,
   ErrorState,
 } from '../ui'
+import { useT } from '../../i18n'
 
 interface Props {
   row: ComputedRow
@@ -37,6 +38,7 @@ interface AccountLite {
 // reinvestment acquires a lot and books no cash. ALL income math is the service's
 // (POST /api/income → apply_income_change); this form only collects input.
 export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'dividend' }: Props) {
+  const t = useT()
   const positionId = row.position_id || ''
   const ccy = row.currency || ''
 
@@ -94,7 +96,7 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
       onDone()
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not record the income.')
+      setError(e instanceof Error ? e.message : t('shared.recordIncome.error'))
     } finally {
       setSubmitting(false)
     }
@@ -103,10 +105,10 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
   const footer = (
     <Cluster gap="--space-3" justify="end">
       <Button variant="secondary" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('shared.recordIncome.cancel')}
       </Button>
       <Button variant="primary" onClick={submit} disabled={!canSubmit} loading={submitting}>
-        Record
+        {t('shared.recordIncome.record')}
       </Button>
     </Cluster>
   )
@@ -115,26 +117,29 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
     <Modal
       open
       onClose={onClose}
-      title={`Record income — ${row.label || row.symbol}`}
+      title={t('shared.recordIncome.title', { name: String(row.label || row.symbol) })}
       size="md"
       footer={footer}
     >
       <Stack gap="--space-4">
-        <FormField label="Type" htmlFor="rdf-kind">
+        <FormField label={t('shared.recordIncome.type')} htmlFor="rdf-kind">
           <Select
             id="rdf-kind"
             value={kind}
             onChange={(e) => setKind(e.target.value as typeof kind)}
             options={[
-              { value: 'dividend', label: 'Dividend' },
-              { value: 'interest', label: 'Interest' },
-              { value: 'distribution', label: 'Distribution' },
+              { value: 'dividend', label: t('shared.dividend.kind.dividend') },
+              { value: 'interest', label: t('shared.dividend.kind.interest') },
+              { value: 'distribution', label: t('shared.dividend.kind.distribution') },
             ]}
           />
         </FormField>
 
         <Cluster gap="--space-4" align="start">
-          <FormField label={`Gross amount (${ccy})`} htmlFor="rdf-gross">
+          <FormField
+            label={t('shared.recordIncome.grossAmount', { currency: ccy })}
+            htmlFor="rdf-gross"
+          >
             <NumberField
               id="rdf-gross"
               inputMode="decimal"
@@ -142,7 +147,10 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
               onChange={(e) => setGross(e.target.value)}
             />
           </FormField>
-          <FormField label={`Tax withheld (${ccy})`} htmlFor="rdf-tax">
+          <FormField
+            label={t('shared.recordIncome.taxWithheld', { currency: ccy })}
+            htmlFor="rdf-tax"
+          >
             <NumberField
               id="rdf-tax"
               inputMode="decimal"
@@ -152,7 +160,7 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
           </FormField>
         </Cluster>
 
-        <FormField label="Paid on" htmlFor="rdf-paid-at">
+        <FormField label={t('shared.recordIncome.paidOn')} htmlFor="rdf-paid-at">
           <TextField
             id="rdf-paid-at"
             type="date"
@@ -163,13 +171,13 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
 
         <Checkbox
           id="rdf-drp"
-          label="Reinvest (DRP)"
+          label={t('shared.recordIncome.reinvest')}
           checked={isDrp}
           onChange={(e) => setIsDrp(e.target.checked)}
         />
 
         {isDrp ? (
-          <FormField label="Units reinvested" htmlFor="rdf-drp-qty">
+          <FormField label={t('shared.recordIncome.unitsReinvested')} htmlFor="rdf-drp-qty">
             <NumberField
               id="rdf-drp-qty"
               inputMode="decimal"
@@ -178,7 +186,7 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
             />
           </FormField>
         ) : (
-          <FormField label="Cash account" htmlFor="rdf-account">
+          <FormField label={t('shared.recordIncome.cashAccount')} htmlFor="rdf-account">
             <Select
               id="rdf-account"
               value={accountId}
@@ -190,8 +198,8 @@ export function RecordDividendForm({ row, onDone, onClose, defaultKind = 'divide
 
         <p className="rdf-preview">
           {isDrp
-            ? `Reinvests ${net.toLocaleString()} ${ccy} into a new lot (no cash booked).`
-            : `Books ${net.toLocaleString()} ${ccy} (net of tax) as income.`}
+            ? t('shared.recordIncome.previewDrp', { amount: net.toLocaleString(), currency: ccy })
+            : t('shared.recordIncome.previewCash', { amount: net.toLocaleString(), currency: ccy })}
         </p>
 
         {error && <ErrorState message={error} />}

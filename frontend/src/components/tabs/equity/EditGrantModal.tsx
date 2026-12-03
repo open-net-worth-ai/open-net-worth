@@ -4,6 +4,7 @@ import { Modal, FormField, TextField, Select, Stack, Cluster, Button, ErrorState
 import { authFetch } from '../../../api/client'
 import { ACCOUNTS_KEY, fetchJson } from '../../../hooks/serverState'
 import { fetchCachedQuery } from '../../../state/queryCache'
+import { useT } from '../../../i18n'
 
 interface Props {
   grant: Grant
@@ -23,6 +24,7 @@ const NEW_ACCOUNT_SENTINEL = '__new__'
  *  fixed at create time). Mirrors AddGrantModal's Advanced-section fields — everything
  *  the PATCH /api/equity/grants/{id} choke accepts. */
 export function EditGrantModal({ grant, onClose, onDone }: Props) {
+  const t = useT()
   const [grantDate, setGrantDate] = useState(grant.grant_date)
   const [grantPricePerUnit, setGrantPricePerUnit] = useState<number | null>(
     grant.grant_price_per_unit,
@@ -89,7 +91,7 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
       }
       onDone()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save grant.')
+      setError(err instanceof Error ? err.message : t('equity.editGrant.saveFailed'))
       setSubmitting(false)
     }
   }
@@ -97,18 +99,24 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
   const footer = (
     <Cluster gap="--space-3" justify="between">
       <Button variant="secondary" onClick={onClose} disabled={submitting}>
-        Cancel
+        {t('equity.grantForm.cancel')}
       </Button>
       <Button variant="primary" onClick={handleSave} disabled={!isValid || submitting}>
-        {submitting ? 'Saving…' : 'Save changes'}
+        {submitting ? t('equity.grantForm.saving') : t('equity.editGrant.save')}
       </Button>
     </Cluster>
   )
 
   return (
-    <Modal open onClose={onClose} title={`Edit ${grant.symbol} grant`} size="lg" footer={footer}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t('equity.editGrant.title', { symbol: grant.symbol })}
+      size="lg"
+      footer={footer}
+    >
       <Stack gap="--space-4">
-        <FormField label="Grant date" htmlFor="edit-grant-date" required>
+        <FormField label={t('equity.grantForm.grantDate')} htmlFor="edit-grant-date" required>
           <TextField
             id="edit-grant-date"
             type="date"
@@ -118,9 +126,9 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
         </FormField>
 
         <FormField
-          label="Price at grant (per unit)"
+          label={t('equity.grantForm.grantPrice')}
           htmlFor="edit-grant-price-per-unit"
-          help="Optional — for reference and since-grant performance. Not used for tax."
+          help={t('equity.grantForm.grantPriceHelp')}
         >
           <TextField
             id="edit-grant-price-per-unit"
@@ -135,39 +143,39 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
           />
         </FormField>
 
-        <FormField label="Tax event" htmlFor="edit-grant-tax-event" required>
+        <FormField label={t('equity.grantForm.taxEvent')} htmlFor="edit-grant-tax-event" required>
           <Select
             id="edit-grant-tax-event"
             value={taxEvent}
             onChange={(e) => setTaxEvent(e.target.value as TaxEvent)}
             options={[
-              { value: 'at_vest', label: 'Tax at vest — Singapore / US / Germany' },
-              { value: 'deferred', label: 'Tax deferred — Vietnam and others' },
+              { value: 'at_vest', label: t('equity.grantForm.taxAtVest') },
+              { value: 'deferred', label: t('equity.grantForm.taxDeferred') },
             ]}
           />
         </FormField>
 
         <FormField
-          label="Share delivery"
+          label={t('equity.grantForm.shareDelivery')}
           htmlFor="edit-grant-release-required"
-          help="Choose delayed when your plan hands the shares over some time AFTER the vest date — a broker settlement lag, a blackout window, or country delivery rules. Vested units then count in your net worth but stay unsellable until you mark them released. Only affects vests recorded AFTER this change — history already on the books is untouched."
+          help={t('equity.editGrant.shareDeliveryHelp')}
         >
           <Select
             id="edit-grant-release-required"
             value={releaseRequired ? 'delayed' : 'at_vest'}
             onChange={(e) => setReleaseRequired(e.target.value === 'delayed')}
             options={[
-              { value: 'at_vest', label: 'Sellable at vest — the usual case' },
-              { value: 'delayed', label: 'Delivered later — released after vest' },
+              { value: 'at_vest', label: t('equity.grantForm.sellableAtVest') },
+              { value: 'delayed', label: t('equity.grantForm.deliveredLater') },
             ]}
           />
         </FormField>
 
         <FormField
-          label="Account"
+          label={t('equity.grantForm.account')}
           htmlFor="edit-grant-account"
           required
-          help="Custodian or brokerage account where unvested units and vest transactions are tracked."
+          help={t('equity.grantForm.accountHelp')}
         >
           <Select
             id="edit-grant-account"
@@ -177,15 +185,15 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
               if (e.target.value !== NEW_ACCOUNT_SENTINEL) setNewAccountName('')
             }}
             options={[
-              { value: '', label: 'Select an account…' },
+              { value: '', label: t('equity.grantForm.selectAccount') },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
-              { value: NEW_ACCOUNT_SENTINEL, label: '+ New account…' },
+              { value: NEW_ACCOUNT_SENTINEL, label: t('equity.grantForm.newAccount') },
             ]}
           />
           {accountId === NEW_ACCOUNT_SENTINEL && (
             <TextField
               id="edit-grant-new-account-name"
-              placeholder="Account name (e.g. JP Morgan)"
+              placeholder={t('equity.grantForm.newAccountPlaceholder')}
               value={newAccountName}
               onChange={(e) => setNewAccountName(e.target.value)}
               style={{ marginTop: 'var(--space-2)' }}
@@ -193,7 +201,7 @@ export function EditGrantModal({ grant, onClose, onDone }: Props) {
           )}
         </FormField>
 
-        <FormField label="Note" htmlFor="edit-grant-note">
+        <FormField label={t('equity.editGrant.note')} htmlFor="edit-grant-note">
           <TextField id="edit-grant-note" value={note} onChange={(e) => setNote(e.target.value)} />
         </FormField>
 

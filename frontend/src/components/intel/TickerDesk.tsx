@@ -12,6 +12,7 @@ import { PulseSortMenu } from './PulseSortMenu'
 import { sortPulseRows } from './pulseHelp'
 import { QUIET_RANK, byUrgency, groupByName, type NameGroup } from './tickerGroups'
 import { QUEUE_ORDER, classifySignal, type QueueStatus } from './signalQueue'
+import { useT } from '../../i18n'
 
 // One Intel tab's body, organised by TICKER: each name's price, trend and flags (a pulse
 // row) with that name's own stories folded underneath, most urgent first. Used by My holdings
@@ -80,6 +81,7 @@ function statusCounts(feed: StoryArc[]): Record<QueueStatus, StoryArc[]> {
 
 export function TickerDesk(props: Props) {
   const { feed, archive, showArchive, loading, unpriced, noun } = props
+  const t = useT()
   const [showQuiet, setShowQuiet] = useState(false)
   const [period, setPeriod] = usePulsePeriod()
   const [sort, setSort] = usePulseSort(props.sortKey)
@@ -128,7 +130,7 @@ export function TickerDesk(props: Props) {
           {archive.length ? (
             <StoryCards stories={[...archive].sort(byUrgency)} h={props} />
           ) : (
-            <div className="intel-feed-empty">No archived stories here.</div>
+            <div className="intel-feed-empty">{t('intel.desk.noArchived')}</div>
           )}
         </div>
       ) : (
@@ -136,7 +138,7 @@ export function TickerDesk(props: Props) {
           {portfolio.length > 0 && (
             <section className="intel-desk-group" aria-labelledby={portfolioHeadId}>
               <div className="intel-desk-group-head" id={portfolioHeadId}>
-                Across your portfolio
+                {t('intel.desk.acrossPortfolio')}
               </div>
               <StoryLine
                 stories={portfolio}
@@ -172,8 +174,11 @@ export function TickerDesk(props: Props) {
                   onClick={() => setShowQuiet((v) => !v)}
                 >
                   {showQuiet
-                    ? `Hide quiet ${noun.many}`
-                    : `${quiet.length} quiet ${quiet.length === 1 ? noun.one : noun.many} — no flags or stories`}
+                    ? t('intel.desk.hideQuiet', { nouns: noun.many })
+                    : t('intel.desk.quiet', {
+                        count: quiet.length,
+                        noun: quiet.length === 1 ? noun.one : noun.many,
+                      })}
                 </button>
               )}
               {showQuiet && quiet.map((g) => nameRow(g, false, () => undefined))}
@@ -183,7 +188,10 @@ export function TickerDesk(props: Props) {
           {!loading && groups.length === 0 && portfolio.length === 0 && props.empty}
           {!loading && unpriced > 0 && (
             <div className="intel-pulse-foot">
-              {unpriced} {unpriced === 1 ? noun.one : noun.many} without a live price.
+              {t('intel.desk.unpriced', {
+                count: unpriced,
+                noun: unpriced === 1 ? noun.one : noun.many,
+              })}
             </div>
           )}
         </>

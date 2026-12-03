@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { donutParts } from './donutParts'
+import { useT } from '../../../i18n'
 import type { PortfolioLogo, PortfolioPhoto } from './portfolioPhotos'
 
 interface Props {
@@ -18,7 +19,6 @@ interface Props {
 /** What is inside, at a glance: the largest holdings filling a ring, sized against each other,
  *  the person behind it in the middle (else the count of every holding). Pointing at a slice
  *  names it and its real share. */
-const COPY_LOADING = 'Loading its holdings'
 
 /** The outline of a band between two radii and two angles. */
 function band(c: number, ri: number, ro: number, a0: number, a1: number): string {
@@ -35,6 +35,7 @@ function ring(c: number, ri: number, ro: number): string {
 }
 
 export function Donut({ weights, count, size = 132, photo, logo, loading = false }: Props) {
+  const t = useT()
   const c = size / 2
   // One ring for every card, a portrait or not, so the cards line up. The band leaves a wide
   // middle for the portrait; the largest slice stands out past the ring's edge, as Moomoo's does.
@@ -65,8 +66,11 @@ export function Donut({ weights, count, size = 132, photo, logo, loading = false
       role="img"
       aria-label={
         loading
-          ? COPY_LOADING
-          : `${count} stocks; largest: ${all.map((p) => `${p.symbol} ${(p.weight * 100).toFixed(1)}%`).join(', ')}`
+          ? t('intel.following.donut.loading')
+          : t('intel.following.donut.label', {
+              count,
+              largest: all.map((p) => `${p.symbol} ${(p.weight * 100).toFixed(1)}%`).join(', '),
+            })
       }
       aria-busy={loading || undefined}
       onPointerLeave={() => setHover(null)}

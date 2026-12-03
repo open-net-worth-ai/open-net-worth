@@ -12,13 +12,15 @@ import {
   ApprovalToggle,
 } from '../ApprovalCard'
 import { fmt } from '../cardTypes'
+import { useT, type TFunction } from '../../../../i18n'
 
 type Display = NonNullable<ProposedChange['display']>
 
 const fieldName = (field: string) => field.replace(/_/g, ' ')
 // A prompt with and without a final newline would otherwise show its last line as changed.
 const endLine = (text: string) => (text.endsWith('\n') ? text : `${text}\n`)
-const toolsText = (tools: string[]) => (tools.length > 0 ? tools.join(', ') : 'none')
+const toolsText = (tools: string[], t: TFunction) =>
+  tools.length > 0 ? tools.join(', ') : t('chat.approval.agent.toolsNone')
 const clip = (text: string, max = 60) => {
   const flat = text.replace(/\s+/g, ' ').trim()
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat
@@ -27,10 +29,11 @@ const clip = (text: string, max = 60) => {
 // The auto-apply grant (P3-AG4) means the agent may APPLY, not just propose — so it is a
 // full-weight fact, never folded away. Absent/empty ⇒ propose-only.
 function AutoApplyGrant({ grant }: { grant: Display['auto_apply'] }) {
+  const t = useT()
   if (!grant || grant.capabilities.length === 0) {
     return (
-      <ApprovalFact label="Auto-apply" tone="muted">
-        Propose only
+      <ApprovalFact label={t('chat.approval.agent.autoApply')} tone="muted">
+        {t('chat.approval.agent.proposeOnly')}
       </ApprovalFact>
     )
   }
@@ -38,26 +41,30 @@ function AutoApplyGrant({ grant }: { grant: Display['auto_apply'] }) {
   return (
     <>
       <ApprovalFact
-        label="Auto-apply"
+        label={t('chat.approval.agent.autoApply')}
         tone="bad"
-        title="The agent may apply these changes itself, not only propose them."
+        title={t('chat.approval.agent.autoApplyTitle')}
       >
-        May apply: {grant.capabilities.join(', ')}
+        {t('chat.approval.agent.mayApply', { capabilities: grant.capabilities.join(', ') })}
       </ApprovalFact>
       {unattended.length > 0 && (
         <ApprovalFact
-          label="Unattended"
+          label={t('chat.approval.agent.unattended')}
           tone="warn"
-          title="Capabilities the agent may use on runs with no one watching."
+          title={t('chat.approval.agent.unattendedTitle')}
         >
           {unattended.join(', ')}
         </ApprovalFact>
       )}
       {grant.max_writes_per_run != null && (
-        <ApprovalFact label="Max writes per run">{grant.max_writes_per_run}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.maxWrites')}>
+          {grant.max_writes_per_run}
+        </ApprovalFact>
       )}
       {grant.max_amount_base != null && (
-        <ApprovalFact label="Max amount">{fmt(grant.max_amount_base)}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.maxAmount')}>
+          {fmt(grant.max_amount_base)}
+        </ApprovalFact>
       )}
     </>
   )
@@ -81,10 +88,11 @@ export function TextEditCell({ edit }: { edit: TextEditDisplay }) {
 }
 
 function PromptText({ preview, full }: { preview?: string; full?: string }) {
+  const t = useT()
   const text = full || preview || ''
   if (!text) return null
   return (
-    <ApprovalDetails summary={`Prompt · ${clip(text)}`}>
+    <ApprovalDetails summary={t('chat.approval.agent.promptSummary', { text: clip(text) })}>
       <ApprovalDiff>
         {text.split('\n').map((line, i) => (
           <ApprovalDiffLine key={i} kind="added">
@@ -105,6 +113,7 @@ function PromptDiffCell({
   newPreview?: string
   newFull?: string
 }) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
   const hasDiff = oldFull != null && newFull != null
   const rows = useMemo(() => {
@@ -120,9 +129,14 @@ function PromptDiffCell({
   if (!hasDiff) return <PromptText preview={newPreview} full={newFull} />
   const count = (kind: 'added' | 'removed') => rows.filter((r) => r.kind === kind).length
   return (
-    <ApprovalSection title="Prompt rewritten">
+    <ApprovalSection title={t('chat.approval.agent.promptRewritten')}>
       <ApprovalToggle onClick={() => setExpanded((e) => !e)}>
-        {expanded ? 'Hide diff' : `Show diff · +${count('added')} −${count('removed')} lines`}
+        {expanded
+          ? t('chat.approval.agent.hideDiff')
+          : t('chat.approval.agent.showDiff', {
+              added: count('added'),
+              removed: count('removed'),
+            })}
       </ApprovalToggle>
       {expanded && (
         <ApprovalDiff>
@@ -138,16 +152,21 @@ function PromptDiffCell({
 }
 
 export function AgentCreatePreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const prompt = change.agent?.prompt
   return (
     <>
       <ApprovalMeta items={[d.description]} />
       <ApprovalFacts>
-        <ApprovalFact label="Tools">{toolsText(d.allowed_tools || [])}</ApprovalFact>
-        {d.model && <ApprovalFact label="Model">{d.model}</ApprovalFact>}
+        <ApprovalFact label={t('chat.approval.agent.tools')}>
+          {toolsText(d.allowed_tools || [], t)}
+        </ApprovalFact>
+        {d.model && <ApprovalFact label={t('chat.approval.agent.model')}>{d.model}</ApprovalFact>}
         {d.channels && d.channels.length > 0 && (
-          <ApprovalFact label="Channels">{d.channels.join(', ')}</ApprovalFact>
+          <ApprovalFact label={t('chat.approval.agent.channels')}>
+            {d.channels.join(', ')}
+          </ApprovalFact>
         )}
         <AutoApplyGrant grant={d.auto_apply} />
       </ApprovalFacts>
@@ -172,21 +191,32 @@ const AGENT_FIELDS_SHOWN = [
 ]
 
 function AgentUpdateFacts({ d, fields }: { d: Display; fields: string[] }) {
+  const t = useT()
   const empty = (v: unknown) => (v == null || v === '' ? '—' : String(v))
   return (
     <ApprovalFacts>
       {d.description != null && (
-        <ApprovalFact label="Description">{empty(d.description)}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.description')}>
+          {empty(d.description)}
+        </ApprovalFact>
       )}
       {d.allowed_tools != null && (
-        <ApprovalFact label="Tools">{toolsText(d.allowed_tools)}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.tools')}>
+          {toolsText(d.allowed_tools, t)}
+        </ApprovalFact>
       )}
-      {d.model !== undefined && <ApprovalFact label="Model">{empty(d.model)}</ApprovalFact>}
+      {d.model !== undefined && (
+        <ApprovalFact label={t('chat.approval.agent.model')}>{empty(d.model)}</ApprovalFact>
+      )}
       {d.channels !== undefined && (
-        <ApprovalFact label="Channels">{empty(d.channels?.join(', '))}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.channels')}>
+          {empty(d.channels?.join(', '))}
+        </ApprovalFact>
       )}
       {d.enabled !== undefined && (
-        <ApprovalFact label="Enabled">{d.enabled ? 'Yes' : 'No'}</ApprovalFact>
+        <ApprovalFact label={t('chat.approval.agent.enabled')}>
+          {d.enabled ? t('chat.approval.yes') : t('chat.approval.no')}
+        </ApprovalFact>
       )}
       {fields.includes('auto_apply') && <AutoApplyGrant grant={d.auto_apply} />}
     </ApprovalFacts>
@@ -194,16 +224,21 @@ function AgentUpdateFacts({ d, fields }: { d: Display; fields: string[] }) {
 }
 
 export function AgentUpdatePreview({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const fields = d.changed_fields || []
   const others = fields.filter((f) => !AGENT_FIELDS_SHOWN.includes(f)).map(fieldName)
   const newFullPrompt = change.changes?.prompt
   return (
     <>
-      <ApprovalMeta items={[others.length > 0 && `Also changes ${others.join(', ')}`]} />
+      <ApprovalMeta
+        items={[
+          others.length > 0 && t('chat.approval.agent.alsoChanges', { fields: others.join(', ') }),
+        ]}
+      />
       <AgentUpdateFacts d={d} fields={fields} />
       {d.prompt_edit ? (
-        <ApprovalSection title="Prompt edit">
+        <ApprovalSection title={t('chat.approval.agent.promptEdit')}>
           <TextEditCell edit={d.prompt_edit} />
         </ApprovalSection>
       ) : d.prompt_preview != null ? (
@@ -218,17 +253,20 @@ export function AgentUpdatePreview({ change }: { change: ProposedChange }) {
 }
 
 export function SkillUpdateBody({ change }: { change: ProposedChange }) {
+  const t = useT()
   const d = change.display || {}
   const fields = d.changed_fields || []
   return (
     <>
       {fields.length > 0 && (
         <ApprovalFacts>
-          <ApprovalFact label="Changes">{fields.map(fieldName).join(', ')}</ApprovalFact>
+          <ApprovalFact label={t('chat.approval.skill.changes')}>
+            {fields.map(fieldName).join(', ')}
+          </ApprovalFact>
         </ApprovalFacts>
       )}
       {d.body_edit && (
-        <ApprovalSection title="Body edit">
+        <ApprovalSection title={t('chat.approval.skill.bodyEdit')}>
           <TextEditCell edit={d.body_edit} />
         </ApprovalSection>
       )}

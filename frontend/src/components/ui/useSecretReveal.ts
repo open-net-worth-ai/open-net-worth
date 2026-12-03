@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../../i18n'
 
 /**
  * useSecretReveal — the eye on a secret field that ALSO reveals the SAVED value.
@@ -122,5 +123,5 @@ export function useSecretReveal({
 }
 
 function errorText(state: SecretRevealState): string {
-  return state === 'error' ? 'Could not read the saved value. Try again.' : ''
+  return state === 'error' ? t('ui.secret.readError') : ''
 }

@@ -18,6 +18,7 @@
 import type { AutoApproval, ToolDisplay, ToolStatus } from '../../../types/chat'
 import { stripExternalMcpFence } from '../../../utils/untrusted'
 import { pluralize } from '../../../utils/pluralize'
+import { t, type TFunction } from '../../../i18n'
 
 export interface ToolItem {
   type: 'tool'
@@ -123,6 +124,7 @@ export function displayOf(item: ToolItem): ToolDisplay {
 export function failureOf(
   item: ToolItem,
   declinedIsNotFailure = false,
+  tr: TFunction = t,
 ): { failed: boolean; message: string } {
   if (item.status !== 'done' || item.result === undefined) return { failed: false, message: '' }
   // The fence is display-only noise here; what the model received is untouched.
@@ -143,9 +145,10 @@ export function failureOf(
   if (declinedIsNotFailure && obj.declined_by === 'user') return { failed: false, message: '' }
   const err = obj.error
   if (typeof err === 'string' && err.trim()) return { failed: true, message: err.trim() }
-  if (err !== undefined && err !== null) return { failed: true, message: 'The call failed.' }
+  if (err !== undefined && err !== null)
+    return { failed: true, message: tr('chat.tool.callFailed') }
   if (obj.ok === false) {
-    const msg = typeof obj.message === 'string' ? obj.message : 'The call failed.'
+    const msg = typeof obj.message === 'string' ? obj.message : tr('chat.tool.callFailed')
     return { failed: true, message: msg }
   }
   return { failed: false, message: '' }
@@ -216,10 +219,14 @@ function plural(noun: string): string {
  *
  * A long run of identical calls gets long; folding the bar is what that is for.
  */
-export function clusterItems(items: ToolItem[], declinedIsNotFailure = false): Cluster[] {
+export function clusterItems(
+  items: ToolItem[],
+  declinedIsNotFailure = false,
+  tr: TFunction = t,
+): Cluster[] {
   return items.map((item, i) => {
     const d = displayOf(item)
-    const { failed, message } = failureOf(item, declinedIsNotFailure)
+    const { failed, message } = failureOf(item, declinedIsNotFailure, tr)
     return {
       key: item.id || `${d.owner_id}|${d.verb}|${d.noun}-${i}`,
       items: [item],
@@ -249,7 +256,10 @@ export function summarize(clusters: Cluster[]): string {
  * (owner report, 2026-08-22). The counts and the failure note are always additive; the
  * PHRASE is only additive when it says something no single row does.
  */
-export function summaryParts(clusters: Cluster[]): { phrase: string; failed: string } {
+export function summaryParts(
+  clusters: Cluster[],
+  tr: TFunction = t,
+): { phrase: string; failed: string } {
   const order: string[] = []
   const totals = new Map<string, { verb: string; noun: string; n: number }>()
   let failures = 0
@@ -271,14 +281,19 @@ export function summaryParts(clusters: Cluster[]): { phrase: string; failed: str
   }
 
   const phrases = order.map((k) => {
-    const t = totals.get(k)!
-    return t.n === 1 ? `${t.verb} ${t.noun}` : `${t.verb} ${t.n} ${plural(t.noun)}`
+    const entry = totals.get(k)!
+    return entry.n === 1
+      ? `${entry.verb} ${entry.noun}`
+      : `${entry.verb} ${entry.n} ${plural(entry.noun)}`
   })
 
   const shown = phrases.slice(0, 3)
   const extra = phrases.length - shown.length
   let phrase = shown.join(', ')
-  if (extra > 0) phrase = phrase ? `${phrase} +${extra} more` : `${extra} more`
+  if (extra > 0)
+    phrase = phrase
+      ? tr('chat.tool.phrasePlusMore', { phrase, n: extra })
+      : tr('chat.tool.nMore', { n: extra })
   // Sentence case: the first phrase's verb arrives capitalized ("Opened"), the rest read as
   // a continuing list ("opened 2 pages, took 2 screenshots").
   phrase = phrase.replace(/, ([A-Z])/g, (_m, c: string) => `, ${c.toLowerCase()}`)
@@ -291,6 +306,6 @@ export function summaryParts(clusters: Cluster[]): { phrase: string; failed: str
   // reading "1 step" above an answer, which says nothing about what actually ran (owner
   // report, 2026-08-25). Expanded, the phrase reads as the heading for the rows it
   // summarizes, which is what it is.
-  const failed = failures === 0 ? '' : failures === 1 ? '1 failed' : `${failures} failed`
+  const failed = failures === 0 ? '' : tr('chat.tool.nFailed', { count: failures })
   return { phrase, failed }
 }

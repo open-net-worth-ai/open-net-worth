@@ -12,6 +12,7 @@ import {
   type RuleMatch,
   undoRuleApply,
 } from '../../../../api/automations'
+import { useT } from '../../../../i18n'
 import { Button, Checkbox } from '../../../ui'
 import { describeChanges } from './previewChanges'
 
@@ -46,6 +47,7 @@ export function RulePreviewPanel({
   incompleteHint: string
   onApplied?: (result: RuleApplyResult) => void
 }) {
+  const t = useT()
   const [settled, setSettled] = useState<Settled | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
@@ -81,7 +83,8 @@ export function RulePreviewPanel({
           if (!current) return
           setSettled({
             key,
-            error: error instanceof Error ? error.message : 'The preview could not be loaded.',
+            error:
+              error instanceof Error ? error.message : t('automations.rules.preview.loadFailed'),
           })
         })
     }, DEBOUNCE_MS)
@@ -89,7 +92,7 @@ export function RulePreviewPanel({
       current = false
       window.clearTimeout(timer)
     }
-  }, [key])
+  }, [key, t])
 
   const idle = key === null
   const loading = !idle && settled?.key !== key
@@ -111,7 +114,9 @@ export function RulePreviewPanel({
       onApplied?.(applied)
       setReload((n) => n + 1)
     } catch (error) {
-      setApplyError(error instanceof Error ? error.message : 'The rule could not be applied.')
+      setApplyError(
+        error instanceof Error ? error.message : t('automations.rules.preview.applyFailed'),
+      )
       // The book may have moved (the server refuses a stale "all" count): show it as it is now.
       if (all) setReload((n) => n + 1)
     } finally {
@@ -129,7 +134,9 @@ export function RulePreviewPanel({
       setUndone(true)
       setReload((n) => n + 1)
     } catch (error) {
-      setApplyError(error instanceof Error ? error.message : 'The change could not be undone.')
+      setApplyError(
+        error instanceof Error ? error.message : t('automations.rules.preview.undoFailed'),
+      )
     } finally {
       setUndoing(false)
     }
@@ -151,14 +158,18 @@ export function RulePreviewPanel({
   const allCount = changeable - unpicked
 
   return (
-    <section className="rl-preview" aria-label="Matching transactions" aria-busy={loading}>
+    <section
+      className="rl-preview"
+      aria-label={t('automations.rules.preview.title')}
+      aria-busy={loading}
+    >
       <header className="rl-preview-head">
         <h3 className="rl-preview-title">
           {total === undefined
-            ? 'Matching transactions'
-            : `Matches ${total.toLocaleString()} ${total === 1 ? 'transaction' : 'transactions'}`}
+            ? t('automations.rules.preview.title')
+            : t('automations.rules.preview.matches', { count: total, n: total.toLocaleString() })}
         </h3>
-        {loading && <span className="a3-muted">Checking…</span>}
+        {loading && <span className="a3-muted">{t('automations.rules.preview.checking')}</span>}
         <span className="grow" />
         {selectable.length > 0 && (
           <Button
@@ -167,12 +178,12 @@ export function RulePreviewPanel({
             disabled={picked.size === 0}
             onClick={() => void apply(false)}
           >
-            Apply to {picked.size}
+            {t('automations.rules.preview.applyTo', { count: picked.size })}
           </Button>
         )}
         {hidden && allCount > 0 && (
           <Button size="sm" variant="primary" loading={applying} onClick={() => void apply(true)}>
-            Apply to all {allCount.toLocaleString()}
+            {t('automations.rules.preview.applyToAll', { n: allCount.toLocaleString() })}
           </Button>
         )}
       </header>
@@ -189,38 +200,40 @@ export function RulePreviewPanel({
       )}
       {result && (
         <p className="rl-result" role="status">
-          Applied to {result.applied} {result.applied === 1 ? 'transaction' : 'transactions'}
-          {result.unchanged > 0 ? `, ${result.unchanged} already matched` : ''}
-          {result.skipped.length > 0 ? `, ${result.skipped.length} skipped` : ''}.{' '}
+          {t('automations.rules.preview.applied', {
+            applied: result.applied,
+            unchanged: result.unchanged,
+            skipped: result.skipped.length,
+          })}{' '}
           {result.checkpoint_id && result.applied > 0 && (
             <Button size="sm" variant="ghost" loading={undoing} onClick={() => void undo()}>
-              Undo
+              {t('automations.rules.preview.undo')}
             </Button>
           )}
         </p>
       )}
       {undone && !result && (
         <p className="rl-result" role="status">
-          Undone — those transactions are back as they were.
+          {t('automations.rules.preview.undone')}
         </p>
       )}
-      {total === 0 && (
-        <p className="a3-muted">Nothing in your book matches yet. It will apply to new ones.</p>
-      )}
+      {total === 0 && <p className="a3-muted">{t('automations.rules.preview.noneYet')}</p>}
       {matches.length > 0 && (
         <div className="rl-table-wrap">
           <table className="rl-table">
             <thead>
               <tr>
                 <th scope="col">
-                  <span className="ui-visually-hidden">Apply</span>
+                  <span className="ui-visually-hidden">
+                    {t('automations.rules.preview.colApply')}
+                  </span>
                 </th>
-                <th scope="col">Date</th>
-                <th scope="col">Transaction</th>
+                <th scope="col">{t('automations.rules.preview.colDate')}</th>
+                <th scope="col">{t('automations.rules.preview.colTransaction')}</th>
                 <th scope="col" className="num">
-                  Amount
+                  {t('automations.rules.preview.colAmount')}
                 </th>
-                <th scope="col">Change</th>
+                <th scope="col">{t('automations.rules.preview.colChange')}</th>
               </tr>
             </thead>
             <tbody>
@@ -237,8 +250,10 @@ export function RulePreviewPanel({
           </table>
           {total !== undefined && total > matches.length && (
             <p className="a3-muted rl-more">
-              Showing the newest {matches.length} of {total.toLocaleString()}. Apply to all also
-              changes the ones not shown; Undo reverses it in one step.
+              {t('automations.rules.preview.showingNewest', {
+                shown: matches.length,
+                total: total.toLocaleString(),
+              })}
             </p>
           )}
         </div>
@@ -258,13 +273,18 @@ function PreviewRow({
   checked: boolean
   onToggle: (on: boolean) => void
 }) {
-  const changes = describeChanges(match, labels)
-  const title = match.payee_name || match.description || 'Transaction'
+  const t = useT()
+  const changes = describeChanges(match, labels, t)
+  const title = match.payee_name || match.description || t('automations.rules.preview.rowFallback')
   return (
     <tr className={match.skipped_reason ? 'rl-row skipped' : 'rl-row'}>
       <td>
         <Checkbox
-          label={<span className="ui-visually-hidden">Apply to {title}</span>}
+          label={
+            <span className="ui-visually-hidden">
+              {t('automations.rules.preview.applyToRow', { title })}
+            </span>
+          }
           checked={checked}
           disabled={!match.after || !!match.skipped_reason}
           onChange={(event) => onToggle(event.target.checked)}
@@ -278,9 +298,11 @@ function PreviewRow({
       <td className="num">{money(match)}</td>
       <td>
         {match.skipped_reason ? (
-          <span className="rl-skip">Skipped: {match.skipped_reason}</span>
+          <span className="rl-skip">
+            {t('automations.rules.preview.skipped', { reason: match.skipped_reason })}
+          </span>
         ) : changes.length === 0 ? (
-          <span className="a3-muted">No change</span>
+          <span className="a3-muted">{t('automations.rules.preview.noChange')}</span>
         ) : (
           <ul className="rl-changes">
             {changes.map((change) => (

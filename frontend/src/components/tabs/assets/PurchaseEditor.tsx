@@ -12,6 +12,7 @@ import { firstValuedOn } from './assetsData'
 import { EditorFooter, SaveError, useEditorSave } from './editorKit'
 import { PurchaseStep } from './PurchaseStep'
 import { useSyncedDraft } from './useSyncedDraft'
+import { useT } from '../../../i18n'
 
 const FIELDS = ['cost', 'cost_date'] as const
 
@@ -22,6 +23,7 @@ export interface PurchaseEditorProps {
 }
 
 export function PurchaseEditor({ a, onClose, onSaved }: PurchaseEditorProps) {
+  const t = useT()
   const today = localIso()
   const firstValue = firstValuedOn(a)
   const maxDate = firstValue && firstValue < today ? firstValue : today
@@ -33,7 +35,8 @@ export function PurchaseEditor({ a, onClose, onSaved }: PurchaseEditorProps) {
     const { cost, costDate } = latest.current
     if (!check(purchaseErrors(latest.current, today))) return
     const changes = { cost, cost_date: costDate || null }
-    if (await save(() => api.updateAsset(a.id, changes))) onSaved('Purchase updated.')
+    if (await save(() => api.updateAsset(a.id, changes)))
+      onSaved(t('assets.purchaseEditor.updated'))
   }
 
   return (
@@ -45,7 +48,12 @@ export function PurchaseEditor({ a, onClose, onSaved }: PurchaseEditorProps) {
       subtitle={a.name}
       size="sm"
       footer={
-        <EditorFooter saving={saving} label="Save changes" onCancel={onClose} onSave={onSave} />
+        <EditorFooter
+          saving={saving}
+          label={t('assets.common.saveChanges')}
+          onCancel={onClose}
+          onSave={onSave}
+        />
       }
     >
       <Stack gap="--space-6">

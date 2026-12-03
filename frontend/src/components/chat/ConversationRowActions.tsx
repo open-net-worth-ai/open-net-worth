@@ -15,6 +15,7 @@ import { ActionMenu } from '../ui/ActionMenu'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import type { ConversationMeta } from '../../hooks/useConversations'
 import type { ConvRowStatus } from '../../types/chat'
+import { useT } from '../../i18n'
 
 /** An Automation's conversation is owned by its Automation — DELETE /api/chat/{id} refuses
  *  it with a 409 ("delete the Automation to remove its run history"). Offering the item
@@ -51,6 +52,7 @@ export function ConversationRowMenu({
    *  otherwise reads as "left the flyout." Optional; omitted everywhere else this row renders. */
   onMenuOpenChange?: (open: boolean) => void
 }) {
+  const t = useT()
   const [kebabOpen, setKebabOpen] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -69,12 +71,14 @@ export function ConversationRowMenu({
   }, [kebabOpen, confirmingDelete, onMenuOpenChange])
 
   const items = [
-    ...(status === 'working' && onStop ? [{ label: 'Stop', onSelect: () => onStop(conv.id) }] : []),
-    { label: 'Rename', onSelect: () => onStartRename(conv.id) },
+    ...(status === 'working' && onStop
+      ? [{ label: t('chat.row.stop'), onSelect: () => onStop(conv.id) }]
+      : []),
+    { label: t('chat.row.rename'), onSelect: () => onStartRename(conv.id) },
     ...(isDeletable(conv) && onDelete
       ? [
           {
-            label: 'Delete',
+            label: t('chat.row.delete'),
             tone: 'danger' as const,
             onSelect: () => setConfirmingDelete(true),
           },
@@ -98,9 +102,11 @@ export function ConversationRowMenu({
         data={
           confirmingDelete
             ? {
-                title: 'Delete conversation?',
-                body: `Delete "${conv.title?.trim() || 'this conversation'}"? This can't be undone.`,
-                confirmLabel: 'Delete',
+                title: t('chat.row.deleteTitle'),
+                body: conv.title?.trim()
+                  ? t('chat.row.deleteBody', { title: conv.title.trim() })
+                  : t('chat.row.deleteBodyUntitled'),
+                confirmLabel: t('chat.row.delete'),
                 danger: true,
               }
             : null
@@ -132,6 +138,7 @@ export function ConversationRenameInput({
   onCancel: () => void
   className: string
 }) {
+  const t = useT()
   const [value, setValue] = useState(initial)
   const inputRef = useRef<HTMLInputElement>(null)
   // Escape must not also commit via the blur that follows it.
@@ -147,7 +154,7 @@ export function ConversationRenameInput({
       className={className}
       value={value}
       maxLength={80}
-      aria-label="Conversation title"
+      aria-label={t('chat.row.titleLabel')}
       autoFocus
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
