@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AlertCircle, X } from 'lucide-react'
 import { authFetch } from '../../../api/client'
+import { useT } from '../../../i18n'
 import { useCachedFetchState } from '../../../state/queryCache'
 import {
   creditLevel,
@@ -22,6 +23,7 @@ async function fetchStatus(): Promise<OnwAiStatus | null> {
 }
 
 export function AiCreditNotice() {
+  const t = useT()
   const status = useCachedFetchState<OnwAiStatus | null>(ONW_AI_STATUS_PATH, fetchStatus, {
     staleTime: 60_000,
   })
@@ -35,7 +37,7 @@ export function AiCreditNotice() {
       <button
         type="button"
         className="lx-call-notice-close"
-        aria-label="Dismiss"
+        aria-label={t('chat.lucius.credit.dismiss')}
         onClick={() => setDismissed(level)}
       >
         <X size={14} />
@@ -47,7 +49,7 @@ export function AiCreditNotice() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Add credit
+          {t('chat.lucius.credit.addCredit')}
         </a>
       </div>
     </div>
