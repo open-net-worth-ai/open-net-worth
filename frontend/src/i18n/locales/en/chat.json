@@ -377,6 +377,8 @@
   "chat.lucius.composer.stop": "Stop",
   "chat.lucius.composer.stopTitle": "Stop this conversation's turn",
   "chat.lucius.composer.viewAttachment": "View attachment",
+  "chat.lucius.credit.addCredit": "Add credit",
+  "chat.lucius.credit.dismiss": "Dismiss",
   "chat.lucius.ctx.ask": "Ask Lucius about this",
   "chat.lucius.dictate.blocked": "Dictation can't use the microphone in this browser. Allow it for this site, or open the app in Chrome or Safari.",
   "chat.lucius.dictate.idle": "Dictate",
