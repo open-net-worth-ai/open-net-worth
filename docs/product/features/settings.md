@@ -42,7 +42,7 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 
 **Change the interface language**
 1. Open **Settings → Appearance**.
-2. Under **Theme**, pick a **Language**: English, Deutsch (German) or Tiếng Việt (Vietnamese).
+2. Under **Theme**, pick a **Language**: English, Deutsch (German), Tiếng Việt (Vietnamese), or Русский (Russian).
    **Browser default** uses your browser's language when it is one of these, else English.
 3. It applies to this device only, straight away, to every screen. Numbers and dates keep the
    **Currency & format** setting, and Lucius answers in whatever language you write in. Text
