@@ -70,6 +70,7 @@ def test_the_picker_names_a_typed_in_benchmark_first(store, monkeypatch):
         "label": "ACME.DE • ACME Europe Index ETF",
         "symbol": "ACME.DE",
         "group": "Your benchmark",
+        "i18n": {"group": {"key": "investments.benchmark.group.own"}},
     }
 
 

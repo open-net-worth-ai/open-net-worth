@@ -9,7 +9,7 @@ import { fSignedBase } from './storyMeta'
 import { NextCell, TodayCell, TrendCell } from './PulseCells'
 import { FINDING_HELP, toneColor } from './pulseHelp'
 import type { TrendPeriod, WatchPulseRow } from '../../types/watchPulse'
-import { useT } from '../../i18n'
+import { useT, useTServer } from '../../i18n'
 import { Trans } from '../../i18n/Trans'
 
 // One pulse row and the column head above it — the TickerDesk's rows on My holdings and on each
@@ -17,6 +17,7 @@ import { Trans } from '../../i18n/Trans'
 
 function ContextLine({ row }: { row: WatchPulseRow }) {
   const t = useT()
+  const ts = useTServer()
   const pe = row.forward_pe ? t('intel.pulse.row.fwdPe', { pe: row.forward_pe.toFixed(0) }) : null
   const first = row.position ? (
     <Trans
@@ -28,7 +29,7 @@ function ContextLine({ row }: { row: WatchPulseRow }) {
       }}
     />
   ) : (
-    row.fit?.note
+    row.fit && ts(row.fit.note, row.fit.i18n?.note)
   )
   if (!first && !pe && !row.thesis) return null
   return (
@@ -109,6 +110,7 @@ export function PulseRow({
 }: RowProps) {
   const t = useT()
   const sym = getCurrencySymbol(row.currency || undefined)
+  const ts = useTServer()
   const chips = row.findings.slice(0, 3)
   return (
     <div className={`intel-pulse-row${className ? ` ${className}` : ''}`}>
@@ -154,9 +156,9 @@ export function PulseRow({
             <Explain
               key={f.kind}
               className={`intel-pulse-chip intel-pulse-chip--${f.tone}`}
-              text={FINDING_HELP[f.kind] ? t(FINDING_HELP[f.kind]!) : f.text}
+              text={FINDING_HELP[f.kind] ? t(FINDING_HELP[f.kind]!) : ts(f.text, f.i18n?.text)}
             >
-              {f.text}
+              {ts(f.text, f.i18n?.text)}
             </Explain>
           ))}
         </div>

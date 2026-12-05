@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from backend.core.ui_text import ui_msg
 from backend.services.move_significance import FALLBACK_MOVE_PCT, fallback_threshold
 from backend.services.watch_findings import finding as _finding
 from backend.services.watch_history_rules import (
@@ -127,13 +128,21 @@ def _move_finding(d: float, thr: float, bench: dict | None) -> dict | None:
         return None
     up = d > 0
     text = f"{'Up' if up else 'Down'} {abs(d):.1f}% today"
+    way = "up" if up else "down"
+    msg = ui_msg(f"intel.finding.move.{way}", pct=f"{abs(d):.1f}")
     if bench and bench.get("day_pct") is not None:
         rel = d - bench["day_pct"]
         if abs(rel) >= REL_STRENGTH_MIN_PTS:
             text += f", {abs(rel):.1f} pts {'ahead of' if rel > 0 else 'behind'} {bench['symbol']}"
+            msg = ui_msg(
+                f"intel.finding.moveVsBench.{way}.{'ahead' if rel > 0 else 'behind'}",
+                pct=f"{abs(d):.1f}",
+                pts=f"{abs(rel):.1f}",
+                bench=bench["symbol"],
+            )
     severity = "high" if abs(d) >= 2 * thr else "medium"
     f = _finding(
-        "big_move", "good" if up else "bad", 30 + min(40.0, abs(d) / thr * 10), severity, text
+        "big_move", "good" if up else "bad", 30 + min(40.0, abs(d) / thr * 10), severity, text, msg
     )
     f["meta"] = {"z": None, "move_kind": None}
     return f
@@ -146,23 +155,55 @@ def _range_findings(snap: dict, d: float | None) -> list[dict]:
     out: list[dict] = []
     if from_high is not None:
         if from_high >= -0.1:
-            out.append(_finding("breakout", "good", 26, "medium", "At a 52-week high"))
+            out.append(
+                _finding(
+                    "breakout",
+                    "good",
+                    26,
+                    "medium",
+                    "At a 52-week high",
+                    ui_msg("intel.finding.atHigh"),
+                )
+            )
         elif from_high >= -NEAR_EXTREME_PCT:
             out.append(
                 _finding(
-                    "near_high", "info", 10, "low", f"{abs(from_high):.1f}% below its 52-week high"
+                    "near_high",
+                    "info",
+                    10,
+                    "low",
+                    f"{abs(from_high):.1f}% below its 52-week high",
+                    ui_msg("intel.finding.belowHigh", pct=f"{abs(from_high):.1f}"),
                 )
             )
     breakdown = from_low is not None and from_low <= 0.1
     if breakdown:
-        out.append(_finding("breakdown", "bad", 26, "medium", "At a 52-week low"))
+        out.append(
+            _finding(
+                "breakdown", "bad", 26, "medium", "At a 52-week low", ui_msg("intel.finding.atLow")
+            )
+        )
     elif from_low is not None and from_low <= NEAR_LOW_PCT:
         out.append(
-            _finding("near_low", "info", 10, "low", f"{from_low:.1f}% above its 52-week low")
+            _finding(
+                "near_low",
+                "info",
+                10,
+                "low",
+                f"{from_low:.1f}% above its 52-week low",
+                ui_msg("intel.finding.aboveLow", pct=f"{from_low:.1f}"),
+            )
         )
     if from_high is not None and from_high <= -DISCOUNT_PCT and not breakdown:
         out.append(
-            _finding("discount", "warn", 15, "low", f"{abs(from_high):.0f}% below its 52-week high")
+            _finding(
+                "discount",
+                "warn",
+                15,
+                "low",
+                f"{abs(from_high):.0f}% below its 52-week high",
+                ui_msg("intel.finding.belowHigh", pct=f"{abs(from_high):.0f}"),
+            )
         )
     return out
 
@@ -174,20 +215,34 @@ def _average_findings(snap: dict) -> list[dict]:
     out: list[dict] = []
     if not price or not prev:
         return out
-    for key, label, up_kind, down_kind, weight in (
-        ("avg_200d", "200-day", "reclaim_200d", "lost_200d", 20),
-        ("avg_50d", "50-day", "reclaim_50d", "lost_50d", 12),
+    for key, label, days, up_kind, down_kind, weight in (
+        ("avg_200d", "200-day", 200, "reclaim_200d", "lost_200d", 20),
+        ("avg_50d", "50-day", 50, "reclaim_50d", "lost_50d", 12),
     ):
         avg = snap.get(key)
         if not avg:
             continue
         if prev < avg <= price:
             out.append(
-                _finding(up_kind, "good", weight, "medium", f"Reclaimed its {label} average")
+                _finding(
+                    up_kind,
+                    "good",
+                    weight,
+                    "medium",
+                    f"Reclaimed its {label} average",
+                    ui_msg("intel.finding.reclaimed", days=days),
+                )
             )
         elif prev >= avg > price:
             out.append(
-                _finding(down_kind, "bad", weight, "medium", f"Fell below its {label} average")
+                _finding(
+                    down_kind,
+                    "bad",
+                    weight,
+                    "medium",
+                    f"Fell below its {label} average",
+                    ui_msg("intel.finding.fellBelow", days=days),
+                )
             )
     return out
 
@@ -201,7 +256,10 @@ def _volume_finding(snap: dict, pace: float | None) -> dict | None:
         if intraday
         else f"Volume {pace:.1f}× its 3-month average"
     )
-    f = _finding("volume", "info", 10 + min(10.0, pace), "low", text)
+    msg = ui_msg(
+        "intel.finding.volumePace" if intraday else "intel.finding.volumeAvg", pace=f"{pace:.1f}"
+    )
+    f = _finding("volume", "info", 10 + min(10.0, pace), "low", text, msg)
     f["meta"] = {"pace": round(pace, 2)}
     return f
 
@@ -212,7 +270,17 @@ def _earnings_finding(snap: dict, now: datetime, thesis: str = "") -> dict | Non
         return None
     when = "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
     text = f"Earnings {when}" + (" — check your thesis" if thesis else "")
-    return _finding("earnings_soon", "info", 14 + (EARNINGS_WINDOW_DAYS - n), "low", text)
+    msg = ui_msg(
+        "intel.finding.earningsThesis" if thesis else "intel.finding.earnings",
+        when=(
+            ui_msg("intel.finding.earningsToday")
+            if n == 0
+            else ui_msg("intel.finding.earningsTomorrow")
+            if n == 1
+            else ui_msg("intel.finding.earningsIn", days=n)
+        ),
+    )
+    return _finding("earnings_soon", "info", 14 + (EARNINGS_WINDOW_DAYS - n), "low", text, msg)
 
 
 NEXT_EVENT_WINDOW_DAYS = 60
@@ -240,6 +308,11 @@ def _alert_finding(snap: dict, alerts: list[dict]) -> dict | None:
         12,
         "low",
         f"{abs(near['distance_pct']):.1f}% {side} your {near['level']:g} alert",
+        ui_msg(
+            f"intel.finding.alertNear.{side}",
+            pct=f"{abs(near['distance_pct']):.1f}",
+            level=f"{near['level']:g}",
+        ),
     )
 
 
@@ -268,6 +341,7 @@ def evaluate(
                 20,
                 "low",
                 f"{d:+.0f}% looks like a stock split — prices may be adjusting",
+                ui_msg("intel.finding.possibleSplit", pct=f"{d:+.0f}"),
             ),
             _earnings_finding(snap, now, thesis),
         ]
@@ -333,10 +407,13 @@ def portfolio_fit(sector: str | None, held_by_sector: dict[str, float]) -> dict 
     rank = 1 + sum(1 for v in held_by_sector.values() if v > pct) if pct > 0 else None
     if pct <= 0:
         note = f"New sector for you — no {sector} exposure today"
+        msg = ui_msg("intel.fit.newSector", sector=sector)
     elif rank == 1:
         note = f"You already hold {pct:.0f}% in {sector} — your largest sector"
+        msg = ui_msg("intel.fit.largest", pct=f"{pct:.0f}", sector=sector)
     else:
         note = f"You already hold {pct:.0f}% in {sector}"
+        msg = ui_msg("intel.fit.holds", pct=f"{pct:.0f}", sector=sector)
     after = (pct + STARTER_PCT) / (100 + STARTER_PCT) * 100
     return {
         "sector": sector,
@@ -344,6 +421,7 @@ def portfolio_fit(sector: str | None, held_by_sector: dict[str, float]) -> dict 
         "after_starter_pct": round(after, 1),
         "rank": rank,
         "note": note,
+        "i18n": {"note": msg},
     }
 
 
