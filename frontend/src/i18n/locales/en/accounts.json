@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "Discard your changes?",
   "accounts.txnDetail.discardBody": "The edits you made here haven't been saved.",
   "accounts.txnDetail.discard": "Discard",
-  "accounts.txnView.approxToday": "≈ today"
+  "accounts.txnView.approxToday": "≈ today",
+  "accounts.import.skipReason.missingDate": "missing date",
+  "accounts.import.skipReason.unparseableAmount": "unreadable amount",
+  "accounts.import.skipReason.zeroAmount": "zero amount",
+  "accounts.import.skipReason.accountNotFound": "account not found",
+  "accounts.import.skipReason.missingFitid": "missing transaction ID (FITID)",
+  "accounts.import.skipReason.invalidCdtDbtInd": "missing or invalid credit/debit indicator",
+  "accounts.tagField.placeholder": "Add tags…"
 }

@@ -3,8 +3,8 @@
 
 import { useMemo } from 'react'
 import { PickDialog } from './PickDialog'
-import { CURRENCY_OPTIONS } from './currencies'
-import { useT } from '../../i18n'
+import { currencyOptionsFor } from './currencies'
+import { useLocale, useT } from '../../i18n'
 
 export interface CurrencyDialogProps {
   value: string
@@ -14,13 +14,14 @@ export interface CurrencyDialogProps {
 
 export function CurrencyDialog({ value, onPick, onClose }: CurrencyDialogProps) {
   const t = useT()
+  const locale = useLocale()
   const options = useMemo(
     () =>
-      CURRENCY_OPTIONS.map((o) => {
+      currencyOptionsFor(locale).map((o) => {
         const [code = '', ...rest] = o.label.split(' — ')
         return { value: o.value, code, name: rest.join(' — ') }
       }),
-    [],
+    [locale],
   )
 
   return (

@@ -9,6 +9,8 @@
 //
 // The same 14-item array was duplicated in Settings' CurrencySection; both read this now.
 
+import { currencyName } from '../../utils/currencyNames'
+
 // Used only when `Intl.supportedValuesOf` is unavailable (Safari < 15.4, some CI images).
 const FALLBACK_CODES = [
   'AED',
@@ -139,23 +141,26 @@ function allCodes(): string[] {
   return FALLBACK_CODES
 }
 
-function nameFor(code: string): string {
-  try {
-    return new Intl.DisplayNames(undefined, { type: 'currency' }).of(code) || code
-  } catch {
-    return code
-  }
-}
-
 export interface CurrencyOption {
   value: string
   label: string
 }
 
-export const CURRENCY_OPTIONS: CurrencyOption[] = allCodes().map((code) => ({
-  value: code,
-  label: `${code} — ${nameFor(code)}`,
-}))
+const CODES = allCodes()
+
+const optionsByLocale = new Map<string, CurrencyOption[]>()
+
+/** The list with each currency named in `locale` (the interface language). */
+export function currencyOptionsFor(locale: string): CurrencyOption[] {
+  let list = optionsByLocale.get(locale)
+  if (!list) {
+    list = CODES.map((code) => ({ value: code, label: `${code} — ${currencyName(code, locale)}` }))
+    optionsByLocale.set(locale, list)
+  }
+  return list
+}
+
+export const CURRENCY_OPTIONS: CurrencyOption[] = currencyOptionsFor('en')
 
 const KNOWN = new Set(CURRENCY_OPTIONS.map((o) => o.value))
 

@@ -290,7 +290,7 @@ export function TxnRow({
   const payeeTransfer = isTransfer
   const payeeMain: React.ReactNode = isTransfer
     ? t.kind === 'adjustment'
-      ? 'Balance adjustment'
+      ? tr('accounts.txnDetail.balanceAdjustment')
       : transferLabel(
           payeeFromName,
           payeeToName,

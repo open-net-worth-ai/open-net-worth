@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "Не сохранять изменения?",
   "accounts.txnDetail.discardBody": "Внесенные вами здесь изменения не сохранены.",
   "accounts.txnDetail.discard": "Не сохранять изменения",
-  "accounts.txnView.approxToday": "≈ сегодня"
+  "accounts.txnView.approxToday": "≈ сегодня",
+  "accounts.import.skipReason.missingDate": "нет даты",
+  "accounts.import.skipReason.unparseableAmount": "сумма не читается",
+  "accounts.import.skipReason.zeroAmount": "нулевая сумма",
+  "accounts.import.skipReason.accountNotFound": "счёт не найден",
+  "accounts.import.skipReason.missingFitid": "нет идентификатора операции (FITID)",
+  "accounts.import.skipReason.invalidCdtDbtInd": "признак зачисления/списания отсутствует или неверен",
+  "accounts.tagField.placeholder": "Добавьте теги…"
 }

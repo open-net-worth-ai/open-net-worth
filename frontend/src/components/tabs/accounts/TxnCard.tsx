@@ -85,7 +85,7 @@ export function TxnCard({
 
   const payeeMain: React.ReactNode = isTransfer
     ? isAdjustment
-      ? 'Balance adjustment'
+      ? tr('accounts.txnDetail.balanceAdjustment')
       : transferLabel(payeeFromName, payeeToName, transferViewedLeg)
     : payeeText
   const askLabel = payeeName || t.description || '(no description)'

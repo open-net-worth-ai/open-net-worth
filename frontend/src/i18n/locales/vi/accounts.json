@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "Bỏ các thay đổi?",
   "accounts.txnDetail.discardBody": "Các chỉnh sửa bạn thực hiện ở đây chưa được lưu.",
   "accounts.txnDetail.discard": "Bỏ",
-  "accounts.txnView.approxToday": "≈ hôm nay"
+  "accounts.txnView.approxToday": "≈ hôm nay",
+  "accounts.import.skipReason.missingDate": "thiếu ngày",
+  "accounts.import.skipReason.unparseableAmount": "không đọc được số tiền",
+  "accounts.import.skipReason.zeroAmount": "số tiền bằng 0",
+  "accounts.import.skipReason.accountNotFound": "không tìm thấy tài khoản",
+  "accounts.import.skipReason.missingFitid": "thiếu mã giao dịch (FITID)",
+  "accounts.import.skipReason.invalidCdtDbtInd": "thiếu hoặc sai chỉ báo ghi nợ/ghi có",
+  "accounts.tagField.placeholder": "Thêm thẻ…"
 }

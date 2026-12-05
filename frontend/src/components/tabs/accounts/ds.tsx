@@ -8,7 +8,8 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo, useId } from 're
 import { createPortal } from 'react-dom'
 import { DRAG_IGNORE_PROPS } from '../../../hooks/useSheetDragToDismiss'
 import { Check, Plus } from '../../../ui/icons'
-import { useT } from '../../../i18n'
+import { useLocale, useT } from '../../../i18n'
+import { currencyName } from '../../../utils/currencyNames'
 import { Trans } from '../../../i18n/Trans'
 
 // ── Icon paths (Lucide-style) ─────────────────────────────────────────────
@@ -633,6 +634,7 @@ export interface CurrencyPickerProps {
 }
 export function CurrencyPicker({ value, onChange, defaultOpen }: CurrencyPickerProps) {
   const tr = useT()
+  const locale = useLocale()
   const [open, setOpen] = useState(false),
     [q, setQ] = useState(''),
     [hi, setHi] = useState(0)
@@ -682,7 +684,10 @@ export function CurrencyPicker({ value, onChange, defaultOpen }: CurrencyPickerP
       maxH: Math.max(CCY_POP_MIN_H, Math.min(CCY_POP_H, up ? above : below)),
     })
   }
-  const real = CURRENCIES.filter(([c]) => c !== '—')
+  const real = CURRENCIES.filter(([c]) => c !== '—').map(([c, n]): [string, string] => [
+    c,
+    currencyName(c, locale, n),
+  ])
   const ql = q.trim().toLowerCase()
   const matches = ql
     ? real.filter(([c, n]) => c.toLowerCase().includes(ql) || n.toLowerCase().includes(ql))
@@ -889,6 +894,7 @@ export interface CcyPickerProps {
 }
 export function CcyPicker({ value, onChange }: CcyPickerProps) {
   const tr = useT()
+  const locale = useLocale()
   const [open, setOpen] = useState(false),
     [q, setQ] = useState(''),
     [hi, setHi] = useState(0)
@@ -910,7 +916,7 @@ export function CcyPicker({ value, onChange }: CcyPickerProps) {
   }, [open])
   const ql = q.trim().toLowerCase()
   const opts = [{ code: '', name: tr('accounts.ds.sameAsAccount') }].concat(
-    ALL_CCY.map((c) => ({ code: c, name: CCY_NAMES[c] || c })),
+    ALL_CCY.map((c) => ({ code: c, name: currencyName(c, locale, CCY_NAMES[c]) })),
   )
   const matches = ql
     ? opts.filter(
