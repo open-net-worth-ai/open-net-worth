@@ -213,6 +213,13 @@ describe('locale preference', () => {
     expect(browserLocale()).toBe('de')
   })
 
+  it('matches any Spanish browser tag to the shipped Spanish', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-MX', 'en'])
+    expect(browserLocale()).toBe('es')
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-419'])
+    expect(browserLocale()).toBe('es')
+  })
+
   it('falls back to English when no browser language is shipped', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
     expect(browserLocale()).toBe('en')
