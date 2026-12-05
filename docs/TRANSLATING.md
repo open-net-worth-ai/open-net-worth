@@ -2,12 +2,12 @@
 
 All interface text lives in JSON catalogs under
 [`frontend/src/i18n/locales/`](../frontend/src/i18n/locales/): one folder per language
-(`en`, `de`, `vi`, `ru`), one flat file per area of the app (`accounts.json`, `plan.json`, …).
+(`en`, `de`, `vi`, `ru`, `es`, `zh`), one flat file per area of the app (`accounts.json`, `plan.json`, …).
 English is the source. Every key of every area exists in every language: a test fails otherwise.
 
 ## Improving a translation
 
-Edit the value in `locales/<lang>/<area>.json` (`de`, `vi`, `ru`) and open a PR. Keep:
+Edit the value in `locales/<lang>/<area>.json` (`de`, `vi`, `ru`, `es`, `zh`) and open a PR. Keep:
 
 - the **key** unchanged (`"accounts.list.empty"`);
 - every **placeholder** exactly as in English: `{name}`, `{count, plural, …}` and rich-text tags
