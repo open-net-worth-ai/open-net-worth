@@ -370,6 +370,7 @@ def test_groups_out_adds_a_synthetic_group_for_rows_with_no_real_group():
         {
             "id": state_.NO_GROUP,
             "name": "No group",
+            "i18n": {"name": {"key": "plan.lens.noGroup"}},
             "target": None,
             "excluded": False,
             "synced": False,

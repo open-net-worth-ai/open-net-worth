@@ -24,6 +24,7 @@ from calendar import monthrange
 from datetime import date
 from typing import Literal, Optional
 
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db import read_cache
 from backend.models.account import ON_BUDGET_TYPES, SPENDABLE_TYPES
@@ -367,6 +368,24 @@ DEFAULT_INCOME_GROWTH_PCT = 0.0
 # items rather than a single mysterious charge.
 _VARIABLE_NOTE = "3-month average of irregular items"
 
+
+def _variable_event_i18n(side: str, classified: bool) -> dict:
+    """The translatable twin of a variable bucket's label and note (`core.ui_text`)."""
+    out = {"label": ui_msg(f"plan.cashflow.event.{side}.{'variable' if classified else 'flat'}")}
+    if classified:
+        out["note"] = ui_msg("plan.cashflow.event.variableNote")
+    return out
+
+
+def _recurring_event_i18n(stream: dict) -> dict:
+    from backend.services.recurring import CADENCES
+
+    cadence = stream.get("cadence")
+    out = {"note": ui_msg(f"plan.cashflow.event.note.{cadence if cadence in CADENCES else 'none'}")}
+    if not stream.get("label"):
+        out["label"] = ui_msg("plan.cashflow.event.recurring")
+    return out
+
 # The "we did not classify" shape — an empty book (profile fallback) or a classification
 # failure. `classified=False` is what makes every downstream branch fall back to the legacy
 # flat average, so it must stay a complete, safe-to-read dict.
@@ -426,6 +445,7 @@ def _stream_month_map(streams: list, today: date, months: int) -> dict:
                     "amount_base": round(amount, 2),
                     "note": f"{stream.get('cadence', '')} · recurring".strip(" ·"),
                     "status": "recurring",
+                    "i18n": _recurring_event_i18n(stream),
                 }
             )
     return out
@@ -900,6 +920,7 @@ def build_projection(
                     "category": "Income",
                     "direction": "in",
                     "note": _VARIABLE_NOTE if classified["classified"] else "",
+                    "i18n": _variable_event_i18n("income", classified["classified"]),
                     # Third group: neither a dated one-off nor a named stream, but an average
                     # over many items — the UI separates it so it never reads as a single bill.
                     "variable": bool(classified["classified"]),
@@ -915,6 +936,7 @@ def build_projection(
                     "category": "Expenses",
                     "direction": "out",
                     "note": _VARIABLE_NOTE if classified["classified"] else "",
+                    "i18n": _variable_event_i18n("expenses", classified["classified"]),
                     "variable": bool(classified["classified"]),
                     "amount_base": round(month_expenses, 2),
                     "status": "recurring",

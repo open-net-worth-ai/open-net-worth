@@ -18,6 +18,7 @@ from datetime import date
 
 from backend.core.errors import ValidationError
 from backend.core.fx import base_currency
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.services import report_window
 from backend.services.reports_rollup import month_summary
@@ -69,6 +70,26 @@ def _other_label(group: str) -> str:
 
 
 UNCATEGORIZED_SPENDING = "Uncategorized spending"
+_FALLBACK_GROUP = "Spending"
+
+
+def _other_msg(group: str, group_id: str) -> dict:
+    """The `_other_label` twin; a user-named group stays as typed inside the sentence."""
+    if group_id == UNBUDGETED_GROUP_ID:
+        return ui_msg("plan.flow.otherNotInBudget")
+    if group.lower().startswith("other"):
+        return ui_msg("plan.flow.other")
+    return ui_msg("plan.flow.otherGroup", group=group.lower())
+
+
+def _group_msg(group_id: str, name: str) -> dict | None:
+    if name == UNCATEGORIZED_SPENDING:
+        return ui_msg("plan.flow.uncategorizedSpending")
+    if group_id == UNBUDGETED_GROUP_ID:
+        return ui_msg("plan.flow.notInBudget")
+    if name == _FALLBACK_GROUP:
+        return ui_msg("plan.flow.spending")
+    return None
 
 
 def _by_group(rows: list[dict], fallback: str) -> list[tuple[str, str, int, list[dict]]]:
@@ -110,7 +131,19 @@ class _Graph:
         self.nodes: list[dict] = []
         self.links: list[dict] = []
 
-    def node(self, node_id: str, label: str, column: int, kind: str, amount: float, **extra) -> str:
+    def node(
+        self,
+        node_id: str,
+        label: str,
+        column: int,
+        kind: str,
+        amount: float,
+        msg: dict | None = None,
+        **extra,
+    ) -> str:
+        """`msg` is the label's `ui_msg` twin for a label the server wrote (not a user's name)."""
+        if msg:
+            extra["i18n"] = {"label": msg}
         share = (amount / self.flow_total * 100) if self.flow_total > 0 else 0.0
         self.nodes.append(
             {
@@ -137,11 +170,13 @@ def _income_flat(g: _Graph, rows: list[dict], floor: float, cap: int) -> None:
             g.node(f"inc:{r['key']}", r["label"], 0, "income", r["amount"]), "total", r["amount"]
         )
     if rest > _EPSILON:
-        g.link(g.node("inc-other", "Other income", 0, "income", rest), "total", rest)
+        g.link(g.node(
+                "inc-other", "Other income", 0, "income", rest, ui_msg("plan.flow.otherIncome")
+            ), "total", rest)
 
 
 def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
-    groups = _by_group(rows, "Spending")
+    groups = _by_group(rows, _FALLBACK_GROUP)
     # Colour follows the group, not its rank this month: slots are the groups' Planning order.
     slots = {grp[0]: slot for slot, grp in enumerate(sorted(groups, key=lambda grp: grp[2]))}
     shown = groups[:COMPACT_MAX_GROUPS] if compact else groups
@@ -149,7 +184,13 @@ def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
     for gid, name, _index, grows in shown:
         group_total = sum(r["amount"] for r in grows)
         group_node = g.node(
-            f"sg:{gid}", name, col, "spend_group", group_total, color_slot=slots[gid]
+            f"sg:{gid}",
+            name,
+            col,
+            "spend_group",
+            group_total,
+            _group_msg(gid, name),
+            color_slot=slots[gid],
         )
         g.link("total", group_node, group_total)
         if compact:
@@ -164,6 +205,7 @@ def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
                 col + 1,
                 "spend",
                 r["amount"],
+                None if r.get("key") else ui_msg("plan.flow.uncategorizedSpending"),
                 color_slot=slots[gid],
                 # Drill-down targets: the row's ledger categories, or Uncategorized (no category).
                 category_ids=r.get("category_ids") or [],
@@ -178,6 +220,7 @@ def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
                 col + 1,
                 "spend",
                 rest,
+                _other_msg(name, gid),
                 color_slot=slots[gid],
                 group_pct=_share(rest, group_total),
             )
@@ -185,7 +228,10 @@ def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
     hidden = groups[len(shown) :]
     if hidden:
         rest = sum(r["amount"] for grp in hidden for r in grp[3])
-        g.link("total", g.node("sg-other", "Other spending", col, "spend_group", rest), rest)
+        other = g.node(
+            "sg-other", "Other spending", col, "spend_group", rest, ui_msg("plan.flow.otherSpending")
+        )
+        g.link("total", other, rest)
 
 
 def build_graph(summary: dict, *, compact: bool = False) -> dict:
@@ -200,15 +246,21 @@ def build_graph(summary: dict, *, compact: bool = False) -> dict:
     g = _Graph(flow_total)
     floor = flow_total * FOLD_SHARE
 
-    g.node("total", "Spent" if shortfall > _EPSILON else "Income", 1, "total", flow_total)
+    total_msg = ui_msg("plan.flow.spent" if shortfall > _EPSILON else "plan.flow.income")
+    g.node(
+        "total", "Spent" if shortfall > _EPSILON else "Income", 1, "total", flow_total, total_msg
+    )
     # Income is never folded by size: a book has a handful of sources and each is worth naming
     # (owner: S$15 of dividends read as an anonymous "Other income"). Only the count is capped.
     _income_flat(g, income_rows, 0.0, COMPACT_MAX_INCOME if compact else MAX_CATEGORIES_PER_GROUP)
     if shortfall > _EPSILON:
-        g.link(g.node("shortfall", "From savings", 0, "shortfall", shortfall), "total", shortfall)
+        node = g.node(
+            "shortfall", "From savings", 0, "shortfall", shortfall, ui_msg("plan.flow.fromSavings")
+        )
+        g.link(node, "total", shortfall)
     _spend(g, spend_rows, floor, compact)
     if saved > _EPSILON:
-        g.link("total", g.node("saved", "Saved", 2, "saved", saved), saved)
+        g.link("total", g.node("saved", "Saved", 2, "saved", saved, ui_msg("plan.flow.saved")), saved)
 
     return {
         "income_total": income,

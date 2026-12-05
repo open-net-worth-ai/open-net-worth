@@ -20,6 +20,8 @@
 // a dashboard with the Calendar widget fetched the month twice. Hence `resolveMonth` below —
 // the parameter is always present in the key, never sometimes.
 
+import { useMemo } from 'react'
+import { useTServer } from '../../i18n'
 import { useDataVersion } from '../useDataVersion'
 import { type QueryCacheResult, useQueryCache } from '../../state/queryCache'
 import { querySource } from './dataQuery'
@@ -184,12 +186,23 @@ export function useCashFlowGraph(
 ): QueryCacheResult<CashFlowGraph> {
   const version = useDataVersion([...PLANNING_SIGNALS])
   const key = `/api/cashflow/flow?month=${month}&compact=${compact}${scopeQuery(scope)}`
-  return useQueryCache<CashFlowGraph>(
+  const ts = useTServer()
+  const result = useQueryCache<CashFlowGraph>(
     key,
     () =>
       querySource<CashFlowGraph>('cashflow_flow', { month, compact, ...scopeParams(scope) }, key),
     { version },
   )
+  const graph = result.data
+  const data = useMemo(
+    () =>
+      graph && {
+        ...graph,
+        nodes: graph.nodes.map((n) => ({ ...n, label: ts(n.label, n.i18n?.label) })),
+      },
+    [graph, ts],
+  )
+  return { ...result, data }
 }
 
 /** Dividends received YTD, the next 90 days of payments, and the 12-month forecast. */
