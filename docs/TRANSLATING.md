@@ -163,6 +163,13 @@ an `i18n` object holding the catalog key and its values, made with
 `backend.core.ui_text.ui_msg("area.x.y", name=…, count=…)` — a value may itself be a `ui_msg`.
 The screen shows it with `const ts = useTServer(); ts(item.narrative, item.i18n?.narrative)`,
 which falls back to the English when this client does not know the key.
+**Errors** work the same way. Raise the domain error with its interface text,
+`raise NotFoundError("Account not found", ui=ui_msg("accounts.error.accountNotFound"))`, or in a
+router `raise ui_error(404, "Account not found", ui_msg(...))` (`backend/api/error_i18n.py`).
+The response gains `detail_i18n` beside `detail`, and `authFetch` swaps `detail` for the
+translation, so a screen that shows `detail` needs no change. Keep the English catalog value
+identical to the server's English. A router that words its own `detail` instead of passing the
+domain error's message on gets no translation.
 `tests/test_ui_text_keys.py` fails when a `ui_msg` key is missing from any language. Text a
 model writes (Lucius, Intel stories) and the user's own data are not translated.
 

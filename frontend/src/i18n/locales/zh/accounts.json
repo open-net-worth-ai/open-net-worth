@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "找不到账户",
   "accounts.import.skipReason.missingFitid": "缺少交易 ID（FITID）",
   "accounts.import.skipReason.invalidCdtDbtInd": "借贷标识缺失或无效",
-  "accounts.tagField.placeholder": "添加标签…"
+  "accounts.tagField.placeholder": "添加标签…",
+  "accounts.error.accountNotFound": "未找到账户。",
+  "accounts.error.transactionNotFound": "未找到交易。"
 }

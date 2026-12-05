@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "account not found",
   "accounts.import.skipReason.missingFitid": "missing transaction ID (FITID)",
   "accounts.import.skipReason.invalidCdtDbtInd": "missing or invalid credit/debit indicator",
-  "accounts.tagField.placeholder": "Add tags…"
+  "accounts.tagField.placeholder": "Add tags…",
+  "accounts.error.accountNotFound": "Account not found",
+  "accounts.error.transactionNotFound": "Transaction not found"
 }

@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "không tìm thấy tài khoản",
   "accounts.import.skipReason.missingFitid": "thiếu mã giao dịch (FITID)",
   "accounts.import.skipReason.invalidCdtDbtInd": "thiếu hoặc sai chỉ báo ghi nợ/ghi có",
-  "accounts.tagField.placeholder": "Thêm thẻ…"
+  "accounts.tagField.placeholder": "Thêm thẻ…",
+  "accounts.error.accountNotFound": "Không tìm thấy tài khoản.",
+  "accounts.error.transactionNotFound": "Không tìm thấy giao dịch."
 }

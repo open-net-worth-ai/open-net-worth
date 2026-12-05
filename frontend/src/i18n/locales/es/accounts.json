@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "cuenta no encontrada",
   "accounts.import.skipReason.missingFitid": "falta el ID de transacción (FITID)",
   "accounts.import.skipReason.invalidCdtDbtInd": "indicador de crédito/débito ausente o no válido",
-  "accounts.tagField.placeholder": "Añadir etiquetas…"
+  "accounts.tagField.placeholder": "Añadir etiquetas…",
+  "accounts.error.accountNotFound": "No se encontró la cuenta.",
+  "accounts.error.transactionNotFound": "No se encontró la transacción."
 }

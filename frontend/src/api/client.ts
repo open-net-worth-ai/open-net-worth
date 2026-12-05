@@ -10,6 +10,7 @@
 // that read `res.body.getReader()` (e.g. the chat SSE stream in useChat.ts)
 // keep working.
 
+import { tServer, type ServerMessage } from '../i18n'
 import { reauthUrlFrom } from '../utils/gatewayReauth'
 
 /** `reauth` is the gateway's sign-back-in URL when the 401 carried one. */
@@ -109,5 +110,26 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
   if (res.status === 401) unauthorizedHandler?.(await reauthUrlFrom(res))
 
-  return res
+  return translateErrorDetail(res)
+}
+
+/** An error whose JSON body carries `detail_i18n` (backend/api/error_i18n.py) comes back with
+ *  `detail` in the interface language, so every caller that shows `detail` shows it
+ *  translated. Anything else — a success, a stream, a body without it — is returned as is. */
+export async function translateErrorDetail(res: Response): Promise<Response> {
+  if (res.ok || !res.headers.get('content-type')?.includes('application/json')) return res
+  let body: { detail?: unknown; detail_i18n?: ServerMessage }
+  try {
+    body = await res.clone().json()
+  } catch {
+    return res
+  }
+  if (typeof body?.detail !== 'string' || !body.detail_i18n) return res
+  const detail = tServer(body.detail, body.detail_i18n)
+  if (detail === body.detail) return res
+  return new Response(JSON.stringify({ ...body, detail }), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  })
 }

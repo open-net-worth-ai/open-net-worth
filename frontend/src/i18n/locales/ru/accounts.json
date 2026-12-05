@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "счёт не найден",
   "accounts.import.skipReason.missingFitid": "нет идентификатора операции (FITID)",
   "accounts.import.skipReason.invalidCdtDbtInd": "признак зачисления/списания отсутствует или неверен",
-  "accounts.tagField.placeholder": "Добавьте теги…"
+  "accounts.tagField.placeholder": "Добавьте теги…",
+  "accounts.error.accountNotFound": "Счёт не найден.",
+  "accounts.error.transactionNotFound": "Операция не найдена."
 }

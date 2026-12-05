@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
+from backend.api.error_i18n import ui_error
 from backend.core import audit_context
 from backend.core.errors import (
     ConflictError,
@@ -30,6 +31,7 @@ from backend.core.errors import (
     to_http_status,
 )
 from backend.core.txn_sources import display_source, ext_ref_pairs
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.models.transaction import TxnKind
 from backend.services import audit as audit_svc
@@ -534,7 +536,7 @@ def get_account(account_id: str):
     balances went stale after an edit)."""
     a = svc.accounts.find_by_id(account_id)
     if a is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     return svc.account_with_balance(a)
 
 
@@ -600,7 +602,7 @@ def update_account(account_id: str, body: AccountUpdate):
 
     existing = svc.accounts.find_by_id(account_id)
     if existing is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
 
     changes = body.model_dump(exclude_none=True)
 
@@ -630,7 +632,7 @@ def update_account(account_id: str, body: AccountUpdate):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if updated is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
 
     # Return the HYDRATED account (balance/cleared_balance + base) so a client editing an
     # account doesn't replace its row with a balance-less one that renders as "NaN".
@@ -648,7 +650,7 @@ def preview_value_switch(account_id: str, to: Literal["total", "holdings"]):
 
     acct = svc.accounts.find_by_id(account_id)
     if acct is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     try:
         return account_value.preview_switch(acct, to)
     except OpenNetWorthError as exc:
@@ -710,7 +712,7 @@ def delete_account(account_id: str, force: bool = False):
             ) from exc
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if not deleted:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     return {"ok": True}
 
 
@@ -726,7 +728,7 @@ def get_account_statement(account_id: str):
 
     acc = svc.accounts.find_by_id(account_id)
     if acc is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     summary = statement_summary(account_id)
     if summary is None:
         return Response(status_code=204)
@@ -737,7 +739,7 @@ def get_account_statement(account_id: str):
 def get_account_balance(account_id: str):
     acc = svc.accounts.find_by_id(account_id)
     if acc is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     txns = svc.transactions.all()
     bal = svc.account_balance(acc, txns, svc.opening_date(acc, txns))
     return {
@@ -758,7 +760,7 @@ def reconcile_account(account_id: str, body: ReconcileBody):
 
     acct_row = svc.accounts.find_by_id(account_id)
     if acct_row is None:
-        raise HTTPException(404, "Account not found")
+        raise ui_error(404, "Account not found", ui_msg("accounts.error.accountNotFound"))
     try:
         real_balance = (
             account_value.reconcile_target(acct_row, body.real_total)
@@ -1292,7 +1294,7 @@ def update_transaction(txn_id: str, body: TransactionUpdate):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if rebuilt is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     return rebuilt
 
 
@@ -1318,7 +1320,7 @@ def set_transaction_cleared(txn_id: str, body: ClearedBody):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if updated is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     return updated
 
 
@@ -1327,7 +1329,7 @@ def set_transaction_hidden(txn_id: str, body: HiddenBody):
     """Hide/unhide a transaction from the register — display-only, no balance moves."""
     updated = svc.set_transaction_hidden(txn_id, body.hidden)
     if updated is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     return updated
 
 
@@ -1342,7 +1344,7 @@ def delete_transaction(txn_id: str):
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if txn_id in result["not_found"]:
         logger.warning("delete_transaction: not found txn_id=%s", txn_id)
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     logger.info("delete_transaction: soft-deleted txn_id=%s", txn_id)
     return {"ok": True}
 
@@ -1362,7 +1364,7 @@ def get_transaction_activity(txn_id: str):
     from ``txn_audit.json`` (best-effort minimal trail for rows that predate the feature)."""
     result = audit_svc.activity(txn_id)
     if result is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     return result
 
 
@@ -1768,7 +1770,7 @@ def get_transaction_by_id(txn_id: str):
     register page. 404 on missing/deleted."""
     t = svc.get_transaction(txn_id)
     if t is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
     t = dict(t)
     base = svc.base_currency()
     if t.get("kind") not in ("transfer",):

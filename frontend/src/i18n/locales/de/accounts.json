@@ -1614,5 +1614,7 @@
   "accounts.import.skipReason.accountNotFound": "Konto nicht gefunden",
   "accounts.import.skipReason.missingFitid": "Buchungs-ID (FITID) fehlt",
   "accounts.import.skipReason.invalidCdtDbtInd": "Soll-/Haben-Kennzeichen fehlt oder ist ungültig",
-  "accounts.tagField.placeholder": "Tags hinzufügen…"
+  "accounts.tagField.placeholder": "Tags hinzufügen…",
+  "accounts.error.accountNotFound": "Konto nicht gefunden.",
+  "accounts.error.transactionNotFound": "Buchung nicht gefunden."
 }
