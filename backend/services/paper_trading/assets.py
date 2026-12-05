@@ -14,6 +14,7 @@ from sqlalchemy import Connection
 
 from backend.core import units
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.instrument_store import InstrumentStore
 from backend.db.paper_store import PaperContractStore
 from backend.services import instruments as instruments_service
@@ -134,7 +135,10 @@ def resolve_key(asset_key: str, *, conn: Connection | None = None) -> PaperAsset
         ctr = PaperContractStore().find_by_id(ident, conn=conn)
         if ctr:
             return from_contract(ctr)
-    raise NotFoundError(f"Unknown paper asset '{asset_key}'.")
+    raise NotFoundError(
+        f"Unknown paper asset '{asset_key}'.",
+        ui=ui_msg("intel.error.paperUnknownAsset", asset=str(asset_key)),
+    )
 
 
 def resolve_request(asset: dict) -> str | None:
@@ -149,11 +153,14 @@ def resolve_request(asset: dict) -> str | None:
     if kind == "fx":
         code = str(asset.get("symbol") or asset.get("currency") or "").upper()
         if not _CCY_RE.match(code):
-            raise ValidationError("A currency is a three-letter code, such as EUR.")
+            raise ValidationError(
+                "A currency is a three-letter code, such as EUR.",
+                ui=ui_msg("intel.error.paperCurrencyCode"),
+            )
         return f"ccy:{code}"
     query = str(asset.get("symbol") or asset.get("price_source_id") or "").strip()
     if not query:
-        raise ValidationError("Pick an asset to trade.")
+        raise ValidationError("Pick an asset to trade.", ui=ui_msg("intel.error.paperPickAsset"))
     inst, _created = instruments_service.resolve_instrument(
         query,
         asset_class=asset.get("asset_class"),
@@ -163,7 +170,10 @@ def resolve_request(asset: dict) -> str | None:
         allow_duplicate_symbol=True,
     )
     if not inst:
-        raise ValidationError(f"Could not find '{query}'. Try its ticker.")
+        raise ValidationError(
+            f"Could not find '{query}'. Try its ticker.",
+            ui=ui_msg("intel.error.paperAssetNotFound", query=query),
+        )
     return f"inst:{inst['id']}"
 
 

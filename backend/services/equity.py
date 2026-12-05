@@ -34,6 +34,7 @@ from sqlalchemy import Connection
 from backend.core.errors import NotFoundError, ValidationError
 from backend.core.fx import base_currency, to_base
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.core.write_receipt import record_write
 from backend.db.engine import locked_unit_of_work
@@ -145,7 +146,11 @@ def _grant_create(change: dict) -> dict:
 
     inst = instruments.find_by_id(change.get("instrument_id", ""))
     if not inst:
-        raise ValidationError("instrument not found", instrument_id=change.get("instrument_id"))
+        raise ValidationError(
+            "instrument not found",
+            instrument_id=change.get("instrument_id"),
+            ui=ui_msg("equity.error.instrumentNotFound"),
+        )
 
     tax_event = change.get("tax_event", "at_vest")
     if tax_event not in _VALID_TAX_EVENTS:
@@ -160,6 +165,7 @@ def _grant_create(change: dict) -> dict:
             "Σ tranche.units must equal total_units (±0.01)",
             total_units=total_units,
             tranche_sum=round(tranche_sum, 4),
+            ui=ui_msg("equity.error.trancheSum"),
         )
 
     # Adopt an existing locked position or create one.
@@ -172,6 +178,7 @@ def _grant_create(change: dict) -> dict:
             raise ValidationError(
                 "an account is required — which custodian holds this grant?",
                 hint="pass account_id (from list_accounts) or account_name",
+                ui=ui_msg("equity.error.accountRequired"),
             )
         locked_position_id = _create_locked_position(inst, change, total_units)
 
@@ -251,6 +258,7 @@ def _edited_tranches(grant: dict, raw: list[dict]) -> list[dict]:
             raise ValidationError(
                 "this tranche has already vested — undo its vest before changing its units",
                 tranche_id=t["id"],
+                ui=ui_msg("equity.error.trancheVestedUnits"),
             )
     kept = {t["id"] for t in edited}
     dropped = [tid for tid, t in stored.items() if t.get("vested") and tid not in kept]
@@ -258,6 +266,7 @@ def _edited_tranches(grant: dict, raw: list[dict]) -> list[dict]:
         raise ValidationError(
             "a vested tranche can't be removed from the schedule — undo its vest first",
             tranche_id=dropped[0],
+            ui=ui_msg("equity.error.trancheVestedRemove"),
         )
     return edited
 
@@ -320,7 +329,10 @@ def _validate_grant_price(raw) -> Optional[float]:
         return None
     val = float(raw)
     if not math.isfinite(val) or val < 0:
-        raise ValidationError("grant_price_per_unit must be a finite number ≥ 0")
+        raise ValidationError(
+            "grant_price_per_unit must be a finite number ≥ 0",
+            ui=ui_msg("equity.error.grantPriceNumber"),
+        )
     return val
 
 
@@ -328,7 +340,9 @@ def _grant_update(change: dict) -> dict:
     grant_id = change.get("grant_id") or change.get("id")
     grant = grants.find_by_id(grant_id) if grant_id else None
     if not grant:
-        raise NotFoundError("grant not found", grant_id=grant_id)
+        raise NotFoundError(
+            "grant not found", grant_id=grant_id, ui=ui_msg("equity.error.grantNotFound")
+        )
     updates: dict = {}
     for field in ("grant_date", "currency", "note"):
         if field in change:
@@ -384,7 +398,9 @@ def _grant_cancel(change: dict) -> dict:
     grant_id = change.get("grant_id") or change.get("id")
     grant = grants.find_by_id(grant_id) if grant_id else None
     if not grant:
-        raise NotFoundError("grant not found", grant_id=grant_id)
+        raise NotFoundError(
+            "grant not found", grant_id=grant_id, ui=ui_msg("equity.error.grantNotFound")
+        )
     # Cancelled = forfeited: the unvested units stop counting (ADR 2026-10-07).
     with locked_unit_of_work(grants_tbl, positions_tbl) as conn:
         grants.update_grant(grant_id, {"status": "cancelled"}, conn=conn)
@@ -543,47 +559,65 @@ def _validate_vest(change: dict):
     tranche_id = change.get("tranche_id")
     grant = grants.find_by_id(grant_id) if grant_id else None
     if not grant:
-        raise NotFoundError("grant not found", grant_id=grant_id)
+        raise NotFoundError(
+            "grant not found", grant_id=grant_id, ui=ui_msg("equity.error.grantNotFound")
+        )
     if grant.get("status") not in ("active",):
         raise ValidationError(
-            f"grant is not active (status={grant.get('status')})", grant_id=grant_id
+            f"grant is not active (status={grant.get('status')})",
+            grant_id=grant_id,
+            ui=ui_msg("equity.error.grantNotActive", status=str(grant.get("status"))),
         )
 
     tranche = next((t for t in (grant.get("tranches") or []) if t.get("id") == tranche_id), None)
     if not tranche:
-        raise NotFoundError("tranche not found", tranche_id=tranche_id)
+        raise NotFoundError(
+            "tranche not found", tranche_id=tranche_id, ui=ui_msg("equity.error.trancheNotFound")
+        )
     if tranche.get("vested"):
-        raise ValidationError("tranche already vested", tranche_id=tranche_id)
+        raise ValidationError(
+            "tranche already vested",
+            tranche_id=tranche_id,
+            ui=ui_msg("equity.error.trancheAlreadyVested"),
+        )
 
     tranche_units = float(tranche.get("units") or 0)
     vest_units = float(change.get("units") or tranche_units or 0)
     if vest_units <= 0:
-        raise ValidationError("units must be positive")
+        raise ValidationError("units must be positive", ui=ui_msg("equity.error.unitsPositive"))
     if vest_units > tranche_units + 1e-9:
         raise ValidationError(
             "cannot vest more units than the tranche",
             requested=vest_units,
             tranche_units=tranche_units,
+            ui=ui_msg("equity.error.vestExceedsTranche"),
         )
 
     fmv_per_unit = change.get("fmv_per_unit")
     if fmv_per_unit is None:
-        raise ValidationError("fmv_per_unit is required")
+        raise ValidationError("fmv_per_unit is required", ui=ui_msg("equity.error.fmvRequired"))
     fmv_per_unit = float(fmv_per_unit)
     if not math.isfinite(fmv_per_unit) or fmv_per_unit < 0:
-        raise ValidationError("fmv_per_unit must be a finite number ≥ 0")
+        raise ValidationError(
+            "fmv_per_unit must be a finite number ≥ 0", ui=ui_msg("equity.error.fmvNumber")
+        )
 
     price_paid_raw = change.get("price_paid_per_unit")
     if price_paid_raw is not None:
         price_paid_val = float(price_paid_raw)
         if not math.isfinite(price_paid_val) or price_paid_val < 0:
-            raise ValidationError("price_paid_per_unit must be a finite number ≥ 0")
+            raise ValidationError(
+                "price_paid_per_unit must be a finite number ≥ 0",
+                ui=ui_msg("equity.error.pricePaidNumber"),
+            )
 
     inst = instruments.find_by_id(grant.get("instrument_id", ""))
     default_ccy = (inst or {}).get("quote_currency", "")
     fmv_currency = (change.get("fmv_currency") or default_ccy or "").upper()
     if not fmv_currency:
-        raise ValidationError("fmv_currency is required")
+        raise ValidationError(
+            "fmv_currency is required", ui=ui_msg("equity.error.fmvCurrencyRequired")
+        )
 
     vest_date = change.get("vest_date") or tranche.get("vest_date") or user_today().isoformat()
 
@@ -592,7 +626,10 @@ def _validate_vest(change: dict):
     locked_pos = positions.find_by_id(grant.get("locked_position_id", ""))
     account_id = (locked_pos or {}).get("account_id") or grant.get("account_id")
     if not account_id:
-        raise ValidationError("cannot determine account_id for vest; set account_id on grant")
+        raise ValidationError(
+            "cannot determine account_id for vest; set account_id on grant",
+            ui=ui_msg("equity.error.vestAccount"),
+        )
 
     return grant, tranche, vest_units, fmv_per_unit, fmv_currency, vest_date, account_id
 
@@ -675,7 +712,11 @@ def _vest_undo(change: dict) -> dict:
     vest_event_id = change.get("vest_event_id") or change.get("id")
     ev = vest_events.find_by_id(vest_event_id) if vest_event_id else None
     if not ev:
-        raise NotFoundError("vest event not found", vest_event_id=vest_event_id)
+        raise NotFoundError(
+            "vest event not found",
+            vest_event_id=vest_event_id,
+            ui=ui_msg("equity.error.vestEventNotFound"),
+        )
 
     lot_id = ev.get("lot_id")
     txn_id = ev.get("txn_id")
@@ -1009,10 +1050,14 @@ def fmv_prefill(grant_id: str, tranche_id: str) -> dict:
     the tranche's vest_date. ``fmv_per_unit=None, source='none'`` when no price."""
     grant = grants.find_by_id(grant_id)
     if not grant:
-        raise NotFoundError("grant not found", grant_id=grant_id)
+        raise NotFoundError(
+            "grant not found", grant_id=grant_id, ui=ui_msg("equity.error.grantNotFound")
+        )
     tranche = next((t for t in (grant.get("tranches") or []) if t.get("id") == tranche_id), None)
     if not tranche:
-        raise NotFoundError("tranche not found", tranche_id=tranche_id)
+        raise NotFoundError(
+            "tranche not found", tranche_id=tranche_id, ui=ui_msg("equity.error.trancheNotFound")
+        )
 
     vest_date = tranche.get("vest_date") or user_today().isoformat()
     inst = instruments.find_by_id(grant.get("instrument_id", ""))

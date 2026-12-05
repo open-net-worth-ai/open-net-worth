@@ -9,6 +9,7 @@ every lookup on every refresh, and an empty ticker hands the holding back to the
 from __future__ import annotations
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.services.followed_portfolios import edgar_13f
 from backend.services.followed_portfolios.model import normalize_symbol
 
@@ -17,13 +18,19 @@ def ticker_patch(row: dict, key: str, symbol: str) -> dict:
     """The store patch that sets (or, with ``symbol`` empty, clears) the ticker for the
     holding filed under ``key``, restamping both stored filings."""
     if row.get("kind") != "fund_13f":
-        raise ValidationError("Only a fund's 13F holdings take a ticker correction.")
+        raise ValidationError(
+            "Only a fund's 13F holdings take a ticker correction.",
+            ui=ui_msg("intel.error.followCorrection13f"),
+        )
     snaps = [s for s in (row.get("current"), row.get("previous")) if s]
     if not any(p.get("key") == key for s in snaps for p in s.get("positions") or []):
-        raise ValidationError("That holding is not in this portfolio's filings.")
+        raise ValidationError(
+            "That holding is not in this portfolio's filings.",
+            ui=ui_msg("intel.error.followHoldingMissing"),
+        )
     clean = normalize_symbol(symbol)
     if symbol.strip() and not clean:
-        raise ValidationError("That is not a ticker.")
+        raise ValidationError("That is not a ticker.", ui=ui_msg("intel.error.notATicker"))
     overrides = dict(row.get("ticker_overrides") or {})
     if clean:
         overrides[key] = clean
