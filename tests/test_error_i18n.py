@@ -68,3 +68,16 @@ def test_an_error_without_interface_text_is_unchanged():
 
 def test_unknown_route_404_is_unchanged():
     assert _client().get("/nope").json() == {"detail": "Not Found"}
+
+
+def test_a_tool_result_never_shows_the_model_the_screen_key():
+    from backend.ai.tools.registry import _compact_json
+
+    text = '{"error": "Lot not found", "error_ui": {"key": "investments.error.lotNotFound"}}'
+    assert _compact_json(text) == '{"error":"Lot not found"}'
+    assert _compact_json("[1, 2]") == "[1,2]"
+    assert _compact_json("not json") == "not json"
+
+
+def test_ui_msg_takes_a_value_named_key():
+    assert ui_msg("a.b", key="x") == {"key": "a.b", "vars": {"key": "x"}}

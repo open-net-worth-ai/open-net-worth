@@ -14,6 +14,6 @@ from __future__ import annotations
 from typing import Any
 
 
-def ui_msg(key: str, **vars: Any) -> dict[str, Any]:
+def ui_msg(key: str, /, **vars: Any) -> dict[str, Any]:
     """``{"key": key, "vars": {...}}`` — the translatable twin of an English sentence."""
     return {"key": key, "vars": vars} if vars else {"key": key}
