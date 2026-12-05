@@ -21,9 +21,11 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db.app_config_store import (
     CODE_EXEC_AUTO_RUN_FLAG,
     CODE_EXEC_ENABLED_FLAG,
@@ -69,9 +71,10 @@ def put_config(body: ConfigBody):
     if accent is not None:
         accent = accent.strip()
         if accent and not _HEX_RE.match(accent):
-            raise HTTPException(
-                status_code=422,
-                detail="accent_color must be a hex color like #3b86dd (or empty to reset)",
+            raise ui_error(
+                422,
+                "accent_color must be a hex color like #3b86dd (or empty to reset)",
+                ui_msg("settings.error.accentColor"),
             )
         changes["accent_color"] = accent
     return AppConfigStore().update(changes)

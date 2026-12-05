@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "Verbindung wird wiederhergestellt …",
   "chat.voice.status.ringing": "Klingelt …",
   "chat.voice.status.working": "Arbeitet …",
-  "chat.voice.unmute": "Stummschaltung aufheben"
+  "chat.voice.unmute": "Stummschaltung aufheben",
+  "chat.error.noConversation": "Diese Unterhaltung gibt es nicht.",
+  "chat.error.stillWorking": "Lucius arbeitet noch an der vorherigen Nachricht – warte, bis er fertig ist, bevor du eine weitere sendest.",
+  "chat.error.automationConversation": "Unterhaltungen aus Automatisierungsläufen gehören zur jeweiligen Automatisierung und können nicht im Chat gelöscht werden. Lösche die Automatisierung, um ihren Verlauf zu entfernen.",
+  "chat.error.noToolCall": "In dieser Unterhaltung gibt es diesen Tool-Aufruf nicht.",
+  "chat.error.tooManySkills": "In einer Nachricht können höchstens {max} Skills ausgewählt werden.",
+  "chat.error.unknownSkill": "Unbekannter strukturierter Skill {id}.",
+  "chat.error.skillDisabled": "Der strukturierte Skill {id} ist deaktiviert.",
+  "chat.error.skillModelOnly": "Der strukturierte Skill {id} ist nur für das Modell.",
+  "chat.error.automationApprovalMode": "Diese Unterhaltung ist ein Automatisierungslauf – ändere ihren Genehmigungsmodus in der Automatisierung."
 }

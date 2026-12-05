@@ -22,6 +22,8 @@ from backend.api._deps import (
     _host_allowed,
     _is_loopback,
 )
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 
 # Applied to every response that contains the raw API token in its body.
 _NO_STORE = {"Cache-Control": "no-store"}
@@ -296,7 +298,9 @@ def get_auth_settings(request: Request):
 def update_auth_settings(body: AuthSettingsBody):
     """Update auth behaviour settings. Omit a field to leave it unchanged."""
     if body.session_ttl is not None and body.session_ttl < 60:
-        raise HTTPException(422, "session_ttl must be at least 60 seconds")
+        raise ui_error(
+            422, "session_ttl must be at least 60 seconds", ui_msg("settings.error.sessionTtl")
+        )
     store = AuthStore()
     return store.update_auth_settings(
         session_ttl=body.session_ttl,
@@ -328,7 +332,11 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
             status_code=422,
         )
     if len(new_pw) < MIN_PASSWORD_LENGTH:
-        raise HTTPException(422, f"new password must be at least {MIN_PASSWORD_LENGTH} characters")
+        raise ui_error(
+            422,
+            f"new password must be at least {MIN_PASSWORD_LENGTH} characters",
+            ui_msg("settings.password.tooShort", count=MIN_PASSWORD_LENGTH),
+        )
 
     first_password = not store.is_password_set()
     refusal = _old_password_refusal(store, request, body.old_password)
@@ -367,19 +375,21 @@ def remove_password(body: RemovePasswordBody, request: Request, response: Respon
     _require_xhr(request)
     store = AuthStore()
     if not store.is_password_set():
-        raise HTTPException(409, "no password is set")
+        raise ui_error(409, "no password is set", ui_msg("settings.error.noPasswordSet"))
     settings = get_settings()
     if settings.auth_password or settings.auth_password_hash:
-        raise HTTPException(
+        raise ui_error(
             409,
             "the password is set by AUTH_PASSWORD / AUTH_PASSWORD_HASH — unset it and restart "
             "to remove the password",
+            ui_msg("settings.error.passwordFromEnv"),
         )
     if not store.trust_loopback() and not getattr(request.state, "desktop_authenticated", False):
-        raise HTTPException(
+        raise ui_error(
             409,
             "Turn on 'Don't ask for the password on this computer' first, or keep a password: "
             "removing it would open this book to every local request.",
+            ui_msg("settings.password.removalBlocked"),
         )
     refusal = _old_password_refusal(store, request, body.old_password)
     if refusal is not None:

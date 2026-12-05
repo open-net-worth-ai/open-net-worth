@@ -21,6 +21,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from backend.api._deps import _bearer_token
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db.app_config_store import BACKUP_ENABLED_FLAG, AppConfigStore
 from backend.services import backup as backup_service
 
@@ -45,7 +47,9 @@ def get_backup_settings():
 def put_backup_settings(body: BackupSettingsBody):
     cfg = AppConfigStore()
     if body.retention_days is not None and body.retention_days < 1:
-        raise HTTPException(status_code=422, detail="retention_days must be at least 1")
+        raise ui_error(
+            422, "retention_days must be at least 1", ui_msg("settings.error.retentionDays")
+        )
     if body.enabled is not None:
         cfg.set_flag(BACKUP_ENABLED_FLAG, body.enabled)
     if body.retention_days is not None:
@@ -103,7 +107,7 @@ def download_backup(request: Request, name: str, background: BackgroundTasks):
     """
     _require_xhr(request)
     if backup_service.resolve_backup(name) is None:
-        raise HTTPException(status_code=404, detail="unknown backup")
+        raise ui_error(404, "unknown backup", ui_msg("settings.error.unknownBackup"))
 
     tmp = Path(tempfile.mkdtemp(prefix="onw-backup-dl-")) / f"open-net-worth-backup-{name}.zip"
     result = backup_service.write_sanitised_copy(name, tmp)
@@ -144,5 +148,7 @@ def restore_backup(request: Request, name: str):
     result = backup_service.restore_backup(name)
     if not result.get("ok"):
         error = result.get("error") or "restore failed"
-        raise HTTPException(status_code=404 if error == "unknown backup" else 500, detail=error)
+        if error == "unknown backup":
+            raise ui_error(404, error, ui_msg("settings.error.unknownBackup"))
+        raise HTTPException(status_code=500, detail=error)
     return result

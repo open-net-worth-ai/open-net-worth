@@ -19,6 +19,7 @@ from typing import Callable
 
 from backend.core.audit_context import rules_applied
 from backend.core.errors import ConflictError, NotFoundError, OpenNetWorthError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.automation_store import AutomationStore
 from backend.db.engine import locked_unit_of_work
 from backend.db.tables import transactions as txns_tbl
@@ -173,7 +174,10 @@ def _check_ids(transaction_ids: object) -> list[str]:
     if not isinstance(transaction_ids, list) or not transaction_ids:
         raise ValidationError("transaction_ids must be a non-empty list")
     if len(transaction_ids) > MAX_TRANSACTIONS:
-        raise ValidationError(f"at most {MAX_TRANSACTIONS} transactions at a time")
+        raise ValidationError(
+            f"at most {MAX_TRANSACTIONS} transactions at a time",
+            ui=ui_msg("automations.error.tooManyTransactions", max=MAX_TRANSACTIONS),
+        )
     return list(dict.fromkeys(str(i) for i in transaction_ids))
 
 
@@ -224,7 +228,10 @@ def apply_rule_to_matches(
     if expected_total is not None and len(matched) != expected_total:
         raise ConflictError(
             f"The rule now matches {len(matched)} transactions, not {expected_total} — "
-            "check the preview again."
+            "check the preview again.",
+            ui=ui_msg(
+                "automations.error.ruleMatchesMoved", count=len(matched), expected=expected_total
+            ),
         )
     excluded = {str(i) for i in (exclude_ids or [])}
     ids = [i for i in matched if i not in excluded]
@@ -233,7 +240,8 @@ def apply_rule_to_matches(
     if len(ids) > MAX_ALL_MATCHES:
         raise ValidationError(
             f"The rule matches {len(ids)} transactions; at most {MAX_ALL_MATCHES} at a time — "
-            "narrow its conditions (an account or a date) and apply in parts."
+            "narrow its conditions (an account or a date) and apply in parts.",
+            ui=ui_msg("automations.error.ruleTooManyMatches", count=len(ids), max=MAX_ALL_MATCHES),
         )
     return _write(ids, rule_plan(body))
 

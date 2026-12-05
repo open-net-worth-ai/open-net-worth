@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "Reconnecting…",
   "chat.voice.status.ringing": "Ringing…",
   "chat.voice.status.working": "Working…",
-  "chat.voice.unmute": "Unmute"
+  "chat.voice.unmute": "Unmute",
+  "chat.error.noConversation": "No such conversation.",
+  "chat.error.stillWorking": "Lucius is still working on the previous message — wait for it to finish before sending another.",
+  "chat.error.automationConversation": "Automation run conversations are owned by their Automation and cannot be deleted from Chat. Delete the Automation to remove its run history.",
+  "chat.error.noToolCall": "No such tool call in this conversation.",
+  "chat.error.tooManySkills": "At most {max} skills can be selected in one message.",
+  "chat.error.unknownSkill": "Unknown structured skill {id}.",
+  "chat.error.skillDisabled": "Structured skill {id} is disabled.",
+  "chat.error.skillModelOnly": "Structured skill {id} is model-only.",
+  "chat.error.automationApprovalMode": "this conversation is an Automation run — change its approval mode on the Automation"
 }
