@@ -218,7 +218,7 @@
   "accounts.accountModal.institution": "Entidad",
   "accounts.accountModal.institutionHelp": "Agrupa las cuentas por banco o bróker.",
   "accounts.accountModal.note": "Nota",
-  "accounts.accountModal.noteHelp": "Cualquier otra cosa sobre esta cuenta que tú y la IA debáis saber.",
+  "accounts.accountModal.noteHelp": "Cualquier otra cosa sobre esta cuenta que la IA también deba saber.",
   "accounts.accountModal.notePlaceholder": "p. ej., Cuenta conjunta con Alex • se usa sobre todo para el alquiler y las facturas",
   "accounts.accountModal.accountDetails": "Detalles de la cuenta",
   "accounts.accountModal.lastFour": "Últimos 4 dígitos",

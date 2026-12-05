@@ -1064,7 +1064,7 @@
   "settings.memory.askAbout": "Dile a Lucius qué cambiar sobre {name}",
   "settings.memory.loading": "Cargando recuerdos",
   "settings.memory.noMatch": "Ningún recuerdo coincide con «{query}».",
-  "settings.memory.empty": "Aún no hay nada recordado. Cuéntale algo a Lucius abajo, o lo irá aprendiendo mientras habláis.",
+  "settings.memory.empty": "Aún no hay nada recordado. Cuéntale algo a Lucius abajo, o lo irá aprendiendo mientras conversan.",
   "settings.memory.editFact": "Editar: {text}",
   "settings.memory.forgetFact": "Olvidar: {text}",
   "settings.memory.saving": "Guardando…",
