@@ -377,6 +377,8 @@
   "chat.lucius.composer.stop": "Dừng",
   "chat.lucius.composer.stopTitle": "Dừng lượt hiện tại của cuộc trò chuyện này",
   "chat.lucius.composer.viewAttachment": "Xem tệp đính kèm",
+  "chat.lucius.credit.addCredit": "Nạp thêm tín dụng",
+  "chat.lucius.credit.dismiss": "Bỏ qua",
   "chat.lucius.ctx.ask": "Hỏi Lucius về mục này",
   "chat.lucius.dictate.blocked": "Tính năng đọc chính tả không dùng được micrô trong trình duyệt này. Hãy cho phép trang này dùng micrô, hoặc mở ứng dụng trong Chrome hay Safari.",
   "chat.lucius.dictate.idle": "Đọc chính tả",

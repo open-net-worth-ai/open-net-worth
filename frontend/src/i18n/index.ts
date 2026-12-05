@@ -20,6 +20,7 @@ export const CATALOG_FILES = {
   en: import.meta.glob<Catalog>('./locales/en/*.json', { eager: true, import: 'default' }),
   de: import.meta.glob<Catalog>('./locales/de/*.json', { eager: true, import: 'default' }),
   vi: import.meta.glob<Catalog>('./locales/vi/*.json', { eager: true, import: 'default' }),
+  ru: import.meta.glob<Catalog>('./locales/ru/*.json', { eager: true, import: 'default' }),
 }
 
 const en = merge(CATALOG_FILES.en)
@@ -28,6 +29,7 @@ export const LOCALES = {
   en: { name: 'English', messages: en },
   de: { name: 'Deutsch', messages: merge(CATALOG_FILES.de) },
   vi: { name: 'Tiếng Việt', messages: merge(CATALOG_FILES.vi) },
+  ru: { name: 'Русский', messages: merge(CATALOG_FILES.ru) },
 } as const
 
 export type Locale = keyof typeof LOCALES
