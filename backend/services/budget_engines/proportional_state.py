@@ -39,6 +39,7 @@ from calendar import monthrange
 from datetime import date
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 
 _LEGACY_BUCKETS: tuple[str, ...] = ("needs", "wants", "skip")
 
@@ -204,7 +205,9 @@ def groups_out(
             spent[r["group_id"]] = spent.get(r["group_id"], 0.0) + r["activity"]
     listed = list(groups)
     if NO_GROUP in rows_by_group:
-        listed.append({"id": NO_GROUP, "name": "No group"})
+        listed.append(
+            {"id": NO_GROUP, "name": "No group", "i18n": {"name": ui_msg("plan.lens.noGroup")}}
+        )
     out = []
     for g in listed:
         if not rows_by_group.get(g["id"]) and g.get("synced"):
@@ -213,6 +216,7 @@ def groups_out(
             {
                 "id": g["id"],
                 "name": g.get("name", ""),
+                **({"i18n": g["i18n"]} if "i18n" in g else {}),
                 "target": state["group_targets"].get(g["id"]),
                 "excluded": g["id"] in excluded,
                 "synced": bool(g.get("synced")),

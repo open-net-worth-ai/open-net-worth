@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "在此组件的设置中选择要列出的类别。",
   "dashboard.widgets.transactions.sell": "卖出",
   "dashboard.widgets.transactions.transfer": "转账",
-  "dashboard.widgets.transactions.unlabeled": "未标注"
+  "dashboard.widgets.transactions.unlabeled": "未标注",
+  "dashboard.panels.upcoming.sub.bill": "定期账单",
+  "dashboard.panels.upcoming.sub.card": "信用卡账单",
+  "dashboard.panels.upcoming.sub.cardEstimated": "信用卡账单（预估）",
+  "dashboard.panels.upcoming.sub.income": "定期收入"
 }

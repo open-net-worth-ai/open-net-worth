@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "Elige en los ajustes de este widget las categorías que quieres listar.",
   "dashboard.widgets.transactions.sell": "Venta",
   "dashboard.widgets.transactions.transfer": "Transferencia",
-  "dashboard.widgets.transactions.unlabeled": "Sin etiqueta"
+  "dashboard.widgets.transactions.unlabeled": "Sin etiqueta",
+  "dashboard.panels.upcoming.sub.bill": "Factura recurrente",
+  "dashboard.panels.upcoming.sub.card": "Factura de la tarjeta",
+  "dashboard.panels.upcoming.sub.cardEstimated": "Factura de la tarjeta (estimada)",
+  "dashboard.panels.upcoming.sub.income": "Ingreso recurrente"
 }

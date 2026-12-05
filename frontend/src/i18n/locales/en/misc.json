@@ -353,8 +353,6 @@
   "misc.signOut.everywhere.body": "This signs you out of the app and the Private Cloud portal, on this device and your other browsers.",
   "misc.signOut.everywhere.label": "Sign out everywhere",
   "misc.signOut.everywhere.title": "Sign out everywhere?",
-  "misc.signals.onTrackNarrative": "Your portfolio is within guidelines. No rebalancing or concentration alerts.",
-  "misc.signals.onTrackTag": "On track",
   "misc.skills.invalidList": "The server returned an invalid skills list.",
   "misc.thesis.loadFailed": "Couldn't load your thesis.",
   "misc.thesis.saveFailed": "Couldn't save your thesis. Try again.",

@@ -1,9 +1,9 @@
 import { Fragment, useEffect } from 'react'
 import { authFetch } from '../../../api/client'
-import { t as translate, useT } from '../../../i18n'
+import { t as translate, useLocale, useT } from '../../../i18n'
 import { useQueryCache } from '../../../state/queryCache'
 import { fAmountNative } from '../../../utils/format'
-import { CURRENCY_OPTIONS } from '../../firstrun/currencies'
+import { currencyOptionsFor } from '../../firstrun/currencies'
 import { Cluster, Text } from '../../ui'
 import { TYPE_LABELS, type AccountType } from '../accounts/categories'
 import { PMSelect } from '../accounts/ds'
@@ -52,6 +52,7 @@ export function CurrencyRow({
   onChange: (code: string) => void
 }) {
   const t = useT()
+  const locale = useLocale()
   return (
     <Cluster gap="--space-3" className="ynr-currency">
       <span className="form-label">{t('imports.settle.budgetCurrency')}</span>
@@ -59,7 +60,7 @@ export function CurrencyRow({
         className="ynr-dest"
         ariaLabel={t('imports.settle.budgetCurrencyAria', { value })}
         value={value}
-        options={CURRENCY_OPTIONS}
+        options={currencyOptionsFor(locale)}
         disabled={disabled}
         searchable
         searchPlaceholder={t('imports.settle.searchCurrencies')}

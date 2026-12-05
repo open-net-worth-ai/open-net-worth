@@ -9,7 +9,7 @@ import { WidgetPlaceholder, WidgetSkeleton } from '../WidgetPlaceholder'
 import { TimelineStrip } from '../Timeline'
 import type { PanelDefinition, PanelViewProps } from './panel'
 import type { UpcomingPanel } from './types'
-import { useT } from '../../../../i18n'
+import { useT, useTServer } from '../../../../i18n'
 import { Trans } from '../../../../i18n/Trans'
 
 // The calendar's colours: money coming in is green, money going out red.
@@ -17,6 +17,7 @@ const directionColor = (d: 'in' | 'out'): string => (d === 'in' ? 'var(--good)' 
 
 function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewProps<UpcomingPanel>) {
   const t = useT()
+  const ts = useTServer()
   const footer = onNavigate && (
     <button type="button" className="ov-panel-link" onClick={() => onNavigate('commitments')}>
       {data?.no_dated_bills
@@ -128,7 +129,7 @@ function UpcomingView({ instance, def, onNavigate, data, loading }: PanelViewPro
             <span className="ov-upcoming-date">{fDate(e.date)}</span>
             <span className="ov-upcoming-dot" style={{ background: directionColor(e.direction) }} />
             <span className="ov-upcoming-label">
-              {e.label} <span className="ov-upcoming-sub">• {e.sub}</span>
+              {e.label} <span className="ov-upcoming-sub">• {ts(e.sub, e.i18n?.sub)}</span>
             </span>
             <span className="ov-upcoming-amt">
               {e.amount_base != null && <Money as="span">{fBase(e.amount_base)}</Money>}{' '}

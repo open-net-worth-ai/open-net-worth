@@ -150,7 +150,7 @@ export function AssetWatchlistMenu({ ticker, assetClass, onChanged }: Props) {
       const res = await authFetch('/api/watchlists', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'New watchlist' }),
+        body: JSON.stringify({ name: tr('intel.watchlistMenu.new') }),
       })
       if (!res.ok) return
       const wl = await res.json()

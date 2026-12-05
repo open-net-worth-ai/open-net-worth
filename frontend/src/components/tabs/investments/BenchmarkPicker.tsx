@@ -13,7 +13,7 @@ import { useIsMobile } from '../../../hooks/useIsMobile'
 import { prepareBenchmark } from '../../../api/portfolio'
 import type { BenchmarkRosterItem } from '../../../types/portfolio'
 import { resolveMarket, useMarketSearch, type MarketResult } from '../automations/TickerPicker'
-import { useT, type TFunction } from '../../../i18n'
+import { useT, useTServer, type TFunction, type TServerFunction } from '../../../i18n'
 
 const POP_W = 320
 
@@ -28,14 +28,20 @@ interface Row {
 
 function rowsFor(
   t: TFunction,
+  ts: TServerFunction,
   query: string,
   roster: BenchmarkRosterItem[],
   market: MarketResult[],
 ): Row[] {
   const q = query.trim().toLocaleLowerCase()
   const own = roster
-    .filter((b) => !q || b.label.toLocaleLowerCase().includes(q))
-    .map((b) => ({ id: `r-${b.key || 'none'}`, label: b.label, group: b.group || '', roster: b }))
+    .map((b) => ({
+      id: `r-${b.key || 'none'}`,
+      label: ts(b.label, b.i18n?.label),
+      group: ts(b.group || '', b.i18n?.group),
+      roster: b,
+    }))
+    .filter((r) => !q || r.label.toLocaleLowerCase().includes(q))
   if (!q) return own
   const listed = new Set(roster.map((b) => b.symbol.toLocaleLowerCase()))
   const fromMarket = market
@@ -71,12 +77,16 @@ export function BenchmarkPicker({
   const wrapRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const { results, loading } = useMarketSearch(query, open)
-  const rows = useMemo(() => rowsFor(t, query, roster, results), [t, query, roster, results])
+  const ts = useTServer()
+  const rows = useMemo(
+    () => rowsFor(t, ts, query, roster, results),
+    [t, ts, query, roster, results],
+  )
   const current = roster.find((b) => b.key === value)
   const label = current
     ? current.key
-      ? t('investments.benchmarkPicker.vs', { name: current.label })
-      : current.label
+      ? t('investments.benchmarkPicker.vs', { name: ts(current.label, current.i18n?.label) })
+      : ts(current.label, current.i18n?.label)
     : t('investments.benchmarkPicker.vs', { name: value })
 
   const close = () => {

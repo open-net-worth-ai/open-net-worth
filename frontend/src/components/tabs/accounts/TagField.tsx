@@ -36,7 +36,7 @@ export interface TagFieldProps {
 export function TagField({
   value,
   onChange,
-  placeholder = 'Add tags…',
+  placeholder,
   autoFocus,
   compact,
   onLeave,
@@ -207,7 +207,7 @@ export function TagField({
         data-addfield={addField ? '' : undefined}
         aria-label={id ? undefined : tr('accounts.tagField.tags')}
         autoFocus={autoFocus}
-        placeholder={value.length ? '' : placeholder}
+        placeholder={value.length ? '' : (placeholder ?? tr('accounts.tagField.placeholder'))}
         value={query}
         onFocus={() => {
           setSel(null)

@@ -1691,3 +1691,19 @@ export function progressStageStatus(
   if (!progress.done && index === lastIndex) return 'on'
   return 'future'
 }
+
+// The parsers (backend/services/import_*.py) name why a row was left out in a few fixed phrases.
+const SKIP_REASON_KEY: Record<string, string> = {
+  'missing date': 'accounts.import.skipReason.missingDate',
+  'unparseable amount': 'accounts.import.skipReason.unparseableAmount',
+  'zero amount': 'accounts.import.skipReason.zeroAmount',
+  'account not found': 'accounts.import.skipReason.accountNotFound',
+  'missing FITID': 'accounts.import.skipReason.missingFitid',
+  'missing or invalid CdtDbtInd': 'accounts.import.skipReason.invalidCdtDbtInd',
+}
+
+/** Why a row was skipped, in the interface language; an unknown phrase is shown as sent. */
+export function skipReasonText(reason: string): string {
+  const key = SKIP_REASON_KEY[reason]
+  return key ? t(key) : reason
+}

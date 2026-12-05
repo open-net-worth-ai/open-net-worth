@@ -75,6 +75,7 @@ import {
   progressPhaseLabel,
   progressStageStatus,
   formatElapsed,
+  skipReasonText,
 } from './importHelpers'
 import type {
   ImportPreviewDraft,
@@ -7100,7 +7101,7 @@ export function ImportModal({
                                     ? tr('accounts.import.skipped.rowN', { line: s.line })
                                     : tr('accounts.import.skipped.row'))}
                               </span>
-                              <span className="imp-skipped-reason">{s.reason}</span>
+                              <span className="imp-skipped-reason">{skipReasonText(s.reason)}</span>
                               {Number.isFinite(s.amount) && (
                                 <span className="imp-skipped-amt">
                                   {(s.amount || 0) < 0 ? '' : '+'}

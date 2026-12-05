@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "放弃你的更改？",
   "accounts.txnDetail.discardBody": "你在这里所做的编辑尚未保存。",
   "accounts.txnDetail.discard": "放弃",
-  "accounts.txnView.approxToday": "≈ 今天"
+  "accounts.txnView.approxToday": "≈ 今天",
+  "accounts.import.skipReason.missingDate": "缺少日期",
+  "accounts.import.skipReason.unparseableAmount": "金额无法识别",
+  "accounts.import.skipReason.zeroAmount": "金额为零",
+  "accounts.import.skipReason.accountNotFound": "找不到账户",
+  "accounts.import.skipReason.missingFitid": "缺少交易 ID（FITID）",
+  "accounts.import.skipReason.invalidCdtDbtInd": "借贷标识缺失或无效",
+  "accounts.tagField.placeholder": "添加标签…"
 }

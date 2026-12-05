@@ -5,6 +5,7 @@
 // (outlook.tsx) passes the CURRENTLY STAGED list, not the saved baseline, so adds/removes
 // accumulate across calls instead of a forgotten re-add silently dropping a prior one. Every
 // value is clamped here so the component applies blindly.
+import { t } from '../../../i18n'
 
 export interface WhatifLifeEvent {
   id: string
@@ -151,8 +152,8 @@ export function buildWhatifState(
       ...events,
       {
         // Counter + label (never Date.now()) — deterministic; unique within one staging.
-        id: `lx${n++}-${itemLabel(r, 'Event')}`,
-        label: itemLabel(r, 'Event'),
+        id: `lx${n++}-${itemLabel(r, t('plan.stageWhatif.event'))}`,
+        label: itemLabel(r, t('plan.stageWhatif.event')),
         amount: amt,
         age: clampAge(num(r.age) ?? ctx.currentAge + 5),
       },
@@ -173,7 +174,7 @@ export function buildWhatifState(
     streams = [
       ...streams,
       {
-        label: itemLabel(r, 'Income'),
+        label: itemLabel(r, t('plan.stageWhatif.income')),
         amount: amt,
         age,
         endAge: end != null && Math.round(end) > age ? Math.round(end) : null,

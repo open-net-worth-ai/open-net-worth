@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "Continue",
   "shared.whichAccount.title": "Which account?",
   "shared.zeroRetention.badge": "Zero retention · No training",
-  "shared.zeroRetention.googleCaveat": "Google keeps 30 days"
+  "shared.zeroRetention.googleCaveat": "Google keeps 30 days",
+  "shared.briefing.aiUnreachable": "Couldn't reach the AI to generate your briefing. Check your AI provider in Settings, then refresh.",
+  "shared.briefing.unreadable": "The AI returned a briefing we couldn't read. Try refreshing."
 }

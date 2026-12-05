@@ -353,8 +353,6 @@
   "misc.signOut.everywhere.body": "这会让你在此设备及其他浏览器上同时退出应用和 Private Cloud 门户。",
   "misc.signOut.everywhere.label": "在所有地方退出",
   "misc.signOut.everywhere.title": "在所有地方退出？",
-  "misc.signals.onTrackNarrative": "你的投资组合在指导范围内。没有再平衡或集中度提醒。",
-  "misc.signals.onTrackTag": "正常",
   "misc.skills.invalidList": "服务器返回的技能列表无效。",
   "misc.thesis.loadFailed": "无法加载你的投资逻辑。",
   "misc.thesis.saveFailed": "无法保存你的投资逻辑。请重试。",

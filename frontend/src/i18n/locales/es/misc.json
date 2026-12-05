@@ -353,8 +353,6 @@
   "misc.signOut.everywhere.body": "Esto cierra tu sesión en la app y en el portal de Private Cloud, en este dispositivo y en tus otros navegadores.",
   "misc.signOut.everywhere.label": "Cerrar sesión en todas partes",
   "misc.signOut.everywhere.title": "¿Cerrar sesión en todas partes?",
-  "misc.signals.onTrackNarrative": "Tu cartera está dentro de las pautas. No hay alertas de reequilibrio ni de concentración.",
-  "misc.signals.onTrackTag": "En camino",
   "misc.skills.invalidList": "El servidor devolvió una lista de habilidades no válida.",
   "misc.thesis.loadFailed": "No se pudo cargar tu tesis.",
   "misc.thesis.saveFailed": "No se pudo guardar tu tesis. Inténtalo de nuevo.",

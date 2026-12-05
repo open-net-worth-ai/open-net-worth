@@ -698,7 +698,7 @@ export function MonitorsWorkspace({
     const res = await authFetch('/api/watchlists', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'New watchlist' }),
+      body: JSON.stringify({ name: t('intel.monitors.newWatchlist') }),
     })
     if (res.status === 409) {
       setCreateErr(await errorDetail(res, t('intel.monitors.nameExists')))
