@@ -18,8 +18,10 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from backend.api._blob_response import inline_blob_headers
+from backend.api.error_i18n import ui_error
 from backend.api.upload import _MAX_UPLOAD_BYTES
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.services.receipts import apply_receipt_change, receipt_store, receipts_for_transaction
 
 router = APIRouter()
@@ -29,7 +31,7 @@ def _require_transaction(txn_id: str) -> None:
     from backend.services import ledger as ledger_service
 
     if ledger_service.get_transaction(txn_id) is None:
-        raise HTTPException(404, "Transaction not found")
+        raise ui_error(404, "Transaction not found", ui_msg("accounts.error.transactionNotFound"))
 
 
 @router.get("/api/transactions/{txn_id}/receipts")

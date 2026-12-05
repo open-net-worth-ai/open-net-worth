@@ -17,6 +17,7 @@ from __future__ import annotations
 import re as _re
 
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.payee_store import PayeeStore
 from backend.db.transaction_store import txn_text
 from backend.services.payees import _normalize_payee
@@ -84,7 +85,8 @@ def _assert_name_available(name: str, *, exclude_id: str | None = None) -> None:
         ):
             raise ConflictError(
                 f"a payee whose normalized name matches already exists: "
-                f"'{other.get('name', other['id'])}'"
+                f"'{other.get('name', other['id'])}'",
+                ui=ui_msg("accounts.error.payeeNameTaken", payee=other.get("name", other["id"])),
             )
 
 
@@ -132,12 +134,17 @@ def _validate_rule(rule: dict) -> None:
         raise ValidationError(f"match_type must be one of: {sorted(_VALID_MATCH_TYPES)}")
     val = (rule.get("value") or "").strip()
     if not val:
-        raise ValidationError("rule value must be non-empty")
+        raise ValidationError(
+            "rule value must be non-empty", ui=ui_msg("accounts.error.payeeRuleValueEmpty")
+        )
     if mt == "regex":
         try:
             _re.compile(val)
         except _re.error as exc:
-            raise ValidationError(f"invalid regex: {exc}") from exc
+            raise ValidationError(
+                f"invalid regex: {exc}",
+                ui=ui_msg("accounts.error.payeeRuleInvalidRegex", reason=str(exc)),
+            ) from exc
 
 
 def resolve_payee_id(description: str, *, create: bool = True) -> str | None:
@@ -243,7 +250,8 @@ def require_payee(payee_id: str) -> dict:
     p = _store.find_by_id(payee_id)
     if p is None:
         raise NotFoundError(
-            f"payee {payee_id!r} not found — look it up with get_payees or create it with create_payee"
+            f"payee {payee_id!r} not found — look it up with get_payees or create it with create_payee",
+            ui=ui_msg("accounts.error.payeeNotFound"),
         )
     return p
 
@@ -317,7 +325,10 @@ def set_default_categories(payee_id: str, mapping: dict | None) -> dict:
     clean = normalize_default_categories(mapping)
     previous = _store.find_by_id(payee_id)
     if previous is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     result = _store.update_by_id(
         payee_id,
         {
@@ -326,7 +337,10 @@ def set_default_categories(payee_id: str, mapping: dict | None) -> dict:
         },
     )
     if result is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     return result
 
 
@@ -455,10 +469,11 @@ def create_payee(name: str, *, default_category: str | None = None) -> dict:
     on bad input."""
     name = (name or "").strip()
     if not name:
-        raise ValidationError("name must be non-empty")
+        raise ValidationError("name must be non-empty", ui=ui_msg("accounts.error.payeeNameEmpty"))
     if default_category is not None and default_category in _reserved_default_keys():
         raise ValidationError(
-            f"category {default_category!r} is structural and cannot be a payee default"
+            f"category {default_category!r} is structural and cannot be a payee default",
+            ui=ui_msg("accounts.error.payeeCategoryStructural"),
         )
 
     _assert_name_available(name)
@@ -492,9 +507,14 @@ def update_payee(payee_id: str, changes: dict) -> dict:
     if "name" in changes:
         name = (changes["name"] or "").strip()
         if not name:
-            raise ValidationError("name must be non-empty")
+            raise ValidationError(
+                "name must be non-empty", ui=ui_msg("accounts.error.payeeNameEmpty")
+            )
         if _store.find_by_id(payee_id) is None:
-            raise NotFoundError(f"payee {payee_id!r} not found")
+            raise NotFoundError(
+                f"payee {payee_id!r} not found",
+                ui=ui_msg("accounts.error.payeeNotFound"),
+            )
         _assert_name_available(name, exclude_id=payee_id)
         clean["name"] = name
     if "default_categories" in changes:
@@ -510,11 +530,17 @@ def update_payee(payee_id: str, changes: dict) -> dict:
     if not clean:
         p = _store.find_by_id(payee_id)
         if p is None:
-            raise NotFoundError(f"payee {payee_id!r} not found")
+            raise NotFoundError(
+                f"payee {payee_id!r} not found",
+                ui=ui_msg("accounts.error.payeeNotFound"),
+            )
         return p
     result = _store.update_by_id(payee_id, clean)
     if result is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     if "name" in clean:
         # A renamed payee must ANSWER to its new name, exactly as one created under that
         # name does (``create_payee`` seeds it). Otherwise: clean up an auto-minted bank
@@ -536,13 +562,22 @@ def merge_payees(source_id: str, target_id: str) -> dict:
     transactions that carry source_id to target_id, then delete the source entity.
     Returns the updated target. Raises ``NotFoundError`` / ``ValidationError``."""
     if source_id == target_id:
-        raise ValidationError("source and target payee must be different")
+        raise ValidationError(
+            "source and target payee must be different",
+            ui=ui_msg("accounts.error.payeeMergeSame"),
+        )
     source = _store.find_by_id(source_id)
     if source is None:
-        raise NotFoundError(f"source payee {source_id!r} not found")
+        raise NotFoundError(
+            f"source payee {source_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     target = _store.find_by_id(target_id)
     if target is None:
-        raise NotFoundError(f"target payee {target_id!r} not found")
+        raise NotFoundError(
+            f"target payee {target_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
 
     # Fold aliases from source into target
     for alias in source.get("aliases") or []:
@@ -582,11 +617,17 @@ def delete_payee(payee_id: str, *, reassign_to: str | None = None) -> None:
         raise ValidationError("payee_id required")
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
 
     if reassign_to:
         if not _store.find_by_id(reassign_to):
-            raise NotFoundError(f"reassign_to payee {reassign_to!r} not found")
+            raise NotFoundError(
+                f"reassign_to payee {reassign_to!r} not found",
+                ui=ui_msg("accounts.error.payeeNotFound"),
+            )
         _reassign_transactions(
             payee_id, reassign_to, note=f"payee_delete_reassign:{payee_id}->{reassign_to}"
         )
@@ -603,16 +644,23 @@ def add_alias(payee_id: str, raw_text: str) -> dict:
     norm = _normalize_payee(raw_text)
     if not norm:
         raise ValidationError(
-            "alias text normalizes to an empty string — try a more specific phrase"
+            "alias text normalizes to an empty string — try a more specific phrase",
+            ui=ui_msg("accounts.error.payeeAliasEmpty"),
         )
     existing = _store.find_by_alias(norm)
     if existing and existing["id"] != payee_id:
         raise ConflictError(
-            f"alias already claimed by payee '{existing.get('name', existing['id'])}'"
+            f"alias already claimed by payee '{existing.get('name', existing['id'])}'",
+            ui=ui_msg(
+                "accounts.error.payeeAliasClaimed", payee=existing.get("name", existing["id"])
+            ),
         )
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     result = _store.add_alias(payee_id, norm)
     return result or _store.find_by_id(payee_id)
 
@@ -622,7 +670,10 @@ def remove_alias(payee_id: str, alias: str) -> dict:
     Raises ``NotFoundError`` if the payee is missing."""
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     aliases = [a for a in (p.get("aliases") or []) if a != alias]
     result = _store.update_by_id(payee_id, {"aliases": aliases})
     return result or p
@@ -642,7 +693,10 @@ def _check_rule_conflict(rule: dict, exclude_payee_id: str) -> None:
                 and existing.get("value") == rule["value"]
             ):
                 raise ConflictError(
-                    f"rule already exists on payee '{other.get('name', other['id'])}'"
+                    f"rule already exists on payee '{other.get('name', other['id'])}'",
+                    ui=ui_msg(
+                        "accounts.error.payeeRuleExists", payee=other.get("name", other["id"])
+                    ),
                 )
 
 
@@ -653,7 +707,10 @@ def add_payee_rule(payee_id: str, match_type: str, value: str) -> dict:
     _validate_rule(rule)
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     _check_rule_conflict(rule, payee_id)
     rules = list(p.get("rules") or [])
     rules.append(rule)
@@ -664,10 +721,16 @@ def remove_payee_rule(payee_id: str, index: int) -> dict:
     """Remove the rule at position ``index``. Raises NotFoundError / ValidationError."""
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     rules = list(p.get("rules") or [])
     if index < 0 or index >= len(rules):
-        raise ValidationError(f"rule index {index} out of range (0–{len(rules) - 1})")
+        raise ValidationError(
+            f"rule index {index} out of range (0–{len(rules) - 1})",
+            ui=ui_msg("accounts.error.payeeRuleIndex"),
+        )
     rules.pop(index)
     return _store.update_by_id(payee_id, {"rules": rules}) or p
 
@@ -683,7 +746,10 @@ def set_payee_rules(payee_id: str, rules: list) -> dict:
             raise ValidationError(f"rule[{i}]: {exc}") from exc
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     clean = [{"match_type": r["match_type"], "value": r["value"].strip()} for r in rules]
     return _store.update_by_id(payee_id, {"rules": clean}) or p
 
@@ -735,7 +801,10 @@ def apply_payee_rules_to_existing(payee_id: str) -> dict:
 
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     rules = p.get("rules") or []
     if not rules:
         return {"updated": 0}
@@ -776,11 +845,17 @@ def apply_default_category_to_transactions(payee_id: str) -> dict:
 
     p = _store.find_by_id(payee_id)
     if p is None:
-        raise NotFoundError(f"payee {payee_id!r} not found")
+        raise NotFoundError(
+            f"payee {payee_id!r} not found",
+            ui=ui_msg("accounts.error.payeeNotFound"),
+        )
     per_kind = dict(p.get("default_categories") or {})
     per_kind = {k: v for k, v in per_kind.items() if k in _DEFAULT_CATEGORY_KINDS and v}
     if not per_kind:
-        raise ValidationError("payee has no default category set")
+        raise ValidationError(
+            "payee has no default category set",
+            ui=ui_msg("accounts.error.payeeNoDefaultCategory"),
+        )
 
     store = TransactionStore()
     txns = store.all()

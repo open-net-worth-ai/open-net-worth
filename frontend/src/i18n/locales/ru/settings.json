@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "Поиск по настройкам",
   "settings.shell.clearSearch": "Очистить поиск",
   "settings.shell.noHits": "Нет соответствующих настроек",
-  "settings.shell.yourProfile": "Ваш профиль"
+  "settings.shell.yourProfile": "Ваш профиль",
+  "settings.error.sessionTtl": "Срок сеанса должен быть не менее 60 секунд.",
+  "settings.error.noPasswordSet": "Пароль не установлен.",
+  "settings.error.passwordFromEnv": "Пароль задан переменными AUTH_PASSWORD / AUTH_PASSWORD_HASH — удалите их и перезапустите приложение, чтобы убрать пароль.",
+  "settings.error.timezoneInvalid": "{name} не является допустимым часовым поясом IANA.",
+  "settings.error.fireRateNumber": "Ставка изъятия для FIRE должна быть конечным числом.",
+  "settings.error.fireRatePositive": "Ставка изъятия для FIRE должна быть конечным числом больше 0.",
+  "settings.error.fireSpending": "Ежемесячные расходы на пенсии для FIRE должны быть конечным неотрицательным числом.",
+  "settings.error.monthlySaving": "Ежемесячные сбережения должны быть конечным числом.",
+  "settings.error.retentionDays": "Срок хранения должен быть не менее 1 дня.",
+  "settings.error.unknownBackup": "Неизвестная резервная копия.",
+  "settings.error.accentColor": "Акцентный цвет должен быть в формате hex, например #3b86dd (или пустым для сброса).",
+  "settings.error.mcpExists": "MCP-сервер уже существует: {id}",
+  "settings.error.builderPromptEmpty": "Опишите изменение, которое должен внести Open Net Worth.",
+  "settings.error.builderPromptLong": "Сократите запрос до {max} символов, а подробности приложите файлами.",
+  "settings.error.builderActive": "Запуск Builder {id} ещё выполняется. Остановите его, прежде чем начинать другой.",
+  "settings.error.builderEngineMissing": "{engine} не установлен или отсутствует в настроенном PATH.",
+  "settings.error.builderRunNotFound": "Запуск Builder не найден."
 }

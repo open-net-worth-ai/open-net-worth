@@ -60,6 +60,7 @@ from urllib.parse import urlparse
 import httpx
 
 from backend.core.errors import ExternalServiceError, RedirectNotRegisteredError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.enable_banking_config_store import EnableBankingConfigStore
 from backend.services import ledger as ledger_service
@@ -115,9 +116,15 @@ def _sign_jwt(application_id: str, private_key_pem: str) -> str:
     try:
         key = serialization.load_pem_private_key(private_key_pem.encode("utf-8"), password=None)
     except (ValueError, TypeError) as exc:
-        raise ValidationError("the Enable Banking private key is not a valid PEM RSA key") from exc
+        raise ValidationError(
+            "the Enable Banking private key is not a valid PEM RSA key",
+            ui=ui_msg("connectors.error.ebKeyInvalid"),
+        ) from exc
     if not isinstance(key, rsa.RSAPrivateKey):
-        raise ValidationError("the Enable Banking private key must be an RSA key")
+        raise ValidationError(
+            "the Enable Banking private key must be an RSA key",
+            ui=ui_msg("connectors.error.ebKeyNotRsa"),
+        )
 
     now = int(datetime.now(timezone.utc).timestamp())
     header = {"alg": "RS256", "kid": application_id, "typ": "JWT"}
@@ -137,7 +144,10 @@ def _bearer(store: EnableBankingConfigStore) -> str:
     application_id = store.application_id()
     private_key = store.private_key()
     if not application_id or not private_key.strip():
-        raise ValidationError("Enable Banking application_id / private_key are not configured")
+        raise ValidationError(
+            "Enable Banking application_id / private_key are not configured",
+            ui=ui_msg("connectors.error.ebNotConfigured"),
+        )
     return _sign_jwt(application_id, private_key)
 
 
@@ -230,7 +240,10 @@ def list_institutions(country: str) -> list[dict]:
     the UI picker. Raises ``ValidationError`` on a bad country / auth / transport failure."""
     code = (country or "").strip().upper()
     if len(code) != 2:
-        raise ValidationError("country must be a 2-letter ISO code (e.g. FI, DE, FR)")
+        raise ValidationError(
+            "country must be a 2-letter ISO code (e.g. FI, DE, FR)",
+            ui=ui_msg("connectors.error.ebCountry"),
+        )
 
     rows = _aspsp_rows(_bearer(EnableBankingConfigStore()), code)
     out: list[dict] = []
@@ -259,7 +272,9 @@ def _app_redirect(redirect: str) -> str:
         return ""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValidationError("redirect must be an http(s) URL")
+        raise ValidationError(
+            "redirect must be an http(s) URL", ui=ui_msg("connectors.error.ebRedirect")
+        )
     return url
 
 
@@ -299,10 +314,15 @@ def start_authorization(aspsp: str, country: str, redirect: str) -> dict:
     ``ValidationError`` on a bad bank / auth / transport failure."""
     bank = (aspsp or "").strip()
     if not bank:
-        raise ValidationError("aspsp (bank) is required")
+        raise ValidationError(
+            "aspsp (bank) is required", ui=ui_msg("connectors.error.ebBankRequired")
+        )
     code = (country or "").strip().upper()
     if len(code) != 2:
-        raise ValidationError("country must be a 2-letter ISO code (e.g. FI, DE, FR)")
+        raise ValidationError(
+            "country must be a 2-letter ISO code (e.g. FI, DE, FR)",
+            ui=ui_msg("connectors.error.ebCountry"),
+        )
     app_url = _app_redirect(redirect)
 
     store = EnableBankingConfigStore()
@@ -365,7 +385,9 @@ def create_session(code: str, state: str = "") -> dict:
     ``ValidationError`` on a bad code / state / auth / transport failure."""
     auth_code = (code or "").strip()
     if not auth_code:
-        raise ValidationError("the authorization code is required")
+        raise ValidationError(
+            "the authorization code is required", ui=ui_msg("connectors.error.ebCodeRequired")
+        )
 
     store = EnableBankingConfigStore()
     now = datetime.now(timezone.utc)
@@ -374,7 +396,8 @@ def create_session(code: str, state: str = "") -> dict:
     if returned and pending is None:
         raise ValidationError(
             "This bank link doesn't match one started here, or it was already completed or"
-            " has expired. Click Link bank to start again."
+            " has expired. Click Link bank to start again.",
+            ui=ui_msg("connectors.error.ebLinkMismatch"),
         )
     if pending is None:
         pending = store.latest_pending_link(now=now) or {}
@@ -547,7 +570,10 @@ def remove_bank(key: str) -> dict:
     store = EnableBankingConfigStore()
     bank = store.bank((key or "").strip())
     if bank is None:
-        raise ValidationError("That bank isn't linked to Enable Banking.")
+        raise ValidationError(
+            "That bank isn't linked to Enable Banking.",
+            ui=ui_msg("connectors.error.ebBankNotLinked"),
+        )
     revoked = _revoke_session(_bearer(store), bank["session_id"])
     store.drop_bank(bank["key"])
     return {"removed": True, "revoked": revoked, "banks_left": len(store.banks())}

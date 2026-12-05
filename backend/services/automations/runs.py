@@ -19,6 +19,7 @@ from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
 from backend.core.run_steps import settle_in_flight_steps
 from backend.core.turn_cancel import take_cancel_reason
+from backend.core.ui_text import ui_msg
 from backend.db.automation_run_store import AutomationRunStore, TransitionConflict
 from backend.db.automation_runtime_store import AutomationRuntimeStore
 from backend.db.automation_store import DELETING_STATUS, AutomationStore
@@ -92,18 +93,27 @@ async def run_automation(
 ) -> dict:
     automation = AutomationStore().find_by_id(automation_id)
     if automation is None:
-        raise NotFoundError(f"automation {automation_id!r} not found")
+        raise NotFoundError(
+            f"automation {automation_id!r} not found",
+            ui=ui_msg("automations.error.notFound", id=repr(automation_id)),
+        )
     if automation.get("execution", {}).get("kind") != "lucius":
         raise ValidationError("automation execution must use Lucius")
     trigger_data = dict(trigger) if isinstance(trigger, dict) else {"kind": str(trigger)}
     run_id = run_id or new_id("run")
     claimed, acquired = _claim_runtime(automation_id, run_id)
     if not claimed:
-        raise ConflictError(f"automation {automation_id!r} is already running")
+        raise ConflictError(
+            f"automation {automation_id!r} is already running",
+            ui=ui_msg("automations.error.alreadyRunning", id=repr(automation_id)),
+        )
     latest = AutomationStore().find_persisted_by_id(automation_id)
     if latest is None or latest.get("status") == DELETING_STATUS:
         _rollback_runtime_claim(automation_id, run_id, acquired=acquired)
-        raise NotFoundError(f"automation {automation_id!r} not found")
+        raise NotFoundError(
+            f"automation {automation_id!r} not found",
+            ui=ui_msg("automations.error.notFound", id=repr(automation_id)),
+        )
     automation = latest
     if automation.get("execution", {}).get("kind") != "lucius":
         _rollback_runtime_claim(automation_id, run_id, acquired=acquired)
@@ -302,20 +312,33 @@ def automation_run_for_session(session_id: str) -> tuple[dict, dict] | None:
 def begin_automation_continuation(session_id: str) -> tuple[dict, dict]:
     owned = automation_run_for_session(session_id)
     if owned is None:
-        raise NotFoundError("automation conversation not found")
+        raise NotFoundError(
+            "automation conversation not found", ui=ui_msg("automations.error.conversationNotFound")
+        )
     automation, run = owned
     if run.get("status") == "running":
-        raise ConflictError("automation conversation is already processing a turn")
+        raise ConflictError(
+            "automation conversation is already processing a turn",
+            ui=ui_msg("automations.error.conversationBusy"),
+        )
     runtime = AutomationRuntimeStore().get_for_automation(automation["id"]) or {}
     if run.get("status") in _TERMINAL_STATUSES and runtime.get("running_run_id") == run["id"]:
-        raise ConflictError("the previous Automation turn is still finalizing")
+        raise ConflictError(
+            "the previous Automation turn is still finalizing",
+            ui=ui_msg("automations.error.turnFinalizing"),
+        )
     claimed, acquired = _claim_runtime(automation["id"], run["id"])
     if not claimed:
-        raise ConflictError(f"automation {automation['id']!r} is already running")
+        raise ConflictError(
+            f"automation {automation['id']!r} is already running",
+            ui=ui_msg("automations.error.alreadyRunning", id=repr(automation["id"])),
+        )
     latest = AutomationStore().find_persisted_by_id(automation["id"])
     if latest is None or latest.get("status") == DELETING_STATUS:
         _rollback_runtime_claim(automation["id"], run["id"], acquired=acquired)
-        raise NotFoundError("automation conversation not found")
+        raise NotFoundError(
+            "automation conversation not found", ui=ui_msg("automations.error.conversationNotFound")
+        )
     automation = latest
     try:
         started, _ = AutomationRunStore().transition(
@@ -326,7 +349,10 @@ def begin_automation_continuation(session_id: str) -> tuple[dict, dict]:
         )
     except TransitionConflict as exc:
         _rollback_runtime_claim(automation["id"], run["id"], acquired=acquired)
-        raise ConflictError("automation conversation is already processing a turn") from exc
+        raise ConflictError(
+            "automation conversation is already processing a turn",
+            ui=ui_msg("automations.error.conversationBusy"),
+        ) from exc
     except BaseException:
         _rollback_runtime_claim(automation["id"], run["id"], acquired=acquired)
         raise
@@ -492,7 +518,8 @@ def assert_automation_delete_safe(automation_id: str) -> None:
         live_task = task is not None and not task.done()
         if live_task or run.get("status") == "running":
             raise ConflictError(
-                "automation is currently running; wait for the turn to finish before deleting it"
+                "automation is currently running; wait for the turn to finish before deleting it",
+                ui=ui_msg("automations.error.deleteWhileRunning"),
             )
 
 

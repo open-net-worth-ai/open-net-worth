@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "Could not mark it paid — try again",
   "commitments.toast.missFailed": "Could not mark it not happening — try again",
   "commitments.toast.missed": "Marked not happening",
-  "commitments.toast.missedFundingPulled": "Marked not happening — funding pulled, planning a fix"
+  "commitments.toast.missedFundingPulled": "Marked not happening — funding pulled, planning a fix",
+  "commitments.error.paidTxnMissing": "Transaction '{id}' isn't in the ledger — link the transaction that paid it, or mark it paid without a link.",
+  "commitments.error.notFound": "Commitment not found",
+  "commitments.error.installmentNotFound": "Commitment or installment not found",
+  "commitments.error.fundingNotFound": "Commitment or funding source not found",
+  "commitments.error.actionNotFound": "Commitment or action not found"
 }

@@ -68,5 +68,13 @@
   "dedup.reason.externalRef": "已存在完全相同的外部参考号（{ref}）",
   "dedup.reason.exactId": "ID 完全一致",
   "dedup.reason.uniquePairing": "在完整的对账单区间内唯一配对",
-  "dedup.reason.possibleMatch": "可能与一笔现有交易重复。"
+  "dedup.reason.possibleMatch": "可能与一笔现有交易重复。",
+  "dedup.error.decisionNotFound": "未找到该决定。",
+  "dedup.error.noMergeRecorded": "该交易没有合并记录。",
+  "dedup.error.rejectedNotFound": "未找到被拒绝的标识。",
+  "dedup.error.reviewResolved": "未找到该待审核项，或已处理。",
+  "dedup.error.reviewSuperseded": "其中一笔或两笔交易已不存在——此审核在被接受前已失效。",
+  "dedup.error.swapIncomingGone": "新进交易已不存在——此审核已失效。",
+  "dedup.error.swapNotAlternative": "该交易不是当前匹配项，也不是并列的备选项。",
+  "dedup.error.swapTargetGone": "目标交易已不存在。"
 }

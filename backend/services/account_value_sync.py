@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.payload_store import NamespacedSettingsStore
 from backend.db.tables import runtime_state
 from backend.services import account_value as av
@@ -321,7 +322,7 @@ def confirm_held(account_id: str, accept: bool) -> dict:
 
     account = ledger_service.accounts.find_by_id(account_id)
     if account is None:
-        raise NotFoundError("Account not found")
+        raise NotFoundError("Account not found", ui=ui_msg("accounts.error.accountNotFound"))
     if not av.enabled() or not av.applies(account) or av.source_of(account) != av.TOTAL:
         raise ValidationError("Only a Brokerage total account takes a connector's total.")
     prev = _same_link(account)

@@ -53,6 +53,7 @@ from sqlalchemy import Connection
 
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.db.category_store import CategoryStore
 from backend.db.engine import locked_unit_of_work
 from backend.db.envelope_groups_store import EnvelopeGroupsStore
@@ -228,7 +229,10 @@ def _assert_unique_label(label: str, *, exclude_id: str | None = None) -> None:
         if row.get("id") == exclude_id:
             continue
         if (row.get("label") or "").strip().lower() == wanted:
-            raise ConflictError(f"A category named '{label}' already exists")
+            raise ConflictError(
+                f"A category named '{label}' already exists",
+                ui=ui_msg("plan.error.categoryNameExists", label=label),
+            )
 
 
 # The app's own category palette (frontend budgetParts.NEWCAT_PALETTE). A category created
@@ -272,7 +276,10 @@ def create_category(
     """
     label = (label or "").strip()
     if not label:
-        raise ValidationError("label is required")
+        raise ValidationError(
+            "label is required",
+            ui=ui_msg("plan.error.labelRequired"),
+        )
     if kind not in _VALID_KINDS:
         raise ValidationError("kind must be expense, income, transfer, adjustment, or investment")
     _assert_unique_label(label)
@@ -282,7 +289,10 @@ def create_category(
 
     color = (color or "").strip().lower()
     if color and not _HEX_COLOR_RE.match(color):
-        raise ValidationError("color must be a 6-digit hex string like #3b86dd")
+        raise ValidationError(
+            "color must be a 6-digit hex string like #3b86dd",
+            ui=ui_msg("plan.error.colorHex"),
+        )
     color = color or _pick_category_color(store)
     entry: dict = {"id": cid, "label": label, "kind": kind, "color": color}
 
@@ -330,12 +340,18 @@ def rename_category(
     if not category_id:
         raise ValidationError("category_id is required")
     if category_id in STRUCTURAL_KEYS:
-        raise ValidationError(f"'{category_id}' is a structural category and cannot be renamed")
+        raise ValidationError(
+            f"'{category_id}' is a structural category and cannot be renamed",
+            ui=ui_msg("plan.error.structuralRename", id=category_id),
+        )
 
     store = CategoryStore()
     existing = store.get(category_id)
     if existing is None:
-        raise NotFoundError(f"Category '{category_id}' not found")
+        raise NotFoundError(
+            f"Category '{category_id}' not found",
+            ui=ui_msg("plan.error.categoryNotFound", id=category_id),
+        )
 
     merge_into = (merge_into or "").strip() or None
 
@@ -365,13 +381,20 @@ def rename_category(
         return {"ok": True, "category_id": category_id, "label": label, "merged": False}
 
     if merge_into == category_id:
-        raise ValidationError("cannot merge a category into itself")
+        raise ValidationError(
+            "cannot merge a category into itself",
+            ui=ui_msg("plan.error.categoryMergeSelf"),
+        )
     if merge_into in STRUCTURAL_KEYS:
         raise ValidationError(
-            f"'{merge_into}' is a structural category and cannot be a merge target"
+            f"'{merge_into}' is a structural category and cannot be a merge target",
+            ui=ui_msg("plan.error.structuralMergeTarget", id=merge_into),
         )
     if store.get(merge_into) is None:
-        raise NotFoundError(f"Category '{merge_into}' not found")
+        raise NotFoundError(
+            f"Category '{merge_into}' not found",
+            ui=ui_msg("plan.error.categoryNotFound", id=merge_into),
+        )
 
     # The two DB-table writes (transactions re-key, the losing
     # category row's delete) commit as ONE transaction (plan 4a task 5 — mirrors the 7 money
@@ -639,27 +662,41 @@ def delete_category(
     """
     category_id = (category_id or "").strip()
     if category_id in STRUCTURAL_KEYS:
-        raise ValidationError(f"'{category_id}' is a structural category and cannot be removed")
+        raise ValidationError(
+            f"'{category_id}' is a structural category and cannot be removed",
+            ui=ui_msg("plan.error.structuralRemove", id=category_id),
+        )
 
     store = CategoryStore()
     if store.get(category_id) is None:
-        raise NotFoundError(f"Category '{category_id}' not found")
+        raise NotFoundError(
+            f"Category '{category_id}' not found",
+            ui=ui_msg("plan.error.categoryNotFound", id=category_id),
+        )
 
     target: str | None = (reassign_to or "").strip() or None
     if target in STRUCTURAL_KEYS:
         raise ValidationError(
-            f"Cannot reassign transactions to the structural category_id '{target}'"
+            f"Cannot reassign transactions to the structural category_id '{target}'",
+            ui=ui_msg("plan.error.structuralReassign", id=target),
         )
     if target == category_id:
-        raise ValidationError("Cannot reassign a category to itself")
+        raise ValidationError(
+            "Cannot reassign a category to itself",
+            ui=ui_msg("plan.error.reassignSelf"),
+        )
     if target is not None and store.get(target) is None:
-        raise ValidationError(f"Reassign target '{target}' is not an existing category")
+        raise ValidationError(
+            f"Reassign target '{target}' is not an existing category",
+            ui=ui_msg("plan.error.reassignTargetMissing", id=target),
+        )
 
     in_use = category_in_use(category_id)
     if in_use and not reassign:
         raise ConflictError(
             f"'{category_id}' is used by {in_use} transaction(s). "
-            f"Pass reassign=true to move them to '{target}' before deleting."
+            f"Pass reassign=true to move them to '{target}' before deleting.",
+            ui=ui_msg("plan.error.categoryInUse", id=category_id, count=in_use),
         )
 
     # An Automation that assigns this category REFUSES the delete, the same way a referencing
@@ -676,7 +713,13 @@ def delete_category(
         raise ConflictError(
             f"'{category_id}' is assigned by {len(naming)} Automation(s): {listed}{more}. "
             f"Pass reassign to move them (a target re-points them; no target pauses them), "
-            "or edit them first — otherwise their next run fails on an unknown category."
+            "or edit them first — otherwise their next run fails on an unknown category.",
+            ui=ui_msg(
+                "plan.error.categoryInAutomations",
+                id=category_id,
+                count=len(naming),
+                names=f"{listed}{more}",
+            ),
         )
 
     # Scrub config references (no merge target — these are just removed). Assigned amounts
@@ -795,11 +838,17 @@ def set_category_hidden(category_id: str, hidden: bool) -> dict:
     if not category_id:
         raise ValidationError("category_id is required")
     if category_id in _NOT_HIDEABLE:
-        raise ValidationError(f"'{category_id}' is a structural category and cannot be hidden")
+        raise ValidationError(
+            f"'{category_id}' is a structural category and cannot be hidden",
+            ui=ui_msg("plan.error.structuralHide", id=category_id),
+        )
 
     store = CategoryStore()
     if store.get(category_id) is None:
-        raise NotFoundError(f"Category '{category_id}' not found")
+        raise NotFoundError(
+            f"Category '{category_id}' not found",
+            ui=ui_msg("plan.error.categoryNotFound", id=category_id),
+        )
 
     store.update_by_id(category_id, {"hidden": hidden})
     logger.info("set_category_hidden category_id=%s hidden=%s", category_id, hidden)
@@ -825,11 +874,17 @@ def set_category_color(category_id: str, color: str) -> dict:
         raise ValidationError("category_id is required")
     color = (color or "").strip().lower()
     if not _HEX_COLOR_RE.match(color):
-        raise ValidationError("color must be a 6-digit hex string like #3b86dd")
+        raise ValidationError(
+            "color must be a 6-digit hex string like #3b86dd",
+            ui=ui_msg("plan.error.colorHex"),
+        )
 
     store = CategoryStore()
     if store.get(category_id) is None:
-        raise NotFoundError(f"Category '{category_id}' not found")
+        raise NotFoundError(
+            f"Category '{category_id}' not found",
+            ui=ui_msg("plan.error.categoryNotFound", id=category_id),
+        )
 
     store.update_by_id(category_id, {"color": color})
     logger.info("set_category_color category_id=%s color=%s", category_id, color)

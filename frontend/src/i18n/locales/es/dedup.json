@@ -68,5 +68,13 @@
   "dedup.reason.externalRef": "La referencia externa exacta ya existe ({ref})",
   "dedup.reason.exactId": "ID exacto",
   "dedup.reason.uniquePairing": "Emparejamiento único en un periodo de extracto completo",
-  "dedup.reason.possibleMatch": "Posible coincidencia con una transacción existente."
+  "dedup.reason.possibleMatch": "Posible coincidencia con una transacción existente.",
+  "dedup.error.decisionNotFound": "No se encontró la decisión.",
+  "dedup.error.noMergeRecorded": "No hay ninguna combinación registrada para esa transacción.",
+  "dedup.error.rejectedNotFound": "No se encontró la identidad rechazada.",
+  "dedup.error.reviewResolved": "No se encontró el elemento de revisión o ya está resuelto.",
+  "dedup.error.reviewSuperseded": "Una o ambas transacciones ya no existen: esta revisión quedó obsoleta antes de poder aceptarse.",
+  "dedup.error.swapIncomingGone": "La transacción entrante ya no existe: esta revisión quedó obsoleta.",
+  "dedup.error.swapNotAlternative": "Esa transacción no es la coincidencia actual ni una alternativa empatada.",
+  "dedup.error.swapTargetGone": "La transacción de destino ya no existe."
 }

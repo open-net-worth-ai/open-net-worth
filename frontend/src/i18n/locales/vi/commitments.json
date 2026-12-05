@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "Không thể đánh dấu đã trả — hãy thử lại",
   "commitments.toast.missFailed": "Không thể đánh dấu là không diễn ra — hãy thử lại",
   "commitments.toast.missed": "Đã đánh dấu không diễn ra",
-  "commitments.toast.missedFundingPulled": "Đã đánh dấu không diễn ra — đã rút nguồn tiền, đang lên phương án xử lý"
+  "commitments.toast.missedFundingPulled": "Đã đánh dấu không diễn ra — đã rút nguồn tiền, đang lên phương án xử lý",
+  "commitments.error.paidTxnMissing": "Giao dịch “{id}” không có trong sổ cái — hãy liên kết giao dịch đã thanh toán, hoặc đánh dấu đã trả mà không liên kết.",
+  "commitments.error.notFound": "Không tìm thấy khoản phải trả",
+  "commitments.error.installmentNotFound": "Không tìm thấy khoản phải trả hoặc kỳ trả góp",
+  "commitments.error.fundingNotFound": "Không tìm thấy khoản phải trả hoặc nguồn vốn",
+  "commitments.error.actionNotFound": "Không tìm thấy khoản phải trả hoặc hành động"
 }

@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "Dieser Skill ist installiert, aber <warn>DEAKTIVIERT</warn>. Aktiviere ihn mit dem Schalter in seiner Detailansicht.",
   "skills.upload.installing": "Wird installiert …",
   "skills.upload.intro": "Lade eine <code>.zip</code> mit einer standardmäßigen <code>SKILL.md</code> hoch (Frontmatter <code>name</code> + <code>description</code> + Anweisungen). Skills nutzen die normale Tool-Erkennung und ändern nie die Tool-Richtlinien. Füge <code>references/*.md</code> für Dokumentation oder <code>scripts/*.py</code> für einen Skript-Skill hinzu. Wird <b>deaktiviert</b> installiert – prüfe ihn und aktiviere ihn dann. <link>Vorlage herunterladen</link>.",
-  "skills.upload.zipOnly": "Nur .zip-Dateien werden akzeptiert."
+  "skills.upload.zipOnly": "Nur .zip-Dateien werden akzeptiert.",
+  "skills.error.notFound": "Skill nicht gefunden.",
+  "skills.error.unknownStarter": "Unbekannter Starter-Skill.",
+  "skills.error.notZip": "Keine gültige .zip-Datei.",
+  "skills.error.zipTooManyFiles": "Zu viele Dateien in der ZIP-Datei (mehr als {max}).",
+  "skills.error.zipSymlink": "Die ZIP-Datei enthält einen Symlink ({name}) – abgelehnt.",
+  "skills.error.zipUnsafePath": "Unsicherer Pfad in der ZIP-Datei: {name}",
+  "skills.error.zipDuplicatePath": "Doppelter Pfad in der ZIP-Datei: {name}",
+  "skills.error.zipFileTooLarge": "Die Datei {name} ist zu groß (mehr als {max} Byte).",
+  "skills.error.zipTotalTooLarge": "Der Inhalt der ZIP-Datei überschreitet die Gesamtgrößengrenze.",
+  "skills.error.notUtf8": "{name} muss UTF-8-Text sein.",
+  "skills.error.uploadTooLarge": "Der Upload überschreitet die Grenze von {max} Byte.",
+  "skills.error.emptyUpload": "Leerer Upload.",
+  "skills.error.zipNoSkillMd": "Die ZIP-Datei muss eine SKILL.md enthalten (Standard-Frontmatter + Anweisungen)."
 }

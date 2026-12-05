@@ -7,7 +7,8 @@ nothing from FastAPI — ``to_http_status`` returns a plain ``int`` so ``core/``
 stays leaf-pure.
 
 Each error carries a stable machine ``code`` and a human-readable ``message``,
-plus arbitrary ``context`` kwargs (kept on the instance for logging/handlers).
+plus arbitrary ``context`` kwargs (kept on the instance for logging/handlers), and optionally
+``ui`` — the message as a catalog key the screen translates (``api/error_i18n.py``).
 """
 
 from __future__ import annotations
@@ -21,9 +22,14 @@ class OpenNetWorthError(Exception):
 
     code = "error"
 
-    def __init__(self, message: str = "", **context: Any) -> None:
+    def __init__(
+        self, message: str = "", *, ui: dict[str, Any] | None = None, **context: Any
+    ) -> None:
         super().__init__(message)
         self.message = message
+        # The message as interface text (``core.ui_text.ui_msg``), so a screen shows it in the
+        # interface language; ``message`` stays the English Lucius, MCP and the logs read.
+        self.ui = ui
         self.context: dict[str, Any] = context
 
 

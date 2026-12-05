@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 
 from backend.core import data_events
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.import_run_store import COLUMNS, ImportRunStore
 
 KINDS = ("import", "verify", "preview", "sync")
@@ -81,7 +82,10 @@ def start(
     store = ImportRunStore()
     with _lock:
         if store.has_running(provider):
-            raise ConflictError(busy or f"A {provider} run is already in progress.")
+            raise ConflictError(
+                busy or f"A {provider} run is already in progress.",
+                ui=None if busy else ui_msg("imports.error.runInProgress", provider=provider),
+            )
         run = _blank(provider, kind, plan_id, trigger, plan_name)
         store.insert(run)
     return run
@@ -119,7 +123,7 @@ def finish(run_id: str, status: str, **fields) -> None:
 def get(run_id: str) -> dict:
     run = ImportRunStore().get(run_id)
     if run is None:
-        raise NotFoundError("That run does not exist.")
+        raise NotFoundError("That run does not exist.", ui=ui_msg("imports.error.runNotFound"))
     return run
 
 
@@ -153,7 +157,9 @@ def list_runs(provider: str | None = None, include_archived: bool = False) -> li
 def archive(run_id: str) -> dict:
     run = get(run_id)
     if run["status"] == "running":
-        raise ConflictError("A run in progress can't be archived.")
+        raise ConflictError(
+            "A run in progress can't be archived.", ui=ui_msg("imports.error.runArchiveRunning")
+        )
     if not run.get("archived_at"):
         update(run_id, archived_at=_now())
         data_events.publish(["*"])

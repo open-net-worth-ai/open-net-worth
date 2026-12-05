@@ -1016,6 +1016,10 @@ from backend.core.errors import MissingFxRateError
 
 app.add_exception_handler(MissingFxRateError, missing_fx_response)
 
+from backend.api import error_i18n
+
+error_i18n.install(app)
+
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):

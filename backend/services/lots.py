@@ -40,6 +40,7 @@ from backend.core.errors import (  # noqa: F401 — re-exported
 )
 from backend.core.fx import base_currency, to_base
 from backend.core.trade_text import trade_text
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.core.write_receipt import record_write
 from backend.db.engine import locked_unit_of_work
@@ -226,7 +227,7 @@ def _delete_lot_core(lot_id: str, *, conn: Connection | None = None) -> dict:
     lot_store = LotStore()
     lot = lot_store.find_by_id(lot_id, conn=conn)
     if not lot:
-        return {"error": "lot not found"}
+        return {"error": "lot not found", "error_ui": ui_msg("investments.error.lotNotFound")}
     remaining = float(lot.get("remaining_qty") or 0)
     original = float(lot.get("original_qty") or 0)
     if original > 0 and remaining < original:
@@ -234,7 +235,8 @@ def _delete_lot_core(lot_id: str, *, conn: Connection | None = None) -> dict:
             "error": (
                 "shares from this lot have been sold, so it can't be removed — undo that sale "
                 "first (or correct the lot's date, quantity or cost instead)"
-            )
+            ),
+            "error_ui": ui_msg("investments.error.lotSoldCantRemove"),
         }
     position_id = lot.get("position_id", "")
     lot_store.delete(lot_id, conn=conn)
@@ -306,7 +308,10 @@ def _undo_dispose(change: dict) -> dict:
     events = RealizedEventStore()
     ev = events.find_by_id(event_id) if event_id else None
     if not ev:
-        return {"error": "disposal event not found"}
+        return {
+            "error": "disposal event not found",
+            "error_ui": ui_msg("investments.error.disposalNotFound"),
+        }
 
     lots = LotStore()
     consumptions = ev.get("consumptions") or []
@@ -317,7 +322,8 @@ def _undo_dispose(change: dict) -> dict:
             "error": (
                 "cannot undo — one or more consumed lots no longer exist "
                 f"({missing}); the shares can't be restored automatically"
-            )
+            ),
+            "error_ui": ui_msg("investments.error.undoLotsMissing"),
         }
 
     # TASK 4 (storage plan 4b): the lot restore + the cash-leg reversal + the realized-
@@ -589,7 +595,7 @@ def _traded(
     return {"ticker": symbol, "quantity": qty, "description": text}
 
 
-def _future_acquisition(acquired_at) -> Optional[str]:
+def _future_acquisition(acquired_at) -> Optional[dict]:
     """A lot records units already held, so its date can't be after the user's today — found
     2026-10-12 driving Add holding: a 2027 purchase was accepted and counted in today's
     quantity. An unreadable date is left to the existing checks."""
@@ -601,10 +607,13 @@ def _future_acquisition(acquired_at) -> Optional[str]:
         return None
     if when <= user_today():
         return None
-    return (
-        f"the acquired date {when.isoformat()} is in the future — a lot records units you "
-        "already hold; record it on or after the day you buy"
-    )
+    return {
+        "error": (
+            f"the acquired date {when.isoformat()} is in the future — a lot records units you "
+            "already hold; record it on or after the day you buy"
+        ),
+        "error_ui": ui_msg("investments.error.futureAcquisition", date=when.isoformat()),
+    }
 
 
 def _apply_acquire(change: dict) -> dict:
@@ -621,10 +630,13 @@ def _apply_acquire(change: dict) -> dict:
             }
     future = _future_acquisition(change.get("acquired_at"))
     if future:
-        return {"error": future}
+        return future
     pos = _ensure_acquire_position(change)
     if not pos:
-        return {"error": "position not found"}
+        return {
+            "error": "position not found",
+            "error_ui": ui_msg("investments.error.positionNotFound"),
+        }
     change = {**change, "position_id": pos["id"]}
     if not change.get("allow_duplicate"):
         dup = _find_identical_open_lot(lots, pos["id"], change)
@@ -637,6 +649,12 @@ def _apply_acquire(change: dict) -> dict:
                     "looks already booked; do NOT book it again. Only if these are truly "
                     "two separate identical fills, re-apply with allow_duplicate=true."
                 ),
+                "error_ui": ui_msg(
+                    "investments.error.duplicateLot",
+                    date=str(dup.get("acquired_at")),
+                    qty=str(dup.get("original_qty")),
+                    cost=str(dup.get("unit_cost")),
+                ),
                 "existing_lot_id": dup["id"],
                 "position_id": pos["id"],
             }
@@ -647,7 +665,8 @@ def _apply_acquire(change: dict) -> dict:
                 "quantity must be a positive number — an acquire needs the real quantity "
                 "of units bought (a missing/zero/negative quantity would silently book a "
                 "zero-unit lot)"
-            )
+            ),
+            "error_ui": ui_msg("investments.error.lotQtyPositive"),
         }
     # Historical-rate lock (ADR 2026-07-15): stamp the cost→base rate in effect NOW — the
     # write-time rate is the acquisition-date rate when the trade is entered promptly
@@ -774,12 +793,14 @@ def resolve_transfer_destination(change: dict, pos: dict) -> Optional[str]:
                 str(ref), (a.get("name") or "" for a in rows), tool_hint="list_accounts"
             ),
             transfer_to_account_id=ref,
+            ui=ui_msg("investments.error.transferAccountUnknown", ref=str(ref)),
         )
     if dest_id == pos.get("account_id"):
         raise ValidationError(
             f"transfer_to_account_id {ref!r} already holds this position — a transfer "
             "moves shares to a DIFFERENT account",
             transfer_to_account_id=dest_id,
+            ui=ui_msg("investments.error.transferAccountSame", ref=str(ref)),
         )
     return dest_id
 
@@ -800,7 +821,10 @@ def _apply_dispose(change: dict) -> dict:
     positions = PositionStore()
     pos = positions.find_by_id(change.get("position_id", ""))
     if not pos:
-        return {"error": "position not found"}
+        return {
+            "error": "position not found",
+            "error_ui": ui_msg("investments.error.positionNotFound"),
+        }
 
     # Duplicate-sale guard (mirrors the acquire-side double-book refusal): a disposal whose
     # (position, date, qty, proceeds/unit, currency) already exists is REFUSED before any
@@ -818,6 +842,7 @@ def _apply_dispose(change: dict) -> dict:
                     "booked; do NOT book it again. Only if these are genuinely two separate "
                     "fills, re-apply with allow_duplicate=true."
                 ),
+                "error_ui": _duplicate_disposal_ui(dup),
                 "existing_event_id": dup["id"],
                 "position_id": pos["id"],
             }
@@ -1303,10 +1328,10 @@ def _apply_amend(change: dict) -> dict:
     lots = LotStore()
     lot = lots.find_by_id(lot_id)
     if not lot:
-        return {"error": "lot not found"}
+        return {"error": "lot not found", "error_ui": ui_msg("investments.error.lotNotFound")}
     future = _future_acquisition(change.get("acquired_at"))
     if future:
-        return {"error": future}
+        return future
     change = _amend_changes(lot, change)
     if _lot_is_partial(lot):
         return _amend_sold_lot(lot, change)
@@ -1400,7 +1425,7 @@ def _amend_sold_lot(lot: dict, change: dict) -> dict:
         lot, change, events, base=base_currency().upper(), rates=_load_rates()
     )
     if plan.get("error"):
-        return {"error": plan["error"]}
+        return {k: plan[k] for k in ("error", "error_ui") if k in plan}
     lot, link_gone = _drop_gone_cash_link(lot)
     lot_updates = {**plan["lot_updates"], **({"txn_id": None} if link_gone else {})}
     funding = (
@@ -1512,7 +1537,10 @@ def _amend_open_lot(lot: dict, change: dict) -> dict:
     if "quantity" in change:
         qty = float(change.get("quantity") or 0)
         if not math.isfinite(qty) or qty <= 0:
-            return {"error": "quantity must be a positive number"}
+            return {
+                "error": "quantity must be a positive number",
+                "error_ui": ui_msg("investments.error.lotQtyPositive"),
+            }
         updates["original_qty"] = qty
         updates["remaining_qty"] = qty
     for key in ("unit_cost", "fees", "acquired_at", "kind", "cost_currency", "note"):
@@ -1572,16 +1600,32 @@ def _amend_open_lot(lot: dict, change: dict) -> dict:
     }
 
 
+def _duplicate_disposal_ui(dup: dict) -> dict:
+    return ui_msg(
+        "investments.error.duplicateDisposal",
+        qty=str(dup.get("quantity")),
+        date=str(dup.get("disposed_at")),
+        price=str(dup.get("proceeds_per_unit")),
+        currency=str(dup.get("proceeds_currency")),
+    )
+
+
 def _apply_dispose_amend(change: dict) -> dict:
     """Undo a disposal then rebook it in ONE unit of work. A failed new disposal
     rolls the restore back too."""
     event_id = change.get("event_id") or ""
     ev = RealizedEventStore().find_by_id(event_id)
     if not ev:
-        return {"error": "disposal event not found"}
+        return {
+            "error": "disposal event not found",
+            "error_ui": ui_msg("investments.error.disposalNotFound"),
+        }
     pos = PositionStore().find_by_id(ev.get("position_id") or "")
     if not pos:
-        return {"error": "position not found"}
+        return {
+            "error": "position not found",
+            "error_ui": ui_msg("investments.error.positionNotFound"),
+        }
     lots = LotStore()
     consumptions = ev.get("consumptions") or []
     missing = [c.get("lot_id") for c in consumptions if not lots.find_by_id(c.get("lot_id", ""))]
@@ -1590,7 +1634,8 @@ def _apply_dispose_amend(change: dict) -> dict:
             "error": (
                 "cannot amend — one or more consumed lots no longer exist "
                 f"({missing}); the shares can't be restored automatically"
-            )
+            ),
+            "error_ui": ui_msg("investments.error.amendLotsMissing"),
         }
     new_change = {
         k: v for k, v in change.items() if k not in ("type", "event_id", "idempotency_key")
@@ -1614,6 +1659,7 @@ def _apply_dispose_amend(change: dict) -> dict:
                     "booked; do NOT book it again. Only if these are genuinely two separate "
                     "fills, re-apply with allow_duplicate=true."
                 ),
+                "error_ui": _duplicate_disposal_ui(dup),
                 "existing_event_id": dup["id"],
                 "position_id": pos["id"],
             }

@@ -21,9 +21,11 @@ from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, field_validator
 
+from backend.api.error_i18n import ui_error
 from backend.api.portfolio import read_rows
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.paths import (
     WATCHLIST_JSON as WATCHLIST_FILE,  # noqa: F401  (re-export; test fixtures monkeypatch this)
 )
@@ -234,9 +236,10 @@ def add_watchlist_item(body: WatchlistItemCreate):
     if body.type == "ticker":
         resolved = resolve_watchlist_symbol(body.value)
         if resolved is None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Couldn’t find a stock or coin matching “{body.value}”. Check the symbol and try again.",
+            raise ui_error(
+                422,
+                f"Couldn’t find a stock or coin matching “{body.value}”. Check the symbol and try again.",
+                ui_msg("intel.error.tickerNoMatch", value=body.value),
             )
         val = resolved["value"]
         label = body.label or resolved["label"]
@@ -246,7 +249,9 @@ def add_watchlist_item(body: WatchlistItemCreate):
     existing = store.find_by_value(val, type="ticker") if body.type == "ticker" else None
     if existing:
         if watchlist_id in existing.get("watchlist_ids", []):
-            raise HTTPException(status_code=409, detail="already in this watchlist")
+            raise ui_error(
+                409, "already in this watchlist", ui_msg("intel.error.alreadyInWatchlist")
+            )
         # Append this watchlist to the existing item's watchlist_ids and return it.
         new_ids = list(existing.get("watchlist_ids", [])) + [watchlist_id]
         updated = store.update_by_id(existing["id"], {"watchlist_ids": new_ids})
@@ -275,17 +280,23 @@ def _ticker_watchlist(store, name: Optional[str]) -> str:
     """The watchlist a ticker is added to. No silent default: My holdings is auto-managed
     (ADR 0018), so an add must name a list — it never falls into My holdings."""
     if not name:
-        raise HTTPException(
-            status_code=422,
-            detail="Choose or create a watchlist — My holdings is auto-managed and can't be added to.",
+        raise ui_error(
+            422,
+            "Choose or create a watchlist — My holdings is auto-managed and can't be added to.",
+            ui_msg("intel.error.chooseWatchlist"),
         )
     watchlist_id = wl_service.resolve_watchlist_id_strict(name)
     if watchlist_id is None:
-        raise HTTPException(status_code=422, detail=f"watchlist {name!r} does not exist")
+        raise ui_error(
+            422,
+            f"watchlist {name!r} does not exist",
+            ui_msg("intel.error.watchlistMissing", name=repr(name)),
+        )
     if store.is_locked_watchlist(watchlist_id):
-        raise HTTPException(
-            status_code=409,
-            detail="My holdings is auto-managed — it mirrors your owned positions and can't be edited by hand.",
+        raise ui_error(
+            409,
+            "My holdings is auto-managed — it mirrors your owned positions and can't be edited by hand.",
+            ui_msg("intel.error.holdingsLockedEdit"),
         )
     return watchlist_id
 
@@ -299,7 +310,7 @@ def update_watchlist_item(item_id: str, body: WatchlistItemPatch):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if updated:
         return updated
-    raise HTTPException(status_code=404, detail="not found")
+    raise ui_error(404, "not found", ui_msg("intel.error.itemNotFound"))
 
 
 @router.delete("/api/watchlist/items/{item_id}")
@@ -323,9 +334,10 @@ def remove_watchlist_item(
     # Full delete is refused for an item that belongs to My holdings (auto-managed, ADR 0018) —
     # an owned ticker leaves My holdings only by being sold.
     if item and any(store.is_locked_watchlist(w) for w in item.get("watchlist_ids", [])):
-        raise HTTPException(
-            status_code=409,
-            detail="This is one of your holdings — My holdings is auto-managed. Remove it from your other watchlists instead.",
+        raise ui_error(
+            409,
+            "This is one of your holdings — My holdings is auto-managed. Remove it from your other watchlists instead.",
+            ui_msg("intel.error.holdingItemLocked"),
         )
     deleted = store.delete(item_id)
     return {"ok": deleted, "deleted": deleted}

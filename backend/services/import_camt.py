@@ -24,6 +24,7 @@ import re
 from xml.etree import ElementTree as ET
 
 from backend.core.safe_xml import has_dtd
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 from backend.services.import_common import (
     ImportError_,
@@ -133,9 +134,12 @@ def parse_camt(content: bytes) -> tuple[str, list[dict]]:
     is ``{date, description, amount, currency, dc, ref}``. Raises CamtImportError on an empty /
     non-CAMT / malformed-XML file. Pure — no ledger access."""
     if not content.strip():
-        raise CamtImportError("The file is empty.")
+        raise CamtImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
     if not _looks_like_camt(content):
-        raise CamtImportError("This does not look like a CAMT.053 file (no BkToCstmrStmt).")
+        raise CamtImportError(
+            "This does not look like a CAMT.053 file (no BkToCstmrStmt).",
+            ui=ui_msg("imports.error.camtNotCamt"),
+        )
     # A CAMT file is UPLOADED — it arrives from wherever the user got it, and stdlib
     # ElementTree is not hardened against malicious XML. CAMT.053 never needs a DTD, and both
     # billion-laughs and XXE require one, so refusing a document that declares one closes the
@@ -143,16 +147,23 @@ def parse_camt(content: bytes) -> tuple[str, list[dict]]:
     if has_dtd(content):
         raise CamtImportError(
             "This XML declares a DTD or entity, which a CAMT.053 statement never needs — "
-            "refusing to parse it."
+            "refusing to parse it.",
+            ui=ui_msg("imports.error.camtDtd"),
         )
     try:
         root = ET.fromstring(content)
     except ET.ParseError as exc:
-        raise CamtImportError(f"Could not parse the XML: {exc}")
+        raise CamtImportError(
+            f"Could not parse the XML: {exc}",
+            ui=ui_msg("imports.error.camtParseFailed", reason=str(exc)),
+        )
 
     stmt = _find(root, "Stmt")
     if stmt is None:
-        raise CamtImportError("No <Stmt> found in the CAMT.053 document.")
+        raise CamtImportError(
+            "No <Stmt> found in the CAMT.053 document.",
+            ui=ui_msg("imports.error.camtNoStatement"),
+        )
 
     # The statement account id (<Acct><Id><IBAN> or <Acct><Id><Othr><Id>), used to namespace
     # the ref. Prefer IBAN; else the <Othr><Id> value (the outer <Id> wrapper is just a

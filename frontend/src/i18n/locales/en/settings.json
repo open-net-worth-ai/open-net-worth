@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "Search settings",
   "settings.shell.clearSearch": "Clear search",
   "settings.shell.noHits": "No matching settings",
-  "settings.shell.yourProfile": "Your profile"
+  "settings.shell.yourProfile": "Your profile",
+  "settings.error.sessionTtl": "session_ttl must be at least 60 seconds",
+  "settings.error.noPasswordSet": "no password is set",
+  "settings.error.passwordFromEnv": "the password is set by AUTH_PASSWORD / AUTH_PASSWORD_HASH — unset it and restart to remove the password",
+  "settings.error.timezoneInvalid": "{name} is not a recognized IANA time zone",
+  "settings.error.fireRateNumber": "fire_withdrawal_rate_pct must be a finite number",
+  "settings.error.fireRatePositive": "fire_withdrawal_rate_pct must be a finite number greater than 0",
+  "settings.error.fireSpending": "fire_monthly_retirement_spending must be a finite non-negative number",
+  "settings.error.monthlySaving": "monthly_saving must be a finite number",
+  "settings.error.retentionDays": "retention_days must be at least 1",
+  "settings.error.unknownBackup": "unknown backup",
+  "settings.error.accentColor": "accent_color must be a hex color like #3b86dd (or empty to reset)",
+  "settings.error.mcpExists": "mcp server already exists: {id}",
+  "settings.error.builderPromptEmpty": "Describe the change you want Open Net Worth to make.",
+  "settings.error.builderPromptLong": "Keep the request under {max} characters and attach detail in files.",
+  "settings.error.builderActive": "Builder run {id} is still active. Stop it before starting another.",
+  "settings.error.builderEngineMissing": "{engine} is not installed or not on the configured PATH.",
+  "settings.error.builderRunNotFound": "Builder run not found."
 }

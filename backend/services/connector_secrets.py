@@ -53,6 +53,7 @@ from __future__ import annotations
 from typing import Tuple
 
 from backend.core.errors import NotFoundError
+from backend.core.ui_text import ui_msg
 from backend.db.connector_store import ConnectorStore
 from backend.services.connector_catalog import ConnectorKind, builtins, kind_of
 
@@ -69,7 +70,11 @@ def _known_kind(connector_id: str) -> ConnectorKind:
         )
         if exists:
             return kind
-    raise NotFoundError(f"unknown connector: {connector_id}", connector_id=connector_id)
+    raise NotFoundError(
+        f"unknown connector: {connector_id}",
+        ui=ui_msg("connectors.error.unknownConnector", id=connector_id),
+        connector_id=connector_id,
+    )
 
 
 def revealable_fields(connector_id: str) -> Tuple[str, ...]:
@@ -96,6 +101,12 @@ def reveal_secret(connector_id: str, field: str) -> str:
         raise NotFoundError(
             f"'{field}' is not a revealable field of connector '{connector_id}' "
             f"(revealable: {allowed})",
+            ui=ui_msg(
+                "connectors.error.notRevealable",
+                field=f"'{field}'",
+                id=f"'{connector_id}'",
+                revealable=allowed,
+            ),
             connector_id=connector_id,
             field=field,
         )
@@ -103,6 +114,11 @@ def reveal_secret(connector_id: str, field: str) -> str:
     if not value:
         raise NotFoundError(
             f"no saved '{field}' for connector '{connector_id}'",
+            ui=ui_msg(
+                "connectors.error.noSavedSecret",
+                field=f"'{field}'",
+                id=f"'{connector_id}'",
+            ),
             connector_id=connector_id,
             field=field,
         )
