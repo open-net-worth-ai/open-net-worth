@@ -9,7 +9,10 @@ the services layer, never here. Respects the dependency rule: imports only servi
 
 Routes:
     GET /api/returns?period={7D|1M|3M|6M|YTD|1Y|3Y|5Y|ALL}[&benchmark=<roster key|id|symbol>][&risk=true]
-        [&band={equity|crypto|commodity|all_assets}]
+        [&band={equity|crypto|commodity|all_assets}][&date_from=YYYY-MM-DD[&date_to=YYYY-MM-DD]]
+        `date_from` (the first day covered; the baseline is the close of the day before) asks
+        for an exact window instead of `period` ("since 15 Nov"); `date_to` defaults to today.
+        A malformed or reversed window → 422.
         Returns the period-returns payload. With `risk=true`, attaches a `risk` block from
         risk_metrics.portfolio_risk(period, benchmark). Existing callers (no `risk` param)
         are byte-for-byte unaffected — the `risk` key is simply absent.
@@ -91,6 +94,8 @@ def get_returns(
     benchmark: Optional[str] = None,
     risk: bool = False,
     band: Optional[Band] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
 ):
     """Whole-investment-book TWR + MWR/XIRR + period $ gain over the window.
 
@@ -107,9 +112,14 @@ def get_returns(
     if benchmark and benchmark in risk_metrics.BENCHMARK_ROSTER:
         resolved_benchmark = risk_metrics.BENCHMARK_ROSTER[benchmark] or None
 
-    out = returns_service.portfolio_returns_with_benchmark(
-        period.value, benchmark=resolved_benchmark, band=band.value if band else None
-    )
+    # Only an explicit window is forwarded, so a period-only call is exactly what it was.
+    window = {k: v for k, v in (("date_from", date_from), ("date_to", date_to)) if v}
+    try:
+        out = returns_service.portfolio_returns_with_benchmark(
+            period.value, benchmark=resolved_benchmark, band=band.value if band else None, **window
+        )
+    except OpenNetWorthError as exc:
+        raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
 
     if risk:
         try:
