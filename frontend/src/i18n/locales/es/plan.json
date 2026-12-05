@@ -1275,7 +1275,7 @@
   "plan.target.sub.byDate": "Para el {date}",
   "plan.target.sub.byDateYearly": "Para el {date} cada año",
   "plan.target.sub.byDayOfMonth": "Para el día {day} de cada mes",
-  "plan.target.sub.byEndOfPeriod": "Para fin de {period}",
+  "plan.target.sub.byEndOfPeriod": "Para el final de cada {period}",
   "plan.target.sub.byEndOfYear": "Para fin de año",
   "plan.target.sub.byLastDay": "Para el último día de cada mes",
   "plan.target.sub.every": "Semanal · {day}",
