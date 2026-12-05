@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "¿Descartar tus cambios?",
   "accounts.txnDetail.discardBody": "Las ediciones que hiciste aquí no se han guardado.",
   "accounts.txnDetail.discard": "Descartar",
-  "accounts.txnView.approxToday": "≈ hoy"
+  "accounts.txnView.approxToday": "≈ hoy",
+  "accounts.import.skipReason.missingDate": "falta la fecha",
+  "accounts.import.skipReason.unparseableAmount": "importe ilegible",
+  "accounts.import.skipReason.zeroAmount": "importe cero",
+  "accounts.import.skipReason.accountNotFound": "cuenta no encontrada",
+  "accounts.import.skipReason.missingFitid": "falta el ID de transacción (FITID)",
+  "accounts.import.skipReason.invalidCdtDbtInd": "indicador de crédito/débito ausente o no válido",
+  "accounts.tagField.placeholder": "Añadir etiquetas…"
 }

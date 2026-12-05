@@ -67,5 +67,6 @@
   "dedup.reason.externalRef": "Mã tham chiếu bên ngoài này đã tồn tại ({ref})",
   "dedup.reason.exactId": "ID trùng khớp",
   "dedup.reason.uniquePairing": "Ghép cặp duy nhất trong một kỳ sao kê đầy đủ",
-  "dedup.reason.possibleMatch": "Có thể trùng với một giao dịch đã có."
+  "dedup.reason.possibleMatch": "Có thể trùng với một giao dịch đã có.",
+  "dedup.reason.withSuffix": "{reason} {suffix}"
 }

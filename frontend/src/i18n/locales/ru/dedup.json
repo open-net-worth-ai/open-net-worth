@@ -67,5 +67,6 @@
   "dedup.reason.externalRef": "Такой внешний номер уже есть ({ref})",
   "dedup.reason.exactId": "Точный идентификатор",
   "dedup.reason.uniquePairing": "Единственная пара в полном периоде выписки",
-  "dedup.reason.possibleMatch": "Возможное совпадение с существующей операцией."
+  "dedup.reason.possibleMatch": "Возможное совпадение с существующей операцией.",
+  "dedup.reason.withSuffix": "{reason} {suffix}"
 }

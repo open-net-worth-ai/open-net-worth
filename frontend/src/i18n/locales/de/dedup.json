@@ -67,5 +67,6 @@
   "dedup.reason.externalRef": "Exakt dieselbe externe Referenz ist bereits vorhanden ({ref})",
   "dedup.reason.exactId": "Exakte ID",
   "dedup.reason.uniquePairing": "Eindeutige Zuordnung in einem vollständigen Kontoauszugszeitraum",
-  "dedup.reason.possibleMatch": "Mögliche Übereinstimmung mit einer bestehenden Buchung."
+  "dedup.reason.possibleMatch": "Mögliche Übereinstimmung mit einer bestehenden Buchung.",
+  "dedup.reason.withSuffix": "{reason} {suffix}"
 }

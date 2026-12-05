@@ -67,5 +67,6 @@
   "dedup.reason.externalRef": "Exact external reference already present ({ref})",
   "dedup.reason.exactId": "Exact ID",
   "dedup.reason.uniquePairing": "Unique pairing in a complete statement window",
-  "dedup.reason.possibleMatch": "Possible match with an existing transaction."
+  "dedup.reason.possibleMatch": "Possible match with an existing transaction.",
+  "dedup.reason.withSuffix": "{reason} {suffix}"
 }

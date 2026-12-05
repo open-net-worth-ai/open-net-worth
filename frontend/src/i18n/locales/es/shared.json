@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "Continuar",
   "shared.whichAccount.title": "¿Qué cuenta?",
   "shared.zeroRetention.badge": "Sin retención · Sin entrenamiento",
-  "shared.zeroRetention.googleCaveat": "Google conserva 30 días"
+  "shared.zeroRetention.googleCaveat": "Google conserva 30 días",
+  "shared.briefing.aiUnreachable": "No se pudo contactar con la IA para generar tu resumen. Revisa tu proveedor de IA en Ajustes y vuelve a cargar.",
+  "shared.briefing.unreadable": "La IA devolvió un resumen que no pudimos leer. Prueba a volver a cargar."
 }

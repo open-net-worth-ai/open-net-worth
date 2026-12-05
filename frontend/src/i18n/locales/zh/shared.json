@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "继续",
   "shared.whichAccount.title": "哪个账户？",
   "shared.zeroRetention.badge": "零留存 · 不用于训练",
-  "shared.zeroRetention.googleCaveat": "Google 保留 30 天"
+  "shared.zeroRetention.googleCaveat": "Google 保留 30 天",
+  "shared.briefing.aiUnreachable": "无法连接 AI 生成你的简报。请在设置中检查 AI 提供商，然后刷新。",
+  "shared.briefing.unreadable": "AI 返回的简报无法读取，请尝试刷新。"
 }

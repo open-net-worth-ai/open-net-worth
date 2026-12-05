@@ -20,10 +20,10 @@ const REASONS: [RegExp, Reason][] = [
   [
     /^opposite-direction legs across two accounts, same base amount & near date((?: \([^)]*— review\))*)$/,
     (m, t) =>
-      [
+      SUFFIX.filter(([s]) => m[1]?.includes(s)).reduce(
+        (text, [, key]) => t('dedup.reason.withSuffix', { reason: text, suffix: t(key) }),
         t('dedup.reason.oppositeLegs'),
-        ...SUFFIX.filter(([s]) => m[1]?.includes(s)).map(([, key]) => t(key)),
-      ].join(' '),
+      ),
   ],
   [/^same transfer route, same amount, near date$/, (_m, t) => t('dedup.reason.sameRoute')],
   [
