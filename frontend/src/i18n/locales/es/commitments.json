@@ -61,7 +61,7 @@
   "commitments.coverage.lessThanWeek": "menos de una semana",
   "commitments.coverage.weeks": "{weeks, plural, one {# semana} other {# semanas}}",
   "commitments.detail.addNote": "Añadir nota",
-  "commitments.detail.aprMonthsLeft": "TAE <money>{apr}%</money> • quedan {months} meses",
+  "commitments.detail.aprMonthsLeft": "Interés anual <money>{apr}%</money> • quedan {months} meses",
   "commitments.detail.cancelCommitment": "Cancelar compromiso",
   "commitments.detail.complete": "Completado",
   "commitments.detail.confirmCancel": "¿Cancelar \"{name}\"? El historial se conserva; el seguimiento y la financiación se detienen.",
