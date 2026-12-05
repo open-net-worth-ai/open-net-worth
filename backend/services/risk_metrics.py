@@ -36,6 +36,7 @@ import logging
 import math
 from datetime import date
 
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 
 _log = logging.getLogger(__name__)
@@ -73,6 +74,15 @@ _ROSTER_GROUPS: dict[str, tuple[str, ...]] = {
     "Europe": ("EXS1", "EXW1", "EXSA"),
     "Asia & emerging": ("1321", "EWJ", "EEM"),
     "Crypto": ("BTC",),
+}
+
+
+_GROUP_KEYS = {
+    "US": "us",
+    "World": "world",
+    "Europe": "europe",
+    "Asia & emerging": "asia",
+    "Crypto": "crypto",
 }
 
 
@@ -244,6 +254,63 @@ def max_drawdown(cumulative_path: list[float]) -> float | None:
     return mdd
 
 
+def risk_summary_parts(
+    vol: float | None,
+    beta: float | None,
+    sharpe_ratio: float | None,
+    mdd: float | None,
+    short_window: bool = False,
+) -> list[tuple[str, dict]]:
+    """The summary's phrases, each as (English, its `ui_msg` twin), in reading order."""
+    parts: list[tuple[str, dict]] = []
+
+    if sharpe_ratio is not None:
+        if sharpe_ratio >= 2.0:
+            word, key = "excellent return for the risk taken", "excellent"
+        elif sharpe_ratio >= 1.0:
+            word, key = "solid return for the risk taken", "solid"
+        elif sharpe_ratio >= 0.0:
+            word, key = "modest return for the risk taken", "modest"
+        else:
+            word, key = "return below the risk-free rate", "below"
+        if short_window:
+            word += " (short window)"
+            key += "Short"
+        parts.append((word, ui_msg(f"investments.riskSummary.sharpe.{key}")))
+
+    if beta is not None:
+        pct = abs(round((beta - 1.0) * 100))
+        if beta > 1.05:
+            parts.append(
+                (
+                    f"swings ~{pct}% more than the market",
+                    ui_msg("investments.riskSummary.beta.more", pct=pct),
+                )
+            )
+        elif beta < 0.95:
+            parts.append(
+                (
+                    f"swings ~{pct}% less than the market",
+                    ui_msg("investments.riskSummary.beta.less", pct=pct),
+                )
+            )
+        else:
+            parts.append(
+                ("tracks the market closely", ui_msg("investments.riskSummary.beta.tracks"))
+            )
+
+    if mdd is not None:
+        pct = round(abs(mdd) * 100)
+        parts.append((f"worst dip ~−{pct}%", ui_msg("investments.riskSummary.dip", pct=pct)))
+
+    if not parts and vol is not None:
+        pct = round(vol * 100, 1)
+        parts.append(
+            (f"annualized volatility ~{pct}%", ui_msg("investments.riskSummary.vol", pct=pct))
+        )
+    return parts
+
+
 def risk_summary(
     vol: float | None,
     beta: float | None,
@@ -256,41 +323,8 @@ def risk_summary(
     Returns None when all metrics are None (nothing to say). The `short_window` flag tags
     Sharpe as "(short window)" when the span < 360d (cumulative vs annualized basis mismatch).
     """
-    if all(v is None for v in (vol, beta, sharpe_ratio, mdd)):
-        return None
-
-    parts: list[str] = []
-
-    if sharpe_ratio is not None:
-        if sharpe_ratio >= 2.0:
-            parts.append("excellent return for the risk taken")
-        elif sharpe_ratio >= 1.0:
-            parts.append("solid return for the risk taken")
-        elif sharpe_ratio >= 0.0:
-            parts.append("modest return for the risk taken")
-        else:
-            parts.append("return below the risk-free rate")
-        if short_window:
-            parts[-1] += " (short window)"
-
-    if beta is not None:
-        pct = abs(round((beta - 1.0) * 100))
-        if beta > 1.05:
-            parts.append(f"swings ~{pct}% more than the market")
-        elif beta < 0.95:
-            parts.append(f"swings ~{pct}% less than the market")
-        else:
-            parts.append("tracks the market closely")
-
-    if mdd is not None:
-        pct = round(abs(mdd) * 100)
-        parts.append(f"worst dip ~−{pct}%")
-
-    if not parts and vol is not None:
-        pct = round(vol * 100, 1)
-        parts.append(f"annualized volatility ~{pct}%")
-
-    return " • ".join(parts) if parts else None
+    parts = risk_summary_parts(vol, beta, sharpe_ratio, mdd, short_window)
+    return " • ".join(en for en, _ in parts) if parts else None
 
 
 # ── Benchmark roster (server-authoritative) ────────────────────────────────────────
@@ -315,10 +349,19 @@ def benchmark_roster() -> list[dict]:
                 "label": _ROSTER_LABELS.get(k, k),
                 "symbol": BENCHMARK_ROSTER[k],
                 "group": group,
+                "i18n": {"group": ui_msg(f"investments.benchmark.group.{_GROUP_KEYS[group]}")},
             }
             for k in keys
         )
-    out.append({"key": "", "label": _ROSTER_LABELS[""], "symbol": "", "group": ""})
+    out.append(
+        {
+            "key": "",
+            "label": _ROSTER_LABELS[""],
+            "symbol": "",
+            "group": "",
+            "i18n": {"label": ui_msg("investments.benchmark.none")},
+        }
+    )
     return out
 
 
@@ -330,7 +373,13 @@ def custom_benchmark_entry(key: str) -> dict | None:
     symbol = inst.get("symbol") or key
     name = inst.get("name") or ""
     label = f"{symbol} • {name}" if name and name != symbol else symbol
-    return {"key": symbol, "label": label, "symbol": symbol, "group": "Your benchmark"}
+    return {
+        "key": symbol,
+        "label": label,
+        "symbol": symbol,
+        "group": "Your benchmark",
+        "i18n": {"group": ui_msg("investments.benchmark.group.own")},
+    }
 
 
 # ── Internal helpers ────────────────────────────────────────────────────────────────
@@ -547,6 +596,9 @@ def portfolio_risk(
 
     # ── Summary ───────────────────────────────────────────────────────────────────
     summary = risk_summary(vol, beta, sharpe_val, mdd, short_window=short_window)
+    summary_parts = [
+        msg for _, msg in risk_summary_parts(vol, beta, sharpe_val, mdd, short_window=short_window)
+    ]
 
     # ── Benchmark block (the user's VISUAL pick) ──────────────────────────────────
     benchmark_block: dict = {"key": "", "symbol": "", "instrument_id": "", "resolved": False}
@@ -580,6 +632,7 @@ def portfolio_risk(
         "sharpe": round(sharpe_val, 6) if sharpe_val is not None else None,
         "max_drawdown": round(mdd, 6) if mdd is not None else None,
         "summary": summary,
+        "i18n": {"summary_parts": summary_parts},
         "benchmark": benchmark_block,
         "annualization_factor": ANNUALIZATION_FACTOR,
         "risk_free_rate": RISK_FREE_RATE,

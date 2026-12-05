@@ -778,7 +778,7 @@ export function InvestmentsTab({
 
         <div ref={setTabwrap} className="mk-tabwrap">
           <PageTabs
-            ariaLabel="Investments view"
+            ariaLabel={t('investments.investmentsTab.viewLabel')}
             value={activeTab}
             onChange={setInvtab}
             tabs={segments.map((s) => ({ key: s.value, label: t(s.labelKey) }))}

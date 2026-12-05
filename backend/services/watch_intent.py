@@ -8,6 +8,7 @@ you said you'd buy in", which is the difference between a price alert and an edu
 
 from __future__ import annotations
 
+from backend.core.ui_text import ui_msg
 from backend.services import thesis_judgment
 from backend.services.watch_findings import finding as _finding
 
@@ -46,11 +47,25 @@ def intent_findings(snap: dict, intent: dict | None) -> list[dict]:
         if not was_in:
             out.append(
                 _finding(
-                    "entered_buy_zone", "good", 45, "medium", f"Entered your buy zone ({label})"
+                    "entered_buy_zone",
+                    "good",
+                    45,
+                    "medium",
+                    f"Entered your buy zone ({label})",
+                    ui_msg("intel.finding.enteredZone", zone=label),
                 )
             )
         else:
-            out.append(_finding("in_buy_zone", "good", 18, "low", f"In your buy zone ({label})"))
+            out.append(
+                _finding(
+                    "in_buy_zone",
+                    "good",
+                    18,
+                    "low",
+                    f"In your buy zone ({label})",
+                    ui_msg("intel.finding.inZone", zone=label),
+                )
+            )
     fair = intent.get("fair_value")
     if fair:
         fair = float(fair)
@@ -65,6 +80,7 @@ def intent_findings(snap: dict, intent: dict | None) -> list[dict]:
                     35 if crossed else 16,
                     "medium" if crossed else "low",
                     f"{abs(gap):.0f}% below your fair value of {_fmt(fair)}",
+                    ui_msg("intel.finding.belowFair", pct=f"{abs(gap):.0f}", price=_fmt(fair)),
                 )
             )
         elif gap >= FAIR_VALUE_GAP_PCT:
@@ -75,6 +91,7 @@ def intent_findings(snap: dict, intent: dict | None) -> list[dict]:
                     12,
                     "low",
                     f"{gap:.0f}% above your fair value of {_fmt(fair)}",
+                    ui_msg("intel.finding.aboveFair", pct=f"{gap:.0f}", price=_fmt(fair)),
                 )
             )
     return out
@@ -92,20 +109,40 @@ def held_thesis_findings(snap: dict, thesis: dict | None) -> list[dict]:
     stance = j["stance"]
     if stance == "below_stop":
         level = lv["stop_below"]["price"]
-        return [_finding("at_stop", "bad", 50, "medium", f"At or below your stop of {_fmt(level)}")]
+        return [
+            _finding(
+                "at_stop",
+                "bad",
+                50,
+                "medium",
+                f"At or below your stop of {_fmt(level)}",
+                ui_msg("intel.finding.atStop", price=_fmt(level)),
+            )
+        ]
     if stance in ("above_trim", "near_trim"):
         level = lv["trim_above"]
         if stance == "above_trim":
             text = f"At or above your trim level of {_fmt(level['price'])}"
+            msg = ui_msg("intel.finding.aboveTrim", price=_fmt(level["price"]))
         else:
             text = (
                 f"{abs(level['distance_pct']):.0f}% under your trim level of {_fmt(level['price'])}"
             )
-        return [_finding(stance, "warn", 40 if stance == "above_trim" else 25, "low", text)]
+            msg = ui_msg(
+                "intel.finding.nearTrim",
+                pct=f"{abs(level['distance_pct']):.0f}",
+                price=_fmt(level["price"]),
+            )
+        return [_finding(stance, "warn", 40 if stance == "above_trim" else 25, "low", text, msg)]
     if stance == "near_fair_value":
         level = lv["fair_value"]
         text = f"{abs(level['distance_pct']):.0f}% under your fair value of {_fmt(level['price'])}"
-        return [_finding("near_fair_value", "warn", 14, "low", text)]
+        msg = ui_msg(
+            "intel.finding.nearFair",
+            pct=f"{abs(level['distance_pct']):.0f}",
+            price=_fmt(level["price"]),
+        )
+        return [_finding("near_fair_value", "warn", 14, "low", text, msg)]
     return []
 
 

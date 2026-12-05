@@ -15,7 +15,7 @@ import type {
 } from '../../../types/portfolio'
 import { fBase, fPct } from '../../../utils/format'
 import { ViewCache } from './viewCache'
-import { t as tCurrent, useT, type TFunction } from '../../../i18n'
+import { t as tCurrent, useT, useTServer, type TFunction } from '../../../i18n'
 import { rememberPerformancePeriod, rememberedPerformancePeriod } from './performancePeriod'
 
 // The picked benchmark is the ONE "vs the market" index: saved to the profile so the Intel
@@ -116,6 +116,7 @@ function tone(v: number | null | undefined): 'pos' | 'neg' | undefined {
 
 export function usePerformanceView(): PerformanceViewModel {
   const t = useT()
+  const ts = useTServer()
   const [period, setPeriodState] = useState<ReturnPeriod>(rememberedPerformancePeriod)
   const setPeriod = useCallback((p: ReturnPeriod) => {
     setPeriodState(p)
@@ -224,7 +225,7 @@ export function usePerformanceView(): PerformanceViewModel {
   const benchTwr = comparison?.benchmark_twr ?? null
   const excess = comparison?.excess_return ?? null
   const benchMeta = benchmarks.find((b) => b.key === benchKey)
-  const benchLabel = benchMeta?.label ?? benchKey
+  const benchLabel = benchMeta ? ts(benchMeta.label, benchMeta.i18n?.label) : benchKey
   const benchSymbol = comparison?.benchmark.symbol ?? benchKey
 
   const windowLabel = data?.label ?? ''
@@ -302,7 +303,9 @@ export function usePerformanceView(): PerformanceViewModel {
         betaSymbol: rawRisk.beta_symbol ?? 'SPY',
         sharpe: rawRisk.sharpe,
         mdd: rawRisk.max_drawdown != null ? rawRisk.max_drawdown * 100 : null,
-        summary: rawRisk.summary,
+        summary: rawRisk.i18n?.summary_parts?.length
+          ? rawRisk.i18n.summary_parts.map((m) => ts('', m)).join(' • ')
+          : rawRisk.summary,
       }
     : null
 

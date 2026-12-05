@@ -7,6 +7,7 @@ cross). Pure: no I/O.
 from __future__ import annotations
 
 # The notable-move thresholds have ONE home (``move_significance``); re-exported for readers.
+from backend.core.ui_text import ui_msg
 from backend.services.move_significance import (
     MIN_ABS_MOVE_PCT,
     Z_HIGH,
@@ -34,21 +35,46 @@ def _scored_move_findings(
         30 + min(40.0, abs(z) * 10),
         "high" if abs(z) >= Z_HIGH else "medium",
         f"{'Up' if up else 'Down'} {abs(d):.1f}% today — {times:.1f}× its usual daily move",
+        ui_msg(
+            f"intel.finding.moveScored.{'up' if up else 'down'}",
+            pct=f"{abs(d):.1f}",
+            times=f"{times:.1f}",
+        ),
     )
     kind = stats.get("move_kind")
     big["meta"] = {"z": z, "move_kind": kind, "residual": stats.get("residual")}
     out = [big]
     # What drove it ranks right after the move itself (weights 24–26): "down 9%" means little
     # until you know whether it was the company or the whole market.
-    bench_txt = (
+    has_bench = bool(bench and bench.get("day_pct") is not None)
+    bench_txt = f"{bench['symbol']} {bench['day_pct']:+.1f}%" if has_bench else "the market"
+    bench_msg = (
         f"{bench['symbol']} {bench['day_pct']:+.1f}%"
-        if bench and bench.get("day_pct") is not None
-        else "the market"
+        if has_bench
+        else ui_msg("intel.finding.theMarket")
     )
     if kind == "company":
-        out.append(_finding("company_move", "warn", 26, "low", f"Company-specific — {bench_txt}"))
+        out.append(
+            _finding(
+                "company_move",
+                "warn",
+                26,
+                "low",
+                f"Company-specific — {bench_txt}",
+                ui_msg("intel.finding.company", bench=bench_msg),
+            )
+        )
     elif kind == "market":
-        out.append(_finding("market_move", "info", 24, "low", f"Mostly the market — {bench_txt}"))
+        out.append(
+            _finding(
+                "market_move",
+                "info",
+                24,
+                "low",
+                f"Mostly the market — {bench_txt}",
+                ui_msg("intel.finding.market", bench=bench_msg),
+            )
+        )
     elif kind == "sector" and sector:
         out.append(
             _finding(
@@ -57,6 +83,10 @@ def _scored_move_findings(
                 25,
                 "low",
                 f"Moving with its sector — {sector['symbol']} {sector['day_pct']:+.1f}%",
+                ui_msg(
+                    "intel.finding.sector",
+                    sector=f"{sector['symbol']} {sector['day_pct']:+.1f}%",
+                ),
             )
         )
     return out
@@ -70,7 +100,14 @@ def _history_findings(stats: dict | None, bench: dict | None) -> list[dict]:
     dd, thr = stats.get("drawdown_20d"), stats.get("drawdown_threshold")
     if dd is not None and thr is not None and dd <= thr:
         out.append(
-            _finding("drawdown", "bad", 18, "low", f"Down {abs(dd):.0f}% from its 20-day high")
+            _finding(
+                "drawdown",
+                "bad",
+                18,
+                "low",
+                f"Down {abs(dd):.0f}% from its 20-day high",
+                ui_msg("intel.finding.drawdown", pct=f"{abs(dd):.0f}"),
+            )
         )
     streak = stats.get("streak") or {}
     n = streak.get("days", 0)
@@ -83,6 +120,11 @@ def _history_findings(stats: dict | None, bench: dict | None) -> list[dict]:
                 10 + min(8, abs(n)),
                 "low",
                 f"{abs(n)} {word} days in a row ({streak['cum_pct']:+.1f}%)",
+                ui_msg(
+                    f"intel.finding.streak.{word}",
+                    count=abs(n),
+                    pct=f"{streak['cum_pct']:+.1f}",
+                ),
             )
         )
     rel, mthr = stats.get("mom_1m_vs_bench"), stats.get("mom_threshold")
@@ -96,6 +138,12 @@ def _history_findings(stats: dict | None, bench: dict | None) -> list[dict]:
                 "low",
                 f"{'Up' if mom >= 0 else 'Down'} {abs(mom):.0f}% this month, {abs(rel):.0f} pts "
                 f"{'ahead of' if rel > 0 else 'behind'} {bench['symbol']}",
+                ui_msg(
+                    f"intel.finding.momentum.{'up' if mom >= 0 else 'down'}.{'ahead' if rel > 0 else 'behind'}",
+                    pct=f"{abs(mom):.0f}",
+                    pts=f"{abs(rel):.0f}",
+                    bench=bench["symbol"],
+                ),
             )
         )
     cross = stats.get("cross_200d")
@@ -110,6 +158,14 @@ def _history_findings(stats: dict | None, bench: dict | None) -> list[dict]:
                 14,
                 "low",
                 f"Crossed {'above' if up else 'below'} its 200-day average {when}",
+                ui_msg(
+                    f"intel.finding.cross.{'above' if up else 'below'}",
+                    when=(
+                        ui_msg("intel.finding.crossYesterday")
+                        if days == 1
+                        else ui_msg("intel.finding.crossAgo", days=days)
+                    ),
+                ),
             )
         )
     return out
