@@ -160,6 +160,37 @@ export function translate(locale: Locale, key: MessageKey, vars?: MessageVars): 
   return formatMessage(locale, msg, vars)
 }
 
+/** A message the SERVER chose: its English `text` is always sent (Lucius, MCP and older
+ *  clients read it), and beside it the catalog `key` plus `vars` that rebuild it in the
+ *  interface language. A var may itself be a ServerMessage (an asset class, a direction), so a
+ *  sentence's parts are translated too. */
+export interface ServerMessage {
+  key: MessageKey
+  vars?: Record<string, string | number | null | undefined | ServerMessage>
+}
+
+function isServerMessage(v: unknown): v is ServerMessage {
+  return !!v && typeof v === 'object' && typeof (v as ServerMessage).key === 'string'
+}
+
+/** Translate a server-chosen message. Falls back to the server's English `text` when there is
+ *  no message or the catalog does not know its key (a newer server than this client). */
+export function translateServer(
+  locale: Locale,
+  text: string | null | undefined,
+  msg?: ServerMessage | null,
+): string {
+  if (!isServerMessage(msg) || !(msg.key in en)) return text ?? ''
+  const vars: MessageVars = {}
+  for (const [k, v] of Object.entries(msg.vars ?? {}))
+    vars[k] = isServerMessage(v) ? translateServer(locale, '', v) : v
+  return translate(locale, msg.key, vars)
+}
+
+export function tServer(text: string | null | undefined, msg?: ServerMessage | null): string {
+  return translateServer(current, text, msg)
+}
+
 /** For non-React code. A component uses `useT()` so it re-renders on a language change. */
 export function t(key: MessageKey, vars?: MessageVars): string {
   return translate(current, key, vars)
@@ -183,6 +214,14 @@ export function useLocalePreference(): {
 }
 
 export type TFunction = (key: MessageKey, vars?: MessageVars) => string
+
+export type TServerFunction = (text: string | null | undefined, msg?: ServerMessage | null) => string
+
+/** `const ts = useTServer(); ts(signal.narrative, signal.i18n?.narrative)` */
+export function useTServer(): TServerFunction {
+  const locale = useLocale()
+  return useCallback((text, msg) => translateServer(locale, text, msg), [locale])
+}
 
 export function useT(): TFunction {
   const locale = useLocale()

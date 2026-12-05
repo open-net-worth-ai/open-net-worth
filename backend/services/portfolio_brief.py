@@ -25,6 +25,7 @@ from math import ceil
 from typing import Any
 
 from backend.core.fx import base_currency
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db import read_cache
 from backend.services import equity as equity_service
@@ -50,6 +51,10 @@ _ONTRACK: dict[str, Any] = {
     "actionable": False,
     "tag": "On track",
     "narrative": "Your portfolio is within guidelines. No rebalancing or concentration alerts.",
+    "i18n": {
+        "tag": ui_msg("investments.signal.ontrack.tag"),
+        "narrative": ui_msg("investments.signal.ontrack.text"),
+    },
 }
 
 
@@ -95,6 +100,48 @@ def _days_until(iso_date: str) -> int:
 
 
 _FUNDS_NAMED = 2  # the rest are counted, not named — the Risk card caps its line the same way
+
+
+def _funds_phrase_msg(symbols: list[str]) -> dict[str, Any]:
+    named, rest = symbols[:_FUNDS_NAMED], len(symbols) - _FUNDS_NAMED
+    if rest > 0:
+        return ui_msg("investments.signal.funds.more", names=", ".join(named), count=rest)
+    if len(named) == 1:
+        return ui_msg("investments.signal.funds.one", a=named[0])
+    return ui_msg("investments.signal.funds.two", a=named[0], b=named[1])
+
+
+def _concentration_msg(
+    top: dict, over_by: float, guideline_pct: float, *, untracked: str | None = None
+) -> dict[str, Any]:
+    """The translatable twin of `_concentration_narrative`, part by part."""
+    name = top.get("label") or top["name"]
+    pct = f"{top['pct']:.0f}"
+    share_key = "entered" if untracked else "all"
+    if top.get("at_least"):
+        share_key += "AtLeast"
+    via: Any = ""
+    if top.get("via_funds"):
+        via = ui_msg(
+            "investments.signal.concentration.viaFunds",
+            funds=_funds_phrase_msg([f["symbol"] for f in top["via_funds"]]),
+        )
+    whose = "the" if guideline_pct == investments_book.CONCENTRATION_GUIDELINE_PCT else "your"
+    return ui_msg(
+        "investments.signal.concentration.text",
+        share=ui_msg(f"investments.signal.concentration.share.{share_key}", name=name, pct=pct),
+        via=via,
+        over=ui_msg(
+            f"investments.signal.concentration.over.{whose}",
+            over=f"{over_by:.0f}",
+            guideline=f"{guideline_pct:.0f}",
+        ),
+        untracked=(
+            ui_msg("investments.signal.concentration.untracked", amount=untracked)
+            if untracked
+            else ""
+        ),
+    )
 
 
 def _funds_phrase(symbols: list[str]) -> str:
@@ -160,6 +207,12 @@ def _concentration_signal(
             top, over_by, concentration_guideline_pct, untracked=untracked
         ),
         "amount": top["value"],
+        "i18n": {
+            "tag": ui_msg("investments.signal.concentration.tag"),
+            "narrative": _concentration_msg(
+                top, over_by, concentration_guideline_pct, untracked=untracked
+            ),
+        },
     }
 
 
@@ -172,6 +225,11 @@ _CLASS_SUBJECT = {
     "option": ("Options", "are"),
     "cash": ("Cash", "is"),
 }
+
+
+def _class_key(allocation: dict) -> str:
+    key = allocation.get("asset_class") or ""
+    return key if key in _CLASS_SUBJECT else "other"
 
 
 def _rebalance_signal() -> dict[str, Any] | None:
@@ -210,6 +268,15 @@ def _rebalance_signal() -> dict[str, Any] | None:
             f"{subject} {verb} {abs(drift):.1f} percentage points {direction} your target. "
             f"Review your target mix."
         ),
+        "i18n": {
+            "tag": ui_msg("investments.signal.rebalance.tag"),
+            "narrative": ui_msg(
+                f"investments.signal.rebalance.text.{direction}",
+                count=count,
+                subject=ui_msg(f"investments.signal.rebalance.class.{_class_key(worst)}"),
+                drift=f"{abs(drift):.1f}",
+            ),
+        },
     }
 
 
@@ -247,6 +314,19 @@ def _vesting_signal(base: str) -> dict[str, Any] | None:
             f"{value_str}. Plan for the tax event."
         ),
         "amount": indicative,
+        "i18n": {
+            "tag": ui_msg("investments.signal.vesting.tag"),
+            "narrative": (
+                ui_msg(
+                    "investments.signal.vesting.textValue",
+                    symbol=symbol,
+                    days=days,
+                    value=_fmt_base(indicative, base),
+                )
+                if indicative
+                else ui_msg("investments.signal.vesting.text", symbol=symbol, days=days)
+            ),
+        },
     }
 
 
@@ -283,6 +363,15 @@ def _income_signal(base: str) -> dict[str, Any] | None:
             f"{_fmt_base(amount_base, base)} projected."
         ),
         "amount": amount_base,
+        "i18n": {
+            "tag": ui_msg("investments.signal.income.tag"),
+            "narrative": ui_msg(
+                "investments.signal.income.text",
+                symbol=symbol,
+                days=days,
+                amount=_fmt_base(amount_base, base),
+            ),
+        },
     }
 
 
@@ -308,6 +397,14 @@ def _today_signal(rows: list[dict], base: str) -> dict[str, Any] | None:
             f"Portfolio is {sign}{_fmt_base(total_day, base)} ({sign}{day_pct:.1f}%) today."
         ),
         "amount": total_day,
+        "i18n": {
+            "tag": ui_msg("investments.signal.today.tag"),
+            "narrative": ui_msg(
+                "investments.signal.today.text",
+                amount=f"{sign}{_fmt_base(total_day, base)}",
+                pct=f"{sign}{day_pct:.1f}",
+            ),
+        },
     }
 
 
