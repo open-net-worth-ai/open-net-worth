@@ -204,11 +204,16 @@ export function FeedCards({
                       className="mk-market-move"
                       aria-label={t('investments.feedCards.priceAria', {
                         price: fUnitPrice(r.price, r.ccy, priceDigits(r.cls)),
-                        day: fPct(r.day),
+                        day: `${(r.dayPl >= 0 ? '+' : '−') + fBase(Math.abs(r.dayPl))}, ${fPct(r.day)}`,
                       })}
                     >
                       <div className="mk-market">
                         <span>{fUnitPrice(r.price, r.ccy, priceDigits(r.cls))}</span>
+                      </div>
+                      {/* Today's move in money beside its % (issue #244): above the pill in the
+                          desktop column, inline before it on a phone's quote row. */}
+                      <div className={`mk-day-amt mask ${dir}`}>
+                        {(r.dayPl >= 0 ? '+' : '−') + fBase(Math.abs(r.dayPl))}
                       </div>
                       <div className={`mk-day ${dir}`}>{fPct(r.day)}</div>
                     </div>

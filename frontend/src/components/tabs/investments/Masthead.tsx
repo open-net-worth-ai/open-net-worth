@@ -1,19 +1,31 @@
 // Masthead — portfolio summary bar with sparkline.
 // Verbatim port of prototype Masthead({ d, variant='desk' }) — the "desk" variant.
-// Layout: Market value (+ % of net worth) | Today | YTD vs benchmark | Unrealized P&L.
+// Layout: Market value (+ % of net worth) | Period gain (Today by default; issue #244) |
+// YTD vs benchmark | Unrealized P&L.
 //
 // Below the phone breakpoint the grid collapses to a single hero cell plus one quiet meta
 // line (spec 2026-07-30-investments-mobile-density D1). This is a JS branch, not
 // `display: none`, because the cells carry the `data-ctx-fact` attributes Lucius reads off
 // the DOM — CSS-hiding them would leave Lucius reporting facts the user cannot see.
 
-import { fBase, fPct } from '../../../utils/format'
+import { useState, type ReactNode } from 'react'
+import { fBase, fDate, fPct } from '../../../utils/format'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { useYtdStat } from '../../../hooks/useYtdStat'
 import type { DerivedBook } from './useInvestmentsBook'
 import { Sparkline } from '../../ui/Sparkline'
-import { useT } from '../../../i18n'
+import { Skeleton } from '../../ui/Skeleton'
+import { InfoPopover } from '../../ui/InfoPopover'
+import { useT, type TFunction } from '../../../i18n'
 import { Trans } from '../../../i18n/Trans'
+import {
+  isToday,
+  rememberHeaderWindow,
+  rememberedHeaderWindow,
+  type HeaderWindow,
+} from './headerPeriod'
+import { PeriodPicker } from './PeriodPicker'
+import { usePeriodReturn, type PeriodFigures } from './usePeriodReturn'
 
 interface Props {
   d: DerivedBook
@@ -34,6 +46,38 @@ function signed(v: number, f: (n: number) => string): string {
   return (v >= 0 ? '+' : '−') + f(Math.abs(v))
 }
 
+/** The window in words, for the desktop tile's label: "Today", "Last month", "Since 15 Nov". */
+function longLabel(t: TFunction, w: HeaderWindow): string {
+  if ('since' in w) return t('investments.period.sinceDate', { date: fDate(w.since) })
+  if (w.period === 'TODAY') return t('investments.masthead.todayLabel')
+  return t(`investments.period.long.${w.period}`)
+}
+
+/** The window as a chip on the phone: "Today", "1M", "Since 15 Nov". */
+function shortLabel(t: TFunction, w: HeaderWindow): string {
+  if ('since' in w) return t('investments.period.sinceDate', { date: fDate(w.since) })
+  return t(`investments.period.short.${w.period}`)
+}
+
+const pctText = (fraction: number) => signed(fraction * 100, (n) => n.toFixed(2) + '%')
+
+/** What follows the return on the period line: where a young book's window really starts,
+ *  else the points against the benchmark, else nothing. */
+function periodNote(t: TFunction, f: PeriodFigures, pts: boolean): ReactNode {
+  if (f.clampedFrom) return t('investments.period.clampedSince', { date: fDate(f.clampedFrom) })
+  if (f.excessPts == null || !f.benchSym) return null
+  const key = f.excessPerYear
+    ? 'investments.period.vsBenchYr'
+    : pts
+      ? 'investments.period.vsBenchPts'
+      : 'investments.period.vsBench'
+  return (
+    <span style={{ color: tone(f.excessPts) }}>
+      {t(key, { pts: signed(f.excessPts, (n) => n.toFixed(1)), bench: f.benchSym })}
+    </span>
+  )
+}
+
 export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
   const t = useT()
   const up = totalDay >= 0
@@ -47,18 +91,100 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
   // YTD belongs to the hero at every width; Portfolio brief contains insights only.
   const { stat: ytd } = useYtdStat()
 
-  // On mobile this line IS the only "Today" reading. Desktop gets a dedicated cell below.
+  // The period tile's window, remembered on this device. Today is the book's own figure;
+  // any other window is GET /api/returns over it.
+  const [win, setWin] = useState<HeaderWindow>(rememberedHeaderWindow)
+  const choose = (w: HeaderWindow) => {
+    setWin(w)
+    rememberHeaderWindow(w)
+  }
+  const today = isToday(win)
+  const period = usePeriodReturn(win)
+  const fig = period.figures
+  const fact = today ? 'Today' : `Gain, ${longLabel(t, win)}`
+  const uplInfo = <InfoPopover text={t('investments.masthead.unrealizedInfo')} />
+
+  // On mobile this line IS the only period reading. Desktop gets a dedicated cell below.
+  const mobileAmount = today ? (
+    <span className="mask" style={{ color: tone(totalDay), fontWeight: 600 }} data-ctx-fact={fact}>
+      {signed(totalDay, fBase)} {fPct(d.todayPct)}
+    </span>
+  ) : fig ? (
+    <span className="mask" style={{ color: tone(fig.gain), fontWeight: 600 }} data-ctx-fact={fact}>
+      {signed(fig.gain, fBase)} {fig.twr != null && pctText(fig.twr)}
+    </span>
+  ) : period.loading ? (
+    <Skeleton width={110} height={13} />
+  ) : (
+    <span data-ctx-fact={fact}>—</span>
+  )
   const todayLine = (
-    <div className="mk-sum-sub">
-      <span
-        className="mask"
-        style={{ color: tone(totalDay), fontWeight: 600 }}
-        {...(isMobile ? { 'data-ctx-fact': 'Today' } : {})}
-      >
-        {signed(totalDay, fBase)} {fPct(d.todayPct)}
-      </span>{' '}
-      {t('investments.masthead.today')}
-    </div>
+    <>
+      <div className="mk-sum-sub mk-period-line">
+        {mobileAmount}
+        <PeriodPicker
+          value={win}
+          onChange={choose}
+          triggerText={shortLabel(t, win)}
+          presentation="sheet"
+        />
+      </div>
+      {!today && fig && (fig.twr == null || periodNote(t, fig, true)) && (
+        <div className="mk-sum-sub">
+          {fig.twr == null ? t('investments.period.noReturn') : periodNote(t, fig, true)}
+        </div>
+      )}
+      {!today && period.error && <div className="mk-sum-sub">{t('investments.period.error')}</div>}
+    </>
+  )
+
+  // Desktop period cell: the value and the line under it.
+  const periodValue = today ? (
+    <>
+      <div className="mk-sum-val mask" style={{ color: tone(totalDay) }} data-ctx-fact={fact}>
+        {signed(totalDay, fBase)}
+      </div>
+      <div className="mk-sum-sub money" style={{ color: tone(totalDay) }}>
+        {fPct(d.todayPct)}
+      </div>
+    </>
+  ) : fig ? (
+    <>
+      <div className="mk-sum-val mask" style={{ color: tone(fig.gain) }} data-ctx-fact={fact}>
+        {signed(fig.gain, fBase)}
+      </div>
+      <div className="mk-sum-sub money">
+        {fig.twr == null ? (
+          t('investments.period.noReturn')
+        ) : (
+          <>
+            <span style={{ color: tone(fig.twr) }}>{pctText(fig.twr)}</span>
+            {periodNote(t, fig, false) && (
+              <>
+                <span className="mk-period-dot"> · </span>
+                {periodNote(t, fig, false)}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  ) : period.loading ? (
+    <>
+      <div className="mk-sum-val">
+        <Skeleton width={92} height={15} />
+      </div>
+      <div className="mk-sum-sub">
+        <Skeleton width={60} height={10} />
+      </div>
+    </>
+  ) : (
+    <>
+      <div className="mk-sum-val" data-ctx-fact={fact}>
+        —
+      </div>
+      <div className="mk-sum-sub">{t('investments.period.error')}</div>
+    </>
   )
 
   if (isMobile) {
@@ -113,7 +239,7 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
             <div className="mk-sum-meta">
               {totalPL !== 0 && (
                 <span className="mk-sum-meta-item">
-                  <span className="mk-sum-meta-k">{t('investments.masthead.pl')}</span>
+                  <span className="mk-sum-meta-k">{t('investments.masthead.unrealized')}</span>
                   <span
                     className="mask"
                     style={{ color: tone(totalPL), fontWeight: 600 }}
@@ -122,8 +248,11 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
                     {signed(totalPL, fBase)}
                   </span>
                   <span className="money" style={{ color: tone(totalPL) }}>
-                    {signed(uplPct, (n) => n.toFixed(1) + '%')}
+                    {t('investments.masthead.onCost', {
+                      pct: signed(uplPct, (n) => n.toFixed(1) + '%'),
+                    })}
                   </span>
+                  {uplInfo}
                 </span>
               )}
               {portfolioTotal > 0 && (
@@ -169,15 +298,17 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
         </div>
       </div>
 
-      {/* Today — unique here; Portfolio brief is insights-only. */}
+      {/* Period gain — Today unless another window is picked; Portfolio brief is insights-only. */}
       <div className="mk-sum-cell">
-        <div className="mk-sum-label">{t('investments.masthead.todayLabel')}</div>
-        <div className="mk-sum-val mask" style={{ color: tone(totalDay) }} data-ctx-fact="Today">
-          {signed(totalDay, fBase)}
+        <div className="mk-sum-label">
+          <PeriodPicker
+            value={win}
+            onChange={choose}
+            triggerText={longLabel(t, win)}
+            presentation="popover"
+          />
         </div>
-        <div className="mk-sum-sub money" style={{ color: tone(totalDay) }}>
-          {fPct(d.todayPct)}
-        </div>
+        {periodValue}
       </div>
 
       {/* YTD vs benchmark */}
@@ -220,7 +351,10 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
 
       {/* Unrealized P&L */}
       <div className="mk-sum-cell">
-        <div className="mk-sum-label">{t('investments.masthead.unrealizedPl')}</div>
+        <div className="mk-sum-label mk-sum-label--info">
+          {t('investments.masthead.unrealizedPl')}
+          {uplInfo}
+        </div>
         <div
           className="mk-sum-val mask"
           style={{ color: tone(totalPL) }}
@@ -230,7 +364,7 @@ export function Masthead({ d, sparkValues, totalDay, totalPL }: Props) {
         </div>
         {totalPL !== 0 && (
           <div className="mk-sum-sub money" style={{ color: tone(totalPL) }}>
-            {signed(uplPct, (n) => n.toFixed(1) + '%')}
+            {t('investments.masthead.onCost', { pct: signed(uplPct, (n) => n.toFixed(1) + '%') })}
           </div>
         )}
       </div>
