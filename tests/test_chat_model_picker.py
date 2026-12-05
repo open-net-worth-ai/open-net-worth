@@ -29,7 +29,7 @@ def client(tmp_path, monkeypatch):
 
     # Don't build the real (heavy) system prompt, but retain the model context the
     # catalog was rendered against.
-    def fake_system_prompt(*, model=None, base_url=None):
+    def fake_system_prompt(*, model=None, base_url=None, screen_language=None):
         captured["prompt_model"] = model
         captured["prompt_base_url"] = base_url
         after_prompt = captured.get("after_prompt")
