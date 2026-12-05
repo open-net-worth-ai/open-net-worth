@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "此技能已安装，但处于<warn>停用</warn>状态。请在其详情面板中用开关启用它。",
   "skills.upload.installing": "正在安装…",
   "skills.upload.intro": "上传包含标准 <code>SKILL.md</code>（frontmatter 中的 <code>name</code> + <code>description</code> + 说明）的 <code>.zip</code> 文件。技能使用常规的工具发现机制，绝不会更改工具策略。可添加 <code>references/*.md</code> 作为文档，或添加 <code>scripts/*.py</code> 构成脚本技能。安装后默认<b>停用</b>——检查后再启用。<link>下载模板</link>。",
-  "skills.upload.zipOnly": "仅接受 .zip 文件。"
+  "skills.upload.zipOnly": "仅接受 .zip 文件。",
+  "skills.error.notFound": "未找到该技能。",
+  "skills.error.unknownStarter": "未知的入门技能。",
+  "skills.error.notZip": "不是有效的 .zip 文件。",
+  "skills.error.zipTooManyFiles": "zip 中的文件过多（超过 {max} 个）。",
+  "skills.error.zipSymlink": "zip 中包含符号链接（{name}）——已拒绝。",
+  "skills.error.zipUnsafePath": "zip 中存在不安全的路径：{name}",
+  "skills.error.zipDuplicatePath": "zip 中存在重复路径：{name}",
+  "skills.error.zipFileTooLarge": "文件 {name} 过大（超过 {max} 字节）。",
+  "skills.error.zipTotalTooLarge": "zip 内容超出总大小限制。",
+  "skills.error.notUtf8": "{name} 必须是 UTF-8 文本。",
+  "skills.error.uploadTooLarge": "上传内容超过 {max} 字节的限制。",
+  "skills.error.emptyUpload": "上传内容为空。",
+  "skills.error.zipNoSkillMd": "zip 必须包含 SKILL.md（标准 frontmatter + 指令）。"
 }

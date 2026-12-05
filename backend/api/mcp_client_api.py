@@ -24,7 +24,9 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import NotFoundError
+from backend.core.ui_text import ui_msg
 from backend.db.mcp_client_store import McpClientStore
 from backend.mcp import probe_progress
 from backend.mcp.claude_desktop import parse_claude_desktop_config
@@ -135,7 +137,7 @@ def create_mcp_client(body: McpServerCreate):
     try:
         store.create(config)
     except ValueError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        raise ui_error(409, str(exc), ui_msg("settings.error.mcpExists", id=config.id)) from exc
     if not config.enabled:
         return store.public_one(config.id)
     # The same handshake "Refresh tools list" runs, on the config as SAVED (its own token, its
@@ -211,7 +213,11 @@ def update_mcp_client(server_id: str, body: McpServerUpdate):
     before = store.find(server_id)
     updated = store.update(server_id, body.model_dump(exclude_unset=True))
     if updated is None:
-        raise HTTPException(404, f"unknown mcp server: {server_id}")
+        raise ui_error(
+            404,
+            f"unknown mcp server: {server_id}",
+            ui_msg("connectors.error.unknownMcpServer", id=server_id),
+        )
     endpoint_changed = _endpoint_changed(before, updated)
     spawn_changed = _spawn_signature_changed(before, updated)
     if endpoint_changed:
@@ -263,7 +269,11 @@ def delete_mcp_client(server_id: str):
     try:
         connector_catalog.remove_mcp_server(server_id)
     except NotFoundError as exc:
-        raise HTTPException(404, f"unknown mcp server: {server_id}") from exc
+        raise ui_error(
+            404,
+            f"unknown mcp server: {server_id}",
+            ui_msg("connectors.error.unknownMcpServer", id=server_id),
+        ) from exc
     return {"deleted": server_id}
 
 

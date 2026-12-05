@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "正在重新连接…",
   "chat.voice.status.ringing": "正在响铃…",
   "chat.voice.status.working": "处理中…",
-  "chat.voice.unmute": "取消静音"
+  "chat.voice.unmute": "取消静音",
+  "chat.error.noConversation": "没有这个对话。",
+  "chat.error.stillWorking": "Lucius 仍在处理上一条消息——请等它完成后再发送下一条。",
+  "chat.error.automationConversation": "自动化运行的对话归其自动化所有，无法在聊天中删除。请删除该自动化以移除其运行历史。",
+  "chat.error.noToolCall": "此对话中没有这个工具调用。",
+  "chat.error.tooManySkills": "一条消息最多可选择 {max} 个技能。",
+  "chat.error.unknownSkill": "未知的结构化技能 {id}。",
+  "chat.error.skillDisabled": "结构化技能 {id} 已停用。",
+  "chat.error.skillModelOnly": "结构化技能 {id} 仅限模型使用。",
+  "chat.error.automationApprovalMode": "此对话是一次自动化运行——请在该自动化中更改其审批模式。"
 }

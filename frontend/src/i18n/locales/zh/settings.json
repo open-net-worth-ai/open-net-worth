@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "搜索设置",
   "settings.shell.clearSearch": "清除搜索",
   "settings.shell.noHits": "没有匹配的设置",
-  "settings.shell.yourProfile": "你的个人资料"
+  "settings.shell.yourProfile": "你的个人资料",
+  "settings.error.sessionTtl": "会话时长必须至少为 60 秒。",
+  "settings.error.noPasswordSet": "尚未设置密码。",
+  "settings.error.passwordFromEnv": "密码由 AUTH_PASSWORD / AUTH_PASSWORD_HASH 设定——请取消这些变量并重启，才能移除密码。",
+  "settings.error.timezoneInvalid": "{name} 不是有效的 IANA 时区。",
+  "settings.error.fireRateNumber": "FIRE 提取率必须是有限数字。",
+  "settings.error.fireRatePositive": "FIRE 提取率必须是大于 0 的有限数字。",
+  "settings.error.fireSpending": "FIRE 的退休每月支出必须是有限的非负数字。",
+  "settings.error.monthlySaving": "每月储蓄必须是有限数字。",
+  "settings.error.retentionDays": "保留天数至少为 1。",
+  "settings.error.unknownBackup": "未知备份。",
+  "settings.error.accentColor": "强调色必须是十六进制颜色，例如 #3b86dd（留空则重置）。",
+  "settings.error.mcpExists": "MCP 服务器已存在：{id}",
+  "settings.error.builderPromptEmpty": "请描述你希望 Open Net Worth 做出的改动。",
+  "settings.error.builderPromptLong": "请将请求控制在 {max} 个字符以内，更多细节请用文件附上。",
+  "settings.error.builderActive": "Builder 运行 {id} 仍在进行。请先停止它，再开始新的运行。",
+  "settings.error.builderEngineMissing": "{engine} 未安装，或不在已配置的 PATH 中。",
+  "settings.error.builderRunNotFound": "未找到 Builder 运行。"
 }
