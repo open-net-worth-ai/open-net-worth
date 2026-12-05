@@ -14,6 +14,7 @@ operation untouched."""
 from __future__ import annotations
 
 from backend.core.errors import ValidationError, recovery_hint
+from backend.core.ui_text import ui_msg
 from backend.services import categories as categories_service
 from backend.services import envelopes as envelopes_service
 from backend.services import planning as planning_service
@@ -99,7 +100,8 @@ def _require_group(group_id, groups: dict[str, dict], op: str) -> str:
                 str(group_id),
                 (g.get("name", "") for g in groups.values()),
                 tool_hint="list_envelopes",
-            )
+            ),
+            ui=ui_msg("plan.error.proportionalUnknownGroup", group=group_id),
         )
     return group_id
 
@@ -125,12 +127,18 @@ def _validate_group_targets(
                 f"The target for {gid!r} must be a number (got {pct!r})."
             ) from None
         if not 0 <= value <= 100:
-            raise ValidationError(f"The target for {gid!r} must be 0-100 (got {value:g}).")
+            raise ValidationError(
+                f"The target for {gid!r} must be 0-100 (got {value:g}).",
+                ui=ui_msg(
+                    "plan.error.proportionalTargetRange", group=gid, value=format(value, "g")
+                ),
+            )
         out[gid] = round(value, 6)
     total = round(sum(out.values()), 6)
     if total > 100:
         raise ValidationError(
-            f"Group targets can't add up to more than 100% of income (got {total:g}%)."
+            f"Group targets can't add up to more than 100% of income (got {total:g}%).",
+            ui=ui_msg("plan.error.proportionalTargetsTotal", total=format(total, "g")),
         )
     return out
 
@@ -176,7 +184,10 @@ def _validate_amount(raw) -> float:
     if amount != amount or amount in (float("inf"), float("-inf")):
         raise ValidationError("amount must be a real, finite number.")
     if amount < 0:
-        raise ValidationError("amount must be zero or positive — a cap cannot be negative.")
+        raise ValidationError(
+            "amount must be zero or positive — a cap cannot be negative.",
+            ui=ui_msg("plan.error.capNegative"),
+        )
     return round(amount, 2)
 
 
