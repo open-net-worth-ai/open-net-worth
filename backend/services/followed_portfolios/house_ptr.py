@@ -20,6 +20,7 @@ import zipfile
 from datetime import date, datetime
 
 from backend.core.errors import ExternalServiceError, NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.untrusted import sanitize_untrusted
 from backend.core.user_time import user_today
 from backend.services.followed_portfolios import house_options
@@ -405,7 +406,10 @@ def fetch(ref: str, known: dict | None = None) -> dict:
     if failed and not loaded:
         raise failed
     if not listed:
-        raise NotFoundError("No trade reports were found for that member in the last 3 years.")
+        raise NotFoundError(
+            "No trade reports were found for that member in the last 3 years.",
+            ui=ui_msg("intel.error.followNoTrades"),
+        )
     metas = sorted(listed.values(), key=lambda r: (r["filed_at"], r["doc_id"]), reverse=True)
     metas = metas[:MAX_REPORTS]
     cached = (known or {}).get("reports") or {}

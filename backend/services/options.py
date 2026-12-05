@@ -29,6 +29,7 @@ from datetime import date, datetime
 
 from sqlalchemy import Connection
 
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.engine import locked_unit_of_work
 from backend.db.option_contract_store import OptionContractStore
@@ -682,6 +683,12 @@ def apply_option_change(change: dict) -> dict:
     return {"error": f"unknown option change type {op!r}"}
 
 
+_OPEN_ERROR_UI = {
+    "contracts must be > 0": "investments.error.optionContractsPositive",
+    "strike must be > 0": "investments.error.optionStrikePositive",
+}
+
+
 def _validate_open(change: dict) -> str | None:
     """Return an error string or None if valid."""
     for field in ("option_type", "side", "strike", "expiry", "contracts"):
@@ -701,7 +708,8 @@ def _validate_open(change: dict) -> str | None:
 def _apply_open(change: dict) -> dict:
     err = _validate_open(change)
     if err:
-        return {"error": err}
+        ui_key = _OPEN_ERROR_UI.get(err)
+        return {"error": err, **({"error_ui": ui_msg(ui_key)} if ui_key else {})}
 
     store = OptionContractStore()
 
@@ -724,6 +732,13 @@ def _apply_open(change: dict) -> dict:
                     f"@ strike {dup.get('strike')} — this looks already booked. "
                     "Only if these are truly separate fills, re-apply with allow_duplicate=true."
                 ),
+                "error_ui": ui_msg(
+                    "investments.error.optionDuplicate",
+                    expiry=str(dup.get("expiry")),
+                    contracts=str(dup.get("contracts")),
+                    type=str(dup.get("option_type")),
+                    strike=str(dup.get("strike")),
+                ),
                 "existing_contract_id": dup["id"],
             }
 
@@ -731,19 +746,31 @@ def _apply_open(change: dict) -> dict:
     from backend.db.instrument_store import InstrumentStore
 
     if not AccountStore().find_by_id(change.get("account_id", "")):
-        return {"error": "account not found"}
+        return {
+            "error": "account not found",
+            "error_ui": ui_msg("investments.error.accountNotFound"),
+        }
     if not InstrumentStore().find_by_id(change.get("underlying_instrument_id", "")):
-        return {"error": "underlying instrument not found"}
+        return {
+            "error": "underlying instrument not found",
+            "error_ui": ui_msg("investments.error.underlyingNotFound"),
+        }
     # Fail CLOSED on a phantom wallet: ledger's income/expense path never checks
     # account existence, so an unresolved id would book an orphaned cash leg.
     if change.get("premium_account_id") and not AccountStore().find_by_id(
         change["premium_account_id"]
     ):
-        return {"error": "premium account not found"}
+        return {
+            "error": "premium account not found",
+            "error_ui": ui_msg("investments.error.premiumAccountNotFound"),
+        }
     if change.get("collateral_account_id") and not AccountStore().find_by_id(
         change["collateral_account_id"]
     ):
-        return {"error": "collateral account not found"}
+        return {
+            "error": "collateral account not found",
+            "error_ui": ui_msg("investments.error.collateralAccountNotFound"),
+        }
 
     # TASK 4 (storage plan 4b): the contract insert + the premium cash leg now commit as
     # ONE transaction — a failed premium leg used to leave an ORPHANED contract (created,
@@ -937,14 +964,20 @@ def _apply_close(change: dict) -> dict:
     store = OptionContractStore()
     contract = store.find_by_id(contract_id)
     if not contract:
-        return {"error": "contract not found"}
+        return {
+            "error": "contract not found",
+            "error_ui": ui_msg("investments.error.contractNotFound"),
+        }
     if (contract.get("status") or "open") == "closed":
         return {"ok": True, "contract_id": contract_id, "idempotent": True}
     if change.get("premium_account_id") and change.get("close_premium_per_share") not in (None, ""):
         from backend.db.account_store import AccountStore
 
         if not AccountStore().find_by_id(change["premium_account_id"]):
-            return {"error": "premium account not found"}
+            return {
+                "error": "premium account not found",
+                "error_ui": ui_msg("investments.error.premiumAccountNotFound"),
+            }
 
     patch = {
         "status": "closed",
@@ -988,10 +1021,16 @@ def _apply_expire(change: dict) -> dict:
         store = OptionContractStore()
         c = store.find_by_id(contract_id)
         if not c:
-            return {"error": "contract not found"}
+            return {
+                "error": "contract not found",
+                "error_ui": ui_msg("investments.error.contractNotFound"),
+            }
         if (c.get("status") or "open") != "open":
             return {
-                "error": f"contract status is '{c.get('status')}' — only open contracts can be expired"
+                "error": f"contract status is '{c.get('status')}' — only open contracts can be expired",
+                "error_ui": ui_msg(
+                    "investments.error.optionOnlyOpenExpire", status=str(c.get("status"))
+                ),
             }
         store.update_contract(contract_id, {"status": "expired", "closed_at": as_of.isoformat()})
         underlying_price = _resolve_underlying_price(c)
@@ -1013,7 +1052,10 @@ def _apply_update(change: dict) -> dict:
         return {"error": "contract_id is required"}
     store = OptionContractStore()
     if not store.find_by_id(contract_id):
-        return {"error": "contract not found"}
+        return {
+            "error": "contract not found",
+            "error_ui": ui_msg("investments.error.contractNotFound"),
+        }
     allowed = {"note", "strategy_tag", "collateral_account_id", "collateral_amount", "open_date"}
     patch = {k: v for k, v in change.items() if k in allowed}
     if not patch:
@@ -1030,7 +1072,10 @@ def _apply_update(change: dict) -> dict:
                 patch["collateral_account_id"], field="collateral_account_id"
             )
         except ValidationError as exc:
-            return {"error": exc.message or str(exc)}
+            return {
+                "error": exc.message or str(exc),
+                **({"error_ui": exc.ui} if exc.ui else {}),
+            }
     store.update_contract(contract_id, patch)
     return {"ok": True, "contract_id": contract_id}
 
@@ -1043,14 +1088,18 @@ def _apply_delete(change: dict) -> dict:
     store = OptionContractStore()
     contract = store.find_by_id(contract_id)
     if not contract:
-        return {"error": "contract not found"}
+        return {
+            "error": "contract not found",
+            "error_ui": ui_msg("investments.error.contractNotFound"),
+        }
     status = (contract.get("status") or "open").lower()
     if status != "open" and not change.get("force"):
         return {
             "error": (
                 f"contract status is '{status}' — only open contracts can be deleted. "
                 "Pass force=true to delete a non-open contract."
-            )
+            ),
+            "error_ui": ui_msg("investments.error.optionOnlyOpenDelete", status=status),
         }
     store.delete(contract_id)
     return {"ok": True}

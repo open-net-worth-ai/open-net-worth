@@ -33,7 +33,9 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from backend.api._deps import _bearer_token
+from backend.api.error_i18n import ui_error
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.models.equity import GrantCreate, GrantUpdate, ReleaseApply, VestApply
 from backend.services import equity as equity_service
 from backend.services import equity_release as equity_release_service
@@ -237,6 +239,11 @@ def get_fmv_prefill(grant_id: str, tranche_id: str):
 # ── Appendix 8B PDF import (L6 — stretch lane) ──────────────────────────────────
 
 
+def _import_refusal(exc: Exception) -> HTTPException:
+    ui = getattr(exc, "ui", None)
+    return ui_error(422, str(exc), ui) if ui else HTTPException(422, str(exc))
+
+
 def _require_csrf(request: Request) -> None:
     """Mirror import_api.py's export-style CSRF guard: a Bearer token OR an
     ``X-Requested-With`` header. Neither → 403."""
@@ -284,7 +291,7 @@ async def preview_8b_import(
     if cl is not None:
         try:
             if int(cl) > _MAX_UPLOAD_BYTES:
-                raise HTTPException(413, "file too large")
+                raise ui_error(413, "file too large", ui_msg("equity.error.fileTooLarge"))
         except ValueError:
             pass  # malformed Content-Length — let the streaming check below catch it
 
@@ -298,12 +305,12 @@ async def preview_8b_import(
             break
         total += len(chunk)
         if total > _MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "file too large")
+            raise ui_error(413, "file too large", ui_msg("equity.error.fileTooLarge"))
         chunks.append(chunk)
 
     content = b"".join(chunks)
     if not content:
-        raise HTTPException(422, "empty upload")
+        raise ui_error(422, "empty upload", ui_msg("equity.error.importEmpty"))
     try:
         return await asyncio.to_thread(
             _preview,
@@ -312,7 +319,7 @@ async def preview_8b_import(
             document_currency=document_currency or "SGD",
         )
     except EightBImportError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        raise _import_refusal(exc) from exc
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
 
@@ -338,6 +345,6 @@ async def commit_8b_import(
     try:
         return _commit(payload)
     except EightBImportError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        raise _import_refusal(exc) from exc
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc

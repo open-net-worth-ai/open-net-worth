@@ -21,7 +21,10 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.api.result_error import result_error
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.services import positions as positions_service
 
 router = APIRouter()
@@ -106,7 +109,7 @@ def create_position(body: PositionCreate):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if result.get("error"):
-        raise HTTPException(409 if result.get("position_id") else 422, result["error"])
+        raise result_error(409 if result.get("position_id") else 422, result)
     return {"ok": True, "position": positions_service.get_position(result["position_id"])}
 
 
@@ -119,7 +122,7 @@ def patch_position(position_id: str, body: PositionUpdate):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if pos is None:
-        raise HTTPException(404, "Position not found")
+        raise ui_error(404, "Position not found", ui_msg("investments.error.positionNotFoundCap"))
     return {"ok": True, "position": pos}
 
 
@@ -133,9 +136,9 @@ def delete_position(position_id: str):
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if result.get("error") == "position not found":
-        raise HTTPException(404, "Position not found")
+        raise ui_error(404, "Position not found", ui_msg("investments.error.positionNotFoundCap"))
     if result.get("error"):
-        raise HTTPException(400, result["error"])
+        raise result_error(400, result)
     return {"ok": True, **{k: v for k, v in result.items() if k.startswith("value_carve_out")}}
 
 
