@@ -21,6 +21,7 @@ export const CATALOG_FILES = {
   de: import.meta.glob<Catalog>('./locales/de/*.json', { eager: true, import: 'default' }),
   vi: import.meta.glob<Catalog>('./locales/vi/*.json', { eager: true, import: 'default' }),
   ru: import.meta.glob<Catalog>('./locales/ru/*.json', { eager: true, import: 'default' }),
+  es: import.meta.glob<Catalog>('./locales/es/*.json', { eager: true, import: 'default' }),
   zh: import.meta.glob<Catalog>('./locales/zh/*.json', { eager: true, import: 'default' }),
 }
 
@@ -31,6 +32,7 @@ export const LOCALES = {
   de: { name: 'Deutsch', messages: merge(CATALOG_FILES.de) },
   vi: { name: 'Tiếng Việt', messages: merge(CATALOG_FILES.vi) },
   ru: { name: 'Русский', messages: merge(CATALOG_FILES.ru) },
+  es: { name: 'Español', messages: merge(CATALOG_FILES.es) },
   zh: { name: '简体中文', messages: merge(CATALOG_FILES.zh) },
 } as const
 
