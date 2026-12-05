@@ -180,7 +180,7 @@
   "shared.disposal.recordSale": "记录卖出",
   "shared.disposal.recordTransfer": "记录转出",
   "shared.disposal.recording": "正在记录…",
-  "shared.disposal.removesDeposit": "保存后将从账本中删除这笔卖出的入账交易。它所资助的任何项目（例如一项固定支出）将恢复为计划中。",
+  "shared.disposal.removesDeposit": "保存后将从账本中删除这笔卖出的入账交易。它所资助的任何项目（例如一项大额支出）将恢复为计划中。",
   "shared.disposal.saleRecorded": "已记录卖出",
   "shared.disposal.saleUpdated": "已更新卖出",
   "shared.disposal.save": "保存",
