@@ -170,9 +170,11 @@ def _income_flat(g: _Graph, rows: list[dict], floor: float, cap: int) -> None:
             g.node(f"inc:{r['key']}", r["label"], 0, "income", r["amount"]), "total", r["amount"]
         )
     if rest > _EPSILON:
-        g.link(g.node(
-                "inc-other", "Other income", 0, "income", rest, ui_msg("plan.flow.otherIncome")
-            ), "total", rest)
+        g.link(
+            g.node("inc-other", "Other income", 0, "income", rest, ui_msg("plan.flow.otherIncome")),
+            "total",
+            rest,
+        )
 
 
 def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
@@ -229,7 +231,12 @@ def _spend(g: _Graph, rows: list[dict], floor: float, compact: bool) -> None:
     if hidden:
         rest = sum(r["amount"] for grp in hidden for r in grp[3])
         other = g.node(
-            "sg-other", "Other spending", col, "spend_group", rest, ui_msg("plan.flow.otherSpending")
+            "sg-other",
+            "Other spending",
+            col,
+            "spend_group",
+            rest,
+            ui_msg("plan.flow.otherSpending"),
         )
         g.link("total", other, rest)
 
@@ -260,7 +267,9 @@ def build_graph(summary: dict, *, compact: bool = False) -> dict:
         g.link(node, "total", shortfall)
     _spend(g, spend_rows, floor, compact)
     if saved > _EPSILON:
-        g.link("total", g.node("saved", "Saved", 2, "saved", saved, ui_msg("plan.flow.saved")), saved)
+        g.link(
+            "total", g.node("saved", "Saved", 2, "saved", saved, ui_msg("plan.flow.saved")), saved
+        )
 
     return {
         "income_total": income,

@@ -386,6 +386,7 @@ def _recurring_event_i18n(stream: dict) -> dict:
         out["label"] = ui_msg("plan.cashflow.event.recurring")
     return out
 
+
 # The "we did not classify" shape — an empty book (profile fallback) or a classification
 # failure. `classified=False` is what makes every downstream branch fall back to the legacy
 # flat average, so it must stay a complete, safe-to-read dict.

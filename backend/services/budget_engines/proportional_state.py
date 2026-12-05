@@ -205,7 +205,9 @@ def groups_out(
             spent[r["group_id"]] = spent.get(r["group_id"], 0.0) + r["activity"]
     listed = list(groups)
     if NO_GROUP in rows_by_group:
-        listed.append({"id": NO_GROUP, "name": "No group", "i18n": {"name": ui_msg("plan.lens.noGroup")}})
+        listed.append(
+            {"id": NO_GROUP, "name": "No group", "i18n": {"name": ui_msg("plan.lens.noGroup")}}
+        )
     out = []
     for g in listed:
         if not rows_by_group.get(g["id"]) and g.get("synced"):
