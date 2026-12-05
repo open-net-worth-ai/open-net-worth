@@ -948,7 +948,7 @@
   "intel.paper.autopilot.firstReview": "La primera revisión aparecerá aquí cuando se ejecute.",
   "intel.paper.autopilot.history": "Historial",
   "intel.paper.autopilot.howItTrades": "Cómo opera",
-  "intel.paper.autopilot.howOff": "Desactivado: solo tú, y Lucius cuando se lo pides en el chat, operáis esta cartera. Activado: Lucius la revisa según una programación, opera dentro de su mandato y anota por qué.",
+  "intel.paper.autopilot.howOff": "Desactivado: esta cartera solo la operas tú, o Lucius cuando se lo pides en el chat. Activado: Lucius la revisa según una programación, opera dentro de su mandato y anota por qué.",
   "intel.paper.autopilot.howOn": "Lucius opera solo esta cartera simulada, con dinero ficticio, y nunca incumple su mandato. Dos revisiones fallidas seguidas lo pausan.",
   "intel.paper.autopilot.instructions": "Instrucciones",
   "intel.paper.autopilot.instructionsOptional": "Instrucciones (opcional)",
