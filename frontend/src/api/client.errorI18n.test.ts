@@ -33,6 +33,26 @@ describe('translateErrorDetail', () => {
     expect((await res.json()).detail).toBe('Newer server text')
   })
 
+  it('translates the message of a structured detail from its message_i18n', async () => {
+    setLocalePreference('de')
+    const res = await translateErrorDetail(
+      error(
+        {
+          detail: {
+            error: 'previously_deleted',
+            message: 'Account not found',
+            message_i18n: { key: 'accounts.error.accountNotFound' },
+            transaction_count: 3,
+          },
+        },
+        409,
+      ),
+    )
+    const { detail } = await res.json()
+    expect(detail.message).toBe('Konto nicht gefunden.')
+    expect(detail.transaction_count).toBe(3)
+  })
+
   it('passes through successes, plain errors and non-JSON bodies untouched', async () => {
     setLocalePreference('de')
     const ok = new Response('{"detail":"x"}', { status: 200 })

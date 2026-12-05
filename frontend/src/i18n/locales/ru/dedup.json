@@ -68,5 +68,13 @@
   "dedup.reason.exactId": "Точный идентификатор",
   "dedup.reason.uniquePairing": "Единственная пара в полном периоде выписки",
   "dedup.reason.possibleMatch": "Возможное совпадение с существующей операцией.",
-  "dedup.reason.withSuffix": "{reason} {suffix}"
+  "dedup.reason.withSuffix": "{reason} {suffix}",
+  "dedup.error.decisionNotFound": "Решение не найдено.",
+  "dedup.error.noMergeRecorded": "Для этой операции нет записанного объединения.",
+  "dedup.error.rejectedNotFound": "Отклонённый идентификатор не найден.",
+  "dedup.error.reviewResolved": "Элемент проверки не найден или уже обработан.",
+  "dedup.error.reviewSuperseded": "Одной или обеих операций больше нет — эта проверка устарела, прежде чем её удалось принять.",
+  "dedup.error.swapIncomingGone": "Входящей операции больше нет — эта проверка устарела.",
+  "dedup.error.swapNotAlternative": "Эта операция не является текущим совпадением или равнозначной альтернативой.",
+  "dedup.error.swapTargetGone": "Целевой операции больше нет."
 }

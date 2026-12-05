@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.core.ui_text import ui_msg
 from backend.core.write_receipt import record_write
 from backend.db.match_decision_store import MatchDecisionStore
 from backend.db.match_review_store import MatchReviewStore
@@ -814,7 +815,10 @@ def accept_review(review_id: str) -> tuple[dict, dict]:
 
     r = reviews.find_by_id(review_id)
     if r is None or r.get("status") != "pending":
-        raise ValidationError("Review item not found or already resolved")
+        raise ValidationError(
+            "Review item not found or already resolved",
+            ui=ui_msg("dedup.error.reviewResolved"),
+        )
 
     # F17: validate liveness.
     incoming = ledger_service.transactions.find_by_id(r.get("incoming_id"))
@@ -822,7 +826,8 @@ def accept_review(review_id: str) -> tuple[dict, dict]:
     if not _is_live(incoming) or not _is_live(canonical):
         reviews.set_status(review_id, "superseded")
         raise ValidationError(
-            "One or both transactions no longer exist — review superseded before it could be accepted"
+            "One or both transactions no longer exist — review superseded before it could be accepted",
+            ui=ui_msg("dedup.error.reviewSuperseded"),
         )
 
     merged, info = merge_transactions_preserving_fields(
@@ -859,7 +864,10 @@ def dismiss_review(review_id: str, *, source: str = "user") -> dict | None:
 
     r = reviews.find_by_id(review_id)
     if r is None or r.get("status") != "pending":
-        raise ValidationError("Review item not found or already resolved")
+        raise ValidationError(
+            "Review item not found or already resolved",
+            ui=ui_msg("dedup.error.reviewResolved"),
+        )
     reviews.set_status(review_id, "dismissed")
     incoming_id = r.get("incoming_id") or ""
     canonical_id = r.get("canonical_id") or ""
@@ -888,24 +896,34 @@ def swap_review_canonical(review_id: str, new_canonical_id: str) -> dict:
 
     r = reviews.find_by_id(review_id)
     if r is None or r.get("status") != "pending":
-        raise ValidationError("Review item not found or already resolved")
+        raise ValidationError(
+            "Review item not found or already resolved",
+            ui=ui_msg("dedup.error.reviewResolved"),
+        )
 
     current_canonical_id = r.get("canonical_id")
     alternatives = r.get("alternatives") or []
     allowed = {current_canonical_id} | set(alternatives)
     if new_canonical_id not in allowed:
         raise ValidationError(
-            f"new_canonical_id {new_canonical_id!r} is not the current canonical or a tied alternative"
+            f"new_canonical_id {new_canonical_id!r} is not the current canonical or a tied alternative",
+            ui=ui_msg("dedup.error.swapNotAlternative"),
         )
 
     new_canonical = ledger_service.transactions.find_by_id(new_canonical_id)
     if not _is_live(new_canonical):
-        raise ValidationError("Target canonical transaction no longer exists")
+        raise ValidationError(
+            "Target canonical transaction no longer exists",
+            ui=ui_msg("dedup.error.swapTargetGone"),
+        )
 
     incoming = ledger_service.transactions.find_by_id(r.get("incoming_id"))
     if not _is_live(incoming):
         reviews.set_status(review_id, "superseded")
-        raise ValidationError("Incoming transaction no longer exists — review superseded")
+        raise ValidationError(
+            "Incoming transaction no longer exists — review superseded",
+            ui=ui_msg("dedup.error.swapIncomingGone"),
+        )
 
     rates = matching._load_rates()
     new_signature = matching.pair_signature(incoming, new_canonical, rates)

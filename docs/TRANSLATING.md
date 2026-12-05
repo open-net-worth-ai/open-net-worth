@@ -169,7 +169,9 @@ router `raise ui_error(404, "Account not found", ui_msg(...))` (`backend/api/err
 The response gains `detail_i18n` beside `detail`, and `authFetch` swaps `detail` for the
 translation, so a screen that shows `detail` needs no change. Keep the English catalog value
 identical to the server's English. A router that words its own `detail` instead of passing the
-domain error's message on gets no translation.
+domain error's message on gets no translation. Any exception with a `ui` attribute counts (the import
+parsers' `ImportError_` carries one), and a refusal whose `detail` is a structured object (a delete
+that returns its evidence) puts the key beside its `message` as `message_i18n`.
 `tests/test_ui_text_keys.py` fails when a `ui_msg` key is missing from any language. Text a
 model writes (Lucius, Intel stories) and the user's own data are not translated.
 

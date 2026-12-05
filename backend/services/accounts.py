@@ -19,6 +19,7 @@ import math
 from datetime import datetime, timezone
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.core.write_receipt import record_write
 from backend.db.account_store import AccountStore
@@ -180,13 +181,22 @@ def create_account(data: dict, *, side_effects: dict | None = None) -> dict:
     assert_no_legacy_platform(data)
     data = dict(data)
     if "initial_balance" not in data:
-        raise ValidationError("initial_balance is required (use 0 when the account is empty)")
+        raise ValidationError(
+            "initial_balance is required (use 0 when the account is empty)",
+            ui=ui_msg("accounts.error.initialBalanceRequired"),
+        )
     try:
         opening = float(data.pop("initial_balance"))
     except (TypeError, ValueError) as exc:
-        raise ValidationError("initial_balance must be a finite number") from exc
+        raise ValidationError(
+            "initial_balance must be a finite number",
+            ui=ui_msg("accounts.error.initialBalanceNotFinite"),
+        ) from exc
     if not math.isfinite(opening):
-        raise ValidationError("initial_balance must be a finite number")
+        raise ValidationError(
+            "initial_balance must be a finite number",
+            ui=ui_msg("accounts.error.initialBalanceNotFinite"),
+        )
     opening = round(opening, 2)
     as_of = data.pop("initial_balance_date", None)
     if not as_of:
@@ -303,7 +313,8 @@ def assert_external_ids_unique(account_id: str | None, ids: list[dict]) -> None:
             if pair in pairs:
                 raise ValidationError(
                     f"external id (source={pair[0]!r}, ref={pair[1]!r}) is already linked to "
-                    f"account {row.get('name')!r} (id={row.get('id')})"
+                    f"account {row.get('name')!r} (id={row.get('id')})",
+                    ui=ui_msg("accounts.error.externalIdLinked", account=row.get("name")),
                 )
 
 
@@ -329,7 +340,13 @@ def assert_one_link_per_source(account: dict | None, ids: list[dict]) -> None:
             held = f" ({', '.join(masks)})" if masks else ""
             raise ValidationError(
                 f"{name} can be linked to only one {provider_label(source)} account{held}. "
-                "Unlink the other first, or add this one as its own account."
+                "Unlink the other first, or add this one as its own account.",
+                ui=ui_msg(
+                    "accounts.error.oneLinkPerProvider",
+                    account=name,
+                    provider=provider_label(source),
+                    masks=held,
+                ),
             )
 
 
@@ -373,9 +390,13 @@ def update_account(
         return None
     changes = dict(changes)
     if "type" in changes:
-        raise ValidationError(ACCOUNT_TYPE_IMMUTABLE_MESSAGE)
+        raise ValidationError(
+            ACCOUNT_TYPE_IMMUTABLE_MESSAGE, ui=ui_msg("accounts.error.typeImmutable")
+        )
     if "currency" in changes:
-        raise ValidationError(ACCOUNT_CURRENCY_IMMUTABLE_MESSAGE)
+        raise ValidationError(
+            ACCOUNT_CURRENCY_IMMUTABLE_MESSAGE, ui=ui_msg("accounts.error.currencyImmutable")
+        )
     if "external_ids" in changes:
         raw_ids = changes["external_ids"]
         normalized = _normalize_external_ids(raw_ids)
@@ -418,11 +439,17 @@ def _with_value_source(data: dict) -> dict:
     chosen = data.get("value_source")
     if not account_value.applies(data):
         if chosen:
-            raise ValidationError("Only investment and retirement accounts have a value source.")
+            raise ValidationError(
+                "Only investment and retirement accounts have a value source.",
+                ui=ui_msg("accounts.error.valueSourceNotApplicable"),
+            )
         return data
     if not account_value.enabled():
         if chosen:
-            raise ValidationError("Choosing how an account is valued isn't turned on.")
+            raise ValidationError(
+                "Choosing how an account is valued isn't turned on.",
+                ui=ui_msg("accounts.error.valueSourceOff"),
+            )
         return data
     return {**data, "value_source": account_value.validate_source(chosen or account_value.TOTAL)}
 

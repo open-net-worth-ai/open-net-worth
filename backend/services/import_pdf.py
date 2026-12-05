@@ -10,6 +10,7 @@ the public API here are unchanged for callers (``api/import_api``, the ``import_
 
 from __future__ import annotations
 
+from backend.core.ui_text import ui_msg
 from backend.services.import_common import ImportError_, PreviewResult
 from backend.services.statements import importer as _importer
 
@@ -36,9 +37,12 @@ def _extract_text(content: bytes) -> str:
     parser performs the same extraction (and, unlike before, falls through to vision when a
     scan has no selectable text instead of erroring)."""
     if not content:
-        raise PdfImportError("The file is empty.")
+        raise PdfImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
     if not _looks_like_pdf(content):
-        raise PdfImportError("This does not look like a PDF (no %PDF- marker).")
+        raise PdfImportError(
+            "This does not look like a PDF (no %PDF- marker).",
+            ui=ui_msg("imports.error.pdfNotPdf"),
+        )
     try:
         import io
 
@@ -47,11 +51,15 @@ def _extract_text(content: bytes) -> str:
         reader = PdfReader(io.BytesIO(content))
         pages = [(page.extract_text() or "") for page in reader.pages]
     except Exception as exc:
-        raise PdfImportError(f"Could not read the PDF: {exc}")
+        raise PdfImportError(
+            f"Could not read the PDF: {exc}",
+            ui=ui_msg("imports.error.pdfReadFailed", reason=str(exc)),
+        )
     text = "\n".join(p for p in pages if p).strip()
     if not text:
         raise PdfImportError(
-            "No selectable text found in the PDF (it may be a scanned/image statement)."
+            "No selectable text found in the PDF (it may be a scanned/image statement).",
+            ui=ui_msg("imports.error.pdfNoText"),
         )
     return text
 

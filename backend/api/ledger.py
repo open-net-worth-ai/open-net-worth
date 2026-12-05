@@ -688,6 +688,7 @@ def delete_account(account_id: str, force: bool = False):
                 detail={
                     "error": "account_net_worth_linked",
                     "message": exc.message,
+                    "message_i18n": exc.ui,
                     "linked_asset_ids": exc.context.get("linked_asset_ids", []),
                     "open_position_count": exc.context.get("open_position_count", 0),
                     "open_lot_count": exc.context.get("open_lot_count", 0),
@@ -706,6 +707,7 @@ def delete_account(account_id: str, force: bool = False):
                 detail={
                     "error": exc.code,
                     "message": exc.message,
+                    "message_i18n": exc.ui,
                     "transaction_count": exc.context.get("transaction_count"),
                     "other_accounts": exc.context.get("other_accounts", []),
                 },
@@ -1417,7 +1419,11 @@ def get_transaction_sources(txn_id: str):
     email_rows = email_snapshots.snapshots_for_transaction(txn_id) or []
     connector_entries = connector_snapshots.snapshots_for_transaction(txn_id) or []
     if not email_rows and not connector_entries:
-        raise HTTPException(404, "No source snapshots for this transaction")
+        raise ui_error(
+            404,
+            "No source snapshots for this transaction",
+            ui_msg("accounts.error.noSourceSnapshots"),
+        )
     entries = [_email_source_entry(row) for row in email_rows] + connector_entries
     return {"entries": entries}
 
@@ -1701,9 +1707,9 @@ def rollback_import_batch(batch_id: str):
 def rollforward_import_batch(batch_id: str):
     batch = svc.import_batches.find_by_id(batch_id)
     if batch is None:
-        raise HTTPException(404, "Batch not found")
+        raise ui_error(404, "Batch not found", ui_msg("accounts.error.batchNotFound"))
     if batch.get("status") == "active":
-        raise HTTPException(409, "Batch is already active")
+        raise ui_error(409, "Batch is already active", ui_msg("accounts.error.batchAlreadyActive"))
     txns = svc.transactions.query_by_batch(batch_id, include_deleted=True)
     txn_ids = [t["id"] for t in txns if t.get("deleted")]
     restored, _ = svc.transactions.bulk_set_deleted(txn_ids, deleted=False)

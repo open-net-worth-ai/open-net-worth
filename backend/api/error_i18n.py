@@ -18,8 +18,6 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.core.errors import OpenNetWorthError
-
 
 class UiHTTPException(HTTPException):
     """An ``HTTPException`` whose string ``detail`` has an interface-text twin."""
@@ -43,10 +41,10 @@ def _ui_of(exc: BaseException) -> dict[str, Any] | None:
     cause = exc.__cause__ or exc.__context__
     while cause is not None and id(cause) not in seen:
         seen.add(id(cause))
-        if isinstance(cause, OpenNetWorthError) and isinstance(cause.ui, dict):
+        if isinstance(getattr(cause, "ui", None), dict):
             # Only when the router passed the domain error's own message on: a router that
             # chose its own wording must not be shown someone else's translation.
-            return cause.ui if str(exc.detail) == cause.message else None  # type: ignore[attr-defined]
+            return cause.ui if str(exc.detail) == str(cause) else None  # type: ignore[attr-defined]
         cause = cause.__cause__ or cause.__context__
     return None
 
