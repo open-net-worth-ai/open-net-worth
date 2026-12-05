@@ -2,12 +2,12 @@
 
 All interface text lives in JSON catalogs under
 [`frontend/src/i18n/locales/`](../frontend/src/i18n/locales/): one folder per language
-(`en`, `de`, `vi`), one flat file per area of the app (`accounts.json`, `plan.json`, …).
+(`en`, `de`, `vi`, `ru`), one flat file per area of the app (`accounts.json`, `plan.json`, …).
 English is the source. Every key of every area exists in every language: a test fails otherwise.
 
 ## Improving a translation
 
-Edit the value in `locales/de/<area>.json` or `locales/vi/<area>.json` and open a PR. Keep:
+Edit the value in `locales/<lang>/<area>.json` (`de`, `vi`, `ru`) and open a PR. Keep:
 
 - the **key** unchanged (`"accounts.list.empty"`);
 - every **placeholder** exactly as in English: `{name}`, `{count, plural, …}` and rich-text tags
@@ -50,7 +50,7 @@ provider and bank names, **MCP**, **API**.
 | Unrealized / realized gain | Unrealisierter / realisierter Gewinn | Lãi chưa thực hiện / đã thực hiện |
 | P&L | G/V (Gewinn/Verlust) | Lãi/lỗ |
 | Dividend | Dividende | Cổ tức |
-| Watchlist | Watchlist | Danh sách theo dõi |
+| Watchlist | Beobachtungsliste | Danh sách theo dõi |
 | Net worth | Nettovermögen | Tài sản ròng |
 | Cash / Cash on hand | Bargeld / Liquidität | Tiền mặt / Tiền mặt sẵn có |
 | Checking account | Girokonto | Tài khoản thanh toán |
@@ -154,6 +154,17 @@ properties (`label:`, `help:`, …) and toasts that are not translated.
    and text a component only passes to Lucius as a prompt it must parse.
    Mark a deliberate literal with `// i18n-ignore`.
 5. Tests run in English, so a test that finds text by its English words keeps working.
+
+### Text the server builds
+
+Some sentences are built on the server: the Investments brief, Dashboard panels, budget and
+outlook verdicts. The server still returns the English (Lucius and MCP read it), and beside it
+an `i18n` object holding the catalog key and its values, made with
+`backend.core.ui_text.ui_msg("area.x.y", name=…, count=…)` — a value may itself be a `ui_msg`.
+The screen shows it with `const ts = useTServer(); ts(item.narrative, item.i18n?.narrative)`,
+which falls back to the English when this client does not know the key.
+`tests/test_ui_text_keys.py` fails when a `ui_msg` key is missing from any language. Text a
+model writes (Lucius, Intel stories) and the user's own data are not translated.
 
 Amounts and dates are formatted by `utils/format.ts`, which follows the **Currency & format**
 setting, not the interface language. Decision record:
