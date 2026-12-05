@@ -9,7 +9,7 @@ from typing import AsyncGenerator, List, Optional, Sequence, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.ai import (
     assistant,
@@ -22,10 +22,12 @@ from backend.ai import (
 )
 from backend.ai.attachments import build_user_content
 from backend.ai.permissions import engine as permission_engine
+from backend.ai.reply_language import onboarding_title
 from backend.ai.tool_text import ONBOARDING_INIT, is_harness_note
 from backend.api import demo_visitor
 from backend.api._deps import _bearer_token
 from backend.core.errors import ConfigurationError, ValidationError
+from backend.core.languages import normalize as normalize_language
 from backend.models.screen import ScreenSnapshot
 from backend.services import conversation_approval, demo_quota, demo_visitors, onw_ai
 from backend.services.mentions import (
@@ -320,6 +322,15 @@ class ChatRequest(BaseModel):
     # replaced rather than followed by a second copy of it (assistant.discard_failed_turn
     # declines whenever that would not be safe, and the message then appends as usual).
     retry: bool = False
+    # The language the sender's screen shows. Anything but a shipped language becomes None, so
+    # nothing a caller sends here reaches the prompt as free text, and a code this server does
+    # not know (a newer client) never fails the message. An older client omits it.
+    ui_language: Optional[str] = None
+
+    @field_validator("ui_language", mode="before")
+    @classmethod
+    def _shipped_language_only(cls, v: object) -> Optional[str]:
+        return normalize_language(v)
 
 
 def _extract_last_user_text(message: dict) -> str:
@@ -716,6 +727,7 @@ async def chat(req: ChatRequest, request: Request):
                     ),
                     recovered_injections=_residue,
                     on_recovered_adopted=_ack_residue,
+                    screen_language=req.ui_language,
                 )
             async for event in source:
                 yield event
@@ -755,7 +767,7 @@ async def chat(req: ChatRequest, request: Request):
     # Onboarding opens with a hidden trigger and Lucius speaking first, so there is no first
     # message of the person's to write a title from; it would stay "New conversation" for good.
     if _is_opening_message and (_original_user_text or "").strip() == ONBOARDING_INIT:
-        session_titles.name_from_server(session_id, "Getting started")
+        session_titles.name_from_server(session_id, onboarding_title(req.ui_language))
     if turns.inline_for_tests():
         assert handle.task is not None
         await handle.task

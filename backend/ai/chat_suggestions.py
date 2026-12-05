@@ -74,40 +74,107 @@ ONBOARDING_SKILL_ID = "onboarding-new-user"
 # are the five branches the skill follows, so they are the same every time and cost no model call:
 # a generated set came back late or empty on a first run and left only grey placeholder bars
 # under a message that says "Pick one below" (persona QA round 9).
-ONBOARDING_MENU_CHOICES = (
-    "Show me where my money goes",
-    "Show me everything I have in one place",
-    "Help me set up a budget",
-    "Check whether my money will last",
-    "Keep an eye on my investments",
-)
-
-# What the menu message names, in the skill's words, one stem group per branch. The model may
-# drop a parenthetical, so four of the five identify it; a budget-style question or any later
-# "Pick one below" in the same skill names one or two.
-_MENU_TOPICS = (
-    ("spending", "money goes"),
-    ("net worth", "one place"),
-    ("budget",),
-    ("retire", "will last"),
-    ("invest",),
-)
+#
+# One set per shipped language (``core.languages``). Lucius writes the menu in the person's
+# language (``ai/reply_language.py``), so it is recognised in whichever language it came in and
+# answered with that language's buttons: matched against English words alone, a menu written in
+# Russian got no buttons at all.
+_ONBOARDING_MENUS: dict[str, tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]] = {
+    "en": (
+        (
+            "Show me where my money goes",
+            "Show me everything I have in one place",
+            "Help me set up a budget",
+            "Check whether my money will last",
+            "Keep an eye on my investments",
+        ),
+        (
+            ("spending", "money goes"),
+            ("net worth", "one place"),
+            ("budget",),
+            ("retire", "will last"),
+            ("invest",),
+        ),
+    ),
+    "de": (
+        (
+            "Zeig mir, wohin mein Geld geht",
+            "Zeig mir alles, was ich habe, an einem Ort",
+            "Hilf mir, ein Budget einzurichten",
+            "Prüf, ob mein Geld reicht",
+            "Behalte meine Geldanlagen im Blick",
+        ),
+        (
+            ("ausgab", "geld geht", "geld hin"),
+            ("vermögen", "einem ort"),
+            ("budget",),
+            ("ruhestand", "rente", "reicht"),
+            ("invest", "anlage"),
+        ),
+    ),
+    "vi": (
+        (
+            "Cho tôi xem tiền của tôi đi đâu",
+            "Cho tôi xem mọi thứ tôi có ở một nơi",
+            "Giúp tôi lập ngân sách",
+            "Kiểm tra xem tiền của tôi có đủ dùng không",
+            "Theo dõi các khoản đầu tư của tôi",
+        ),
+        (
+            ("chi tiêu", "đi đâu"),
+            ("tài sản", "một nơi"),
+            ("ngân sách",),
+            ("nghỉ hưu", "hưu trí", "đủ dùng"),
+            ("đầu tư",),
+        ),
+    ),
+    "ru": (
+        (
+            "Покажи, куда уходят мои деньги",
+            "Покажи всё, что у меня есть, в одном месте",
+            "Помоги составить бюджет",
+            "Проверь, хватит ли мне денег",
+            "Следи за моими инвестициями",
+        ),
+        (
+            ("расход", "трат", "уход"),
+            ("капитал", "одном месте"),
+            ("бюджет",),
+            ("пенси", "хватит"),
+            ("инвест",),
+        ),
+    ),
+}
+ONBOARDING_MENU_CHOICES = _ONBOARDING_MENUS["en"][0]
+# The model may drop a parenthetical, so four of the five identify it; a budget-style question
+# or any later "Pick one below" in the same skill names one or two.
 _MENU_TOPICS_NEEDED = 4
 
 
+def _menu_language(assistant_text: str) -> Optional[str]:
+    """The language whose menu ``assistant_text`` names (most topics wins), or None."""
+    text = assistant_text.lower()
+    best, best_named = None, 0
+    for code, (_choices, topics) in _ONBOARDING_MENUS.items():
+        named = sum(any(stem in text for stem in topic) for topic in topics)
+        if named > best_named:
+            best, best_named = code, named
+    return best if best_named >= _MENU_TOPICS_NEEDED else None
+
+
 def onboarding_menu_choices(history: list[dict], assistant_text: str) -> list[str]:
-    """The fixed first-menu chips when ``assistant_text`` is the onboarding skill's "what first?"
-    message, else ``[]``. Needs the skill ACTIVE in the conversation and the reply to name the
-    branches, so a later option question inside onboarding gets generated answers as usual."""
+    """The fixed first-menu chips, in the menu's own language, when ``assistant_text`` is the
+    onboarding skill's "what first?" message, else ``[]``. Needs the skill ACTIVE in the
+    conversation and the reply to name the branches, so a later option question inside
+    onboarding gets generated answers as usual."""
     if not any(
         r.skill_id == ONBOARDING_SKILL_ID for r in skill_runtime.active_invocations(history)
     ):
         return []
-    text = assistant_text.lower()
-    named = sum(any(stem in text for stem in topic) for topic in _MENU_TOPICS)
-    if named < _MENU_TOPICS_NEEDED:
+    language = _menu_language(assistant_text)
+    if language is None:
         return []
-    return list(ONBOARDING_MENU_CHOICES)
+    return list(_ONBOARDING_MENUS[language][0])
 
 
 class _Suggestions(BaseModel):

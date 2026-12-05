@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { v4 as uuid } from 'uuid'
 import type { Attachment, Message, ProposedChange } from '../types/chat'
@@ -606,6 +606,9 @@ export function useChat(
             // Echoed back verbatim on `message_delivered` so the reducer can clear THIS
             // message's pending chip (never the server's internal fence nonce).
             client_message_id: messageId,
+            // The language this screen shows: Lucius's fallback when none is saved
+            // (backend/ai/reply_language.py). The server accepts only a shipped language.
+            ui_language: getLocale(),
           }),
         })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)

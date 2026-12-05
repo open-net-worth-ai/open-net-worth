@@ -70,6 +70,10 @@ DEFAULT_PROFILE: dict = {
     "seen_intros": [],
     # Default OFF ("one turn only") — see ADR docs/adr/2026-08-10-multi-turn-chat-defaults-off.md.
     "chat_multi_turn_enabled": False,
+    # The language Lucius writes in when nobody has written yet — set from the screen at first
+    # run; None = never saved (ai/reply_language.py). The flag lets the person's writing win.
+    "assistant_language": None,
+    "assistant_language_follow_writing": True,
     "briefing_preferences": {
         "holdings_news": True,
         "fx": True,

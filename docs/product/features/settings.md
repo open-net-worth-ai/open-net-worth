@@ -45,8 +45,11 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 2. Under **Theme**, pick a **Language**: English, Deutsch (German), Tiếng Việt (Vietnamese), or Русский (Russian).
    **Browser default** uses your browser's language when it is one of these, else English.
 3. It applies to this device only, straight away, to every screen. Numbers and dates keep the
-   **Currency & format** setting, and Lucius answers in whatever language you write in. Text
-   the server writes (error details, Lucius's own messages, these help pages) stays as written.
+   **Currency & format** setting. Lucius answers in whatever language you write in; what he writes
+   before you've written anything (his welcome, reports, Automations) follows **Settings → Chat →
+   Lucius's language**, which setup sets to your screen's language. Built-in Automations show their
+   translated names until you rename them. Other text the server writes (error details, these help
+   pages) stays as written.
 
 **Set or change your password**
 1. Open **Settings → Security**.
@@ -66,7 +69,7 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 |---|---|
 | **Profile** | **About you** (name, what Lucius should call you, date of birth, marital status, risk tolerance, nationalities, countries of residence, tax residencies, employment), **Income & expenses**, **FIRE settings** (retirement spending, withdrawal rate, expected return, volatility, target retirement age, life expectancy, monthly saving — these drive [Retirement and FIRE outlook](retirement-planning.md)), and **Instructions for Lucius** (standing rules for how he works with you; he can add to them too, and you see each change before it's saved). Everything here is context Lucius reads; an empty field is just a gap in what he knows. |
 | **AI** | Which AI provider and model run Lucius: **AI providers** (add an API key or connect a Claude/ChatGPT subscription), **Preferred models**, **Task models**, and **Stop a turn after** (how long one reply or Automation run may take). See [Connecting an AI provider](../getting-started/connecting-an-ai-provider.md) and [Models & cost](../lucius/models-and-cost.md). |
-| **Chat** | How the chat behaves: follow-up suggestions, cost per turn, multi-turn chat, grouping reasoning into one block. |
+| **Chat** | How the chat behaves: **Lucius's language** and whether he answers in the language you write in (see [Which language he writes in](../lucius/talking-to-lucius.md#which-language-he-writes-in)), follow-up suggestions, cost per turn, response detail, multi-turn chat, grouping reasoning into one block. |
 | **Memory** | What Lucius remembers about you: switches for **Search and reference chats**, **Generate memory from chats** and **Include sensitive topics in memory**, **Import memory from other AI providers** and **Export memory**, and below them everything he remembers, by section and topic, each with a one-line summary — open a topic to edit or forget what's in it. **Older memories** saved before sections existed are listed at the bottom while Lucius files them. See [Memory](../lucius/memory.md). |
 | **Permissions** | Which tools Lucius (and Automations) may use without asking first. See [Permissions](../lucius/permissions.md). |
 | **Duplicate Detection** | How imported transactions are matched against what is already in your ledger: **Auto-merge policy**, the **AI judge** and its **Judgment model**, **Max AI checks per run**, and **Remembered decisions** — pairs you already ruled on, which are never re-flagged unless you forget the decision. |

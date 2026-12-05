@@ -206,10 +206,26 @@ error as the model's app reported it (for example *Claude Code CLI timed out aft
 so it appears once in the conversation, not twice. (If the failed attempt had already changed
 something, the retry adds your message again so Lucius still knows what was done.)
 
+## Which language he writes in
+
+When you write to Lucius, he answers in the language you wrote in. When there's nothing of yours to
+answer, he writes in **Lucius's language** (below). That covers his welcome on a new install,
+scheduled reports and briefings, Automations, and Telegram notifications. The built-in skills and
+Automations are written in English for him, but he doesn't copy their language. On a new install,
+his language starts as the one your screen is in, so a Russian screen gets a Russian welcome and
+the five first-step buttons in Russian.
+
 ## Chat settings
 
 **Settings → Chat** has a few switches for how chat behaves:
 
+- **Lucius's language** — the language he writes in before you've written anything: his welcome
+  on a new install, reports, briefings, Automations and notifications. Setup sets it to the
+  language your screen was in. **Not set** means he follows the screen you're chatting from, and
+  anything he writes with nobody watching keeps whatever language its instructions are in.
+- **Answer in the language I write in** — on (the default), once you write he answers in your
+  language, whatever is set above. Off, he always writes in **Lucius's language**, even when you
+  write in another one.
 - **Follow-up suggestions** — suggested next questions under a reply. Off also saves the model
   call that writes them.
 - **Show cost per turn** — the tokens, price and model under each reply.

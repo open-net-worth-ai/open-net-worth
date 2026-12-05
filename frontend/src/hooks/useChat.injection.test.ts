@@ -9,6 +9,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { setLocalePreference } from '../i18n'
 
 vi.mock('../api/client', () => ({
   authFetch: vi.fn(),
@@ -149,5 +150,24 @@ describe('useChat sendMessage: mid-turn injection (busy conversation)', () => {
     const userMsg = messages.find((m) => m.role === 'user')
     expect(userMsg?.pending).toBeUndefined()
     expect(messages.filter((m) => m.role === 'assistant')).toHaveLength(0)
+  })
+
+  it("carries this screen's language, Lucius's fallback when none is saved", async () => {
+    mockAuthFetch.mockImplementation(async (url: string) => {
+      if (typeof url === 'string' && url.includes('/live'))
+        return sseResponse(['{"type":"turn_done","usage":{}}'])
+      return json202('started')
+    })
+    setLocalePreference('vi')
+    try {
+      const { result } = renderHook(() => useChat('conv-lang', vi.fn()))
+      await act(async () => {})
+      await act(async () => {
+        await result.current.sendMessage('xin chào')
+      })
+      expect(getChatBody()!['ui_language']).toBe('vi')
+    } finally {
+      setLocalePreference('system')
+    }
   })
 })

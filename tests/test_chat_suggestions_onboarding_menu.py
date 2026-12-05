@@ -90,3 +90,51 @@ def test_every_chip_is_a_complete_sendable_message_and_names_a_branch():
     for stem in ("money goes", "everything i have", "budget", "will last", "investments"):
         assert stem in choices
     assert all(c and not c.endswith(("…", "...")) for c in ai_cs.ONBOARDING_MENU_CHOICES)
+
+
+# The menu as Lucius writes it in each shipped language (ai/reply_language.py tells him which).
+TRANSLATED_MENUS = {
+    "de": (
+        "Schön, dich kennenzulernen, Mai. Womit möchtest du anfangen? Du kannst sehen, wohin "
+        "dein Geld geht (Ausgaben), alles, was du hast, an einem Ort sehen (Vermögen), ein "
+        "Budget einrichten, prüfen, ob dein Geld reicht (Ruhestand), oder deine Geldanlagen im "
+        "Blick behalten. Wähle unten eine Option oder sag es mir mit deinen eigenen Worten."
+    ),
+    "vi": (
+        "Rất vui được gặp bạn, Mai. Bạn muốn làm gì trước? Bạn có thể xem tiền của mình đi đâu "
+        "(chi tiêu), xem mọi thứ bạn có ở một nơi (tài sản ròng), lập ngân sách, kiểm tra xem "
+        "tiền có đủ dùng không (nghỉ hưu), hoặc theo dõi các khoản đầu tư. Chọn một mục bên "
+        "dưới, hoặc nói với tôi theo cách của bạn."
+    ),
+    "ru": (
+        "Рад знакомству, Май. С чего хотите начать? Можно посмотреть, куда уходят деньги "
+        "(расходы), увидеть всё, что у вас есть, в одном месте (капитал), составить бюджет, "
+        "проверить, хватит ли денег (пенсия), или следить за инвестициями. Выберите вариант "
+        "ниже или напишите своими словами."
+    ),
+}
+
+
+@pytest.mark.parametrize("language", sorted(TRANSLATED_MENUS))
+def test_a_menu_written_in_another_language_gets_that_languages_chips(
+    client, monkeypatch, language
+):
+    r = _post(client, monkeypatch, _history(TRANSLATED_MENUS[language]))
+    assert r.json()["suggestions"] == list(ai_cs._ONBOARDING_MENUS[language][0])
+
+
+def test_a_translated_budget_question_is_still_not_the_menu(client, monkeypatch):
+    r = _post(client, monkeypatch, _history("Welche Budgetmethode möchtest du: Nullbasiert?"))
+    assert r.json() == {"suggestions": []}
+
+
+def test_every_shipped_language_has_a_complete_menu():
+    from backend.core.languages import LANGUAGES
+
+    assert set(ai_cs._ONBOARDING_MENUS) == set(LANGUAGES)
+    for choices, topics in ai_cs._ONBOARDING_MENUS.values():
+        assert len(choices) == len(topics) == 5
+        assert all(c and not c.endswith(("…", "...")) for c in choices)
+        # Each chip, read back as a message, still names its own branch.
+        for chip, stems in zip(choices, topics):
+            assert any(stem in chip.lower() for stem in stems), chip

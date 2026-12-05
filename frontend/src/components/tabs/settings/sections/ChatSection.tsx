@@ -13,6 +13,7 @@ import { setCachedQueryData, useCachedFetchState } from '../../../../state/query
 import { Panel, SegTabs, Toggle, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
 import { useT, type MessageKey } from '../../../../i18n'
+import { LuciusLanguageRows } from './LuciusLanguageRows'
 
 type ResponseDetail = 'brief' | 'normal' | 'detailed'
 
@@ -182,6 +183,7 @@ export function ChatSection({ toast }: SectionProps) {
 
   return (
     <Panel title={t('settings.chat.title')} sub={t('settings.chat.sub')}>
+      <LuciusLanguageRows toast={toast} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t('settings.chat.suggestions')}</div>

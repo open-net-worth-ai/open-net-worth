@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from backend.core.errors import ValidationError
+from backend.core.languages import LanguageCode
 from backend.models.profile import DEFAULT_BRIEFING_FOCUS
 from backend.services.countries import COUNTRY_CODE_SET
 
@@ -100,6 +101,9 @@ DEFAULT_PROFILE = {
     "chat_thinking_grouped": False,
     # How much detail Lucius puts in an answer (brief | normal | detailed). None = normal.
     "chat_response_detail": None,
+    # The language Lucius writes in when nobody has written yet; None = never saved.
+    "assistant_language": None,
+    "assistant_language_follow_writing": True,
     # A device with no choice of its own sends the screen with each message. Default OFF.
     "screen_awareness_default": False,
     "seen_intros": [],
@@ -142,7 +146,9 @@ def _blank_to_none(v):
     return v
 
 
-_CLEARABLE_DISPLAY_FIELDS = frozenset({"date_format", "number_format", "week_start"})
+_CLEARABLE_DISPLAY_FIELDS = frozenset(
+    {"date_format", "number_format", "week_start", "assistant_language"}
+)
 
 
 class Liability(BaseModel):
@@ -196,6 +202,9 @@ class ProfileBody(BaseModel):
     chat_thinking_grouped: Optional[bool] = None
     # brief | normal | detailed — how much detail Lucius puts in an answer.
     chat_response_detail: Optional[Literal["brief", "normal", "detailed"]] = None
+    # The language Lucius writes in when nobody has written yet; sent blank clears it.
+    assistant_language: Optional[LanguageCode] = None
+    assistant_language_follow_writing: Optional[bool] = None
     # Human-only UI preference — a device's Screen awareness until it makes its own choice.
     screen_awareness_default: Optional[bool] = None
     # Statement-import review band's pre-selected action — "skip" (default) or "merge".
@@ -229,6 +238,7 @@ class ProfileBody(BaseModel):
         "date_format",
         "number_format",
         "week_start",
+        "assistant_language",
         mode="before",
     )
     @classmethod

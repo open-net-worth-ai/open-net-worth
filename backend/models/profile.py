@@ -24,6 +24,8 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import Field, field_validator
 
+from backend.core.languages import LanguageCode
+
 from .base import ONBaseModel, _blank_to_none
 
 # The daily briefing's standing instruction when the user has not written their own — what the
@@ -107,6 +109,11 @@ class Profile(ONBaseModel):
     # How much detail Lucius puts in an answer: brief | normal | detailed (None = normal). Read
     # per turn by ``assistant._resolve_style``; normal adds no style line.
     chat_response_detail: Optional[Literal["brief", "normal", "detailed"]] = None
+    # The language Lucius writes in when nobody has written yet (a welcome, a report, an
+    # Automation) — set from the screen at first run, None = never saved. ai/reply_language.py.
+    assistant_language: Optional[LanguageCode] = None
+    # Once the person writes, answer in their language (default) instead of the saved one.
+    assistant_language_follow_writing: bool = True
     # Whether a device with no choice of its own sends the screen with each message. Default OFF.
     screen_awareness_default: bool = False
     # Feature intros already shown (UI state, never model-facing).
@@ -153,6 +160,8 @@ class ProfileUpdate(ONBaseModel):
     chat_multi_turn_enabled: Optional[bool] = None
     chat_thinking_grouped: Optional[bool] = None
     chat_response_detail: Optional[Literal["brief", "normal", "detailed"]] = None
+    assistant_language: Optional[LanguageCode] = None
+    assistant_language_follow_writing: Optional[bool] = None
     screen_awareness_default: Optional[bool] = None
     seen_intros: Optional[List[str]] = None
 

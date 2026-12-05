@@ -7,6 +7,7 @@ import {
   type AutomationOptions,
 } from './AutomationTriggerSummary'
 import { useT } from '../../../i18n'
+import { automationDescription, automationName } from './automationDisplay'
 
 export function AutomationCard({
   automation,
@@ -32,8 +33,9 @@ export function AutomationCard({
   const t = useT()
   const paused = automation.status === 'paused'
   const finished = automation.status === 'completed'
+  const name = automationName(automation, t)
   const description =
-    automation.description.trim() ||
+    automationDescription(automation, t).trim() ||
     firstSentence(automation.instructions) ||
     t('automations.card.noDescription')
   const mailStarter = paused && automation.provenance.system_key === 'mail_ledger'
@@ -45,10 +47,10 @@ export function AutomationCard({
   return (
     <article
       className={`a3-row${paused || finished ? ' off' : ''}`}
-      aria-label={automation.name}
+      aria-label={name}
       data-od-id={`automation-row-${automation.id}`}
       data-entity-id={`automation:${automation.id}`}
-      data-entity-label={automation.name}
+      data-entity-label={name}
       draggable
       tabIndex={0}
       onClick={onOpen}
@@ -58,7 +60,7 @@ export function AutomationCard({
     >
       <span className="a3-row-body">
         <span className="a3-row-title">
-          <span className="t">{automation.name}</span>
+          <span className="t">{name}</span>
           {paused && <span className="a3-tag warn">{t('automations.card.paused')}</span>}
           {finished && <span className="a3-tag">{t('automations.card.finished')}</span>}
         </span>

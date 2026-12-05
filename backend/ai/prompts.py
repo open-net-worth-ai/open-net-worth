@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Optional
 
 from backend.ai.memory_structure import ROUTING_GUIDE
+from backend.ai.reply_language import language_rule
 from backend.core.errors import MissingFxRateError
 from backend.core.user_time import user_now, user_today
 from backend.services.fx_cache import load_fx_cache
@@ -602,6 +603,7 @@ def build_system_prompt(
     *,
     model: Optional[str] = None,
     base_url: Optional[str] = None,
+    screen_language: Optional[str] = None,
 ) -> str:
     # Read base currency first — used throughout the prompt
     try:
@@ -1113,6 +1115,10 @@ Total NW ({base_ccy}):    {total_line}
 Asset breakdown:      {breakdown}
 Positions:            {position_count}
 Base currency:        {base_ccy}{unvested_note}{_fmt_connector_problems()}"""
+    # Per turn, not in the cached half: the screen's language travels with each request.
+    language_line = language_rule(screen_language)
+    if language_line:
+        per_turn_block += f"\n\n{language_line}"
 
     return (
         static_block + CACHE_SPLIT_MARKER + semi_stable_block + TURN_SPLIT_MARKER + per_turn_block
@@ -1193,5 +1199,9 @@ says.
     # Volatile half — date + base currency only (no portfolio snapshot, no profile).
     volatile_block = f"""TODAY'S DATE: {today}
 BASE CURRENCY: {base_ccy}"""
+    # An unattended agent writes what a person reads later: the saved language, if any.
+    language_line = language_rule()
+    if language_line:
+        volatile_block += f"\n{language_line}"
 
     return static_block + CACHE_SPLIT_MARKER + volatile_block

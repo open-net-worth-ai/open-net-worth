@@ -96,12 +96,14 @@ async def stream_turn(
     on_recovered_adopted: Optional[
         Callable[[Sequence[pending_injection.QueuedMessage]], None]
     ] = None,
+    screen_language: Optional[str] = None,
 ) -> AsyncGenerator[dict, None]:
     """Resolve one immutable model snapshot, build its prompt, and run the turn.
 
     Web, Telegram, and every future interactive connector enter the provider through
     this function. Channel adapters remain responsible only for ingress normalization
-    and rendering the canonical events it yields.
+    and rendering the canonical events it yields. ``screen_language`` is the language the
+    sender's screen shows (web chat only), the fallback when no language is saved.
     """
 
     validate_message_images(new_messages)
@@ -110,6 +112,7 @@ async def stream_turn(
     system = build_system_prompt(
         model=model_context.model,
         base_url=model_context.base_url,
+        screen_language=screen_language,
     )
     source = assistant.run(
         session_id,

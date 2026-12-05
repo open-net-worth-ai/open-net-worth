@@ -286,6 +286,10 @@ One line each — full reasoning and the scar behind each is in
 
 **AI harness**
 - Tool results are bounded AT THE TOOL — filter before you cap.
+- Which language Lucius writes in is ONE resolver, `ai/reply_language.py` (saved
+  `profile.assistant_language` > the request's `ui_language`; the person's writing wins unless
+  follow-writing is off) — skill/Automation templates stay English (ADR
+  `2026-12-05-lucius-writes-in-a-saved-language-when-nobody-has-written`).
 - Guidance only one model family needs lives in `ai/model_guidance.py`, chosen by the bare model
   name, never the transport; a family gets a block only with `make tool-discovery-eval` evidence
   (ADR `2026-11-21-model-family-guidance-is-chosen-by-model-name`).

@@ -10,7 +10,8 @@ import { TemplateGallery } from './TemplateGallery'
 import { Cluster, EmptyState } from '../../ui'
 import { Workflow } from '../../../ui/icons'
 import { LuciusCta } from '../../intro/LuciusCta'
-import { useT, type MessageKey } from '../../../i18n'
+import { t as translate, useT, type MessageKey } from '../../../i18n'
+import { automationDescription, automationName } from './automationDisplay'
 import { Trans } from '../../../i18n/Trans'
 
 const NEW_AUTOMATION_PROMPT =
@@ -42,8 +43,11 @@ export function filterAndSortAutomations(
 ) {
   const needle = query.trim().toLocaleLowerCase()
   const filtered = automations.filter((automation) => {
+    // Both the shown (translated) text and the stored one, so either finds it.
     const searchable = [
+      automationName(automation, translate),
       automation.name,
+      automationDescription(automation, translate),
       automation.description,
       automation.instructions,
       automationTriggerLabel(automation.trigger, options),
@@ -61,7 +65,11 @@ export function filterAndSortAutomations(
     if (sort === 'recent') return timestamp(right.last_run_at) - timestamp(left.last_run_at)
     if (sort === 'cost') return stat(right, 'cost_this_month') - stat(left, 'cost_this_month')
     if (sort === 'name') {
-      return left.name.localeCompare(right.name, undefined, { sensitivity: 'base', numeric: true })
+      return automationName(left, translate).localeCompare(
+        automationName(right, translate),
+        undefined,
+        { sensitivity: 'base', numeric: true },
+      )
     }
     return (
       timestamp(left.next_run_at, Number.POSITIVE_INFINITY) -

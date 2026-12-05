@@ -25,6 +25,7 @@ import {
   type AutomationOptions,
 } from './AutomationTriggerSummary'
 import { useT, type MessageKey, type TFunction } from '../../../i18n'
+import { automationDescription, automationName } from './automationDisplay'
 
 export function AutomationDetail({
   automation,
@@ -58,6 +59,7 @@ export function AutomationDetail({
   onBack?: () => void
 }) {
   const t = useT()
+  const name = automationName(automation, t)
   const layoutRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
   const [tab, setTab] = useState<'setup' | 'history'>('setup')
@@ -91,15 +93,15 @@ export function AutomationDetail({
           </button>
           <span aria-hidden="true">/</span>
           <span className="cur" aria-current="page">
-            {automation.name}
+            {name}
           </span>
         </nav>
       )}
       <div className={`a3-detail-head${compact ? ' compact' : ''}`}>
         <div className="a3-detail-title">
-          <h1>{automation.name}</h1>
+          <h1>{name}</h1>
           <div className="a3-detail-sub">
-            {automation.description || firstSentence(automation.instructions)}
+            {automationDescription(automation, t) || firstSentence(automation.instructions)}
           </div>
         </div>
         <div className="a3-detail-bar">
@@ -114,7 +116,7 @@ export function AutomationDetail({
                 onChange={() => onStatusChange(paused ? 'active' : 'paused')}
                 aria-label={t(
                   paused ? 'automations.detail.resumeAria' : 'automations.detail.pauseAria',
-                  { name: automation.name },
+                  { name },
                 )}
               />
             )}
@@ -328,7 +330,7 @@ export function AutomationDetail({
           )}
         </div>
       </div>
-      <Modal open={showAll} size="xl" title={automation.name} onClose={() => setShowAll(false)}>
+      <Modal open={showAll} size="xl" title={name} onClose={() => setShowAll(false)}>
         <div className="a3-modal-kicker">{t('automations.detail.instructions')}</div>
         <div className="a3-modal-instructions">{automation.instructions}</div>
       </Modal>

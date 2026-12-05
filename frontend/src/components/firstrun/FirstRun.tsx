@@ -22,7 +22,7 @@ import { StepRestore } from './StepRestore'
 import { FirstRunMark } from './Mark'
 import { defaultCurrencyFromLocale } from './currencies'
 import { ArrowLeft } from '../../ui/icons'
-import { useT, type MessageKey } from '../../i18n'
+import { getLocale, useT, type MessageKey } from '../../i18n'
 
 const TITLES: MessageKey[] = [
   'onboarding.firstRun.title.welcome',
@@ -219,7 +219,9 @@ export function FirstRun({
       await authFetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base_currency: currency }),
+        // Lucius's language starts as the screen's, saved before his welcome is asked for, so
+        // the welcome and every later report and Automation are in it. Settings → Chat changes it.
+        body: JSON.stringify({ base_currency: currency, assistant_language: getLocale() }),
       })
     } catch {
       // A failed currency save must not trap the user on screen 1 — Lucius confirms it, and

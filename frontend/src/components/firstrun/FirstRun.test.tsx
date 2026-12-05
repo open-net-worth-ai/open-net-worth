@@ -6,8 +6,9 @@
 //     it reappeared in a private window and on every other device.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { FirstRun, stageToStep, stepToStage } from './FirstRun'
+import { setLocalePreference } from '../../i18n'
 
 const authFetch = vi.hoisted(() => vi.fn())
 vi.mock('../../api/client', () => ({ authFetch }))
@@ -100,6 +101,24 @@ describe('FirstRun', () => {
       expect(put).toBeTruthy()
       expect(JSON.parse(put![1].body).base_currency).toBeTruthy()
     })
+  })
+
+  it("saves the screen's language as Lucius's, so his welcome is in it", async () => {
+    mockApi()
+    render(<FirstRun onDone={() => {}} />)
+    await enterSetup()
+    act(() => setLocalePreference('ru'))
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /продолжить|continue/i }))
+      await waitFor(() => {
+        const put = authFetch.mock.calls.find(
+          (c) => c[0] === '/api/profile' && c[1]?.method === 'PUT',
+        )
+        expect(JSON.parse(put![1].body).assistant_language).toBe('ru')
+      })
+    } finally {
+      setLocalePreference('system')
+    }
   })
 
   it('advances through all three screens in order', async () => {
