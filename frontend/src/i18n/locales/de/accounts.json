@@ -1607,5 +1607,12 @@
   "accounts.txnDetail.discardTitle": "Änderungen verwerfen?",
   "accounts.txnDetail.discardBody": "Deine Änderungen hier wurden nicht gespeichert.",
   "accounts.txnDetail.discard": "Verwerfen",
-  "accounts.txnView.approxToday": "≈ heute"
+  "accounts.txnView.approxToday": "≈ heute",
+  "accounts.import.skipReason.missingDate": "Datum fehlt",
+  "accounts.import.skipReason.unparseableAmount": "Betrag nicht lesbar",
+  "accounts.import.skipReason.zeroAmount": "Betrag ist null",
+  "accounts.import.skipReason.accountNotFound": "Konto nicht gefunden",
+  "accounts.import.skipReason.missingFitid": "Buchungs-ID (FITID) fehlt",
+  "accounts.import.skipReason.invalidCdtDbtInd": "Soll-/Haben-Kennzeichen fehlt oder ist ungültig",
+  "accounts.tagField.placeholder": "Tags hinzufügen…"
 }
