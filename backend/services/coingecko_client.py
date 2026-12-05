@@ -145,6 +145,19 @@ def quota_limit_for_config(config: dict) -> int:
     return _QUOTA_PRO if tier == "pro" else _QUOTA_DEMO
 
 
+# CoinGecko refuses history older than this on the public and Demo plans (error 10012, sent as a
+# 401) — the whole request fails, so a longer window must be shortened, never just asked for.
+FREE_HISTORY_DAYS = 365
+
+
+def history_days_cap() -> int | None:
+    """How many days back `/market_chart` may reach on the configured plan; ``None`` = no cap."""
+    config = MarketDataConfigStore().runtime()
+    if config["coingecko_api_key"] and config["coingecko_api_key_tier"] == "pro":
+        return None
+    return FREE_HISTORY_DAYS
+
+
 def _quota_limit() -> tuple[int, str, str]:
     config = MarketDataConfigStore().runtime()
     key = config["coingecko_api_key"]

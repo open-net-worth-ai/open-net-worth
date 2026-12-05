@@ -1796,6 +1796,16 @@ def _merge_cg_ohlc(base_points: list[dict], ohlc_points: list[dict]) -> None:
         p["close"] = c["close"]
 
 
+def _cg_market_chart_days(timeframe: str) -> object:
+    """The `days` to ask `/market_chart` for: the timeframe's window, shortened to what the
+    configured plan can reach — a free key asking for 5Y gets nothing at all, not 365 days."""
+    days = _HISTORY_CG_DAYS.get(timeframe, 365)
+    cap = coingecko_client.history_days_cap()
+    if cap is not None and (days == "max" or int(days) > cap):
+        return cap
+    return days
+
+
 def _cg_history(coin_id: str, timeframe: str, vs: str = "usd", *, ohlcv: bool = True) -> list[dict]:
     """Historical OHLCV from CoinGecko. Close(+volume) comes from `/market_chart` — the
     SAME call as before this feature, so `price`/`date` stay byte-identical to the pre-OHLCV
@@ -1810,7 +1820,7 @@ def _cg_history(coin_id: str, timeframe: str, vs: str = "usd", *, ohlcv: bool = 
     behavior exactly, since `record_backfill_series` only ever reads `date`/`price` anyway
     and `price_history.json` must not gain an extra CoinGecko round-trip (and its rate-limit
     exposure) it has no use for."""
-    days = _HISTORY_CG_DAYS.get(timeframe, 365)
+    days = _cg_market_chart_days(timeframe)
     try:
         data = coingecko_client.get_json(
             f"/coins/{urllib.parse.quote(coin_id, safe='')}/market_chart",
