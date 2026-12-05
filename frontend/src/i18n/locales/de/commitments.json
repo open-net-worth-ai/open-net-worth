@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "Konnte nicht als bezahlt markiert werden – versuch es erneut",
   "commitments.toast.missFailed": "Konnte nicht als „findet nicht statt“ markiert werden – versuch es erneut",
   "commitments.toast.missed": "Als „findet nicht statt“ markiert",
-  "commitments.toast.missedFundingPulled": "Als „findet nicht statt“ markiert – Finanzierung entfernt, Lösung wird geplant"
+  "commitments.toast.missedFundingPulled": "Als „findet nicht statt“ markiert – Finanzierung entfernt, Lösung wird geplant",
+  "commitments.error.paidTxnMissing": "Die Buchung „{id}“ gibt es im Hauptbuch nicht – verknüpfe die Buchung, die bezahlt hat, oder markiere die Rate ohne Verknüpfung als bezahlt.",
+  "commitments.error.notFound": "Verpflichtung nicht gefunden",
+  "commitments.error.installmentNotFound": "Verpflichtung oder Rate nicht gefunden",
+  "commitments.error.fundingNotFound": "Verpflichtung oder Finanzierungsquelle nicht gefunden",
+  "commitments.error.actionNotFound": "Verpflichtung oder Aktion nicht gefunden"
 }

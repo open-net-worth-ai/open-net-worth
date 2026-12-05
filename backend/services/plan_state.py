@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.plan_state_store import PlanStateStore
 
 _store = PlanStateStore()
@@ -90,14 +91,22 @@ def update_scenario(scenario_id: str, data: dict) -> dict:
     _validate_scenario(data)
     result = _store.update_scenario(scenario_id, data)
     if result is None:
-        raise NotFoundError(f"Scenario '{scenario_id}' not found", scenario_id=scenario_id)
+        raise NotFoundError(
+            f"Scenario '{scenario_id}' not found",
+            scenario_id=scenario_id,
+            ui=ui_msg("plan.error.scenarioNotFound", id=scenario_id),
+        )
     return result
 
 
 def delete_scenario(scenario_id: str) -> None:
     """Remove a scenario. Raises NotFoundError if missing."""
     if not _store.delete_scenario(scenario_id):
-        raise NotFoundError(f"Scenario '{scenario_id}' not found", scenario_id=scenario_id)
+        raise NotFoundError(
+            f"Scenario '{scenario_id}' not found",
+            scenario_id=scenario_id,
+            ui=ui_msg("plan.error.scenarioNotFound", id=scenario_id),
+        )
 
 
 def get_baseline() -> dict | None:
@@ -139,7 +148,10 @@ def release_stale_baseline_levers(profile_values: dict[str, float | None]) -> No
 def _validate_scenario(data: dict) -> None:
     name = (data.get("name") or "").strip()
     if not name:
-        raise ValidationError("Scenario name must not be empty")
+        raise ValidationError(
+            "Scenario name must not be empty",
+            ui=ui_msg("plan.error.scenarioNameEmpty"),
+        )
     _validate_levers(data)
     _validate_list_bounds(data)
 
@@ -188,6 +200,12 @@ def _validate_levers(data: dict) -> None:
 
 def _validate_list_bounds(data: dict) -> None:
     if len(data.get("streams") or []) > _MAX_STREAMS:
-        raise ValidationError(f"Too many income streams (max {_MAX_STREAMS})")
+        raise ValidationError(
+            f"Too many income streams (max {_MAX_STREAMS})",
+            ui=ui_msg("plan.error.tooManyStreams", max=_MAX_STREAMS),
+        )
     if len(data.get("events") or []) > _MAX_EVENTS:
-        raise ValidationError(f"Too many life events (max {_MAX_EVENTS})")
+        raise ValidationError(
+            f"Too many life events (max {_MAX_EVENTS})",
+            ui=ui_msg("plan.error.tooManyEvents", max=_MAX_EVENTS),
+        )

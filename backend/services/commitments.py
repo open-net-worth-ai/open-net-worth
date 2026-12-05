@@ -793,6 +793,7 @@ def _require_paid_txns(installments: list) -> None:
     if not refs:
         return
     from backend.core.errors import ValidationError
+    from backend.core.ui_text import ui_msg
     from backend.db.transaction_store import TransactionStore
 
     store = TransactionStore()
@@ -803,6 +804,7 @@ def _require_paid_txns(installments: list) -> None:
                 f"paid_txn_id {txn_id!r} is not a transaction in the ledger — link the "
                 "transaction that paid it (get_transactions), or mark it paid without a link.",
                 paid_txn_id=txn_id,
+                ui=ui_msg("commitments.error.paidTxnMissing", id=txn_id),
             )
 
 

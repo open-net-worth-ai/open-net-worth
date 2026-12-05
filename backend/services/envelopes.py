@@ -32,6 +32,7 @@ from sqlalchemy import Connection
 
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.db.budget_assignments_store import BudgetAssignmentsStore
 from backend.db.budget_engine_state_store import BudgetEngineStateStore
 from backend.db.category_store import CategoryStore
@@ -62,7 +63,10 @@ def _validate_color(color: str) -> str:
     """Hex-validate an envelope colour (6-digit, mirrors ``services.categories.set_category_color``)."""
     color = (color or "").strip().lower()
     if not _HEX_COLOR_RE.match(color):
-        raise ValidationError("color must be a 6-digit hex string like #3b86dd")
+        raise ValidationError(
+            "color must be a 6-digit hex string like #3b86dd",
+            ui=ui_msg("plan.error.colorHex"),
+        )
     return color
 
 
@@ -127,7 +131,10 @@ def _assert_unique_name(name: str, *, exclude_id: str | None = None) -> None:
         if env.get("id") == exclude_id or env.get("archived"):
             continue
         if (env.get("name") or "").strip().lower() == wanted:
-            raise ConflictError(f"An envelope named '{name}' already exists")
+            raise ConflictError(
+                f"An envelope named '{name}' already exists",
+                ui=ui_msg("plan.error.envelopeNameExists", name=name),
+            )
 
 
 def create_envelope(
@@ -148,7 +155,10 @@ def create_envelope(
     a commitment envelope's identity is its ``commitment.envelope_id`` FK, not its name)."""
     name = (name or "").strip()
     if not name:
-        raise ValidationError("name is required")
+        raise ValidationError(
+            "name is required",
+            ui=ui_msg("plan.error.nameRequired"),
+        )
     if enforce_unique:
         _assert_unique_name(name)
     target_group_id = (group_id or "").strip() or None
@@ -656,19 +666,37 @@ def merge_envelope(source_id: str, target_id: str) -> dict:
     if not source_id or not target_id:
         raise ValidationError("source_envelope_id and target_envelope_id are required")
     if source_id == target_id:
-        raise ValidationError("an envelope cannot be merged into itself")
+        raise ValidationError(
+            "an envelope cannot be merged into itself",
+            ui=ui_msg("plan.error.mergeSelf"),
+        )
     source = envelope_store.find_by_id(source_id)
     target = envelope_store.find_by_id(target_id)
     if source is None:
-        raise NotFoundError(f"envelope {source_id} not found")
+        raise NotFoundError(
+            f"envelope {source_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=source_id),
+        )
     if target is None:
-        raise NotFoundError(f"envelope {target_id} not found")
+        raise NotFoundError(
+            f"envelope {target_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=target_id),
+        )
     if source.get("archived") or target.get("archived"):
-        raise ValidationError("cannot merge an archived envelope")
+        raise ValidationError(
+            "cannot merge an archived envelope",
+            ui=ui_msg("plan.error.mergeArchived"),
+        )
     if is_commitments_synced(source) or is_commitments_synced(target):
-        raise ValidationError("Commitments envelopes cannot be merged")
+        raise ValidationError(
+            "Commitments envelopes cannot be merged",
+            ui=ui_msg("plan.error.syncedCommitmentsMerge"),
+        )
     if is_card_payment_synced(source) or is_card_payment_synced(target):
-        raise ValidationError("Credit Card Payment envelopes cannot be merged")
+        raise ValidationError(
+            "Credit Card Payment envelopes cannot be merged",
+            ui=ui_msg("plan.error.syncedCardMerge"),
+        )
 
     source_cats = list(source.get("category_ids") or [])
     existing = list(target.get("category_ids") or [])
@@ -718,16 +746,31 @@ def split_category(envelope_id: str, category_id: str) -> dict:
         raise ValidationError("envelope_id and category_id are required")
     envelope = envelope_store.find_by_id(envelope_id)
     if envelope is None:
-        raise NotFoundError(f"envelope {envelope_id} not found")
+        raise NotFoundError(
+            f"envelope {envelope_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+        )
     if envelope.get("archived"):
-        raise ValidationError("cannot split an archived envelope")
+        raise ValidationError(
+            "cannot split an archived envelope",
+            ui=ui_msg("plan.error.splitArchived"),
+        )
     if is_commitments_synced(envelope):
-        raise ValidationError("Commitments envelopes cannot be split")
+        raise ValidationError(
+            "Commitments envelopes cannot be split",
+            ui=ui_msg("plan.error.syncedCommitmentsSplit"),
+        )
     if is_card_payment_synced(envelope):
-        raise ValidationError("Credit Card Payment envelopes cannot be split")
+        raise ValidationError(
+            "Credit Card Payment envelopes cannot be split",
+            ui=ui_msg("plan.error.syncedCardSplit"),
+        )
     members = list(envelope.get("category_ids") or [])
     if category_id not in members:
-        raise ValidationError(f"'{category_id}' is not a member of envelope {envelope_id}")
+        raise ValidationError(
+            f"'{category_id}' is not a member of envelope {envelope_id}",
+            ui=ui_msg("plan.error.splitNotMember", category=category_id, envelope=envelope_id),
+        )
 
     remaining = [c for c in members if c != category_id]
     # NOT composed via locked_unit_of_work (plan 4a task 5 binding is "genuinely write ≥2
@@ -755,18 +798,27 @@ def rename_envelope(envelope_id: str, name: str | None = None, color: str | None
     if not envelope_id:
         raise ValidationError("envelope_id is required")
     if envelope_store.find_by_id(envelope_id) is None:
-        raise NotFoundError(f"envelope {envelope_id} not found")
+        raise NotFoundError(
+            f"envelope {envelope_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+        )
     patch: dict = {}
     if name is not None:
         name = name.strip()
         if not name:
-            raise ValidationError("name is required")
+            raise ValidationError(
+                "name is required",
+                ui=ui_msg("plan.error.nameRequired"),
+            )
         _assert_unique_name(name, exclude_id=envelope_id)
         patch["name"] = name
     if color is not None:
         patch["color"] = _validate_color(color)
     if not patch:
-        raise ValidationError("name or color is required")
+        raise ValidationError(
+            "name or color is required",
+            ui=ui_msg("plan.error.renameNothing"),
+        )
     updated = envelope_store.update_envelope(envelope_id, patch)
     return {"ok": True, "envelope": updated}
 
@@ -794,20 +846,36 @@ def add_category(envelope_id: str, category_id: str) -> dict:
         raise ValidationError("envelope_id and category_id are required")
     envelope = envelope_store.find_by_id(envelope_id)
     if envelope is None:
-        raise NotFoundError(f"envelope {envelope_id} not found")
+        raise NotFoundError(
+            f"envelope {envelope_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+        )
     if envelope.get("archived"):
-        raise ValidationError("cannot add a category to an archived envelope")
+        raise ValidationError(
+            "cannot add a category to an archived envelope",
+            ui=ui_msg("plan.error.addCategoryArchived"),
+        )
     if is_commitments_synced(envelope):
-        raise ValidationError("Commitments envelopes cannot be given a category")
+        raise ValidationError(
+            "Commitments envelopes cannot be given a category",
+            ui=ui_msg("plan.error.syncedCommitmentsAddCategory"),
+        )
     if is_card_payment_synced(envelope):
-        raise ValidationError("Credit Card Payment envelopes cannot be given a category")
+        raise ValidationError(
+            "Credit Card Payment envelopes cannot be given a category",
+            ui=ui_msg("plan.error.syncedCardAddCategory"),
+        )
     if category_store.get(category_id) is None:
-        raise NotFoundError(f"category '{category_id}' not found")
+        raise NotFoundError(
+            f"category '{category_id}' not found",
+            ui=ui_msg("plan.error.envelopeCategoryNotFound", category=category_id),
+        )
     existing_env = env_of().get(category_id)
     if existing_env is not None:
         raise ConflictError(
             f"'{category_id}' already belongs to envelope {existing_env} — "
-            "use envelope_merge/envelope_split_category instead"
+            "use envelope_merge/envelope_split_category instead",
+            ui=ui_msg("plan.error.categoryInEnvelope", category=category_id, envelope=existing_env),
         )
     # Sweep finding (plan 4a task 5 — not in the brief's binding list): folding a legacy
     # category-keyed assignment remnant into the envelope's own slot, THEN patching
@@ -887,11 +955,20 @@ def assert_deletable(envelope: dict) -> None:
     ``planning.envelope_delete_preview``/``_op_envelope_delete`` so the confirm dialog and the
     realized figure are never computed for a row the write would refuse anyway."""
     if envelope.get("archived"):
-        raise ValidationError("cannot delete an already-archived envelope")
+        raise ValidationError(
+            "cannot delete an already-archived envelope",
+            ui=ui_msg("plan.error.deleteArchived"),
+        )
     if is_commitments_synced(envelope):
-        raise ValidationError("Commitments envelopes cannot be deleted")
+        raise ValidationError(
+            "Commitments envelopes cannot be deleted",
+            ui=ui_msg("plan.error.syncedCommitmentsDelete"),
+        )
     if is_card_payment_synced(envelope):
-        raise ValidationError("Credit Card Payment envelopes cannot be deleted")
+        raise ValidationError(
+            "Credit Card Payment envelopes cannot be deleted",
+            ui=ui_msg("plan.error.syncedCardDelete"),
+        )
 
 
 def delete_envelope(envelope_id: str) -> dict:
@@ -922,7 +999,10 @@ def delete_envelope(envelope_id: str) -> dict:
         raise ValidationError("envelope_id is required")
     envelope = envelope_store.find_by_id(envelope_id)
     if envelope is None:
-        raise NotFoundError(f"envelope {envelope_id} not found")
+        raise NotFoundError(
+            f"envelope {envelope_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+        )
     assert_deletable(envelope)
 
     token = new_id("edu")
@@ -937,7 +1017,10 @@ def delete_envelope(envelope_id: str) -> dict:
         # deletes, not a possibly-stale pre-lock read (fresh_start's own rationale).
         envelope = envelope_store.find_by_id(envelope_id, conn=conn)
         if envelope is None:
-            raise NotFoundError(f"envelope {envelope_id} not found")
+            raise NotFoundError(
+                f"envelope {envelope_id} not found",
+                ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+            )
         former_category_ids = list(envelope.get("category_ids") or [])
 
         zeroed_assignments: dict[str, float] = {}
@@ -1005,9 +1088,15 @@ def undo_delete_envelope(token: str) -> dict:
     ) as conn:
         snapshot = plan_state_store.get_envelope_delete_undo()
         if not snapshot:
-            raise ConflictError("There is nothing to undo — this delete was already undone")
+            raise ConflictError(
+                "There is nothing to undo — this delete was already undone",
+                ui=ui_msg("plan.error.undoDeleteDone"),
+            )
         if snapshot.get("token") != token:
-            raise ConflictError("This undo is no longer the most recent envelope delete")
+            raise ConflictError(
+                "This undo is no longer the most recent envelope delete",
+                ui=ui_msg("plan.error.undoDeleteStale"),
+            )
 
         env_snapshot = snapshot.get("envelope") or {}
         envelope_id = env_snapshot.get("id")
