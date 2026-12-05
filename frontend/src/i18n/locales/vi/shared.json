@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "Tiếp tục",
   "shared.whichAccount.title": "Tài khoản nào?",
   "shared.zeroRetention.badge": "Không lưu trữ · Không huấn luyện",
-  "shared.zeroRetention.googleCaveat": "Google lưu 30 ngày"
+  "shared.zeroRetention.googleCaveat": "Google lưu 30 ngày",
+  "shared.briefing.aiUnreachable": "Không kết nối được với AI để tạo bản tóm tắt của bạn. Hãy kiểm tra nhà cung cấp AI trong Cài đặt, rồi làm mới.",
+  "shared.briefing.unreadable": "AI trả về một bản tóm tắt mà chúng tôi không đọc được. Hãy thử làm mới."
 }

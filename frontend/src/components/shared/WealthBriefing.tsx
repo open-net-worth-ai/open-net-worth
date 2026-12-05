@@ -5,7 +5,7 @@ import { fetchCachedQuery } from '../../state/queryCache'
 import { fDateTime } from '../../utils/format'
 import { BRIEFING_REGENERATE_EVENT } from './briefingFocus'
 import { Settings, RefreshCw, ChevronDown, ChevronUp } from '../../ui/icons'
-import { useT } from '../../i18n'
+import { useT, useTServer, type ServerMessage } from '../../i18n'
 
 interface BriefingData {
   note: string
@@ -16,6 +16,7 @@ interface BriefingData {
   // True when the backend generated a failure placeholder (AI unreachable / unparseable
   // reply). The `note` then carries a user-facing reason; render it as an error, not content.
   error?: boolean
+  i18n?: { note?: ServerMessage }
 }
 
 interface BriefingPrefs {
@@ -76,6 +77,7 @@ interface Props {
 
 export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
   const t = useT()
+  const ts = useTServer()
   const [data, setData] = useState<BriefingData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -101,7 +103,7 @@ export function WealthBriefing({ onChatSuggest, hideTitle }: Props) {
       if (json.error) {
         // Behind a note already on screen, a failed rewrite keeps that note.
         if (quiet) return
-        setError(json.note || t('shared.briefing.generateError'))
+        setError(ts(json.note, json.i18n?.note) || t('shared.briefing.generateError'))
         setData(null)
       } else {
         setData(json)

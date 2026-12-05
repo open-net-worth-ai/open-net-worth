@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "Wähle in den Einstellungen dieses Widgets die Kategorien aus, die angezeigt werden sollen.",
   "dashboard.widgets.transactions.sell": "Verkauf",
   "dashboard.widgets.transactions.transfer": "Umbuchung",
-  "dashboard.widgets.transactions.unlabeled": "Ohne Bezeichnung"
+  "dashboard.widgets.transactions.unlabeled": "Ohne Bezeichnung",
+  "dashboard.panels.upcoming.sub.bill": "Wiederkehrende Rechnung",
+  "dashboard.panels.upcoming.sub.card": "Kartenabrechnung",
+  "dashboard.panels.upcoming.sub.cardEstimated": "Kartenabrechnung (geschätzt)",
+  "dashboard.panels.upcoming.sub.income": "Wiederkehrendes Einkommen"
 }

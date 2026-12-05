@@ -6,6 +6,7 @@ import type {
   EnvelopeRow,
   ReportsRollup,
 } from '../../../../types/aggregates'
+import type { ServerMessage } from '../../../../i18n'
 
 export interface UpcomingPanelRow {
   date: string
@@ -15,6 +16,8 @@ export interface UpcomingPanelRow {
   direction: 'in' | 'out'
   label: string
   sub: string
+  /** The catalog key for `sub` when the server chose it (a commitment's own name has none). */
+  i18n?: { sub?: ServerMessage }
   amount_base: number | null
 }
 

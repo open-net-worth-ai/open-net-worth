@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 
 UPCOMING_DAYS = 30
@@ -43,12 +44,28 @@ def upcoming() -> dict:
         if 0 <= days <= UPCOMING_DAYS:
             rows.append(_row(e, e["kind"], e.get("commitment_name") or "", days))
     for e in s["bills"]:
-        rows.append(_row(e, "bill", "Recurring bill", _days(e, today)))
+        rows.append(
+            _row(e, "bill", "Recurring bill", _days(e, today), "dashboard.panels.upcoming.sub.bill")
+        )
     for e in s["card_bills"]:
-        sub = "Card bill (estimated)" if e.get("estimated") else "Card bill"
-        rows.append(_row(e, "card", sub, _days(e, today)))
+        est = bool(e.get("estimated"))
+        sub = "Card bill (estimated)" if est else "Card bill"
+        sub_key = (
+            "dashboard.panels.upcoming.sub.cardEstimated"
+            if est
+            else "dashboard.panels.upcoming.sub.card"
+        )
+        rows.append(_row(e, "card", sub, _days(e, today), sub_key))
     for e in s["expected_income"]:
-        rows.append(_row(e, "income", "Recurring income", _days(e, today)))
+        rows.append(
+            _row(
+                e,
+                "income",
+                "Recurring income",
+                _days(e, today),
+                "dashboard.panels.upcoming.sub.income",
+            )
+        )
     rows.sort(key=lambda r: r["date"])
     no_dated_bills = (
         not s["events"] and s["overdue_count"] == 0 and not s["bills"] and not s["card_bills"]
@@ -69,8 +86,8 @@ def _days(e: dict, today: date) -> int:
     return (date.fromisoformat(e["date"]) - today).days
 
 
-def _row(e: dict, kind: str, sub: str, days: int) -> dict:
-    return {
+def _row(e: dict, kind: str, sub: str, days: int, sub_key: str | None = None) -> dict:
+    row = {
         "date": e["date"],
         "days": days,
         "kind": kind,
@@ -79,6 +96,9 @@ def _row(e: dict, kind: str, sub: str, days: int) -> dict:
         "sub": sub,
         "amount_base": e.get("amount_base"),
     }
+    if sub_key:
+        row["i18n"] = {"sub": ui_msg(sub_key)}
+    return row
 
 
 # ── Currencies ──────────────────────────────────────────────────────────────────────────

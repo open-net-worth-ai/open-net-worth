@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "Pick the categories to list in this widget's settings.",
   "dashboard.widgets.transactions.sell": "Sell",
   "dashboard.widgets.transactions.transfer": "Transfer",
-  "dashboard.widgets.transactions.unlabeled": "Unlabeled"
+  "dashboard.widgets.transactions.unlabeled": "Unlabeled",
+  "dashboard.panels.upcoming.sub.bill": "Recurring bill",
+  "dashboard.panels.upcoming.sub.card": "Card bill",
+  "dashboard.panels.upcoming.sub.cardEstimated": "Card bill (estimated)",
+  "dashboard.panels.upcoming.sub.income": "Recurring income"
 }
