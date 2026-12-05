@@ -8,6 +8,7 @@
 
 import type { UpcomingEvent } from './commitments'
 import type { Row } from './portfolio'
+import type { ServerMessage } from '../i18n'
 
 /** A portfolio row with its money already valued and converted, server-side. */
 export interface PortfolioRowValued extends Row {
@@ -605,6 +606,8 @@ export interface CashFlowNode {
   uncategorized?: boolean
   /** Spending category's share of ITS group (server-computed) — the phone drill-in view. */
   group_pct?: number
+  /** `label` in the interface language, for the labels the server wrote (not a user's name). */
+  i18n?: { label?: ServerMessage }
 }
 
 export interface CashFlowGraph {

@@ -14,7 +14,7 @@ import { reportScreenFill } from '../../intro/screenState'
 import { FlowIcon, X } from './icons'
 import { ChartArea } from '../../../ui/icons'
 import { fBase, fCF } from './planData'
-import { getCurrencySymbol } from '../../../utils/format'
+import { getBaseCurrency, getCurrencySymbol } from '../../../utils/format'
 import { useCashflowData } from './useCashflowData'
 import type { MappedRow } from './useCashflowData'
 import { useRegisterScreenFacts, useRegisterScreenPrompts } from '../../../lucius/useScreenContract'
@@ -960,16 +960,21 @@ export function CashFlowTab(props: CashFlowTabProps) {
   }
 
   function exportCSV() {
+    const currency = getBaseCurrency()
     const head = [
-      'Month',
-      'Money In (SGD)',
-      'Money Out (SGD)',
-      'Net (SGD)',
-      'Balance (SGD)',
-      'Status',
+      t('plan.cashflow.csv.month'),
+      t('plan.cashflow.csv.moneyIn', { currency }),
+      t('plan.cashflow.csv.moneyOut', { currency }),
+      t('plan.cashflow.csv.net', { currency }),
+      t('plan.cashflow.csv.balance', { currency }),
+      t('plan.cashflow.csv.status'),
     ]
     const status = (m: MappedRow) =>
-      m.isCurrent ? 'Current' : m.isHistory ? 'Actual' : 'Projected'
+      m.isCurrent
+        ? t('plan.cashflow.csv.current')
+        : m.isHistory
+          ? t('plan.cashflow.csv.actual')
+          : t('plan.cashflow.csv.projected')
     const rows = months.map((m) => [
       m.label,
       Math.round(m.total_in),
