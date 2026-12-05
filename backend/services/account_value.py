@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from typing import Callable, Optional
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 
 logger = logging.getLogger(__name__)
@@ -567,9 +568,15 @@ def check_switch(account: dict, new_source: object) -> str:
     """Refuse a switch this account can't make — before anything is written."""
     new_source = validate_source(new_source)
     if not applies(account):
-        raise ValidationError("Only investment and retirement accounts have a value source.")
+        raise ValidationError(
+            "Only investment and retirement accounts have a value source.",
+            ui=ui_msg("accounts.error.valueSourceNotApplicable"),
+        )
     if not enabled():
-        raise ValidationError("Choosing how an account is valued isn't turned on.")
+        raise ValidationError(
+            "Choosing how an account is valued isn't turned on.",
+            ui=ui_msg("accounts.error.valueSourceOff"),
+        )
     return new_source
 
 
@@ -577,9 +584,15 @@ def preview_switch(account: dict, new_source: str) -> dict:
     """``switch_effect`` for the Edit account screen, refusing what ``apply_switch`` refuses."""
     new_source = validate_source(new_source)
     if not applies(account):
-        raise ValidationError("Only investment and retirement accounts have a value source.")
+        raise ValidationError(
+            "Only investment and retirement accounts have a value source.",
+            ui=ui_msg("accounts.error.valueSourceNotApplicable"),
+        )
     if not enabled():
-        raise ValidationError("Choosing how an account is valued isn't turned on.")
+        raise ValidationError(
+            "Choosing how an account is valued isn't turned on.",
+            ui=ui_msg("accounts.error.valueSourceOff"),
+        )
     current = source_of(account)
     if current == new_source:
         # No switch: nothing booked, the value stays (switch_effect to TOTAL never books).
@@ -629,7 +642,10 @@ def reconcile_target(account: dict, real_total: float) -> float:
     """The ledger balance that makes the account worth ``real_total`` (native): the total less
     the holdings tracked in it."""
     if not enabled() or not applies(account) or source_of(account) != TOTAL:
-        raise ValidationError("Only a Brokerage total account reconciles its total.")
+        raise ValidationError(
+            "Only a Brokerage total account reconciles its total.",
+            ui=ui_msg("accounts.error.reconcileTotalNotApplicable"),
+        )
     return round(float(real_total) - holdings_value(account), 2)
 
 

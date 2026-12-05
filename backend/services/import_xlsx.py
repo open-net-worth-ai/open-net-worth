@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from backend.core.ui_text import ui_msg
 from backend.services import import_csv
 from backend.services.import_common import (
     ImportError_,
@@ -174,7 +175,7 @@ def parse_xlsx(content: bytes, password: str | None = None) -> tuple[list[str], 
     ``api/upload.py`` and ``services/statements/parser.py``) instead of reaching ``openpyxl``
     and surfacing a raw ``zipfile.BadZipFile`` message with no hint it's a password problem."""
     if not content:
-        raise XlsxImportError("The file is empty.")
+        raise XlsxImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
     try:
         import openpyxl  # noqa: F401 — availability check; the load is xlsx_open's
     except ImportError:  # pragma: no cover - openpyxl is a declared dependency
@@ -192,12 +193,17 @@ def parse_xlsx(content: bytes, password: str | None = None) -> tuple[list[str], 
     try:
         wb = load_values_workbook(content)
     except Exception as exc:  # openpyxl raises a variety of types on a bad file
-        raise XlsxImportError(f"Could not read the Excel file: {exc}")
+        raise XlsxImportError(
+            f"Could not read the Excel file: {exc}",
+            ui=ui_msg("imports.error.xlsxReadFailed", reason=str(exc)),
+        )
 
     try:
         ws = wb.worksheets[0] if wb.worksheets else None
         if ws is None:
-            raise XlsxImportError("The workbook has no sheets.")
+            raise XlsxImportError(
+                "The workbook has no sheets.", ui=ui_msg("imports.error.xlsxNoSheets")
+            )
 
         # Collect all raw rows first (up to _HEADER_SCAN_LIMIT for the scan + the rest for data).
         all_raw: list[list[str]] = []
@@ -207,11 +213,17 @@ def parse_xlsx(content: bytes, password: str | None = None) -> tuple[list[str], 
         wb.close()
 
     if not all_raw:
-        raise XlsxImportError("No header row found — the first row must name the columns.")
+        raise XlsxImportError(
+            "No header row found — the first row must name the columns.",
+            ui=ui_msg("imports.error.xlsxNoHeader"),
+        )
 
     header_idx, raw_header = _find_header_row(all_raw)
     if header_idx < 0:
-        raise XlsxImportError("No header row found — the first row must name the columns.")
+        raise XlsxImportError(
+            "No header row found — the first row must name the columns.",
+            ui=ui_msg("imports.error.xlsxNoHeader"),
+        )
 
     # Trim trailing all-empty header columns (Excel pads sparse sheets).
     while raw_header and raw_header[-1] == "":
@@ -224,7 +236,10 @@ def parse_xlsx(content: bytes, password: str | None = None) -> tuple[list[str], 
 
     columns = [c.strip() for c in header if c is not None]
     if not any(columns):
-        raise XlsxImportError("No header row found — the first row must name the columns.")
+        raise XlsxImportError(
+            "No header row found — the first row must name the columns.",
+            ui=ui_msg("imports.error.xlsxNoHeader"),
+        )
 
     # Build data rows from every row AFTER the detected header row.
     rows: list[dict] = []

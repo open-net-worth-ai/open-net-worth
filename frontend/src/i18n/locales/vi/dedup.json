@@ -68,5 +68,13 @@
   "dedup.reason.exactId": "ID trùng khớp",
   "dedup.reason.uniquePairing": "Ghép cặp duy nhất trong một kỳ sao kê đầy đủ",
   "dedup.reason.possibleMatch": "Có thể trùng với một giao dịch đã có.",
-  "dedup.reason.withSuffix": "{reason} {suffix}"
+  "dedup.reason.withSuffix": "{reason} {suffix}",
+  "dedup.error.decisionNotFound": "Không tìm thấy quyết định.",
+  "dedup.error.noMergeRecorded": "Không có lần gộp nào được ghi lại cho giao dịch đó.",
+  "dedup.error.rejectedNotFound": "Không tìm thấy định danh đã bị từ chối.",
+  "dedup.error.reviewResolved": "Không tìm thấy mục cần xem xét hoặc đã được xử lý.",
+  "dedup.error.reviewSuperseded": "Một hoặc cả hai giao dịch không còn tồn tại — mục xem xét này đã lỗi thời trước khi được chấp nhận.",
+  "dedup.error.swapIncomingGone": "Giao dịch đến không còn tồn tại — mục xem xét này đã lỗi thời.",
+  "dedup.error.swapNotAlternative": "Giao dịch đó không phải là kết quả khớp hiện tại hoặc một lựa chọn ngang điểm.",
+  "dedup.error.swapTargetGone": "Giao dịch đích không còn tồn tại."
 }

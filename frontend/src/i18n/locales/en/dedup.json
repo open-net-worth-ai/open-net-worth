@@ -68,5 +68,13 @@
   "dedup.reason.exactId": "Exact ID",
   "dedup.reason.uniquePairing": "Unique pairing in a complete statement window",
   "dedup.reason.possibleMatch": "Possible match with an existing transaction.",
-  "dedup.reason.withSuffix": "{reason} {suffix}"
+  "dedup.reason.withSuffix": "{reason} {suffix}",
+  "dedup.error.decisionNotFound": "Decision not found.",
+  "dedup.error.noMergeRecorded": "No merge recorded for that transaction.",
+  "dedup.error.rejectedNotFound": "Rejected identity not found.",
+  "dedup.error.reviewResolved": "Review item not found or already resolved.",
+  "dedup.error.reviewSuperseded": "One or both transactions no longer exist — this review was superseded before it could be accepted.",
+  "dedup.error.swapIncomingGone": "The incoming transaction no longer exists — this review was superseded.",
+  "dedup.error.swapNotAlternative": "That transaction is not the current match or a tied alternative.",
+  "dedup.error.swapTargetGone": "The target transaction no longer exists."
 }

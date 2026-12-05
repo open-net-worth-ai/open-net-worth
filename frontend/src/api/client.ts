@@ -115,7 +115,9 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
 /** An error whose JSON body carries `detail_i18n` (backend/api/error_i18n.py) comes back with
  *  `detail` in the interface language, so every caller that shows `detail` shows it
- *  translated. Anything else — a success, a stream, a body without it — is returned as is. */
+ *  translated. A structured `detail` object (a refusal with its evidence attached) does the
+ *  same for its `message`, from its own `message_i18n`. Anything else — a success, a stream, a
+ *  body without either — is returned as is. */
 export async function translateErrorDetail(res: Response): Promise<Response> {
   if (res.ok || !res.headers.get('content-type')?.includes('application/json')) return res
   let body: { detail?: unknown; detail_i18n?: ServerMessage }
@@ -124,12 +126,24 @@ export async function translateErrorDetail(res: Response): Promise<Response> {
   } catch {
     return res
   }
-  if (typeof body?.detail !== 'string' || !body.detail_i18n) return res
-  const detail = tServer(body.detail, body.detail_i18n)
-  if (detail === body.detail) return res
-  return new Response(JSON.stringify({ ...body, detail }), {
+  const translated = translatedDetail(body)
+  if (translated === undefined) return res
+  return new Response(JSON.stringify({ ...body, detail: translated }), {
     status: res.status,
     statusText: res.statusText,
     headers: res.headers,
   })
+}
+
+function translatedDetail(body: { detail?: unknown; detail_i18n?: ServerMessage }): unknown {
+  const { detail } = body
+  if (typeof detail === 'string') {
+    if (!body.detail_i18n) return undefined
+    const text = tServer(detail, body.detail_i18n)
+    return text === detail ? undefined : text
+  }
+  const structured = detail as { message?: unknown; message_i18n?: ServerMessage } | null
+  if (typeof structured?.message !== 'string' || !structured.message_i18n) return undefined
+  const text = tServer(structured.message, structured.message_i18n)
+  return text === structured.message ? undefined : { ...structured, message: text }
 }

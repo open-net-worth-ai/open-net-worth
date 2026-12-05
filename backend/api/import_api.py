@@ -56,6 +56,7 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from backend.api._deps import _bearer_token
+from backend.api.error_i18n import ui_error
 from backend.api.ledger import TransactionCreate
 from backend.core.errors import (
     NotFoundError,
@@ -63,6 +64,7 @@ from backend.core.errors import (
     ValidationError,
     to_http_status,
 )
+from backend.core.ui_text import ui_msg
 from backend.services import import_common, import_csv, import_xlsx
 from backend.services.import_common import ImportError_, ImportTooLarge
 from backend.services.statements import parse_jobs, parse_progress
@@ -140,9 +142,9 @@ def _remember_source_accounts(
 async def _read_file(file: UploadFile) -> bytes:
     content = await file.read(_MAX_UPLOAD_BYTES + 1)
     if len(content) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "file too large")
+        raise ui_error(413, "file too large", ui_msg("imports.error.fileTooLarge"))
     if not content:
-        raise HTTPException(422, "empty upload")
+        raise ui_error(422, "empty upload", ui_msg("imports.error.fileEmpty"))
     return content
 
 
@@ -169,7 +171,7 @@ async def _resolve_source(
         return content, hint
     if has_file:
         return await _read_file(file), file.filename
-    raise HTTPException(422, "provide a file or a source_url")
+    raise ui_error(422, "provide a file or a source_url", ui_msg("imports.error.noSource"))
 
 
 def _resolve_format(declared: str | None, filename: str | None, content: bytes) -> str:
@@ -609,8 +611,10 @@ def _clean_instructions(text: str | None) -> str | None:
 
     clean = (text or "").strip()
     if len(clean) > MAX_INSTRUCTIONS_CHARS:
-        raise HTTPException(
-            422, f"instructions must be at most {MAX_INSTRUCTIONS_CHARS} characters"
+        raise ui_error(
+            422,
+            f"instructions must be at most {MAX_INSTRUCTIONS_CHARS} characters",
+            ui_msg("imports.error.instructionsTooLong", max=MAX_INSTRUCTIONS_CHARS),
         )
     return clean or None
 
@@ -695,7 +699,7 @@ def delete_format_profile(profile_id: str) -> dict:
     from backend.db.statement_format_store import StatementFormatStore
 
     if not StatementFormatStore().delete(profile_id):
-        raise HTTPException(404, "format profile not found")
+        raise ui_error(404, "format profile not found", ui_msg("imports.error.profileNotFound"))
     return {"deleted": True}
 
 
@@ -832,7 +836,7 @@ def delete_statement(statement_id: str) -> dict:
     from backend.db.statement_store import StatementStore
 
     if not StatementStore().delete_statement(statement_id):
-        raise HTTPException(404, "Statement not found")
+        raise ui_error(404, "Statement not found", ui_msg("imports.error.statementNotFound"))
     return {"deleted": True}
 
 
@@ -854,16 +858,20 @@ def save_statement_instructions(
 
     text = body.text if body.text is not None else ""
     if len(text.strip()) > profiles.MAX_INSTRUCTIONS_CHARS:
-        raise HTTPException(
-            422, f"instructions must be at most {profiles.MAX_INSTRUCTIONS_CHARS} characters"
+        raise ui_error(
+            422,
+            f"instructions must be at most {profiles.MAX_INSTRUCTIONS_CHARS} characters",
+            ui_msg("imports.error.instructionsTooLong", max=profiles.MAX_INSTRUCTIONS_CHARS),
         )
     store = StatementStore()
     record = store.find_by_id(statement_id)
     if record is None:
-        raise HTTPException(404, "statement not found")
+        raise ui_error(404, "statement not found", ui_msg("imports.error.statementNotFound"))
     content = store.read_file_bytes(statement_id)
     if content is None:
-        raise HTTPException(404, "statement file missing on disk")
+        raise ui_error(
+            404, "statement file missing on disk", ui_msg("imports.error.statementFileMissing")
+        )
     profile = profiles.remember_instructions(
         content,
         record.get("format") or "csv",
@@ -893,11 +901,15 @@ def set_row_type(request: Request, statement_id: str, body: RowTypeBody) -> dict
     store = StatementStore()
     record = store.find_by_id(statement_id)
     if record is None:
-        raise HTTPException(404, "statement not found")
+        raise ui_error(404, "statement not found", ui_msg("imports.error.statementNotFound"))
     if body.account_id:
         account = ledger_service.accounts.find_by_id(body.account_id)
         if account is None or account.get("archived"):
-            raise HTTPException(400, "That account isn't available for a transfer.")
+            raise ui_error(
+                400,
+                "That account isn't available for a transfer.",
+                ui_msg("imports.error.transferAccountUnavailable"),
+            )
     routes = dict(record.get("user_routes") or {})
     routes[str(body.row)] = body.account_id or ""
     store.update_by_id(statement_id, {"user_routes": routes})
@@ -918,7 +930,7 @@ def undo_lucius_ops(request: Request, statement_id: str, row: Optional[int] = No
     store = StatementStore()
     record = store.find_by_id(statement_id)
     if record is None:
-        raise HTTPException(404, "statement not found")
+        raise ui_error(404, "statement not found", ui_msg("imports.error.statementNotFound"))
     ops = list(record.get("lucius_ops") or [])
     remaining = [o for o in ops if o.get("row") != row] if row is not None else []
     # "Not a transfer" on a row the owner routed themselves undoes that choice too.
@@ -960,7 +972,7 @@ def get_statement_record(statement_id: str) -> dict:
 
     record = StatementStore().find_by_id(statement_id)
     if record is None:
-        raise HTTPException(404, "statement not found")
+        raise ui_error(404, "statement not found", ui_msg("imports.error.statementNotFound"))
     summary = _statement_summary(record)
     summary["meta"] = record.get("import_meta")
     return summary
@@ -976,10 +988,12 @@ def download_statement_file(statement_id: str):
     store = StatementStore()
     record = store.find_by_id(statement_id)
     if record is None:
-        raise HTTPException(404, "statement not found")
+        raise ui_error(404, "statement not found", ui_msg("imports.error.statementNotFound"))
     content = store.read_file_bytes(statement_id)
     if content is None:
-        raise HTTPException(404, "statement file missing on disk")
+        raise ui_error(
+            404, "statement file missing on disk", ui_msg("imports.error.statementFileMissing")
+        )
     from backend.api._blob_response import content_disposition
 
     headers = {

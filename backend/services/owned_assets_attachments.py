@@ -16,6 +16,7 @@ import logging
 import re
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.engine import locked_unit_of_work
 from backend.db.owned_assets_store import OwnedAssetsStore
 from backend.db.tables import owned_assets as owned_assets_table
@@ -24,7 +25,6 @@ from backend.services import owned_assets_rules as rules
 
 _log = logging.getLogger(__name__)
 
-_MISSING_DOC = "That document no longer exists."
 _ASSET_UPLOAD_ID = re.compile(r"att_[0-9a-f]{12}")
 
 
@@ -89,7 +89,9 @@ def update_doc(store: OwnedAssetsStore, asset_id: str, change: dict) -> dict:
         # Spaces tidied as Documents cleans a title; a blank name would leave the row nameless.
         name = " ".join(str(changes["name"] or "").split())
         if not name:
-            raise ValidationError("Enter a name.", field="name")
+            raise ValidationError(
+                "Enter a name.", ui=ui_msg("assets.error.docNameRequired"), field="name"
+            )
         changes["name"] = rules.bounded_text(name, rules.MAX_DOC_NAME, "name")
     if "note" in changes:
         note = str(changes["note"] or "").strip()
@@ -102,7 +104,7 @@ def update_doc(store: OwnedAssetsStore, asset_id: str, change: dict) -> dict:
         rules.require_asset(store, asset_id, conn=conn)
         updated = store.update_doc(asset_id, change.get("ref_id"), changes, conn=conn)
     if updated is None:
-        raise NotFoundError(_MISSING_DOC)
+        raise NotFoundError("That document no longer exists.", ui=ui_msg("assets.error.docGone"))
     return updated
 
 
@@ -112,6 +114,6 @@ def remove_doc(store: OwnedAssetsStore, asset_id: str, change: dict) -> dict:
         rules.require_asset(store, asset_id, conn=conn)
         updated = store.remove_doc(asset_id, ref_id, conn=conn)
     if updated is None:
-        raise NotFoundError(_MISSING_DOC)
+        raise NotFoundError("That document no longer exists.", ui=ui_msg("assets.error.docGone"))
     discard_unreferenced(store, ref_id)
     return updated
