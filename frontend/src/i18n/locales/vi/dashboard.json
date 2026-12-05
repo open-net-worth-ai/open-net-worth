@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "Hãy chọn danh mục cần liệt kê trong cài đặt của tiện ích này.",
   "dashboard.widgets.transactions.sell": "Bán",
   "dashboard.widgets.transactions.transfer": "Chuyển khoản",
-  "dashboard.widgets.transactions.unlabeled": "Chưa đặt tên"
+  "dashboard.widgets.transactions.unlabeled": "Chưa đặt tên",
+  "dashboard.panels.upcoming.sub.bill": "Hóa đơn định kỳ",
+  "dashboard.panels.upcoming.sub.card": "Hóa đơn thẻ",
+  "dashboard.panels.upcoming.sub.cardEstimated": "Hóa đơn thẻ (ước tính)",
+  "dashboard.panels.upcoming.sub.income": "Thu nhập định kỳ"
 }

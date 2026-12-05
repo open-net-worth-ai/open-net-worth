@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "Продолжить",
   "shared.whichAccount.title": "Какой счёт?",
   "shared.zeroRetention.badge": "Данные не хранятся · Не используются для обучения моделей",
-  "shared.zeroRetention.googleCaveat": "Google хранит данные 30 дней"
+  "shared.zeroRetention.googleCaveat": "Google хранит данные 30 дней",
+  "shared.briefing.aiUnreachable": "Не удалось связаться с ИИ, чтобы составить вашу сводку. Проверьте поставщика ИИ в настройках и обновите страницу.",
+  "shared.briefing.unreadable": "ИИ вернул сводку, которую не удалось прочитать. Попробуйте обновить."
 }

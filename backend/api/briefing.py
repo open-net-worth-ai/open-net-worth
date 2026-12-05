@@ -39,6 +39,7 @@ from backend.services.fx_cache import load_fx_cache
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_now, user_today
 from backend.paths import BRIEFING_CACHE_JSON as CACHE_FILE
 
@@ -646,6 +647,7 @@ async def _generate_briefing(total_nw: float) -> dict:
             "Check your AI provider in Settings, then refresh.",
             "chat_suggestion": "",
             "error": True,
+            "i18n": {"note": ui_msg("shared.briefing.aiUnreachable")},
         }
 
     if result is not None:
@@ -662,6 +664,7 @@ async def _generate_briefing(total_nw: float) -> dict:
         "note": "The AI returned a briefing we couldn't read. Try refreshing.",
         "chat_suggestion": "",
         "error": True,
+        "i18n": {"note": ui_msg("shared.briefing.unreadable")},
     }
 
 
