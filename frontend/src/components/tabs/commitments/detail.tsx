@@ -179,16 +179,28 @@ export function CommitmentDetail({
             tapping "Fix" is for. */}
         <span className="c2-ribbon-core">
           <Trans
-            k="commitments.detail.ribbonShort"
+            k={
+              lateDraw && weeks != null
+                ? 'commitments.detail.ribbonShortHint'
+                : 'commitments.detail.ribbonShort'
+            }
             values={{
               amount: fBase(c.coverage.shortfall_base),
               date: c.coverage.earliest_shortfall_date
                 ? fmtDate(c.coverage.earliest_shortfall_date)
                 : '',
+              // The message ends its own sentence (its language's full stop), so the hint is
+              // only the hint — never a hardcoded Western ". " in front of it.
               hint:
                 lateDraw && weeks != null
-                  ? `. ${lateFundingHint(lateDraw.label, lateDraw.available_date as string, weeks, lateDraw.type === 'asset_sale', t)}`
-                  : '.',
+                  ? lateFundingHint(
+                      lateDraw.label,
+                      lateDraw.available_date as string,
+                      weeks,
+                      lateDraw.type === 'asset_sale',
+                      t,
+                    )
+                  : '',
               money: (ch) => <b className="money">{ch}</b>,
               b: (ch) => <b>{ch}</b>,
             }}

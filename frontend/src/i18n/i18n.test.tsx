@@ -220,6 +220,13 @@ describe('locale preference', () => {
     expect(browserLocale()).toBe('es')
   })
 
+  it('matches any Chinese browser tag to the shipped Chinese', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN', 'en'])
+    expect(browserLocale()).toBe('zh')
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-Hant-TW'])
+    expect(browserLocale()).toBe('zh')
+  })
+
   it('falls back to English when no browser language is shipped', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
     expect(browserLocale()).toBe('en')

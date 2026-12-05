@@ -48,6 +48,7 @@ describe('Appearance language selector', () => {
       ['vi', 'Tiếng Việt'],
       ['ru', 'Русский'],
       ['es', 'Español'],
+      ['zh', '简体中文'],
     ])
   })
 })
