@@ -168,10 +168,14 @@ which falls back to the English when this client does not know the key.
 router `raise ui_error(404, "Account not found", ui_msg(...))` (`backend/api/error_i18n.py`).
 The response gains `detail_i18n` beside `detail`, and `authFetch` swaps `detail` for the
 translation, so a screen that shows `detail` needs no change. Keep the English catalog value
-identical to the server's English. A router that words its own `detail` instead of passing the
+identical to the server's English, unless the server's English is written for Lucius (a tool
+hint, an internal field name, an id): then the catalog English is the shorter screen wording. A router that words its own `detail` instead of passing the
 domain error's message on gets no translation. Any exception with a `ui` attribute counts (the import
 parsers' `ImportError_` carries one), and a refusal whose `detail` is a structured object (a delete
 that returns its evidence) puts the key beside its `message` as `message_i18n`.
+A service that reports a refusal as a result (`{"error": …}`, so Lucius reads it) adds
+`"error_ui": ui_msg(...)` beside it, and the router raises `result_error(status, result)`
+(`backend/api/result_error.py`); tool results drop `error_ui` before the model sees them.
 `tests/test_ui_text_keys.py` fails when a `ui_msg` key is missing from any language. Text a
 model writes (Lucius, Intel stories) and the user's own data are not translated.
 
