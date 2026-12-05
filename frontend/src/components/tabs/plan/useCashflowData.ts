@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { authFetch } from '../../../api/client'
 import { invalidateQueryCache, useQueryCache } from '../../../state/queryCache'
 import { fMonth } from '../../../utils/format'
-import { t } from '../../../i18n'
+import { t, tServer, type ServerMessage } from '../../../i18n'
 
 // ── Server response types (mirrors CashFlow.tsx) ─────────────────────────────
 
@@ -18,6 +18,8 @@ export interface CashEvent {
   amount_base: number
   note: string
   status: string
+  /** The sentences above in the interface language (`core.ui_text`). */
+  i18n?: { label?: ServerMessage; note?: ServerMessage }
   /** Server marks the averaged VARIABLE buckets so the UI can group them apart from the
    *  named recurring streams — an average over many items is not a bill. */
   variable?: boolean
@@ -132,15 +134,15 @@ function mapMonths(serverMonths: ServerMonthRow[], floor: number): MappedRow[] {
       ym: m.year_month,
       year,
       mName: fMonth(m.year_month, 'short', 'never'),
-      label: m.label,
+      label: fMonth(m.year_month, 'short', 'always'),
       isHistory: !!m.is_history,
       isCurrent: m.is_current,
       events: displayEvents.map((e) => ({
         cat: e.category,
         dir: e.direction,
         amt: e.amount_base,
-        label: e.label,
-        note: e.note || undefined,
+        label: tServer(e.label, e.i18n?.label),
+        note: tServer(e.note, e.i18n?.note) || undefined,
         recurring: e.status === 'recurring',
         variable: !!e.variable,
       })),

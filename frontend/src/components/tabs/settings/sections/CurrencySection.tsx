@@ -19,8 +19,8 @@ import { Btn, Field, Modal, Panel, Select, useSectionBusy } from '../ds'
 import type { SectionProps } from '../ds'
 // One currency list for the whole app — this section and first run read the same module, so
 // they cannot drift. The 14-code array that used to live here could not serve CHF/KRW/BRL/AED.
-import { CURRENCY_OPTIONS } from '../../../firstrun/currencies'
-import { useT } from '../../../../i18n'
+import { currencyOptionsFor } from '../../../firstrun/currencies'
+import { useLocale, useT } from '../../../../i18n'
 import { Trans } from '../../../../i18n/Trans'
 
 interface ProfileShape {
@@ -59,6 +59,7 @@ function timeZoneOptions(extra: Array<string | null | undefined>): string[] {
 
 export function CurrencySection({ toast }: SectionProps) {
   const t = useT()
+  const currencyOptions = currencyOptionsFor(useLocale())
   const {
     data: profile,
     initialLoading,
@@ -146,9 +147,9 @@ export function CurrencySection({ toast }: SectionProps) {
                 if (e.target.value !== ccy) void openConfirm(e.target.value)
               }}
             >
-              {(CURRENCY_OPTIONS.some((o) => o.value === ccy)
-                ? CURRENCY_OPTIONS
-                : [{ value: ccy, label: ccy }, ...CURRENCY_OPTIONS]
+              {(currencyOptions.some((o) => o.value === ccy)
+                ? currencyOptions
+                : [{ value: ccy, label: ccy }, ...currencyOptions]
               ).map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

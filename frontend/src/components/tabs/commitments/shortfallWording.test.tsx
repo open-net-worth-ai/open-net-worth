@@ -11,8 +11,9 @@ import { CommitmentDetail } from './detail'
 import { CommitmentRows } from './rows'
 import { Masthead } from './masthead'
 import { setBaseCurrency } from '../../../utils/format'
+import { setLocalePreference } from '../../../i18n'
 import type { Commitment, PortfolioCoverage } from '../../../types/commitments'
-import type { CoverageDerived } from './coverageEngine'
+import type { CoverageDerived, Proposal } from './coverageEngine'
 
 vi.mock('../../../api/client', () => ({ authFetch: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({
@@ -192,5 +193,119 @@ describe('a commitment shortfall says it is about funding, not cash', () => {
       "ACME loan's funding runs $1,000 short of its payments by",
     )
     expect(textOf(container.querySelector('.c2-sum-hero'))).toContain('Short $5,000')
+  })
+})
+
+// The banner's sentence ends inside its message, in its own language's punctuation: the code once
+// prefixed the hint with a hardcoded ". ", so Chinese read "…少 $1,000. 它的资金…" instead of "。".
+describe("the shortfall banner punctuates in the reader's language", () => {
+  afterEach(() => setLocalePreference('system'))
+
+  const LATE: Commitment = {
+    ...LOAN,
+    funding_plan: [
+      {
+        id: 'f1',
+        type: 'bonus',
+        label: 'ACME bonus',
+        amount: 2000,
+        currency: 'USD',
+        ref_position_id: null,
+        sell_quantity: null,
+        available_date: '2027-03-15',
+        ref_account_id: null,
+        repayment_commitment_id: null,
+        note: '',
+        disabled: false,
+      },
+    ],
+  } as unknown as Commitment
+
+  function detailBanner(c: Commitment): string {
+    const { container } = render(
+      <CommitmentDetail
+        commitment={c}
+        fx={{ USD: 1 }}
+        onBack={vi.fn()}
+        onAskLucius={vi.fn()}
+        onChanged={vi.fn()}
+        onOpenCommitment={vi.fn()}
+      />,
+    )
+    return textOf(container.querySelector('.c2-ribbon-core'))
+  }
+
+  function mastheadBanner(topProposal: Proposal | null): string {
+    const cov = {
+      base_currency: 'USD',
+      at_risk: true,
+      earliest_shortfall_date: '2027-01-01',
+      total_shortfall_base: 1000,
+      min_balance_base: -1000,
+      lowest_balance_month: '2027-01',
+      horizon_months: 12,
+      low_balance_threshold: 0,
+      over_committed: false,
+      spans_currencies: false,
+      reconciliation: { earmarked_base: 0, liquid_base: 0, over_committed: false, excess_base: 0 },
+      commitments: [],
+      timeline: [
+        { year_month: '2027-01', balance: -1000, total_in: 0, total_out: 0, is_tight: false },
+      ],
+    } as PortfolioCoverage
+    const derived: CoverageDerived = {
+      timeline: cov.timeline,
+      gapIdx: 0,
+      minIdx: 0,
+      minBal: -1000,
+      floor: 0,
+      riskId: LOAN.id,
+      riskDate: '2027-01-30',
+      shortfall: 1000,
+    }
+    const { container } = render(
+      <Masthead
+        list={[LOAN]}
+        fx={{ USD: 1 }}
+        cov={cov}
+        dueSoon={0}
+        derived={derived}
+        horizon={12}
+        onHorizon={vi.fn()}
+        hzOptions={[]}
+        topProposal={topProposal}
+        onReview={vi.fn()}
+        onFix={vi.fn()}
+      />,
+    )
+    return textOf(container.querySelector('.c2-ribbon-core'))
+  }
+
+  const PROPOSAL = { ribbonHint: 'Selling earlier closes the gap.' } as Proposal
+
+  it('English: one full stop between the shortfall and the hint, none doubled', () => {
+    setLocalePreference('en')
+    const detail = detailBanner(LATE)
+    expect(detail).toMatch(/\. It is funded by "ACME bonus"/)
+    expect(detail).not.toMatch(/\.\s*\./)
+    expect(detailBanner(LOAN)).toMatch(/\. This counts only funding/)
+    cleanup()
+    expect(mastheadBanner(PROPOSAL)).toMatch(/\. Selling earlier closes the gap\.$/)
+    cleanup()
+    expect(mastheadBanner(null)).toMatch(/\d{4}\.$/)
+  })
+
+  it('Chinese: the sentence ends in 。 and no Western ". " is left', () => {
+    setLocalePreference('zh')
+    const detail = detailBanner(LATE)
+    expect(detail).toContain('。它的资金来自“ACME bonus”')
+    expect(detail).not.toContain('. ')
+    expect(detailBanner(LOAN)).not.toContain('. ')
+    cleanup()
+    const masthead = mastheadBanner(PROPOSAL)
+    expect(masthead).toContain('。Selling earlier')
+    expect(masthead).not.toMatch(/\d\. /)
+    cleanup()
+    expect(mastheadBanner(null)).toMatch(/。$/)
   })
 })

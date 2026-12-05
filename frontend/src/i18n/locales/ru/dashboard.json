@@ -678,5 +678,9 @@
   "dashboard.widgets.transactions.pickCategories": "В настройках виджета выберите, какие категории в нём показывать.",
   "dashboard.widgets.transactions.sell": "Продажа",
   "dashboard.widgets.transactions.transfer": "Перевод",
-  "dashboard.widgets.transactions.unlabeled": "Без названия"
+  "dashboard.widgets.transactions.unlabeled": "Без названия",
+  "dashboard.panels.upcoming.sub.bill": "Регулярный счёт",
+  "dashboard.panels.upcoming.sub.card": "Счёт по карте",
+  "dashboard.panels.upcoming.sub.cardEstimated": "Счёт по карте (оценка)",
+  "dashboard.panels.upcoming.sub.income": "Регулярный доход"
 }

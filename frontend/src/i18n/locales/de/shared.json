@@ -427,5 +427,7 @@
   "shared.whichAccount.continue": "Weiter",
   "shared.whichAccount.title": "Welches Konto?",
   "shared.zeroRetention.badge": "Keine Speicherung · Kein Training",
-  "shared.zeroRetention.googleCaveat": "Google speichert 30 Tage"
+  "shared.zeroRetention.googleCaveat": "Google speichert 30 Tage",
+  "shared.briefing.aiUnreachable": "Die KI konnte für dein Briefing nicht erreicht werden. Prüfe deinen KI-Anbieter in den Einstellungen und lade dann neu.",
+  "shared.briefing.unreadable": "Die KI hat ein Briefing geliefert, das wir nicht lesen konnten. Versuche, es neu zu laden."
 }

@@ -34,7 +34,7 @@ import { placeAndSave, usePropDnd } from './propDnd'
 import type { RowDrop } from './propDnd'
 import * as api from './propApi'
 import type { PropMonth } from './propApi'
-import { useT } from '../../../../../i18n'
+import { useT, useTServer } from '../../../../../i18n'
 import './propTable.css'
 
 const shiftYm = (ym: string, d: number) => {
@@ -142,7 +142,16 @@ export function PropTable({
   // own error, never its neighbour — and dimmed + inert meanwhile (.is-switching).
   const [lastMonth, setLastMonth] = useState<PropMonth | null>(null)
   if (q.data && q.data !== lastMonth) setLastMonth(q.data)
-  const m = q.data ?? (q.initialLoading ? lastMonth : null)
+  const ts = useTServer()
+  const rawMonth = q.data ?? (q.initialLoading ? lastMonth : null)
+  const m = useMemo(
+    () =>
+      rawMonth && {
+        ...rawMonth,
+        groups: rawMonth.groups.map((g) => ({ ...g, name: ts(g.name, g.i18n?.name) })),
+      },
+    [rawMonth, ts],
+  )
   const switching = !q.data && !!m
   if (!m)
     return q.error ? (

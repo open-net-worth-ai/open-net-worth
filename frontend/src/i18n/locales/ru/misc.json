@@ -353,8 +353,6 @@
   "misc.signOut.everywhere.body": "При этом вы выйдете из приложения и портала Private Cloud на этом устройстве и в других браузерах.",
   "misc.signOut.everywhere.label": "Выйти везде",
   "misc.signOut.everywhere.title": "Выйти везде?",
-  "misc.signals.onTrackNarrative": "Ваш портфель соответствует рекомендациям. Предупреждений о необходимости ребалансировки или чрезмерной концентрации нет.",
-  "misc.signals.onTrackTag": "По плану",
   "misc.skills.invalidList": "Сервер вернул недопустимый список навыков.",
   "misc.thesis.loadFailed": "Не удалось загрузить ваш инвестиционный тезис.",
   "misc.thesis.saveFailed": "Не удалось сохранить инвестиционный тезис. Попробуйте еще раз.",

@@ -1,3 +1,4 @@
+import type { ServerMessage } from '../i18n'
 export interface Row {
   category: string
   label: string
@@ -397,6 +398,8 @@ export interface BenchmarkRosterItem {
   /** Picker heading: "US", "World", "Europe", "Asia & emerging", "Crypto", or "Your benchmark"
    *  for a ticker the owner searched for; "" for "No benchmark". */
   group?: string
+  /** The label and group as catalog messages, for the interface language. */
+  i18n?: { label?: ServerMessage; group?: ServerMessage }
 }
 
 // ── Risk-adjusted metrics block (GET /api/returns?risk=true) ─────────────────
@@ -411,6 +414,7 @@ export interface RiskMetrics {
   sharpe: number | null // (ann. return - 3.5%) / ann. vol, clamped
   max_drawdown: number | null // negative fraction (worst peak-to-trough)
   summary: string // plain-English one-liner
+  i18n?: { summary_parts?: ServerMessage[] }
 }
 
 // ── Fixed income / bond summary (GET /api/fixed-income) ─────────────────────

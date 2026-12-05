@@ -353,8 +353,6 @@
   "misc.signOut.everywhere.body": "Thao tác này đăng xuất bạn khỏi ứng dụng và cổng Private Cloud, trên thiết bị này và các trình duyệt khác.",
   "misc.signOut.everywhere.label": "Đăng xuất khỏi mọi nơi",
   "misc.signOut.everywhere.title": "Đăng xuất khỏi mọi nơi?",
-  "misc.signals.onTrackNarrative": "Danh mục của bạn nằm trong giới hạn. Không có cảnh báo tái cân bằng hay tập trung.",
-  "misc.signals.onTrackTag": "Đúng hướng",
   "misc.skills.invalidList": "Máy chủ trả về danh sách kỹ năng không hợp lệ.",
   "misc.thesis.loadFailed": "Không tải được luận điểm của bạn.",
   "misc.thesis.saveFailed": "Không lưu được luận điểm của bạn. Hãy thử lại.",

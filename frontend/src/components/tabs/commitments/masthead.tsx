@@ -115,14 +115,18 @@ export function Masthead({
           <>
             <span className="c2-ribbon-core">
               <Trans
-                k="commitments.masthead.ribbonShort"
+                k={
+                  topProposal
+                    ? 'commitments.masthead.ribbonShortHint'
+                    : 'commitments.masthead.ribbonShort'
+                }
                 values={{
                   name: riskC.name,
                   amount: fBaseWhole(riskC.coverage?.shortfall_base ?? shortfall),
                   date: riskC.coverage?.earliest_shortfall_date
                     ? fmtDate(riskC.coverage.earliest_shortfall_date)
                     : '',
-                  hint: topProposal ? `. ${topProposal.ribbonHint}` : '.',
+                  hint: topProposal?.ribbonHint ?? '',
                   money: (ch) => <b className={moneyClass()}>{ch}</b>,
                   b: (ch) => <b>{ch}</b>,
                 }}

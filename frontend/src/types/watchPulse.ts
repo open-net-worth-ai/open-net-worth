@@ -1,6 +1,8 @@
 // GET /api/intel/watch-pulse?population= — the pulse rows on Intel's My holdings and watchlist tabs.
 // Mirrors backend/services/watch_pulse.build_pulse.
 
+import type { ServerMessage } from '../i18n'
+
 export type PulsePopulation = 'watched' | 'held'
 
 export type FindingTone = 'good' | 'bad' | 'warn' | 'info'
@@ -11,6 +13,7 @@ export interface WatchFinding {
   weight: number
   severity: 'high' | 'medium' | 'low'
   text: string
+  i18n?: { text?: ServerMessage }
 }
 
 export interface WatchNearestAlert {
@@ -25,6 +28,7 @@ export interface WatchFit {
   held_pct: number
   rank: number | null
   note: string
+  i18n?: { note?: ServerMessage }
 }
 
 export type TrendPeriod = '1M' | '3M' | '1Y'

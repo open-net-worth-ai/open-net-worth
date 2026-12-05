@@ -14,6 +14,7 @@ import {
   setLocalePreference,
   t,
   translate,
+  translateServer,
   type Locale,
 } from '.'
 import { Trans } from './Trans'
@@ -213,6 +214,20 @@ describe('locale preference', () => {
     expect(browserLocale()).toBe('de')
   })
 
+  it('matches any Spanish browser tag to the shipped Spanish', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-MX', 'en'])
+    expect(browserLocale()).toBe('es')
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-419'])
+    expect(browserLocale()).toBe('es')
+  })
+
+  it('matches any Chinese browser tag to the shipped Chinese', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN', 'en'])
+    expect(browserLocale()).toBe('zh')
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-Hant-TW'])
+    expect(browserLocale()).toBe('zh')
+  })
+
   it('falls back to English when no browser language is shipped', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
     expect(browserLocale()).toBe('en')
@@ -236,5 +251,25 @@ describe('locale preference', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
     initLocale()
     expect(getLocale()).toBe('en')
+  })
+})
+
+describe('translateServer', () => {
+  it('rebuilds a server sentence from its key, translating nested parts', () => {
+    const msg = {
+      key: 'investments.signal.rebalance.text.above',
+      vars: { count: 2, drift: '6.0', subject: { key: 'investments.signal.rebalance.class.bond' } },
+    }
+    expect(translateServer('en', 'server text', msg)).toBe(
+      '2 asset classes off target. Bonds: 6.0 percentage points above your target. Review your target mix.',
+    )
+    expect(translateServer('de', 'server text', msg)).toContain('Anleihen')
+  })
+
+  it('falls back to the server English without a message or for a key this client lacks', () => {
+    expect(translateServer('de', 'Server says hi', undefined)).toBe('Server says hi')
+    expect(translateServer('de', 'Server says hi', { key: 'investments.nope.unknown' })).toBe(
+      'Server says hi',
+    )
   })
 })

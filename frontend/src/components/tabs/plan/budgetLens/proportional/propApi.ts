@@ -1,3 +1,4 @@
+import type { ServerMessage } from '../../../../../i18n'
 // budgetLens/proportional/propApi.ts — the 50/30/20 screen's data: one month read — rows are the
 // book's ENVELOPES, its groups are the book's Zero-Based GROUPS (owner, 2026-09-26: "same as
 // Zero-Based"), each with an optional share of income — and the method's own operations. Envelope
@@ -36,6 +37,8 @@ export interface PropEnvelope {
 export interface PropGroup {
   id: string
   name: string
+  /** `name` in the interface language, when the server wrote it ("No group"). */
+  i18n?: { name?: ServerMessage }
   /** Its share of income, in percent — null until one is set. */
   target: number | null
   /** Outside the split: its spend counts against neither income nor savings. */

@@ -13,6 +13,7 @@ import { swapCanonical, forgetMatchDecision } from '../../../api/matches'
 import type { MatchReview, MatchTxn } from '../../../api/matches'
 import { fDate } from '../../../utils/format'
 import { useT } from '../../../i18n'
+import { matchReasonText } from '../../../utils/matchReasons'
 
 interface DeduplicationPairRowProps {
   review: MatchReview
@@ -232,7 +233,8 @@ export function DeduplicationPairRow({
   )
   const incomingSourceLabel = incoming.source ?? incoming.kind
   const canonicalSourceLabel = canonical.source ?? canonical.kind
-  const reasonText = review.llm_reason ?? review.reasons.join('. ')
+  const reasonText =
+    review.llm_reason ?? review.reasons.map((r) => matchReasonText(r, t)).join('. ')
   const hasAlts = (review.alternatives?.length ?? 0) > 0
   const altCount = review.alternatives?.length ?? 0
   // Accept/Dismiss blocked while alternatives are open

@@ -8,7 +8,8 @@
 //
 // On any error the hook degrades silently to the on-track fallback.
 
-import { t } from '../i18n'
+import { useMemo } from 'react'
+import { t, useTServer } from '../i18n'
 import { querySource } from './serverState/dataQuery'
 import { useQueryCache } from '../state/queryCache'
 import type { InvestmentSignal } from '../types/investmentSignals'
@@ -27,10 +28,10 @@ const ONTRACK: InvestmentSignal = {
   actionable: false,
   // Getters: translated when read (render time), never frozen at module load.
   get tag() {
-    return t('misc.signals.onTrackTag')
+    return t('investments.signal.ontrack.tag')
   },
   get narrative() {
-    return t('misc.signals.onTrackNarrative')
+    return t('investments.signal.ontrack.text')
   },
 }
 
@@ -58,7 +59,22 @@ export function useInvestmentSignals(): SignalsResult {
     },
     { staleTime: 0 },
   )
-  if (query.data) return { ...query.data, loading: false }
+  // The server sends each sentence in English plus its catalog key (`i18n`), translated here so
+  // the brief and the Dashboard's Needs attention read in the interface language.
+  const ts = useTServer()
+  const translated = useMemo(
+    () =>
+      query.data && {
+        ...query.data,
+        signals: query.data.signals.map((s) => ({
+          ...s,
+          tag: ts(s.tag, s.i18n?.tag),
+          narrative: ts(s.narrative, s.i18n?.narrative),
+        })),
+      },
+    [query.data, ts],
+  )
+  if (translated) return { ...translated, loading: false }
   if (query.error) return { signals: [ONTRACK], decisionsCount: 0, loading: false }
   return { signals: [], decisionsCount: 0, loading: true }
 }

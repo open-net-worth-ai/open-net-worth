@@ -9,7 +9,7 @@
 //      required. Onboarding therefore never actually configured AI.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { StepLucius } from './StepLucius'
 
 const authFetch = vi.hoisted(() => vi.fn())
@@ -113,12 +113,23 @@ const T = { timeout: 15000 }
 async function firstUseThis(): Promise<HTMLElement> {
   const [first] = await screen.findAllByRole('button', { name: /use this/i }, T)
   if (!first) throw new Error('no "Use this" button rendered')
+  await settle()
   return first
+}
+
+/** A `find*` resolves on the DOM MUTATION, which can come before React runs that render's
+ *  effects. On a loaded runner the next step then raced them: the seeding effect's `choose()`
+ *  ran AFTER the test typed a key or picked a model and reset both, and a focus listener the
+ *  page switch was removing still fired one more check. Flush the effects before acting. */
+async function settle() {
+  await act(async () => {})
 }
 
 /** Page one is paced: nothing is offered until the probe answers AND the step has settled. */
 async function page1() {
-  return screen.findByLabelText(/^provider$/i, {}, T)
+  const select = await screen.findByLabelText(/^provider$/i, {}, T)
+  await settle()
+  return select
 }
 
 describe('StepLucius — the detected CLIs', () => {
@@ -282,6 +293,7 @@ describe('StepLucius — discover subscription installation', () => {
     expect(authFetch.mock.calls.every((call) => !call[1]?.method)).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: /Use this/i }))
     await screen.findByLabelText(/^model$/i, {}, T)
+    await settle()
     const count = authFetch.mock.calls.length
     fireEvent(window, new Event('focus'))
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -527,7 +539,7 @@ describe('StepLucius — the server error', () => {
     })
     render(<StepLucius onDone={() => {}} />)
 
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'nope' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
@@ -561,7 +573,7 @@ describe('StepLucius — the model list is fetched, not assumed', () => {
     mockWithLive(['anthropic/claude-opus-5', 'openai/gpt-5', 'google/gemini-3-pro'])
     render(<StepLucius onDone={() => {}} />)
 
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'sk-x' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
@@ -597,7 +609,7 @@ describe('StepLucius — the model list is fetched, not assumed', () => {
     })
     render(<StepLucius onDone={() => {}} />)
 
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'sk-x' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
@@ -652,7 +664,7 @@ describe('StepLucius — the model list is searchable', () => {
     })
     render(<StepLucius onDone={() => {}} />)
 
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'sk-x' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
@@ -695,7 +707,7 @@ describe('StepLucius — the wait shows on the button you pressed', () => {
     })
     render(<StepLucius onDone={() => {}} />)
 
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'sk-x' } })
     const next = screen.getByRole('button', { name: /^continue$/i })
     fireEvent.click(next)
@@ -732,7 +744,7 @@ describe('StepLucius — the picker takes the keyboard', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     })
     render(<StepLucius onDone={() => {}} />)
-    await screen.findByLabelText(/^provider$/i, {}, T)
+    await page1()
     fireEvent.change(screen.getByLabelText(/api key/i), { target: { value: 'sk-x' } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
     await screen.findByLabelText(/^model$/i, {}, T)
@@ -793,7 +805,7 @@ describe('StepLucius — a CLI suggests its own default model', () => {
     mockCli(['gpt-5.6-sol', 'synthetic-default'])
     render(<StepLucius onDone={() => {}} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /use this/i }, T))
+    fireEvent.click(await firstUseThis())
 
     const model = await screen.findByLabelText(/^model$/i, {}, T)
     await waitFor(() => expect(model.textContent).toBe('synthetic-default'))
@@ -811,7 +823,7 @@ describe('StepLucius — a CLI suggests its own default model', () => {
     mockCli(['gpt-5.6-sol'])
     render(<StepLucius onDone={() => {}} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /use this/i }, T))
+    fireEvent.click(await firstUseThis())
     const model = await screen.findByLabelText(/^model$/i, {}, T)
     await waitFor(() => expect(model.textContent).toBe('synthetic-default'))
 
