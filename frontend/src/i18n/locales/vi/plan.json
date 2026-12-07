@@ -1488,7 +1488,7 @@
   "plan.error.proportionalUnknownGroup": "Nhóm không xác định {group}",
   "plan.error.proportionalTargetRange": "Mục tiêu của “{group}” phải từ 0 đến 100 (nhận được {value}).",
   "plan.error.proportionalTargetsTotal": "Tổng mục tiêu các nhóm không được vượt quá 100% thu nhập (nhận được {total}%).",
-  "plan.error.capNegative": "Số tiền phải bằng 0 hoặc dương — hạn mức không thể âm.",
+  "plan.error.capNegative": "Số tiền phải bằng 0 hoặc lớn hơn 0 — hạn mức không thể âm.",
   "plan.error.capPastMonth": "Không thể đặt hạn mức cho {month} — tháng này trước tháng hiện tại ({current}); các tháng đã qua là lịch sử.",
   "plan.error.proportionalNotSetUp": "50/30/20 chưa được thiết lập, nên chuyển sang ngay lúc này sẽ để sổ không có phương pháp nào. Hãy thiết lập mục tiêu các nhóm trước, rồi mới chuyển."
 }
