@@ -41,6 +41,7 @@ export type DataSource =
   | 'panel_crossover'
   | 'panel_fire'
   | 'panel_spending_pace'
+  | 'month_spend_daily'
 
 export type QueryParams = Record<string, string | number | boolean | string[] | undefined>
 type Params = QueryParams
