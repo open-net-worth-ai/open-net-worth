@@ -174,6 +174,32 @@ async def test_nothing_to_name_schedules_nothing(message):
     assert session_titles.schedule_title("s-none", message) is False
 
 
+@pytest.mark.real_session_title
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("/budget-review", "Budget review"),
+        ("/budget-review /tax-audit", "Budget review + Tax audit"),
+    ],
+)
+def test_a_skill_only_opening_is_named_after_the_skill(message, expected):
+    """A run started from a skill ("/budget-review") has no words of its own to name, so no
+    model is asked — but it must not stay "New conversation" for good: every client lists it
+    under the skill's name, the same name the web derives for itself."""
+    sid = f"s-skill-{abs(hash(message))}"
+    SessionStore().write_title(sid, "New conversation", source="auto")
+
+    assert session_titles.schedule_title(sid, message) is False, "no model call"
+    assert _meta(sid)["title"] == expected
+    assert sid in session_titles.recently_titled()
+
+
+def test_a_skill_title_never_replaces_a_rename():
+    SessionStore().write_title("s-skill-renamed", "My review", source="user")
+    session_titles.schedule_title("s-skill-renamed", "/budget-review")
+    assert _meta("s-skill-renamed")["title"] == "My review"
+
+
 # ── Wiring: the chat POST and the PATCH route ──────────────────────────────────────
 
 

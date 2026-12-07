@@ -507,3 +507,28 @@ def test_fetch_history_result_shape_coingecko_unavailable(monkeypatch):
     assert set(result) == {"provider", "state", "as_of", "degraded_reason", "points"}
     assert result["state"] == "unavailable"
     assert result["points"] == []
+
+
+# ── get_live_prices: the rates a quote needs ────────────────────────────────────
+
+
+def test_get_live_prices_asks_for_the_quote_currencys_rate(monkeypatch):
+    """Asked for "BTC in SGD", the model passed the base (currencies=["SGD"]); the rate that
+    turns US dollars into it never came back and the answer stayed in US dollars."""
+    captured = {}
+
+    def _stub(tickers, currencies, **_kw):
+        captured["currencies"] = currencies
+        return {"prices": {}, "fx": {"SGD": 1.0}}
+
+    import backend.ai.tools as tools_root
+
+    monkeypatch.setattr(tools_root, "fetch_live", _stub)
+    monkeypatch.setattr(prices_module, "_CURRENCY_CACHE", {"ACME.SI": "SGD", "ACME": "USD"})
+    call("get_live_prices", tickers=["BTC-USD", "ACME", "ACME.SI", "UNSEEN"], currencies=["SGD"])
+    assert captured["currencies"] == ["SGD", "USD"]
+
+
+def test_quote_currencies_reads_pair_suffixes_and_seen_quotes(monkeypatch):
+    monkeypatch.setattr(prices_module, "_CURRENCY_CACHE", {"ACME": "EUR"})
+    assert prices_module.quote_currencies(["ETH-GBP", "ACME", "NOPE"]) == ["GBP", "EUR"]
