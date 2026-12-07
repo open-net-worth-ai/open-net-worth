@@ -36,9 +36,15 @@ class GetLivePricesInput(ToolInput):
 )
 async def get_live_prices(input_data: dict):
     import backend.ai.tools as _root
+    from backend.services.prices import quote_currencies
 
     tickers = input_data.get("tickers", [])
-    currencies = input_data.get("currencies", [])
+    # Always the rates for what the tickers are quoted in: asked for the base currency
+    # instead ("BTC in SGD" → currencies=["SGD"]), `fx` came back with only SGD=1.0 and the
+    # answer could not leave US dollars.
+    currencies = list(
+        dict.fromkeys([*(input_data.get("currencies") or []), *quote_currencies(tickers)])
+    )
     result = _root.fetch_live(tickers, currencies, include_names=True, record_history=False)
     return json.dumps(result), None
 

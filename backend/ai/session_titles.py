@@ -83,6 +83,31 @@ def _visible_text(message: str) -> str:
         text = text[slash.end() :].strip()
 
 
+def _humanize_skill(name: str) -> str:
+    """`budget-review` → "Budget review" (`humanizeSkillName` in frontend/src/utils/
+    conversationTitle.ts — the web names the same conversation the same way)."""
+    name = name.strip()
+    if not re.search(r"[-_]", name) and name != name.lower():
+        return name
+    words = re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", name)).strip().lower()
+    return words[:1].upper() + words[1:]
+
+
+def skill_title(message: str) -> str:
+    """The title of a conversation whose opening message is only `/skill` selectors, or "".
+
+    Such a run has no words of its own for a model to name, and left alone it reads "New
+    conversation" for good on every client that does not derive a title itself."""
+    names: list[str] = []
+    text = re.sub(r"\s+", " ", message or "").strip()
+    while slash := _LEADING_SLASH_COMMAND.match(text):
+        names.append(_humanize_skill(slash.group(0).strip().lstrip("/")))
+        text = text[slash.end() :].strip()
+    if text or not names:
+        return ""
+    return clean_title(" + ".join(n for n in names if n))
+
+
 def clean_title(raw: str) -> str:
     """Normalize a model's reply into a listing-safe title, or "" when nothing usable is left.
 
@@ -184,6 +209,8 @@ def schedule_title(session_id: str, opening_message: str) -> bool:
     if not session_id or session_id in _pending or is_harness_note(opening_message):
         return False
     if not _visible_text(opening_message):
+        if title := skill_title(opening_message):
+            name_from_server(session_id, title)
         return False
     _pending.add(session_id)
     task = asyncio.get_running_loop().create_task(_title_session(session_id, opening_message))

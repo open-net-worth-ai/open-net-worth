@@ -532,6 +532,24 @@ def _crypto_routing_with_currencies(
     return cg_pairs, yf_tickers
 
 
+_PAIR_SUFFIX = re.compile(r"^[A-Z0-9.]+-([A-Z]{3})$")
+
+
+def quote_currencies(tickers: list[str]) -> list[str]:
+    """The currencies ``tickers`` are quoted in, as far as is known before fetching: a
+    CoinGecko route's declared currency, a Yahoo pair's suffix (``BTC-USD`` → USD), else a
+    quote currency already seen. A caller asking what something costs needs these in
+    ``fetch_live``'s ``currencies`` to get the rates that turn the quote into its base."""
+    routes, yf_tickers = _crypto_routing_with_currencies(tickers)
+    found = [currency for _, _, currency in routes]
+    for t in yf_tickers:
+        pair = _PAIR_SUFFIX.match(t.upper())
+        currency = pair.group(1) if pair else _CURRENCY_CACHE.get(t)
+        if currency:
+            found.append(currency.upper())
+    return list(dict.fromkeys(found))
+
+
 def _crypto_routing(tickers: list[str]) -> tuple[list[tuple[str, str]], list[str]]:
     """Compatibility view of crypto routing for callers that only need canonical ids."""
     pairs, yf_tickers = _crypto_routing_with_currencies(tickers)

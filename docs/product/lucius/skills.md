@@ -26,6 +26,9 @@ himself. To run one deliberately:
 - **From the Skills tab:** select a skill and click **Run**. It opens in chat and Lucius runs it
   there.
 
+A conversation that starts with only a skill — `/budget-review` and nothing else — is listed
+under the skill's name (*Budget review*) in the app on every device, the iPhone included.
+
 ## Built-in skills
 
 A new install comes with these. Find them in **Skills** in the sidebar.
