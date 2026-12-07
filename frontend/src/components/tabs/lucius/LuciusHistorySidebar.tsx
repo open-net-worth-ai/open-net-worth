@@ -11,10 +11,10 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  ListChecks,
+  Workflow,
   MessageSquare,
   SquarePen,
-  Zap,
+  Download,
 } from '../../../ui/icons'
 import {
   ConversationRow,
@@ -130,7 +130,7 @@ export function LuciusHistorySidebar({
         {runs.length > 0 && (
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
-              <ListChecks size={14} />
+              <Workflow size={14} />
               <span>{t('lucius.history.automationRuns')}</span>
               {markAllRead(unreadRuns)}
               <button
@@ -157,7 +157,7 @@ export function LuciusHistorySidebar({
         {captures.length > 0 && (
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
-              <Zap size={14} />
+              <Download size={14} />
               <span>{t('lucius.history.captures')}</span>
               {markAllRead(unreadCaptures)}
               <button

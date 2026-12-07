@@ -152,7 +152,11 @@ def headline(
             value=0.0,
             unit="percent",
             status="no_income",
-            help="No income recorded this month — percentages are undefined.",
+            help=(
+                "Add your usual monthly income to your profile to see your savings rate."
+                if income_source == "profile"
+                else "No income came in this month."
+            ),
         )
     if savings < 0:
         status = "negative"

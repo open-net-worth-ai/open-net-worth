@@ -328,3 +328,52 @@ def test_an_imitated_harness_block_is_cut_alone():
         strip_tool_syntax("Sent the briefing.\n<parse_error>\n</parse_error>\nAll done.")
         == "Sent the briefing.\n\nAll done."
     )
+
+
+def test_a_round_that_repeats_the_round_before_it_is_shown_once():
+    from backend.ai.tool_text import RoundText
+
+    text = RoundText()
+    text.add("Good evening, Alex.\n\nA quiet day.")
+    text.boundary()
+    text.add("Good evening, Alex.\n\nA quiet day.\n")
+    assert text.clean() == "Good evening, Alex.\n\nA quiet day."
+
+
+def test_different_rounds_and_a_non_adjacent_repeat_are_all_kept():
+    from backend.ai.tool_text import RoundText
+
+    text = RoundText()
+    for part in ("Checking.", "Done.", "Checking."):
+        text.add(part)
+        text.boundary()
+    assert text.clean() == "Checking.Done.Checking."
+
+
+def test_a_turn_that_writes_its_answer_twice_reads_once(monkeypatch):
+    # Live 2026-12-07: a Daily briefing run wrote its answer, marked its last task done, then
+    # wrote the same answer again. The transcript keeps both; the reader sees it once.
+    from backend.ai import assistant
+
+    answer = "Good evening, Alex.\n\nA quiet day."
+    transcript = [
+        {"role": "user", "content": "brief me"},
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": answer},
+                {"type": "tool_use", "id": "t1", "name": "update_run_task", "input": {}},
+            ],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "{}"}],
+        },
+        {"role": "assistant", "content": [{"type": "text", "text": answer}]},
+    ]
+    monkeypatch.setattr(assistant, "_load_session", lambda _s: transcript)
+    monkeypatch.setattr(assistant, "_read_index", lambda: [])
+    monkeypatch.setattr(assistant, "_rehydrated_turn_usage", lambda *a, **k: {})
+    reply = assistant.rehydrate_messages("s-twice")[-1]
+    assert [b["type"] for b in reply["blocks"]] == ["text", "tool"]
+    assert reply["text"].count("Good evening") == 1

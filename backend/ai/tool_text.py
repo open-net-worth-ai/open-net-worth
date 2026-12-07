@@ -489,9 +489,18 @@ class RoundText:
 
     def clean(self) -> str:
         out: list[str] = []
+        last = ""
         for parts in self._rounds:
             text = "".join(parts)
             stripped = strip_tool_syntax(text)
+            # A round that says again exactly what the round before it said is one answer,
+            # not two: a model that wrote its answer and its last task update in one round
+            # wrote the answer again after the call, unsure the first copy got through (live
+            # 2026-12-07 — a Daily briefing shown twice, glued together).
+            if stripped.strip() and stripped.strip() == last:
+                continue
+            if stripped.strip():
+                last = stripped.strip()
             if stripped == text:
                 out.append(text)
             elif stripped:

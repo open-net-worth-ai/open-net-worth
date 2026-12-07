@@ -229,6 +229,32 @@ def test_streams_land_on_their_own_months_in_the_projection(book):
     assert "Rent" in labels and "Salary" in labels
 
 
+def test_an_income_override_replaces_the_income_streams_too(book):
+    """ "Lose income" (income_override=0) must project no income at all. The override used to
+    zero each month's stream total but keep the stream's events, and a month's totals are
+    summed from its events, so the salary still landed every month and the what-if changed
+    nothing but the headline."""
+    today = date.today()
+    book(_salary_months(today) + _rent_months(today) + _noise(today))
+    base = cashflow.build_projection(months=4, history_months=0)
+    lost = cashflow.build_projection(months=4, history_months=0, income_override=0)
+    future = [mo for mo in lost["months"] if not mo["is_current"]]
+    assert future and all(mo["total_in"] == 0 for mo in future)
+    assert not any(e["direction"] == "in" for mo in future for e in mo["events"])
+    assert any(e["label"] == "Rent" for mo in future for e in mo["events"]), "the other side stays"
+    assert lost["months"][-1]["balance"] < base["months"][-1]["balance"]
+
+
+def test_an_expense_override_replaces_the_expense_streams_too(book):
+    today = date.today()
+    book(_salary_months(today) + _rent_months(today) + _noise(today))
+    proj = cashflow.build_projection(months=4, history_months=0, expense_override=100)
+    future = [mo for mo in proj["months"] if not mo["is_current"]]
+    assert not any(e["label"] == "Rent" for mo in future for e in mo["events"])
+    assert all(round(mo["total_out"], 2) <= 101 for mo in future)
+    assert any(e["label"] == "Salary" for mo in future for e in mo["events"])
+
+
 def _pin_today(monkeypatch, fixed: date):
     class _Pinned(date):
         @classmethod

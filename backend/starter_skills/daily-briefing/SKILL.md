@@ -20,6 +20,9 @@ record.
   still arrive is yours to know, not theirs to read.
 - **Movers by money, not by percent.** A tiny holding that jumped 20% moved less of their money
   than a big one that slipped 1%.
+- **A quiet day is not an empty book.** No holdings, cards or transactions yesterday says
+  nothing about what they own. Never say the book is empty, or has no accounts, unless
+  `list_accounts` returns none.
 - **An undelivered briefing is still a briefing.** Never end a run with only "delivery is
   blocked" — see Deliver.
 

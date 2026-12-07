@@ -1,18 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ListChecks, MessageSquare, Plus, SquarePen, X, Zap } from '../../ui/icons'
+import { Download, MessageSquare, Plus, Send, SquarePen, Workflow, X } from '../../ui/icons'
 import { ConversationRenameInput, ConversationRowMenu } from './ConversationRowActions'
 import { ConversationStatusBadge, conversationStatusLabel } from './ConversationStatusBadge'
-import type { ConversationMeta } from '../../hooks/useConversations'
+import { isBackgroundConversation, type ConversationMeta } from '../../hooks/useConversations'
 import type { ConvRowStatus } from '../../types/chat'
 import { fDateTime } from '../../utils/format'
 import { t, useT } from '../../i18n'
 
 export type ConversationKind = 'chat' | 'automation' | 'capture'
 
-/** The row's type glyph: an Automation run, a capture, or a chat. */
+/** The row's type glyph, the same one its home uses: an Automation run wears the Automations
+ *  tab's icon, a capture the tray it landed in, a chat-app thread (Telegram) a paper plane.
+ *  A bolt is Skills (and an event trigger) — never a capture. */
 export function ConversationIcon({ conv }: { conv: ConversationMeta }) {
-  if (conv.source === 'automation') return <ListChecks size={14} />
-  if (conv.origin === 'capture') return <Zap size={14} />
+  if (conv.source === 'automation') return <Workflow size={14} />
+  if (conv.channel) return <Send size={14} />
+  if (isBackgroundConversation(conv)) return <Download size={14} />
   return <MessageSquare size={14} />
 }
 
@@ -198,7 +201,7 @@ export function ConversationMenu({
         {runs.length > 0 && (
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
-              <ListChecks size={14} />
+              <Workflow size={14} />
               <span>{t('chat.groups.automationRuns')}</span>
             </div>
             {visibleRuns.map(row)}
@@ -215,7 +218,7 @@ export function ConversationMenu({
         {captures.length > 0 && (
           <div className="conv-menu-sec">
             <div className="conv-menu-sec-h">
-              <Zap size={14} />
+              <Download size={14} />
               <span>{t('chat.groups.captures')}</span>
             </div>
             {visibleCaptures.map(row)}

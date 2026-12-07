@@ -216,3 +216,15 @@ def test_the_run_message_shows_lucius_the_rule_and_the_last_completed_run():
     text = _automation_message(request)["content"][1]["text"]
     assert '"configured_trigger"' in text and '"pay_grab": "Grab"' in text
     assert '"last_completed_run": {"started_at": "2026-10-04T08:30:00"}' in text
+
+
+def test_the_run_message_closes_the_task_list_before_the_answer():
+    # A run wrote its briefing, then marked its last task done, then wrote the same briefing
+    # again (its thinking: "the briefing already went out last turn") — the run card showed it
+    # twice, glued together.
+    request = AutomationRunnerRequest(
+        automation_id="a1", run_id="r1", session_id="s1", title="Brief", instructions="Brief me."
+    )
+    text = _automation_message(request)["content"][1]["text"]
+    assert "Mark your last task finished BEFORE you write your final answer" in text
+    assert "write that answer once" in text

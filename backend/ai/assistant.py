@@ -2106,6 +2106,19 @@ def _carry_ts(msg: dict, entry: dict) -> None:
         msg["ts"] = ts
 
 
+def _repeats_last_text(blocks: list[dict], text: str) -> bool:
+    """A round that says again exactly what the bubble last said is one answer, not two.
+
+    A model that wrote its answer and its last task update in one round wrote the answer
+    again after the call, unsure the first copy got through (live 2026-12-07: a Daily
+    briefing shown twice). The transcript keeps both; the reader sees it once.
+    """
+    for block in reversed(blocks):
+        if block.get("type") == "text":
+            return str(block.get("content") or "").strip() == text.strip()
+    return False
+
+
 def rehydrate_messages(session_id: str) -> Optional[list[dict]]:
     """Reconstruct the frontend Message[] view from a stored transcript.
 
@@ -2508,7 +2521,7 @@ def rehydrate_messages(session_id: str) -> Optional[list[dict]]:
                         # ("[tool call not executed — its JSON was invalid…]", QA 2026-10-14).
                         t = strip_tool_syntax(b.get("text", "")).replace(UNPARSED_CALL_NOTICE, "")
                         t = t.strip("\n")
-                        if not t.strip():
+                        if not t.strip() or _repeats_last_text(blocks, t):
                             continue
                         text_accum += t
                         blocks.append({"type": "text", "content": t})

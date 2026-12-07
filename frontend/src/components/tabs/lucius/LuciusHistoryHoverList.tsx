@@ -5,7 +5,7 @@
 // (New/Collapse buttons don't belong in a transient hover peek).
 
 import { useState } from 'react'
-import { ChevronRight, ListChecks, MessageSquare, Zap } from '../../../ui/icons'
+import { ChevronRight, Workflow, MessageSquare, Download } from '../../../ui/icons'
 import {
   ConversationRow,
   ConversationIcon,
@@ -86,7 +86,7 @@ export function LuciusHistoryHoverList({
       {runs.length > 0 && (
         <div className="conv-menu-sec">
           <div className="conv-menu-sec-h">
-            <ListChecks size={14} />
+            <Workflow size={14} />
             <span>{t('lucius.history.automationRuns')}</span>
             <button
               type="button"
@@ -104,7 +104,7 @@ export function LuciusHistoryHoverList({
       {captures.length > 0 && (
         <div className="conv-menu-sec">
           <div className="conv-menu-sec-h">
-            <Zap size={14} />
+            <Download size={14} />
             <span>{t('lucius.history.captures')}</span>
             <button
               type="button"

@@ -452,6 +452,18 @@ def _stream_month_map(streams: list, today: date, months: int) -> dict:
     return out
 
 
+def _without_side(stream_months: dict, direction: str) -> dict:
+    """The stream map with one side (``in``/``out``) removed: its total AND its events."""
+    return {
+        ym: {
+            **slot,
+            direction: 0.0,
+            "events": [e for e in slot.get("events") or [] if e.get("direction") != direction],
+        }
+        for ym, slot in stream_months.items()
+    }
+
+
 def _stream_events(slot: dict) -> list:
     """A stream's events for one month, at their real dated amount — never smoothed.
 
@@ -831,10 +843,12 @@ def build_projection(
     simulation_active = income_override is not None or expense_override is not None
     monthly_income = float(income_override) if income_override is not None else flat_income
     monthly_expenses = float(expense_override) if expense_override is not None else flat_expenses
+    # The side's EVENTS go too, not just its total: a month's figures are summed from its
+    # events, so a kept event re-added the stream the override had removed.
     if income_override is not None:
-        stream_months = {ym: {**v, "in": 0.0} for ym, v in stream_months.items()}
+        stream_months = _without_side(stream_months, "in")
     if expense_override is not None:
-        stream_months = {ym: {**v, "out": 0.0} for ym, v in stream_months.items()}
+        stream_months = _without_side(stream_months, "out")
 
     # --- Income runway (iterative to account for expense growth) ---
     # Runway must see the FULL monthly outflow, not just the variable slice — rent and
