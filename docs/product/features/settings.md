@@ -6,7 +6,7 @@ order: 160
 audience: [user, operator]
 status: stable
 related: [concepts/base-currency-and-fx, lucius/permissions, lucius/models-and-cost, operations/backup-and-restore, operations/security-and-privacy]
-keywords: [settings, language, german, deutsch, vietnamese, tiếng việt, translation, profile, currency, time zone, date format, appearance, theme, security, password, api token, backup, developer, duplicate detection, mcp, phone shortcuts, iphone shortcuts]
+keywords: [settings, language, german, deutsch, vietnamese, tiếng việt, russian, русский, spanish, español, chinese, 简体中文, translation, profile, currency, time zone, date format, appearance, theme, security, password, api token, backup, developer, duplicate detection, mcp, phone shortcuts, iphone shortcuts]
 ---
 
 # Settings
@@ -45,8 +45,10 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 2. Under **Theme**, pick a **Language**: English, Deutsch (German), Tiếng Việt (Vietnamese), Русский (Russian), Español (Spanish), or 简体中文 (Simplified Chinese).
    **Browser default** uses your browser's language when it is one of these, else English.
 3. It applies to this device only, straight away, to every screen. Numbers and dates keep the
-   **Currency & format** setting, and Lucius answers in whatever language you write in. Text
-   the server writes (error details, Lucius's own messages, these help pages) stays as written.
+   **Currency & format** setting, and Lucius answers in whatever language you write in. Summary
+   sentences the app builds for a screen (the Investments brief, Intel pulse chips, Dashboard
+   panels such as Upcoming, Cash Flow labels) follow the language too. Error details, what Lucius
+   and Intel stories write, your own data and these help pages stay as written.
 
 **Set or change your password**
 1. Open **Settings → Security**.
