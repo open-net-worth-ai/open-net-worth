@@ -46,6 +46,7 @@ from backend.services.budget_lens import (
     home_engine_view,
     safe_to_spend_view,
 )
+from backend.services.dashboard_panels import PACE_TOLERANCE
 from backend.services.fx_cache import load_fx_cache
 
 
@@ -89,6 +90,14 @@ def _with_pace(envelopes: dict, day_of_month: int, days_left: int) -> dict:
     by_key = {r["key"]: r for r in rows}
     budgeted_rows = [by_key[r["key"]] for r in envelopes["budgeted_rows"]]
     return {**envelopes, "rows": rows, "budgeted_rows": budgeted_rows}
+
+
+def _ahead_of_pace(envelopes: dict, pace_pct: float) -> bool:
+    """The month's budget is being used faster than the month is passing — the verdict the
+    phone's spending card shows, judged here with the widget's own `PACE_TOLERANCE`."""
+    if (envelopes.get("budgeted_total") or 0) <= 0:
+        return False
+    return float(envelopes.get("pct_of_budget") or 0) > pace_pct * PACE_TOLERANCE
 
 
 def _payment_envelope_keys(month_view: dict) -> set[str]:
@@ -411,6 +420,12 @@ def budget_aggregates(ym: str | None = None) -> dict:
     _t2 = _time.perf_counter()
 
     cashflow, cashflow_latest = _cashflow(ym)
+    pace_pct = round((day_of_month / days_in_month) * 100, 2)
+    envelopes = _with_pace(
+        _without_payment_envelopes(envelopes_view(vm), _payment_envelope_keys(table)),
+        day_of_month,
+        days_left,
+    )
     result = {
         "month": ym,
         "base_currency": base_currency(),
@@ -418,12 +433,9 @@ def budget_aggregates(ym: str | None = None) -> dict:
         "day_of_month": day_of_month,
         "days_left": days_left,
         # How far through the month we are — the "you're 60% through the month" pace note.
-        "pace_pct": round((day_of_month / days_in_month) * 100, 2),
-        "envelopes": _with_pace(
-            _without_payment_envelopes(envelopes_view(vm), _payment_envelope_keys(table)),
-            day_of_month,
-            days_left,
-        ),
+        "pace_pct": pace_pct,
+        "budget_ahead_of_pace": _ahead_of_pace(envelopes, pace_pct),
+        "envelopes": envelopes,
         "goals": _goals(table),
         "movers": _movers(_category_spend(ym), _category_spend(_prev_month(ym))),
         "calendar": _day_buckets(ym),

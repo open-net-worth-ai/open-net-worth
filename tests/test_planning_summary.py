@@ -432,3 +432,11 @@ def test_proportional_cap_is_the_envelopes_budget(env):
     assert env["budgeted_total"] == 400.0
     assert env["total_budget"] == 400.0
     assert round(sum(r["spent"] for r in env["rows"]), 2) == 1525.0
+
+
+def test_ahead_of_pace_is_judged_on_the_server():
+    from backend.services.planning_summary import _ahead_of_pace
+
+    assert _ahead_of_pace({"budgeted_total": 0, "pct_of_budget": 90}, 10) is False
+    assert _ahead_of_pace({"budgeted_total": 500, "pct_of_budget": 60}, 50) is True
+    assert _ahead_of_pace({"budgeted_total": 500, "pct_of_budget": 55}, 50) is False

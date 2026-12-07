@@ -3138,6 +3138,33 @@ def report_activity_by_category(month: str, tags: list[str] | None = None) -> di
     )
 
 
+def report_activity_by_day(month: str) -> dict[str, tuple[dict[str, float], dict[str, float]]]:
+    """``month``'s report Activity split by transaction date: ``{YYYY-MM-DD: (everything,
+    history)}`` — the fold with history included (``report_activity_by_category``) and the
+    part of it dated before an account's Starting Balance (``history_activity_by_category``),
+    each over that day's rows. A spending category folds row by row (the card coverage cap only
+    shapes PAYMENT envelopes, which no report counts as spend), so its days sum to its month."""
+    ctx = _build_context(month)
+    by_day: dict[str, list[dict]] = {}
+    for t in ctx["txns"]:
+        day = str(t.get("date") or "")[:10]
+        if day[:7] == month:
+            by_day.setdefault(day, []).append(t)
+    out = {}
+    for day, rows in sorted(by_day.items()):
+        args = (rows, month, ctx["base"], ctx["rates"], ctx["plan_source_ids"])
+        everything = _activity_by_category(*args, {}, ctx["card_pay_env_of"], ctx)
+        history: dict[str, float] = {}
+        if ctx["cutoff_by_id"]:
+            tracked = _activity_by_category(*args, ctx["cutoff_by_id"], ctx["card_pay_env_of"], ctx)
+            for cat in set(tracked) | set(everything):
+                delta = everything.get(cat, 0.0) - tracked.get(cat, 0.0)
+                if abs(delta) >= 0.005:
+                    history[cat] = delta
+        out[day] = (everything, history)
+    return out
+
+
 def report_income_by_category(month: str, tags: list[str] | None = None) -> dict[str, float]:
     """Income received in ``month`` per category (blank = uncategorized), over every ledger row
     or only those carrying any of ``tags`` — ``income_view``'s own sum."""
