@@ -216,7 +216,11 @@ def test_patch_mark_route(client):
     assert r.status_code == 422  # a correction changes at least one field
     r = client.patch(f"/api/assets/{asset['id']}/marks/mk_gone", json={"value": 1})
     assert r.status_code == 404
-    assert r.json() == {"detail": "That value no longer exists.", "code": "not_found"}
+    assert r.json() == {
+        "detail": "That value no longer exists.",
+        "code": "not_found",
+        "detail_i18n": {"key": "assets.error.valueGone"},
+    }
 
 
 def test_patch_mark_rejects_kind_key(client):
@@ -255,6 +259,7 @@ def test_delete_purchase_point_is_409(client):
             "them in Purchase."
         ),
         "code": "conflict",
+        "detail_i18n": {"key": "assets.error.purchasePoint"},
         "reason": "purchase_point",
     }
 
@@ -575,18 +580,27 @@ def test_domain_error_body_carries_detail_code_field(client):
     assert r.json() == {
         "detail": "Your share must be between 0 and 100%.",
         "code": "validation",
+        "detail_i18n": {"key": "assets.error.sharePct"},
         "field": "share_pct",
     }
 
     r = client.get("/api/assets/oa_nope")
     assert r.status_code == 404
-    assert r.json() == {"detail": "That asset ('oa_nope') no longer exists.", "code": "not_found"}
+    assert r.json() == {
+        "detail": "That asset ('oa_nope') no longer exists.",
+        "code": "not_found",
+        "detail_i18n": {"key": "assets.error.assetGone"},
+    }
 
     r = client.post(f"/api/assets/{asset['id']}/marks", json={"value": 100, "date": "2019-07-31"})
     assert r.status_code == 409
     assert r.json() == {
         "detail": "A value can't be dated before the purchase (1 Aug 2019).",
         "code": "conflict",
+        "detail_i18n": {
+            "key": "assets.error.valueBeforePurchase",
+            "vars": {"date": "1 Aug 2019"},
+        },
         "reason": "before_purchase",
         "field": "date",
     }
@@ -627,6 +641,7 @@ def test_patch_unknown_key_is_422_naming_it(client):
     assert r.json() == {
         "detail": "The value can't be edited here — record a new value instead.",
         "code": "validation",
+        "detail_i18n": {"key": "assets.error.valueNotEditable"},
         "field": "value",
     }
 
@@ -645,6 +660,10 @@ def test_conflict_body_carries_reason_and_holder(client):
             "unlink it there first."
         ),
         "code": "conflict",
+        "detail_i18n": {
+            "key": "assets.error.loanInUse",
+            "vars": {"loan": "Lark Mortgage", "asset": "88 Marina Rise"},
+        },
         "reason": "loan_in_use",
         "field": "loan_account_id",
         "holder": {"id": home["id"], "name": "88 Marina Rise"},
@@ -717,6 +736,7 @@ def test_doc_upload_password_protected_is_readable(client, monkeypatch):
         "detail": "That file is password-protected — remove the password and upload it again.",
         "code": "password_protected",
         "field": "file",
+        "detail_i18n": {"key": "assets.error.uploadPasswordProtected"},
     }
     assert list_attachments() == []
 
@@ -737,6 +757,7 @@ def test_an_unreadable_doc_upload_is_a_plain_sentence(client):
             "detail": "That file is password-protected — remove the password and upload it again.",
             "code": "password_protected",
             "field": "file",
+            "detail_i18n": {"key": "assets.error.uploadPasswordProtected"},
         },
     )
     for name, content, media_type in (
@@ -750,6 +771,7 @@ def test_an_unreadable_doc_upload_is_a_plain_sentence(client):
                 "detail": "That file couldn't be read — it may be damaged. Try another copy.",
                 "code": "validation",
                 "field": "file",
+                "detail_i18n": {"key": "assets.error.uploadUnreadable"},
             },
         ), name
     assert list_attachments() == []
@@ -783,7 +805,12 @@ def test_upload_refusals_are_readable(client):
     )
     assert (big.status_code, big.json()) == (
         413,
-        {"detail": "That file is over 25 MB.", "code": "too_large", "field": "file"},
+        {
+            "detail": "That file is over 25 MB.",
+            "code": "too_large",
+            "field": "file",
+            "detail_i18n": {"key": "assets.error.uploadTooLarge"},
+        },
     )
     word = _upload_doc(client, asset["id"], "letter.docx", b"PK", "application/msword")
     assert word.status_code == 415
@@ -791,6 +818,10 @@ def test_upload_refusals_are_readable(client):
         "detail": f"That file type can't be read. Supported: {SUPPORTED_UPLOADS}.",
         "code": "unsupported_type",
         "field": "file",
+        "detail_i18n": {
+            "key": "assets.error.uploadUnsupported",
+            "vars": {"supported": SUPPORTED_UPLOADS},
+        },
     }
     photo = client.post(
         f"/api/assets/{asset['id']}/photo",
@@ -798,7 +829,12 @@ def test_upload_refusals_are_readable(client):
     )
     assert (photo.status_code, photo.json()) == (
         415,
-        {"detail": "The photo must be an image.", "code": "unsupported_type", "field": "file"},
+        {
+            "detail": "The photo must be an image.",
+            "code": "unsupported_type",
+            "field": "file",
+            "detail_i18n": {"key": "assets.error.photoNotImage"},
+        },
     )
 
 

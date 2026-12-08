@@ -41,6 +41,7 @@ from sqlalchemy import Connection
 
 from backend.core.errors import NotFoundError, ValidationError
 from backend.core.fx import base_currency, to_base
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.engine import locked_unit_of_work
 from backend.db.tables import lots as lots_tbl
@@ -320,6 +321,7 @@ def apply_release(change: dict) -> dict:
             "release_date cannot be before the vest date",
             release_date=release_date,
             vest_date=ev["date"],
+            ui=ui_msg("equity.error.releaseBeforeVest"),
         )
 
     units = float(ev.get("units") or 0)
@@ -410,13 +412,16 @@ def _validate_release(change: dict) -> tuple[dict, dict, str]:
     if not ev and change.get("grant_id") and change.get("tranche_id"):
         ev = _svc().vest_events.find_by_grant_tranche(change["grant_id"], change["tranche_id"])
     if not ev:
-        raise NotFoundError("vest event not found", vest_event_id=ev_id)
+        raise NotFoundError(
+            "vest event not found", vest_event_id=ev_id, ui=ui_msg("equity.error.vestEventNotFound")
+        )
 
     if ev.get("released_on"):
         raise ValidationError(
             "this vest was already released",
             vest_event_id=ev["id"],
             released_on=ev["released_on"],
+            ui=ui_msg("equity.error.alreadyReleased"),
         )
     if ev.get("pending_release") is True:
         release_mode = "move_pending"
@@ -427,11 +432,14 @@ def _validate_release(change: dict) -> tuple[dict, dict, str]:
             "this vest is not awaiting release — its shares were delivered at vest",
             vest_event_id=ev["id"],
             hint="only grants with release_required=true have a release step",
+            ui=ui_msg("equity.error.notAwaitingRelease"),
         )
 
     grant = _svc().grants.find_by_id(ev.get("grant_id", ""))
     if not grant:
-        raise NotFoundError("grant not found", grant_id=ev.get("grant_id"))
+        raise NotFoundError(
+            "grant not found", grant_id=ev.get("grant_id"), ui=ui_msg("equity.error.grantNotFound")
+        )
     return ev, grant, release_mode
 
 
@@ -447,6 +455,7 @@ def _account_for(grant: dict, ev: dict) -> str:
         raise ValidationError(
             "cannot determine the delivery account for this release",
             grant_id=grant.get("id"),
+            ui=ui_msg("equity.error.releaseAccount"),
         )
     return account_id
 

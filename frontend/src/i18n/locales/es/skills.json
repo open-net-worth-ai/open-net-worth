@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "Esta habilidad está instalada, pero <warn>DESACTIVADA</warn>. Actívala con el interruptor de su panel de detalle.",
   "skills.upload.installing": "Instalando…",
   "skills.upload.intro": "Sube un <code>.zip</code> con un <code>SKILL.md</code> estándar (frontmatter <code>name</code> + <code>description</code> + instrucciones). Las habilidades usan el descubrimiento normal de herramientas y nunca cambian la política de herramientas. Añade <code>references/*.md</code> para documentación o <code>scripts/*.py</code> para una habilidad con script. Se instala <b>desactivada</b>: revísala y luego actívala. <link>Descarga una plantilla</link>.",
-  "skills.upload.zipOnly": "Solo se aceptan archivos .zip."
+  "skills.upload.zipOnly": "Solo se aceptan archivos .zip.",
+  "skills.error.notFound": "No se encontró la habilidad.",
+  "skills.error.unknownStarter": "Habilidad inicial desconocida.",
+  "skills.error.notZip": "No es un archivo .zip válido.",
+  "skills.error.zipTooManyFiles": "Hay demasiados archivos en el zip (más de {max}).",
+  "skills.error.zipSymlink": "El zip contiene un enlace simbólico ({name}): rechazado.",
+  "skills.error.zipUnsafePath": "Ruta no segura en el zip: {name}",
+  "skills.error.zipDuplicatePath": "Ruta duplicada en el zip: {name}",
+  "skills.error.zipFileTooLarge": "El archivo {name} es demasiado grande (más de {max} bytes).",
+  "skills.error.zipTotalTooLarge": "El contenido del zip supera el límite de tamaño total.",
+  "skills.error.notUtf8": "{name} debe ser texto UTF-8.",
+  "skills.error.uploadTooLarge": "La subida supera el límite de {max} bytes.",
+  "skills.error.emptyUpload": "La subida está vacía.",
+  "skills.error.zipNoSkillMd": "El zip debe contener un SKILL.md (frontmatter estándar + instrucciones)."
 }

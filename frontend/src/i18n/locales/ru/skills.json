@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "Этот навык установлен, но <warn>ОТКЛЮЧЁН</warn>. Включите его с помощью переключателя на панели сведений.",
   "skills.upload.installing": "Установка…",
   "skills.upload.intro": "Загрузите архив <code>.zip</code> со стандартным файлом <code>SKILL.md</code>. В начале файла укажите поля <code>name</code> и <code>description</code>, затем добавьте инструкции. Навыки находят инструменты стандартным способом и не меняют правила их использования. Для документации добавьте <code>references/*.md</code>, для навыка со скриптом — <code>scripts/*.py</code>. Навык устанавливается в <b>отключённом</b> состоянии. Проверьте его, затем включите. <link>Скачать шаблон</link>.",
-  "skills.upload.zipOnly": "Принимаются только файлы .zip."
+  "skills.upload.zipOnly": "Принимаются только файлы .zip.",
+  "skills.error.notFound": "Навык не найден.",
+  "skills.error.unknownStarter": "Неизвестный стартовый навык.",
+  "skills.error.notZip": "Это не корректный ZIP-файл.",
+  "skills.error.zipTooManyFiles": "В ZIP-архиве слишком много файлов (больше {max}).",
+  "skills.error.zipSymlink": "ZIP-архив содержит символическую ссылку ({name}) — отклонено.",
+  "skills.error.zipUnsafePath": "Небезопасный путь в ZIP-архиве: {name}",
+  "skills.error.zipDuplicatePath": "Повторяющийся путь в ZIP-архиве: {name}",
+  "skills.error.zipFileTooLarge": "Файл {name} слишком большой (больше {max} байт).",
+  "skills.error.zipTotalTooLarge": "Содержимое ZIP-архива превышает общий лимит размера.",
+  "skills.error.notUtf8": "{name} должен быть текстом в UTF-8.",
+  "skills.error.uploadTooLarge": "Загрузка превышает лимит в {max} байт.",
+  "skills.error.emptyUpload": "Загружен пустой файл.",
+  "skills.error.zipNoSkillMd": "ZIP-архив должен содержать SKILL.md (стандартный frontmatter и инструкции)."
 }

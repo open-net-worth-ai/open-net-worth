@@ -40,6 +40,7 @@ from typing import Callable, Optional
 
 from backend.core import rest_tools
 from backend.core.errors import NotFoundError
+from backend.core.ui_text import ui_msg
 from backend.db.search_config_store import PROVIDER_CATALOG as SEARCH_PROVIDERS
 from backend.models.connector import ConnectorTool
 from backend.models.mcp_client import MCP_CONNECTOR_PREFIX
@@ -396,7 +397,11 @@ def remove_mcp_server(server_id: str) -> None:
     store = McpClientStore()
     server = store.find(server_id)
     if server is None:
-        raise NotFoundError(f"unknown mcp server: {server_id}", connector_id=server_id)
+        raise NotFoundError(
+            f"unknown mcp server: {server_id}",
+            ui=ui_msg("connectors.error.unknownMcpServer", id=server_id),
+            connector_id=server_id,
+        )
     oauth_flow.revoke_on_delete(server)
     store.delete(server_id)
     tool_permissions.clear_connector_permissions(MCP_CONNECTOR_PREFIX + server_id)

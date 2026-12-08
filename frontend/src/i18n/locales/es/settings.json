@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "Buscar ajustes",
   "settings.shell.clearSearch": "Borrar búsqueda",
   "settings.shell.noHits": "No hay ajustes que coincidan",
-  "settings.shell.yourProfile": "Tu perfil"
+  "settings.shell.yourProfile": "Tu perfil",
+  "settings.error.sessionTtl": "La duración de la sesión debe ser de al menos 60 segundos.",
+  "settings.error.noPasswordSet": "No hay ninguna contraseña establecida.",
+  "settings.error.passwordFromEnv": "La contraseña la fijan AUTH_PASSWORD / AUTH_PASSWORD_HASH: quita esas variables y reinicia para eliminarla.",
+  "settings.error.timezoneInvalid": "{name} no es una zona horaria IANA reconocida.",
+  "settings.error.fireRateNumber": "La tasa de retirada de FIRE debe ser un número finito.",
+  "settings.error.fireRatePositive": "La tasa de retirada de FIRE debe ser un número finito mayor que 0.",
+  "settings.error.fireSpending": "El gasto mensual en la jubilación para FIRE debe ser un número finito no negativo.",
+  "settings.error.monthlySaving": "El ahorro mensual debe ser un número finito.",
+  "settings.error.retentionDays": "La retención debe ser de al menos 1 día.",
+  "settings.error.unknownBackup": "Copia de seguridad desconocida.",
+  "settings.error.accentColor": "El color de acento debe ser un color hexadecimal como #3b86dd (o estar vacío para restablecerlo).",
+  "settings.error.mcpExists": "El servidor MCP ya existe: {id}",
+  "settings.error.builderPromptEmpty": "Describe el cambio que quieres que haga Open Net Worth.",
+  "settings.error.builderPromptLong": "Mantén la solicitud por debajo de {max} caracteres y adjunta los detalles en archivos.",
+  "settings.error.builderActive": "La ejecución de Builder {id} sigue activa. Detenla antes de iniciar otra.",
+  "settings.error.builderEngineMissing": "{engine} no está instalado o no está en el PATH configurado.",
+  "settings.error.builderRunNotFound": "No se encontró la ejecución de Builder."
 }

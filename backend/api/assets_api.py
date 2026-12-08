@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.core.errors import MissingFxRateError, OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.services import owned_assets as owned_assets_service
 from backend.services.attachment_ingress import persist_inbound_file
 from backend.services.attachment_parse import (
@@ -53,6 +54,13 @@ _UNSUPPORTED = f"That file type can't be read. Supported: {SUPPORTED_UPLOADS}."
 _PASSWORD_PROTECTED = "That file is password-protected — remove the password and upload it again."
 _UNREADABLE = "That file couldn't be read — it may be damaged. Try another copy."
 _NOT_AN_IMAGE = "The photo must be an image."
+_UPLOAD_UI = {
+    _TOO_LARGE: ui_msg("assets.error.uploadTooLarge"),
+    _UNSUPPORTED: ui_msg("assets.error.uploadUnsupported", supported=SUPPORTED_UPLOADS),
+    _PASSWORD_PROTECTED: ui_msg("assets.error.uploadPasswordProtected"),
+    _UNREADABLE: ui_msg("assets.error.uploadUnreadable"),
+    _NOT_AN_IMAGE: ui_msg("assets.error.photoNotImage"),
+}
 
 
 # The ONLY context keys an error body carries: `field` (the request key the UI shows the
@@ -64,9 +72,10 @@ def _refusal(exc: OpenNetWorthError) -> JSONResponse:
     """`{detail, code, field?, reason?, holder?}` — the shape of `api/fx_errors`' body, so a
     reader of a string `detail` keeps working. `detail` is the service's own sentence."""
     context = {key: exc.context[key] for key in _ERROR_CONTEXT_KEYS if key in exc.context}
+    ui = {"detail_i18n": exc.ui} if exc.ui else {}
     return JSONResponse(
         status_code=to_http_status(exc),
-        content={"detail": exc.message or str(exc), "code": exc.code, **context},
+        content={"detail": exc.message or str(exc), "code": exc.code, **context, **ui},
     )
 
 
@@ -249,8 +258,9 @@ def dispose_asset_route(asset_id: str, body: DisposeBody):
 
 
 def _upload_refusal(status: int, code: str, detail: str) -> JSONResponse:
+    ui = {"detail_i18n": _UPLOAD_UI[detail]} if detail in _UPLOAD_UI else {}
     return JSONResponse(
-        status_code=status, content={"detail": detail, "code": code, "field": "file"}
+        status_code=status, content={"detail": detail, "code": code, "field": "file", **ui}
     )
 
 

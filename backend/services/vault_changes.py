@@ -16,6 +16,7 @@ un-keeping a file never silently makes its contents readable again (fail closed)
 from __future__ import annotations
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.artifact_store import ArtifactStore
 from backend.db.attachment_store import AttachmentStore
 from backend.services import vault
@@ -35,7 +36,10 @@ def _clean_note(note: object) -> str | None:
     never cut."""
     text = "\n".join(line.rstrip() for line in str(note or "").splitlines()).strip()
     if len(text) > vault.MAX_NOTE:
-        raise ValidationError(f"A note can be up to {vault.MAX_NOTE} characters.")
+        raise ValidationError(
+            f"A note can be up to {vault.MAX_NOTE} characters.",
+            ui=ui_msg("vault.error.noteTooLong", max=vault.MAX_NOTE),
+        )
     return text or None
 
 
@@ -45,9 +49,14 @@ def _clean_year(year: object) -> int | None:
     try:
         value = int(str(year))
     except ValueError:
-        raise ValidationError("year must be a whole number, e.g. 2025") from None
+        raise ValidationError(
+            "year must be a whole number, e.g. 2025", ui=ui_msg("vault.error.yearNotNumber")
+        ) from None
     if not vault.MIN_YEAR <= value <= vault.MAX_YEAR:
-        raise ValidationError(f"year must be between {vault.MIN_YEAR} and {vault.MAX_YEAR}")
+        raise ValidationError(
+            f"year must be between {vault.MIN_YEAR} and {vault.MAX_YEAR}",
+            ui=ui_msg("vault.error.yearRange", min=vault.MIN_YEAR, max=vault.MAX_YEAR),
+        )
     return value
 
 
@@ -154,13 +163,17 @@ def update_file(vid: str, changes: dict) -> dict:
     if kind == "asset":
         return _set_asset_file_private(vid, changes)
     if kind != "file":
-        raise ValidationError("only your own files have editable details")
+        raise ValidationError(
+            "only your own files have editable details", ui=ui_msg("vault.error.onlyOwnFilesEdit")
+        )
     unknown = sorted(set(changes) - set(_EDITABLE))
     if unknown:
         raise ValidationError(f"cannot change {unknown} — editable: {list(_EDITABLE)}")
     current = _require_attachment(attachment_id).get("vault") or {}
     if not current.get("saved"):
-        raise NotFoundError(f"no document {vid!r}")
+        raise NotFoundError(
+            f"no document {vid!r}", ui=ui_msg("vault.error.noDocument", id=repr(vid))
+        )
     return _keep(attachment_id, changes)
 
 
@@ -185,7 +198,7 @@ def rename_item(vid: str, title: object) -> dict:
         apply_receipt_change({"type": "rename", "receipt_id": source_id, "title": name})
         return vault.get_item(vid)
     if not name:
-        raise ValidationError("the name can't be empty")
+        raise ValidationError("the name can't be empty", ui=ui_msg("vault.error.nameEmpty"))
     if kind == "artifact":
         ArtifactStore().update_by_id(source_id, {"title": name})
     else:
@@ -252,7 +265,10 @@ def save_artifact(artifact_id: str) -> dict:
     store = ArtifactStore()
     row = store.find_by_id(artifact_id) if artifact_id else None
     if row is None:
-        raise NotFoundError(f"artifact not found: {artifact_id}")
+        raise NotFoundError(
+            f"artifact not found: {artifact_id}",
+            ui=ui_msg("vault.error.artifactNotFound", id=artifact_id),
+        )
     if not row.get("saved"):
         store.update_by_id(artifact_id, {"saved": True, "saved_at": vault.now_iso()})
     return vault.get_item(item_id("artifact", artifact_id))
@@ -265,7 +281,10 @@ def unsave_artifact(artifact_id: str) -> dict:
     store = ArtifactStore()
     row = store.find_by_id(artifact_id) if artifact_id else None
     if row is None:
-        raise NotFoundError(f"artifact not found: {artifact_id}")
+        raise NotFoundError(
+            f"artifact not found: {artifact_id}",
+            ui=ui_msg("vault.error.artifactNotFound", id=artifact_id),
+        )
     if row.get("detached_from_session") and not row.get("session_id"):
         store.delete_artifact(artifact_id)
         return {"artifact_id": artifact_id, "saved": False, "deleted": True}
@@ -283,7 +302,9 @@ def delete_file(vid: str) -> dict:
 
     kind, source_id = parse_item_id(vid)
     if kind != "file":
-        raise ValidationError("only your own files can be deleted here")
+        raise ValidationError(
+            "only your own files can be deleted here", ui=ui_msg("vault.error.onlyOwnFilesDelete")
+        )
     item = vault.get_item(vid)  # 404 before any write
     delete_attachment(source_id)
     return {"id": item["id"], "action": "deleted"}
@@ -299,7 +320,10 @@ def _delete_filed(item: dict) -> None:
         from backend.db.statement_store import StatementStore
 
         if not StatementStore().delete_statement(source_id):
-            raise NotFoundError(f"no document {item['id']!r}")
+            raise NotFoundError(
+                f"no document {item['id']!r}",
+                ui=ui_msg("vault.error.noDocument", id=repr(item["id"])),
+            )
     elif kind == "receipt":
         from backend.services.receipts import apply_receipt_change
 

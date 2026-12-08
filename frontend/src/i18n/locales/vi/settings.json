@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "Tìm trong cài đặt",
   "settings.shell.clearSearch": "Xóa tìm kiếm",
   "settings.shell.noHits": "Không có cài đặt phù hợp",
-  "settings.shell.yourProfile": "Hồ sơ của bạn"
+  "settings.shell.yourProfile": "Hồ sơ của bạn",
+  "settings.error.sessionTtl": "Thời gian phiên phải ít nhất 60 giây.",
+  "settings.error.noPasswordSet": "Chưa đặt mật khẩu.",
+  "settings.error.passwordFromEnv": "Mật khẩu được đặt bởi AUTH_PASSWORD / AUTH_PASSWORD_HASH – hãy bỏ các biến này và khởi động lại để gỡ mật khẩu.",
+  "settings.error.timezoneInvalid": "{name} không phải múi giờ IANA hợp lệ.",
+  "settings.error.fireRateNumber": "Tỷ lệ rút tiền FIRE phải là một số hữu hạn.",
+  "settings.error.fireRatePositive": "Tỷ lệ rút tiền FIRE phải là một số hữu hạn lớn hơn 0.",
+  "settings.error.fireSpending": "Chi tiêu hàng tháng khi nghỉ hưu cho FIRE phải là một số hữu hạn, không âm.",
+  "settings.error.monthlySaving": "Khoản tiết kiệm hàng tháng phải là một số hữu hạn.",
+  "settings.error.retentionDays": "Thời gian lưu giữ phải ít nhất 1 ngày.",
+  "settings.error.unknownBackup": "Không rõ bản sao lưu.",
+  "settings.error.accentColor": "Màu nhấn phải là màu hex như #3b86dd (hoặc để trống để đặt lại).",
+  "settings.error.mcpExists": "Máy chủ MCP đã tồn tại: {id}",
+  "settings.error.builderPromptEmpty": "Hãy mô tả thay đổi bạn muốn Open Net Worth thực hiện.",
+  "settings.error.builderPromptLong": "Giữ yêu cầu dưới {max} ký tự và đính kèm chi tiết trong tệp.",
+  "settings.error.builderActive": "Lượt chạy Builder {id} vẫn đang hoạt động. Hãy dừng nó trước khi bắt đầu lượt khác.",
+  "settings.error.builderEngineMissing": "{engine} chưa được cài đặt hoặc không nằm trong PATH đã cấu hình.",
+  "settings.error.builderRunNotFound": "Không tìm thấy lượt chạy Builder."
 }

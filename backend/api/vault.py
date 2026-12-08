@@ -14,8 +14,10 @@ from fastapi import APIRouter, Form, HTTPException, Request, Response, UploadFil
 from pydantic import BaseModel, ConfigDict
 
 from backend.api._deps import _bearer_token
+from backend.api.error_i18n import ui_error
 from backend.api.upload import _MAX_UPLOAD_BYTES
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.services import document_preview, vault, vault_changes
 from backend.services.attachment_parse import UnsupportedFileError
 
@@ -57,7 +59,7 @@ async def add_vault_file(
     _require_csrf(request)
     content = await file.read(_MAX_UPLOAD_BYTES + 1)  # never buffers past the cap
     if len(content) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "file too large")
+        raise ui_error(413, "file too large", ui_msg("vault.error.fileTooLarge"))
     try:
         item = vault_changes.add_file(
             file.filename or "",

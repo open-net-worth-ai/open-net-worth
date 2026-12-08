@@ -92,6 +92,7 @@ from typing import Optional
 import httpx
 
 from backend.core.errors import ExternalServiceError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.untrusted import sanitize_untrusted
 from backend.db.ynab_config_store import YnabConfigStore
 from backend.services import ledger as ledger_service
@@ -155,7 +156,10 @@ def _safe_send(
     see the Lunch Money security-review finding this mirrors)."""
     token = store.access_token()
     if not token:
-        raise ValidationError("YNAB is not configured (no access token)")
+        raise ValidationError(
+            "YNAB is not configured (no access token)",
+            ui=ui_msg("connectors.error.ynabNotConfigured"),
+        )
     try:
         # Streamed, so the cap bounds MEMORY: the body is abandoned the moment it passes
         # ``max_bytes`` instead of being fully buffered before a length check.
@@ -267,7 +271,8 @@ def resolve_budget(store: YnabConfigStore, budget_id: str) -> dict:
             return b
     available = ", ".join(f"'{b['name']}' ({b['id']})" for b in budgets) or "none"
     raise ValidationError(
-        f"budget '{budget_id}' was not found for this token. Available: {available}"
+        f"budget '{budget_id}' was not found for this token. Available: {available}",
+        ui=ui_msg("connectors.error.ynabBudgetNotFound", id=f"'{budget_id}'", available=available),
     )
 
 

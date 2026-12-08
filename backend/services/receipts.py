@@ -46,6 +46,7 @@ import hashlib
 
 from backend.core.audit_context import get_audit_scope
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.engine import locked_unit_of_work
 from backend.db.receipt_store import ReceiptStore
 from backend.db.tables import receipts as receipts_table
@@ -66,7 +67,10 @@ def _require_transaction(transaction_id: str) -> dict:
 
     txn = ledger_service.get_transaction(transaction_id)
     if txn is None:
-        raise NotFoundError(f"Transaction {transaction_id!r} not found (or deleted).")
+        raise NotFoundError(
+            f"Transaction {transaction_id!r} not found (or deleted).",
+            ui=ui_msg("accounts.error.transactionNotFound"),
+        )
     return txn
 
 
@@ -115,7 +119,9 @@ def _rename(change: dict) -> dict:
     title = " ".join(str(change.get("title") or "").split())[:160] or None
     with locked_unit_of_work(receipts_table) as conn:
         if receipt_store.find_by_id(receipt_id, conn=conn) is None:
-            raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+            raise NotFoundError(
+                f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+            )
         receipt_store.update_by_id(receipt_id, {"title": title}, conn=conn)
         return {"receipt": receipt_store.find_by_id(receipt_id, conn=conn)}
 
@@ -129,10 +135,15 @@ def _note(change: dict) -> dict:
         raise ValidationError("receipt_id is required.")
     note = str(change.get("note") or "").strip() or None
     if note and len(note) > MAX_NOTE:
-        raise ValidationError(f"A note can be up to {MAX_NOTE} characters.")
+        raise ValidationError(
+            f"A note can be up to {MAX_NOTE} characters.",
+            ui=ui_msg("accounts.error.receiptNoteTooLong", max=MAX_NOTE),
+        )
     with locked_unit_of_work(receipts_table) as conn:
         if receipt_store.find_by_id(receipt_id, conn=conn) is None:
-            raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+            raise NotFoundError(
+                f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+            )
         receipt_store.update_by_id(receipt_id, {"note": note}, conn=conn)
         return {"receipt": receipt_store.find_by_id(receipt_id, conn=conn)}
 
@@ -147,7 +158,9 @@ def _tags(change: dict) -> dict:
     tags = clean_tags(change.get("tags"))
     with locked_unit_of_work(receipts_table) as conn:
         if receipt_store.find_by_id(receipt_id, conn=conn) is None:
-            raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+            raise NotFoundError(
+                f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+            )
         receipt_store.update_by_id(receipt_id, {"tags": tags}, conn=conn)
         return {"receipt": receipt_store.find_by_id(receipt_id, conn=conn)}
 
@@ -165,7 +178,9 @@ def _upload(change: dict) -> dict:
         raise ValidationError("content (raw bytes) is required.")
     content = bytes(content)
     if not content:
-        raise ValidationError("Uploaded file is empty.")
+        raise ValidationError(
+            "Uploaded file is empty.", ui=ui_msg("accounts.error.receiptFileEmpty")
+        )
     filename = (change.get("filename") or "").strip()
     media_type = change.get("media_type")
     transaction_id = (change.get("transaction_id") or "").strip() or None
@@ -219,7 +234,8 @@ def _promote_from_attachment(change: dict) -> dict:
     if private_refusal(attachment_id):
         raise ValidationError(
             "That file is marked Private in Documents, so it can't become a receipt — "
-            "switch Private off first."
+            "switch Private off first.",
+            ui=ui_msg("accounts.error.receiptFilePrivate"),
         )
     transaction_id = (change.get("transaction_id") or "").strip() or None
     if transaction_id:
@@ -239,12 +255,16 @@ def _promote_from_attachment(change: dict) -> dict:
         else:
             meta = get_attachment_meta(attachment_id)
             if meta is None:
-                raise NotFoundError(f"Attachment {attachment_id!r} not found.")
+                raise NotFoundError(
+                    f"Attachment {attachment_id!r} not found.",
+                    ui=ui_msg("accounts.error.receiptAttachmentNotFound"),
+                )
             entry = get_attachment(attachment_id) or {}
             content, media_type = _receipt_bytes_from_entry(entry, meta.get("media_type"))
             if content is None:
                 raise ValidationError(
-                    f"Attachment {attachment_id!r} has no raw bytes to promote as a receipt."
+                    f"Attachment {attachment_id!r} has no raw bytes to promote as a receipt.",
+                    ui=ui_msg("accounts.error.receiptAttachmentNoBytes"),
                 )
             receipt_id = receipt_store.create(
                 content,
@@ -272,7 +292,9 @@ def _attach_existing(change: dict) -> dict:
     if not receipt_id or not transaction_id:
         raise ValidationError("receipt_id and transaction_id are both required.")
     if receipt_store.find_by_id(receipt_id) is None:
-        raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+        raise NotFoundError(
+            f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+        )
     _require_transaction(transaction_id)
     with locked_unit_of_work(transaction_receipts_table) as conn:
         link = _link(transaction_id, receipt_id, conn=conn)
@@ -289,13 +311,17 @@ def _unlink(change: dict) -> dict:
         found = link_store.find_link(transaction_id, receipt_id)
         if found is None:
             raise NotFoundError(
-                f"No link between transaction {transaction_id!r} and receipt {receipt_id!r}."
+                f"No link between transaction {transaction_id!r} and receipt {receipt_id!r}.",
+                ui=ui_msg("accounts.error.receiptLinkNotFound"),
             )
         link_id = found["id"]
     with locked_unit_of_work(transaction_receipts_table) as conn:
         row = link_store.find_by_id(link_id, conn=conn)
         if row is None:
-            raise NotFoundError(f"Receipt link {link_id!r} not found.")
+            raise NotFoundError(
+                f"Receipt link {link_id!r} not found.",
+                ui=ui_msg("accounts.error.receiptLinkNotFound"),
+            )
         link_store.unlink(link_id, conn=conn)
     return {
         "unlinked": link_id,
@@ -311,14 +337,17 @@ def _delete(change: dict) -> dict:
     force = bool(change.get("force"))
     row = receipt_store.find_by_id(receipt_id)
     if row is None:
-        raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+        raise NotFoundError(
+            f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+        )
     links = link_store.by_receipt(receipt_id)
     if links and not force:
         txn_ids = [link_row["transaction_id"] for link_row in links]
         raise ConflictError(
             f"Receipt {receipt_id!r} is still linked to {len(links)} transaction(s) "
             f"({', '.join(txn_ids)}) — deleting it would silently remove that evidence. "
-            "Pass force=true to delete anyway (this also removes the links)."
+            "Pass force=true to delete anyway (this also removes the links).",
+            ui=ui_msg("accounts.error.receiptStillLinked", count=len(links)),
         )
     # Re-verify inside the same lock/transaction as the delete: a concurrent
     # attach_existing/promote_from_attachment could have added a NEW link between the
@@ -330,7 +359,9 @@ def _delete(change: dict) -> dict:
     # its own `find_by_id(conn=conn)` re-check.
     with locked_unit_of_work(receipts_table, transaction_receipts_table) as conn:
         if receipt_store.find_by_id(receipt_id, conn=conn) is None:
-            raise NotFoundError(f"Receipt {receipt_id!r} not found.")
+            raise NotFoundError(
+                f"Receipt {receipt_id!r} not found.", ui=ui_msg("accounts.error.receiptNotFound")
+            )
         current_links = link_store.by_receipt(receipt_id)
         if current_links and not force:
             txn_ids = [link_row["transaction_id"] for link_row in current_links]
@@ -338,7 +369,8 @@ def _delete(change: dict) -> dict:
                 f"Receipt {receipt_id!r} is still linked to {len(current_links)} "
                 f"transaction(s) ({', '.join(txn_ids)}) — deleting it would silently "
                 "remove that evidence. Pass force=true to delete anyway (this also "
-                "removes the links)."
+                "removes the links).",
+                ui=ui_msg("accounts.error.receiptStillLinked", count=len(current_links)),
             )
         for link_row in current_links:
             link_store.unlink(link_row["id"], conn=conn)

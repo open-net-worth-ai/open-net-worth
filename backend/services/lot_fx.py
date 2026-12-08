@@ -24,6 +24,7 @@ import math
 from typing import Iterable, Optional
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.transaction_store import TransactionStore
 
 # A stated rate further than this from the market rate is almost certainly inverted (GBP/EUR
@@ -36,19 +37,33 @@ def explicit_rate(value, cost_ccy: str, base: str, market: Optional[float]) -> f
     try:
         rate = float(value)
     except (TypeError, ValueError):
-        raise ValidationError("fx_rate must be a number (cost currency → base)") from None
+        raise ValidationError(
+            "fx_rate must be a number (cost currency → base)",
+            ui=ui_msg("investments.error.fxRateNumber"),
+        ) from None
     if not math.isfinite(rate) or rate <= 0:
-        raise ValidationError("fx_rate must be a positive number (cost currency → base)")
+        raise ValidationError(
+            "fx_rate must be a positive number (cost currency → base)",
+            ui=ui_msg("investments.error.fxRatePositive"),
+        )
     if cost_ccy.upper() == base.upper():
         if abs(rate - 1.0) > 1e-12:
             raise ValidationError(
-                f"this lot is priced in {base}, the base currency, so its rate is always 1"
+                f"this lot is priced in {base}, the base currency, so its rate is always 1",
+                ui=ui_msg("investments.error.fxRateBaseOne", base=base),
             )
         return 1.0
     if not plausible(rate, market):
         raise ValidationError(
             f"fx_rate {rate:g} doesn't fit today's {cost_ccy}→{base} rate ({market:.6g}) — it "
-            f"must be how many {base} one {cost_ccy} cost (is it inverted?)"
+            f"must be how many {base} one {cost_ccy} cost (is it inverted?)",
+            ui=ui_msg(
+                "investments.error.fxRateImplausible",
+                rate=f"{rate:g}",
+                cost=cost_ccy,
+                base=base,
+                market=f"{market:.6g}",
+            ),
         )
     return rate
 

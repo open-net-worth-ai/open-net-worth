@@ -16,6 +16,7 @@ from datetime import datetime
 from backend.core.errors import ValidationError
 from backend.core.fx import base_currency as _base_currency
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.services import holdings_snapshot, instruments, risk_metrics
 from backend.services.followed_portfolios import service as followed
 from backend.services.paper_trading import assets, quotes
@@ -97,9 +98,14 @@ def _cash_amount(change: dict) -> float:
     try:
         amount = float(raw)
     except (TypeError, ValueError) as exc:
-        raise ValidationError("Starting cash must be a number.") from exc
+        raise ValidationError(
+            "Starting cash must be a number.", ui=ui_msg("intel.error.paperCashNumber")
+        ) from exc
     if amount < 0 or amount > 1e12:
-        raise ValidationError("Starting cash must be between 0 and 1,000,000,000,000.")
+        raise ValidationError(
+            "Starting cash must be between 0 and 1,000,000,000,000.",
+            ui=ui_msg("intel.error.paperCashRange"),
+        )
     return amount
 
 
@@ -149,12 +155,18 @@ def _from_holdings(home: str, at: str) -> tuple[list[dict], list[dict], list[str
 
 def _from_followed(followed_id: str, cash: float, home: str, at: str, now: datetime):
     if cash <= 0:
-        raise ValidationError("Choose how much cash buys the followed portfolio.")
+        raise ValidationError(
+            "Choose how much cash buys the followed portfolio.",
+            ui=ui_msg("intel.error.paperFollowedCash"),
+        )
     row = followed.resolve(followed_id)
     model = followed.view(row, top_n=MAX_FOLLOWED_LINES).get("model") or {}
     lines = [h for h in model.get("holdings") or [] if h.get("symbol") and h.get("weight")]
     if not lines:
-        raise ValidationError("That followed portfolio has no holdings to copy yet.")
+        raise ValidationError(
+            "That followed portfolio has no holdings to copy yet.",
+            ui=ui_msg("intel.error.paperFollowedEmpty"),
+        )
     events = [_deposit(cash, home, at, opening=True, key="open:deposit")]
     resolved = []
     for h in lines:
@@ -221,7 +233,10 @@ def opening(change: dict, home: str, now: datetime) -> dict:
         if cash:
             events.insert(0, _deposit(cash, home, at, opening=True, key="open:deposit"))
         if not events:
-            raise ValidationError("You have no priced holdings to copy yet.")
+            raise ValidationError(
+                "You have no priced holdings to copy yet.",
+                ui=ui_msg("intel.error.paperNoHoldings"),
+            )
         return {
             "label": "Copy of my holdings",
             "events": events,

@@ -12,6 +12,7 @@ from datetime import date
 from typing import Optional
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,8 @@ def fire_number(monthly_retirement_spending: float, withdrawal_rate_pct: float) 
     if not math.isfinite(withdrawal_rate_pct) or withdrawal_rate_pct <= 0:
         raise ValidationError(
             "withdrawal_rate_pct must be greater than 0 — a zero or negative withdrawal "
-            "rate makes the FIRE number undefined"
+            "rate makes the FIRE number undefined",
+            ui=ui_msg("plan.error.withdrawalRate"),
         )
     if not math.isfinite(monthly_retirement_spending) or monthly_retirement_spending < 0:
         raise ValidationError("monthly_retirement_spending must be finite and non-negative")

@@ -1268,5 +1268,22 @@
   "settings.shell.searchLabel": "Einstellungen durchsuchen",
   "settings.shell.clearSearch": "Suche löschen",
   "settings.shell.noHits": "Keine passenden Einstellungen",
-  "settings.shell.yourProfile": "Dein Profil"
+  "settings.shell.yourProfile": "Dein Profil",
+  "settings.error.sessionTtl": "Die Sitzungsdauer muss mindestens 60 Sekunden betragen.",
+  "settings.error.noPasswordSet": "Es ist kein Passwort gesetzt.",
+  "settings.error.passwordFromEnv": "Das Passwort wird durch AUTH_PASSWORD / AUTH_PASSWORD_HASH gesetzt – entferne diese Variablen und starte neu, um das Passwort zu entfernen.",
+  "settings.error.timezoneInvalid": "{name} ist keine bekannte IANA-Zeitzone.",
+  "settings.error.fireRateNumber": "Die Entnahmerate für FIRE muss eine endliche Zahl sein.",
+  "settings.error.fireRatePositive": "Die Entnahmerate für FIRE muss eine endliche Zahl größer als 0 sein.",
+  "settings.error.fireSpending": "Die monatlichen Ausgaben im Ruhestand für FIRE müssen eine endliche, nicht negative Zahl sein.",
+  "settings.error.monthlySaving": "Die monatliche Sparsumme muss eine endliche Zahl sein.",
+  "settings.error.retentionDays": "Die Aufbewahrungsdauer muss mindestens 1 Tag betragen.",
+  "settings.error.unknownBackup": "Unbekanntes Backup.",
+  "settings.error.accentColor": "Die Akzentfarbe muss eine Hex-Farbe wie #3b86dd sein (oder leer, um sie zurückzusetzen).",
+  "settings.error.mcpExists": "Ein MCP-Server mit dieser ID gibt es schon: {id}",
+  "settings.error.builderPromptEmpty": "Beschreibe die Änderung, die Open Net Worth vornehmen soll.",
+  "settings.error.builderPromptLong": "Halte die Anfrage unter {max} Zeichen und hänge Details als Dateien an.",
+  "settings.error.builderActive": "Der Builder-Lauf {id} ist noch aktiv. Stoppe ihn, bevor du einen neuen startest.",
+  "settings.error.builderEngineMissing": "{engine} ist nicht installiert oder nicht im konfigurierten PATH.",
+  "settings.error.builderRunNotFound": "Builder-Lauf nicht gefunden."
 }

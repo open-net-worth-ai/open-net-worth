@@ -15,6 +15,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from backend.api.error_i18n import ui_error
+from backend.api.result_error import result_error
+from backend.core.ui_text import ui_msg
 from backend.services import options as options_service
 
 router = APIRouter()
@@ -33,7 +36,7 @@ def get_option(contract_id: str):
     """One hydrated option contract (mark, moneyness, intrinsic, days_to_expiry)."""
     result = options_service.get_contract(contract_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="option contract not found")
+        raise ui_error(404, "option contract not found", ui_msg("investments.error.optionNotFound"))
     return result
 
 
@@ -53,8 +56,8 @@ def open_option(body: dict):
         # present) so the caller can distinguish it and retry with allow_duplicate —
         # the api/lots.py acquire precedent.
         if result.get("existing_contract_id"):
-            raise HTTPException(status_code=409, detail=result["error"])
-        raise HTTPException(status_code=400, detail=result["error"])
+            raise result_error(409, result)
+        raise result_error(400, result)
     return result
 
 
@@ -75,7 +78,7 @@ def update_option(contract_id: str, body: dict):
         )
     result = options_service.apply_option_change({**body, "type": op, "contract_id": contract_id})
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise result_error(400, result)
     return result
 
 
@@ -86,5 +89,5 @@ def delete_option(contract_id: str, force: bool = False):
         {"type": "delete", "contract_id": contract_id, "force": force}
     )
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise result_error(400, result)
     return result

@@ -19,7 +19,9 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.services.asset_detail import (
     analyst_consensus,
     price_series,
@@ -93,7 +95,11 @@ def resolve_asset(body: ResolveRequest) -> dict:
     except OpenNetWorthError as exc:  # symbol-collision refusal → 422 with a clear message
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if instrument is None:
-        raise HTTPException(status_code=404, detail=f"could not resolve ticker: {q!r}")
+        raise ui_error(
+            404,
+            f"could not resolve ticker: {q!r}",
+            ui_msg("intel.error.tickerNotResolved", ticker=repr(q)),
+        )
     return {
         "instrument_id": instrument["id"],
         "label": instrument.get("name") or instrument.get("symbol") or q,
@@ -120,10 +126,14 @@ def get_asset_by_ticker(ticker: str) -> dict:
     except OpenNetWorthError as exc:
         raise HTTPException(to_http_status(exc), exc.message or str(exc)) from exc
     if instrument is None:
-        raise HTTPException(status_code=404, detail=f"could not resolve ticker: {ticker!r}")
+        raise ui_error(
+            404,
+            f"could not resolve ticker: {ticker!r}",
+            ui_msg("intel.error.tickerNotResolved", ticker=repr(ticker)),
+        )
     detail = read_asset_detail(instrument["id"])
     if detail is None:
-        raise HTTPException(status_code=404, detail="instrument not found")
+        raise ui_error(404, "instrument not found", ui_msg("intel.error.instrumentNotFound"))
     return detail
 
 
@@ -138,7 +148,7 @@ async def get_asset_detail(instrument_id: str):
     # the SAME loop, rather than needing a cross-thread scheduling handoff.
     detail = await asyncio.to_thread(read_asset_detail, instrument_id)
     if detail is None:
-        raise HTTPException(status_code=404, detail="instrument not found")
+        raise ui_error(404, "instrument not found", ui_msg("intel.error.instrumentNotFound"))
 
     # On-demand key_issues top-up (ADR .../cross-subject-fan-out-and-asset-brief-consolidation's
     # on-demand-refresh addendum): a held-or-watched instrument whose key_issues have gone stale
@@ -238,7 +248,11 @@ async def get_asset_movements(
 
     data = await asyncio.to_thread(read_timeline, instrument_id, limit)
     if data is None:
-        raise HTTPException(status_code=404, detail="instrument not found or has no ticker")
+        raise ui_error(
+            404,
+            "instrument not found or has no ticker",
+            ui_msg("intel.error.instrumentNoTicker"),
+        )
     # A row that keeps showing its OLD paragraph while a new one is being written says so
     # (`rewriting`), so the client can mark it and poll faster; the read itself still never
     # calls the LLM — this is a lookup of what the monitoring half is doing.

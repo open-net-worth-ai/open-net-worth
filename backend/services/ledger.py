@@ -39,6 +39,7 @@ from backend.core.errors import (
     recovery_hint,
 )
 from backend.core.txn_sources import default_needs_review, ext_ref_pairs, primary_source
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db import read_cache
 from backend.db.account_store import AccountStore
@@ -907,11 +908,15 @@ def _normalise_leg(
     try:
         amt = float(amt)
     except (TypeError, ValueError) as exc:
-        raise ValidationError(f"{prefix}_amount must be a finite non-negative number") from exc
+        raise ValidationError(
+            f"{prefix}_amount must be a finite non-negative number",
+            ui=ui_msg("accounts.error.amountNotNumber"),
+        ) from exc
     if not math.isfinite(amt) or amt < 0:
         raise ValidationError(
             f"{prefix}_amount must be zero or greater; use the transaction kind and account leg "
-            "to represent direction"
+            "to represent direction",
+            ui=ui_msg("accounts.error.amountNegative"),
         )
     orig_amt = orig_cur = None
     if acc_id:
@@ -1003,7 +1008,18 @@ def _assert_transfer_rate_plausible(
         f"1 {fcur} = {rate:,.6g} {tcur} — off by {off_by:,.0f}x. "
         f"{abs(float(famt)):,.2f} {fcur} is about {expected:,.2f} {tcur}, not "
         f"{abs(float(tamt)):,.2f}. The usual cause is an amount carried across a currency "
-        f"boundary without being converted — check which leg the {tcur} figure belongs to."
+        f"boundary without being converted — check which leg the {tcur} figure belongs to.",
+        ui=ui_msg(
+            "accounts.error.transferRateImplausible",
+            fromCurrency=fcur,
+            toCurrency=tcur,
+            implied=f"{implied:,.6g}",
+            rate=f"{rate:,.6g}",
+            offBy=f"{off_by:,.0f}",
+            fromAmount=f"{abs(float(famt)):,.2f}",
+            toAmount=f"{abs(float(tamt)):,.2f}",
+            expected=f"{expected:,.2f}",
+        ),
     )
 
 
@@ -1058,6 +1074,15 @@ def _assert_transfer_amount_converted(
         f"carried across the currency boundary without converting, not a real 1:1 transfer. "
         f"At today's rate {fcur} {abs(float(famt)):,.2f} is about {tcur} {expected:,.2f}. If "
         f"this genuinely cleared at parity, retry with force_transfer_rate=true.",
+        ui=ui_msg(
+            "accounts.error.transferAmountsUnconverted",
+            fromCurrency=fcur,
+            toCurrency=tcur,
+            fromAmount=f"{abs(float(famt)):,.2f}",
+            toAmount=f"{abs(float(tamt)):,.2f}",
+            rate=f"{rate:,.6g}",
+            expected=f"{expected:,.2f}",
+        ),
         expected_to_amount=expected,
         rate=rate,
     )
@@ -1401,7 +1426,8 @@ def _validate_legs(kind: str, data: dict, *, account_rows: list[dict] | None = N
         if not from_id or not to_id:
             raise ValidationError(
                 "a transfer needs both from_account_id and to_account_id — "
-                "for money sent to an external party, record an expense instead"
+                "for money sent to an external party, record an expense instead",
+                ui=ui_msg("accounts.error.transferNeedsBothAccounts"),
             )
         if from_id == to_id:
             same = _find_account(from_id, account_rows)
@@ -1411,7 +1437,8 @@ def _validate_legs(kind: str, data: dict, *, account_rows: list[dict] | None = N
                 "must be different accounts. To move money between two currency wallets "
                 "of the same custodian, name each wallet separately (e.g. 'IBKR USD' → "
                 "'IBKR SGD'); to record a fee or interest ON one account, use an expense or "
-                "income instead of a transfer."
+                "income instead of a transfer.",
+                ui=ui_msg("accounts.error.transferSameAccount"),
             )
         # Existence check (archived accounts count as existing — a closed account still has
         # a transaction history; refusing the write would orphan legitimate history repairs).
@@ -1531,12 +1558,20 @@ def _validate_splits(
     from backend.services import categories as categories_service
 
     if kind not in ("expense", "income"):
-        raise ValidationError("splits are only allowed on expense/income transactions")
+        raise ValidationError(
+            "splits are only allowed on expense/income transactions",
+            ui=ui_msg("accounts.error.splitKindNotAllowed"),
+        )
     lines = [s for s in (splits or []) if isinstance(s, dict)]
     if not lines:
-        raise ValidationError("a split must have at least one line")
+        raise ValidationError(
+            "a split must have at least one line", ui=ui_msg("accounts.error.splitNeedsLine")
+        )
     if leg_amount is None:
-        raise ValidationError("a split transaction must have an amount to allocate")
+        raise ValidationError(
+            "a split transaction must have an amount to allocate",
+            ui=ui_msg("accounts.error.splitNeedsAmount"),
+        )
 
     cleaned: list[dict] = []
     total = 0.0
@@ -1545,26 +1580,44 @@ def _validate_splits(
         try:
             amt = abs(float(s.get("amount")))
         except (TypeError, ValueError):
-            raise ValidationError("each split line needs a numeric amount")
+            raise ValidationError(
+                "each split line needs a numeric amount",
+                ui=ui_msg("accounts.error.splitLineAmountNumeric"),
+            )
         if amt <= 0:
-            raise ValidationError("each split amount must be greater than 0")
+            raise ValidationError(
+                "each split amount must be greater than 0",
+                ui=ui_msg("accounts.error.splitLineAmountPositive"),
+            )
         if not cat:
-            raise ValidationError("each split line needs a category")
+            raise ValidationError(
+                "each split line needs a category",
+                ui=ui_msg("accounts.error.splitLineNeedsCategory"),
+            )
         if cat == SPLIT or cat in _NON_SPENDING_KEYS:
-            raise ValidationError(f"'{cat}' cannot be a split category")
+            raise ValidationError(
+                f"'{cat}' cannot be a split category",
+                ui=ui_msg("accounts.error.splitCategoryNotAllowed", category=cat),
+            )
         # Resolve a label OR an id (services.categories.resolve_category_ref) — an LLM/import
         # may supply either; the stored value is always the resolved opaque id.
         resolved = categories_service.resolve_category_ref(cat, rows=category_rows)
         if resolved is None:
             raise ValidationError(
-                f"Unknown split category '{cat}'. Use an existing category or create it first."
+                f"Unknown split category '{cat}'. Use an existing category or create it first.",
+                ui=ui_msg("accounts.error.splitUnknownCategory", category=cat),
             )
         cleaned.append({"category": resolved, "amount": round(amt, 2), "memo": s.get("memo", "")})
         total += amt
     if abs(round(total, 2) - round(float(leg_amount), 2)) > 0.01:
         raise ValidationError(
             f"split amounts ({round(total, 2)}) must sum to the transaction amount "
-            f"({round(float(leg_amount), 2)})"
+            f"({round(float(leg_amount), 2)})",
+            ui=ui_msg(
+                "accounts.error.splitSumMismatch",
+                total=str(round(total, 2)),
+                amount=str(round(float(leg_amount), 2)),
+            ),
         )
     return cleaned
 
@@ -2709,7 +2762,8 @@ def set_transaction_cleared(txn_id: str, cleared: bool) -> dict | None:
     if _is_opening_txn(existing) and not cleared:
         raise ConflictError(
             "the Starting Balance transaction can't be uncleared — it must stay cleared "
-            "for the account's balance to reconcile correctly"
+            "for the account's balance to reconcile correctly",
+            ui=ui_msg("accounts.error.startingBalanceUncleared"),
         )
     updated = transactions.set_cleared(txn_id, cleared)
     if updated is None:
@@ -3115,7 +3169,10 @@ def update_transaction(
     refuse_automation_approval(txn_id, existing, changes)
     if _is_opening_txn(existing):
         if composed:
-            raise ConflictError("a Starting Balance row can't change as part of another record")
+            raise ConflictError(
+                "a Starting Balance row can't change as part of another record",
+                ui=ui_msg("accounts.error.startingBalanceComposed"),
+            )
         balance_before = _capture_automation_balance_snapshot()
         rebuilt = _apply_opening_txn_edit(existing, changes)
         if rebuilt is not None:
@@ -3768,7 +3825,9 @@ def mark_batch_reviewed(batch_id: str) -> dict:
     ``NotFoundError`` on an unknown batch id. Returns ``{updated: int}``."""
     batch = import_batches.find_by_id(batch_id)
     if batch is None:
-        raise NotFoundError(f"Import batch {batch_id!r} not found")
+        raise NotFoundError(
+            f"Import batch {batch_id!r} not found", ui=ui_msg("accounts.error.importBatchNotFound")
+        )
     txns = transactions.query_by_batch(batch_id, include_deleted=False)
     linked = (transactions.find_by_id(m.get("txn_id")) for m in batch.get("merges") or [])
     txns += [t for t in linked if t and not t.get("deleted")]
@@ -3817,7 +3876,8 @@ def bulk_delete_transactions(
     if protected:
         raise ConflictError(
             "the Starting Balance transaction can't be deleted — change the account's "
-            f"opening balance instead: {', '.join(protected)}"
+            f"opening balance instead: {', '.join(protected)}",
+            ui=ui_msg("accounts.error.startingBalanceNoDelete"),
         )
     deleted: list[str] = []
     not_found: list[str] = []
@@ -3911,7 +3971,8 @@ def assert_merge_allowed(canonical: dict | None, absorbed: dict | None) -> None:
     if protected:
         raise ConflictError(
             "the Starting Balance transaction can't be merged — change the account's "
-            f"opening balance instead: {', '.join(protected)}"
+            f"opening balance instead: {', '.join(protected)}",
+            ui=ui_msg("accounts.error.startingBalanceNoMerge"),
         )
 
 
@@ -3926,20 +3987,23 @@ def _transfer_legs(canonical: dict, absorbed: dict) -> tuple[dict, dict]:
         # legs while ignoring the absorbed row.
         raise ValidationError(
             "become_transfer requires one row with only an outgoing (debit) leg and one with "
-            "only an incoming (credit) leg"
+            "only an incoming (credit) leg",
+            ui=ui_msg("accounts.error.becomeTransferNeedsPair"),
         )
     # Pairing sanity (defense-in-depth on the direct merge path): the two legs must be the
     # same movement, so their base amounts must be within tolerance. Refuse reshaping two
     # unrelated rows of different value into a transfer.
     if not _legs_compatible(debit, credit):
         raise ValidationError(
-            "become_transfer requires the two legs to have a matching amount (not a plausible pair)"
+            "become_transfer requires the two legs to have a matching amount (not a plausible pair)",
+            ui=ui_msg("accounts.error.becomeTransferAmountMismatch"),
         )
     # F23(b) — self-transfer guard: debit.from == credit.to is a nonsensical loop.
     if debit.get("from_account_id") == credit.get("to_account_id"):
         raise ValidationError(
             "become_transfer: debit and credit are on the same account — "
-            "merging would create a self-transfer"
+            "merging would create a self-transfer",
+            ui=ui_msg("accounts.error.becomeTransferSameAccount"),
         )
     return debit, credit
 
@@ -3962,12 +4026,28 @@ def assert_mergeable(
     invariant breach (unless ``override``) or an unbuildable ``become_transfer``;
     ConflictError when either row is a Starting Balance (never bypassable)."""
     if canonical.get("id") == absorbed.get("id"):
-        raise ValidationError("Cannot merge a transaction into itself")
+        raise ValidationError(
+            "Cannot merge a transaction into itself", ui=ui_msg("accounts.error.mergeSelf")
+        )
     for label, row in (("canonical", canonical), ("absorbed", absorbed)):
         if row.get("deleted"):
-            raise ValidationError(f"The {label} transaction is deleted")
+            raise ValidationError(
+                f"The {label} transaction is deleted",
+                ui=ui_msg(
+                    "accounts.error.mergeCanonicalDeleted"
+                    if label == "canonical"
+                    else "accounts.error.mergeAbsorbedDeleted"
+                ),
+            )
         if row.get("merged_into"):
-            raise ValidationError(f"The {label} transaction is already merged")
+            raise ValidationError(
+                f"The {label} transaction is already merged",
+                ui=ui_msg(
+                    "accounts.error.mergeCanonicalAlreadyMerged"
+                    if label == "canonical"
+                    else "accounts.error.mergeAbsorbedAlreadyMerged"
+                ),
+            )
 
     # ABOVE the override branch on purpose: ``override`` exists to force past the matching
     # engine's same-event/same-feed heuristics, not to license destroying an opening balance —
@@ -3985,12 +4065,14 @@ def assert_mergeable(
         if _matching._same_source_event_veto(canonical, absorbed):
             raise ValidationError(
                 "cannot merge: both rows carry distinct authoritative ids from the same source "
-                "namespace — they are two real events (override=True to force)"
+                "namespace — they are two real events (override=True to force)",
+                ui=ui_msg("accounts.error.mergeDistinctSourceIds"),
             )
         if _matching._same_feed(canonical, absorbed):
             raise ValidationError(
                 "cannot merge: both rows are from the same import batch — "
-                "the feed already de-duplicated its own statement (override=True to force)"
+                "the feed already de-duplicated its own statement (override=True to force)",
+                ui=ui_msg("accounts.error.mergeSameBatch"),
             )
     if become_transfer:
         _transfer_legs(canonical, absorbed)
@@ -4034,13 +4116,21 @@ def merge_transactions(
     Raises ValidationError on a missing/identical/already-merged row, or an invariant breach;
     ConflictError when either row is a Starting Balance."""
     if canonical_id == absorbed_id:
-        raise ValidationError("Cannot merge a transaction into itself")
+        raise ValidationError(
+            "Cannot merge a transaction into itself", ui=ui_msg("accounts.error.mergeSelf")
+        )
     canonical = transactions.find_by_id(canonical_id)
     absorbed = transactions.find_by_id(absorbed_id)
     if canonical is None:
-        raise ValidationError(f"Canonical transaction {canonical_id} not found")
+        raise ValidationError(
+            f"Canonical transaction {canonical_id} not found",
+            ui=ui_msg("accounts.error.mergeTransactionNotFound"),
+        )
     if absorbed is None:
-        raise ValidationError(f"Absorbed transaction {absorbed_id} not found")
+        raise ValidationError(
+            f"Absorbed transaction {absorbed_id} not found",
+            ui=ui_msg("accounts.error.mergeTransactionNotFound"),
+        )
     assert_mergeable(canonical, absorbed, become_transfer=become_transfer, override=override)
 
     import copy
@@ -4265,7 +4355,8 @@ def unmerge_transactions(absorbed_id: str) -> dict | None:
             # Re-insert the entry we just popped so the state is consistent.
             merge_journal.record(entry)
             raise ValidationError(
-                "the merged transaction was edited/deleted since the merge — undo manually"
+                "the merged transaction was edited/deleted since the merge — undo manually",
+                ui=ui_msg("accounts.error.mergeUndoEdited"),
             )
         # Compare live vs expected post-merge state (ignore volatile fields).
         # reconciled_at: reconcile() stamps it in the background on cleared rows — a
@@ -4278,7 +4369,8 @@ def unmerge_transactions(absorbed_id: str) -> dict | None:
         if live_cmp != snap_cmp:
             merge_journal.record(entry)
             raise ValidationError(
-                "the merged transaction was edited/deleted since the merge — undo manually"
+                "the merged transaction was edited/deleted since the merge — undo manually",
+                ui=ui_msg("accounts.error.mergeUndoEdited"),
             )
 
     # PLAN 3 TASK 4: the two-row restore + both unmerge audit events are now ONE transaction.
@@ -4355,6 +4447,7 @@ def reconcile(
         raise ConflictError(
             f"The balance changed since this was opened — it is now {shown} {currency}. "
             "Check it again before reconciling.",
+            ui=ui_msg("accounts.error.reconcileBalanceChanged", balance=shown, currency=currency),
             current_balance=current,
         )
     delta = round(float(real_balance) - current, 2)
@@ -4490,9 +4583,15 @@ def set_account_opening(
         try:
             amount = float(amount)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("opening balance must be a finite number") from exc
+            raise ValidationError(
+                "opening balance must be a finite number",
+                ui=ui_msg("accounts.error.openingBalanceNotFinite"),
+            ) from exc
         if not math.isfinite(amount):
-            raise ValidationError("opening balance must be a finite number")
+            raise ValidationError(
+                "opening balance must be a finite number",
+                ui=ui_msg("accounts.error.openingBalanceNotFinite"),
+            )
         amount = round(amount, 2)
         currency = (account.get("currency") or base_currency()).upper()
         resolved_date = as_of or _opening_fallback_date(account_id)
@@ -4615,7 +4714,8 @@ def _apply_opening_txn_edit(existing: dict, changes: dict) -> dict | None:
     if to_id and from_id:
         if to_id != from_id:
             raise ConflictError(
-                "a Starting Balance has a single leg — it can't be turned into a transfer"
+                "a Starting Balance has a single leg — it can't be turned into a transfer",
+                ui=ui_msg("accounts.error.startingBalanceSingleLeg"),
             )
         # Same account on both sides is a SIGN FLIP, not a transfer: a negative opening is
         # stored as a from-leg and a positive one as a to-leg, so correcting -1,000.00 to
@@ -4629,12 +4729,14 @@ def _apply_opening_txn_edit(existing: dict, changes: dict) -> dict | None:
     if (to_id or from_id) != account_id:
         raise ConflictError(
             "a Starting Balance belongs to its own account — it can't be moved to another one; "
-            "edit that account's own Starting Balance instead"
+            "edit that account's own Starting Balance instead",
+            ui=ui_msg("accounts.error.startingBalanceOwnAccount"),
         )
     if "cleared" in changes and not changes["cleared"]:
         raise ConflictError(
             "the Starting Balance transaction can't be uncleared — it must stay cleared "
-            "for the account's balance to reconcile correctly"
+            "for the account's balance to reconcile correctly",
+            ui=ui_msg("accounts.error.startingBalanceUncleared"),
         )
     # An import merge reaches update_transaction with only {external_refs, cleared} — both
     # otherwise-harmless keys — so without this the opening row could be absorbed as a
@@ -4645,7 +4747,8 @@ def _apply_opening_txn_edit(existing: dict, changes: dict) -> dict | None:
     ):
         raise ConflictError(
             "the Starting Balance transaction can't take imported references — it is not a "
-            "statement line and must not be merged into"
+            "statement line and must not be merged into",
+            ui=ui_msg("accounts.error.startingBalanceNoRefs"),
         )
     for key, value in changes.items():
         if key in _OPENING_EDITABLE_KEYS:
@@ -4653,7 +4756,8 @@ def _apply_opening_txn_edit(existing: dict, changes: dict) -> dict | None:
         if not _opening_field_unchanged(existing.get(key), value):
             raise ConflictError(
                 f"the Starting Balance transaction carries only an amount and a date — "
-                f"'{key}' can't be set on it"
+                f"'{key}' can't be set on it",
+                ui=ui_msg("accounts.error.startingBalanceFieldLocked", field=key),
             )
 
     increase = bool(to_id)
@@ -5953,6 +6057,9 @@ def _assert_account_not_net_worth_linked(account_id: str, acc: dict) -> None:
         raise ConflictError(
             f"Account '{acc.get('name', account_id)}' is linked to the loan on {names} — "
             "unlink it (clear the asset's loan account) before deleting this account",
+            ui=ui_msg(
+                "accounts.error.deleteLinkedLoan", account=acc.get("name", account_id), assets=names
+            ),
             error_code="account_net_worth_linked",
             linked_asset_ids=[a.get("id") for a in linked_assets],
         )
@@ -5966,6 +6073,11 @@ def _assert_account_not_net_worth_linked(account_id: str, acc: dict) -> None:
         raise ConflictError(
             f"Account '{acc.get('name', account_id)}' still holds {len(live_positions)} "
             "open position(s) — close or move them before deleting this account",
+            ui=ui_msg(
+                "accounts.error.deleteOpenPositions",
+                account=acc.get("name", account_id),
+                count=len(live_positions),
+            ),
             error_code="account_net_worth_linked",
             open_position_count=len(live_positions),
         )
@@ -5979,6 +6091,11 @@ def _assert_account_not_net_worth_linked(account_id: str, acc: dict) -> None:
         raise ConflictError(
             f"Account '{acc.get('name', account_id)}' still holds {len(live_lots)} open "
             "lot(s) — close or move them before deleting this account",
+            ui=ui_msg(
+                "accounts.error.deleteOpenLots",
+                account=acc.get("name", account_id),
+                count=len(live_lots),
+            ),
             error_code="account_net_worth_linked",
             open_lot_count=len(live_lots),
         )
@@ -5993,6 +6110,11 @@ def _assert_account_not_net_worth_linked(account_id: str, acc: dict) -> None:
         raise ConflictError(
             f"Account '{acc.get('name', account_id)}' still has {len(open_options)} open "
             "option contract(s) — close or move them before deleting this account",
+            ui=ui_msg(
+                "accounts.error.deleteOpenOptions",
+                account=acc.get("name", account_id),
+                count=len(open_options),
+            ),
             error_code="account_net_worth_linked",
             open_option_count=len(open_options),
         )
@@ -6185,6 +6307,14 @@ def delete_account(account_id: str, *, force: bool = False) -> bool:
             f"{extra} — archive it instead (PUT /api/accounts/{{id}} with archived=true) to "
             f"preserve the history, or pass force=true to delete it and all {len(refs)} "
             "transaction(s) together",
+            ui=ui_msg(
+                "accounts.error.deleteHasTransactionsAndTransfers"
+                if others
+                else "accounts.error.deleteHasTransactions",
+                account=acc.get("name", account_id),
+                count=len(refs),
+                others=", ".join(o["name"] for o in others),
+            ),
             transaction_count=len(refs),
             other_accounts=others,
         )
@@ -6209,7 +6339,10 @@ def delete_account(account_id: str, *, force: bool = False) -> bool:
             # caller gets a typed 409 it can act on, never a raw 500.
             raise ConflictError(
                 f"Account '{acc.get('name', account_id)}' still has data referencing it that "
-                "could not be cleared automatically"
+                "could not be cleared automatically",
+                ui=ui_msg(
+                    "accounts.error.deleteReferencesRemain", account=acc.get("name", account_id)
+                ),
             ) from exc
     _publish_transaction_events_after_commit(
         False, "delete", deleted_rows, balance_before=balance_before
