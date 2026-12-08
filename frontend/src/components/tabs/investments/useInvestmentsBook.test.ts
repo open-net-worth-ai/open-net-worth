@@ -23,6 +23,7 @@ function row(overrides: Partial<BookRow> = {}): BookRow {
     pl: 100,
     plpct: 10,
     day: 0,
+    dayPl: 0,
     cls: 'equity',
     sub: 'equity',
     account: 'Meridian Bank',

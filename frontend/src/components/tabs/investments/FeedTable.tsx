@@ -307,8 +307,16 @@ export function FeedTable({
                       {fSignedBase(r.pl)}
                     </td>
                     <td style={{ color: tone(r.pl) }}>{r.plpct == null ? '—' : fPct(r.plpct)}</td>
-                    <td className="not-money" style={{ color: tone(r.day), fontWeight: 600 }}>
-                      {fPct(r.day)}
+                    <td
+                      className="mk-day-cell not-money"
+                      style={{ color: tone(r.day), fontWeight: 600 }}
+                      aria-label={t('investments.feedTable.dayAria', {
+                        amount: fSignedBase(r.dayPl),
+                        pct: fPct(r.day),
+                      })}
+                    >
+                      <span className="mask">{fSignedBase(r.dayPl)}</span>
+                      <span className="mk-day-pct">{fPct(r.day)}</span>
                     </td>
                     <td className="mk-act-cell not-money" onClick={(e) => e.stopPropagation()}>
                       {!merged && (

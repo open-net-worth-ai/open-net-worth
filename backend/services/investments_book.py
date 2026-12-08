@@ -176,6 +176,9 @@ def _merge_by_instrument(rows: list[dict], grand: float) -> list[dict]:
         # one cost currency; otherwise it collapses to unknown rather than mixing currencies.
         same_ccy = cost_known and all(m["cost_currency"] == first["cost_currency"] for m in members)
         cost_total = sum(m["cost"] * m["qty"] for m in members) if same_ccy else 0.0
+        # Today's move in money is the whole holding's, like value and P&L: the first
+        # contributor's alone undercounted an instrument held at two brokers.
+        day_pl = round(sum(m["day_pl"] for m in members), 2)
         merged.append(
             {
                 **first,
@@ -188,6 +191,7 @@ def _merge_by_instrument(rows: list[dict], grand: float) -> list[dict]:
                 ),
                 "weight": round((value / grand) * 100, 4) if grand else 0.0,
                 "qty": qty,
+                "day_pl": day_pl,
                 "cost": round(cost_total / qty, 6) if same_ccy and qty > 0 and cost_total else 0.0,
                 "cost_base": round(cost_base, 2) if cost_base else None,
                 "account": f"{len(members)} accounts",
