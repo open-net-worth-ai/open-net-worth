@@ -444,6 +444,33 @@ def list_registry(*, with_usage: bool = False) -> list[dict]:
         return []
 
 
+def list_registry_page(
+    *,
+    q: str = "",
+    hidden: bool | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[list[dict], int]:
+    """A name-ordered slice of the usage-bearing registry (the phone's Payees list and pickers).
+    ``q`` keeps payees whose name or an alias contains it (case-insensitive), ``hidden`` keeps
+    only hidden / only live ones. Returns the slice and how many payees matched in all, so a
+    client pages without ever holding the whole list."""
+    rows = list_registry(with_usage=True)
+    needle = (q or "").strip().casefold()
+    if needle:
+        rows = [
+            r
+            for r in rows
+            if needle in r["name"].casefold() or any(needle in a.casefold() for a in r["aliases"])
+        ]
+    if hidden is not None:
+        rows = [r for r in rows if r["hidden"] == hidden]
+    rows.sort(key=lambda r: (r["name"].casefold(), r["id"]))
+    total = len(rows)
+    start = max(offset, 0)
+    return (rows[start : start + limit] if limit is not None else rows[start:]), total
+
+
 # ── Phase-2 management operations ───────────────────────────────────────────
 
 
