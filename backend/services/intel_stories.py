@@ -83,21 +83,33 @@ def _full_timeline_view(store: IntelStoriesStore, story: dict) -> dict:
     return {**story, "timeline": store.entries_for_signal(story["id"], limit=None)}
 
 
-def list_signals(include_archived: bool = False) -> list[dict]:
+def list_signals(
+    include_archived: bool = False,
+    *,
+    archived_only: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[dict]:
     """Signals for the Intel tab, sorted by status priority then recency.
 
     Default (``include_archived=False``) returns only the live feed. ``include_archived=True``
-    returns every signal (feed + archive) so the tab can partition client-side."""
+    returns every signal (feed + archive) so the tab can partition client-side;
+    ``archived_only=True`` returns the archive alone. ``limit``/``offset`` page the sorted
+    result (no ``limit`` = everything), so a client can pull the archive on demand."""
     store = IntelStoriesStore()
     signals = store.all()
-    if not include_archived:
+    if archived_only:
+        signals = [s for s in signals if _is_archived(s)]
+    elif not include_archived:
         signals = [s for s in signals if not _is_archived(s)]
     newest_first = sorted(signals, key=lambda s: _ts_sort_key(s.get("updated_at")), reverse=True)
+    ordered = sorted(newest_first, key=_sort_key)
+    page = ordered[offset : None if limit is None else offset + limit]
     timelines = store.bounded_entries_for_signals(
-        [s["id"] for s in newest_first], limit=_LIST_TIMELINE_LIMIT
+        [s["id"] for s in page], limit=_LIST_TIMELINE_LIMIT
     )
     out = []
-    for s in sorted(newest_first, key=_sort_key):
+    for s in page:
         entries, total = timelines.get(s["id"], ([], 0))
         out.append(
             {

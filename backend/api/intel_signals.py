@@ -1,5 +1,6 @@
 """
-GET    /api/intel/signals              — list intel signals (live feed; ?include_archived=true adds the archive)
+GET    /api/intel/signals              — list intel signals (live feed; ?include_archived=true adds the archive;
+                                          ?archived_only=true is the archive alone, pageable with limit/offset)
 GET    /api/intel/signals/{id}         — ONE signal, FULL unbounded timeline (F11 fix — the
                                           list route above bounds each embedded timeline)
 PATCH  /api/intel/signals/{id}         — set lifecycle flags (read / dismissed / resolved)
@@ -9,7 +10,7 @@ DELETE /api/intel/signals/{id}         — permanent hard delete
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from backend.services import intel_stories as svc
@@ -24,8 +25,15 @@ class SignalState(BaseModel):
 
 
 @router.get("/api/intel/signals")
-def get_intel_signals(include_archived: bool = False):
-    return svc.list_signals(include_archived=include_archived)
+def get_intel_signals(
+    include_archived: bool = False,
+    archived_only: bool = False,
+    limit: Optional[int] = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    return svc.list_signals(
+        include_archived=include_archived, archived_only=archived_only, limit=limit, offset=offset
+    )
 
 
 @router.get("/api/intel/signals/{signal_id}")
