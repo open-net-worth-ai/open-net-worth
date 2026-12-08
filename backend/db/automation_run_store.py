@@ -11,6 +11,7 @@ behavior-preserved. ``patch``/``transition`` are the CAS-gated primitives (Desig
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Optional, Sequence
 
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
@@ -182,17 +183,20 @@ class AutomationRunStore(PayloadTableStore):
                 ).scalar_one()
             )
 
-    def outcomes(self) -> list[dict]:
+    def outcomes(self, session_ids: Optional[Sequence[str]] = None) -> list[dict]:
         """Every run's outcome fields, oldest first (insertion order) — only ``id``,
         ``automation_id``, ``session_id``, ``status``, ``started_at``, ``finished_at`` and
         ``error``, never the steps/plan/context bulk ``all()`` would deserialise. The cheap
         read behind "which runs failed": the conversation list's run status and the Lucius
-        home's Needs attention."""
+        home's Needs attention. ``session_ids`` narrows it to those conversations' runs, in SQL."""
         payload = self._table.c.payload
         fields = ("id", "automation_id", "session_id", "status", "started_at", "finished_at")
         columns = [payload[f].as_string().label(f) for f in (*fields, "error")]
         with self._eng().connect() as conn:
-            rows = conn.execute(select(*columns).order_by(self._table.c.seq)).mappings().all()
+            stmt = select(*columns).order_by(self._table.c.seq)
+            if session_ids is not None:
+                stmt = stmt.where(payload["session_id"].as_string().in_(list(session_ids)))
+            rows = conn.execute(stmt).mappings().all()
         return [dict(row) for row in rows]
 
     def latest_completed(self, automation_id: str, *, before: str, exclude_id: str) -> dict | None:

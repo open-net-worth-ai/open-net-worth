@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional, Sequence
 
 from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_store import AutomationStore
@@ -218,13 +219,14 @@ def _failed_items(now: datetime) -> list[dict]:
     return items[:_FETCH_LIMIT]
 
 
-def run_status_by_session() -> dict[str, str]:
+def run_status_by_session(session_ids: Optional[Sequence[str]] = None) -> dict[str, str]:
     """``{session_id: status}`` for every Automation run's conversation — the outcome the
     conversation list shows, which a turn's own ``last_turn_status`` can't carry (a run fails
-    when its plan is left unfinished or a restart cuts it, after a turn that said ``ok``)."""
+    when its plan is left unfinished or a restart cuts it, after a turn that said ``ok``).
+    ``session_ids`` limits it to the conversations a page of the list actually returns."""
     return {
         run["session_id"]: run["status"]
-        for run in AutomationRunStore().outcomes()
+        for run in AutomationRunStore().outcomes(session_ids)
         if run.get("session_id") and run.get("status")
     }
 

@@ -7,7 +7,7 @@ import re
 import uuid
 from typing import AsyncGenerator, List, Optional, Sequence, Union
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -897,10 +897,39 @@ def clear_chat(session_id: str):
 
 
 @router.get("/api/sessions")
-def list_sessions(request: Request):
-    return demo_visitors.visible(
-        assistant.list_sessions(with_run_status=True), demo_visitor.visitor_of(request)
-    )
+def list_sessions(
+    request: Request,
+    limit: Optional[int] = Query(None, ge=1, le=200),
+    before: Optional[str] = None,
+    q: str = "",
+    kind: str = "",
+):
+    """Every conversation, newest-updated first. With ``limit`` it is one page instead —
+    ``{items, next_cursor, total}`` — resumed with ``before`` (the previous ``next_cursor``,
+    absent on the last page), narrowed by ``q`` (title contains) and ``kind``
+    (chat/automation/capture/channel). ``before``/``q``/``kind`` only make sense paged."""
+    visitor = demo_visitor.visitor_of(request)
+    if limit is None:
+        if before or q or kind:
+            raise HTTPException(status_code=422, detail="before, q and kind need a limit.")
+        return demo_visitors.visible(assistant.list_sessions(with_run_status=True), visitor)
+    try:
+        items, next_cursor, total = assistant.list_sessions_page(
+            limit=limit,
+            before=before,
+            q=q,
+            kind=kind,
+            keep=(lambda row: bool(demo_visitors.visible([row], visitor)))
+            if demo_visitors.enabled()
+            else None,
+        )
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "items": demo_visitors.visible(items, visitor),
+        "next_cursor": next_cursor,
+        "total": total,
+    }
 
 
 class SessionMetaUpdate(BaseModel):
@@ -1083,6 +1112,17 @@ def get_session_messages(
         # snapshot is the whole, finished conversation; a client takes it as it is.
         "live": live_sessions.is_live(session_id),
     }
+
+
+@router.get("/api/sessions/{session_id}/summary")
+def get_session_summary(session_id: str, request: Request):
+    """One conversation's row, as the list carries it — what a client re-reads after a change
+    to a conversation it already shows, instead of re-downloading the list."""
+    row = assistant.session_summary(session_id)
+    visible = demo_visitors.visible([row], demo_visitor.visitor_of(request)) if row else []
+    if not visible:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return visible[0]
 
 
 @router.get("/api/sessions/{session_id}/revision")
