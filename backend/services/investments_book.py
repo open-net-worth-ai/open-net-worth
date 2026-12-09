@@ -32,6 +32,7 @@ from backend.services.rebalance import DRIFT_FLAG_PP
 # Single-name concentration above this share of the book is flagged. Mirrors the Investments
 # tab's own guideline default; the caller may override it from the profile.
 CONCENTRATION_GUIDELINE_PCT = 20.0
+STRESS_DROP_PCT = 30.0
 MOVERS_LIMIT = 5
 RISK_LIMIT = 5
 _DEFAULT_FACE_VALUE = 1000.0
@@ -436,6 +437,30 @@ def concentration_guideline(profile: dict | None = None) -> float:
         return CONCENTRATION_GUIDELINE_PCT
 
 
+def stress_drop(profile: dict | None = None) -> float:
+    """The user's stress scenario (Investments → Risk settings): a hypothetical price drop, %."""
+    if profile is None:
+        profile = profile_service.read_profile() or {}
+    try:
+        return float(profile.get("risk_stress_drop_pct") or STRESS_DROP_PCT)
+    except (TypeError, ValueError):
+        return STRESS_DROP_PCT
+
+
+def stress_test(concentration: list[dict], drop_pct: float) -> dict | None:
+    """What the stress drop costs on the biggest flagged name — the Risk card's estimate.
+
+    None when no name is over the guideline: the estimate is only drawn beside a breach."""
+    flagged = next((c for c in concentration if c.get("hot")), None)
+    if flagged is None:
+        return None
+    return {
+        "name": flagged["name"],
+        "drop_pct": drop_pct,
+        "loss_base": round(flagged["value"] * drop_pct / 100, 2),
+    }
+
+
 def investments_book(
     base: str | None = None,
     guideline_pct: float | None = None,
@@ -462,7 +487,8 @@ def investments_book(
 
     rows = [_book_row(r, grand) for r in invested]
     merged = _merge_by_instrument(rows, grand)
-    targets = (profile_service.read_profile() or {}).get("target_allocation") or {}
+    profile = profile_service.read_profile() or {}
+    targets = profile.get("target_allocation") or {}
 
     today = today_move(invested)
     total_pl = round(sum(r["pl"] for r in rows if r["pl"] is not None), 2)
@@ -497,6 +523,7 @@ def investments_book(
         "concentration": concentration,
         "concentration_guideline_pct": guideline,
         "top_name": concentration[0] if concentration else None,
+        "stress_test": stress_test(concentration, stress_drop(profile)),
         # Mirrors portfolio_analytics().drift.threshold_pp — the ONE constant
         # (rebalance.DRIFT_FLAG_PP), so every surface flags "off target" at the same drift.
         "threshold_pp": DRIFT_FLAG_PP,

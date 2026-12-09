@@ -719,3 +719,31 @@ def test_the_pulse_still_weights_a_fund_by_asking_for_every_holding():
     projected, grand = investments_book.project_invested(HELD, "SGD", {"SGD": 1.0})
     everything = investments_book.concentration_by_name(projected, grand, 100.0, names_only=False)
     assert everything[0]["name"] == "VWRA" and everything[0]["pct"] == pytest.approx(39.0)
+
+
+def test_stress_test_costs_the_drop_on_the_biggest_flagged_name():
+    from backend.services.investments_book import stress_test
+
+    concentration = [
+        {"name": "ACME", "value": 400.0, "pct": 40.0, "hot": True},
+        {"name": "WIDG", "value": 300.0, "pct": 30.0, "hot": True},
+    ]
+    assert stress_test(concentration, 25.0) == {
+        "name": "ACME",
+        "drop_pct": 25.0,
+        "loss_base": 100.0,
+    }
+
+
+def test_stress_test_is_none_without_a_breach():
+    from backend.services.investments_book import stress_test
+
+    assert stress_test([{"name": "ACME", "value": 10.0, "pct": 5.0, "hot": False}], 30.0) is None
+
+
+def test_stress_drop_reads_the_profile_and_falls_back_to_the_default():
+    from backend.services.investments_book import stress_drop
+
+    assert stress_drop({"risk_stress_drop_pct": 15}) == 15.0
+    assert stress_drop({}) == 30.0
+    assert stress_drop({"risk_stress_drop_pct": "x"}) == 30.0

@@ -48,7 +48,7 @@ from backend.db.tables import transactions as txns_tbl
 from backend.db.tables import txn_audit as txn_audit_tbl
 from backend.db.tables import vest_events as vest_events_tbl
 from backend.db.vest_event_store import VestEventStore
-from backend.services import equity_release, position_figures, transaction_links
+from backend.services import equity_previews, equity_release, position_figures, transaction_links
 
 _VALID_TAX_EVENTS = {"at_vest", "deferred"}
 _VALID_STATUSES = {"active", "fully_vested", "cancelled", "forfeited"}
@@ -754,6 +754,7 @@ def hydrated_grants() -> list[dict]:
 
     insts = {i["id"]: i for i in instruments.all()}
     accts = {a["id"]: a for a in AccountStore().all()}
+    price_map = price_history.latest_map()
     pending_by_grant: dict[str, float] = {}
     pending_event_ids: set[str] = set()
     for ev in vest_events.query_pending_releases():
@@ -802,6 +803,12 @@ def hydrated_grants() -> list[dict]:
                 # slice of the grant — the UI shows it as "of which N awaiting release".
                 "pending_release_units": round(pending_by_grant.get(grant.get("id", ""), 0.0), 10),
                 "next_vest_date": next_vest_date,
+                "vested_pct": equity_previews.vested_pct(
+                    vested_units, float(grant.get("total_units") or vested_units + unvested_units)
+                ),
+                "since_grant": equity_previews.since_grant(
+                    {**grant, "unvested_units": unvested_units}, inst, price_map
+                ),
                 "tranches": enriched_tranches,
                 "account_id": effective_account_id,
                 "account_name": effective_account.get("name", ""),

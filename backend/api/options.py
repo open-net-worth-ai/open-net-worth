@@ -5,6 +5,7 @@ All monetary math and lifecycle logic live in the service. Respects api → serv
 
 Routes:
     GET  /api/options           — the options lens: all contracts valued/signed in base
+    GET  /api/options/preview   — the Record option form's premium total and CSP collateral
     GET  /api/options/{id}      — one hydrated contract (mark, moneyness, days-to-expiry)
     POST /api/options           — open a new contract
     PATCH /api/options/{id}     — close / expire / update a contract
@@ -26,6 +27,21 @@ def get_options():
     Positions are open contracts only, each shaped to the frontend OptionContract type.
     Empty book returns zeros in summary and positions=[]; never crashes."""
     return options_service.book()
+
+
+@router.get("/api/options/preview")
+def preview_option(
+    contracts: float = 0,
+    multiplier: int = 100,
+    premium_per_share: float = 0,
+    strike: float = 0,
+    strategy_tag: str = "custom",
+):
+    """What a contract being typed comes to: premium total and, for a CSP, its collateral.
+    Declared before /{contract_id} so "preview" is never read as an id."""
+    return options_service.preview_figures(
+        contracts, multiplier, premium_per_share, strike, strategy_tag
+    )
 
 
 @router.get("/api/options/{contract_id}")

@@ -160,6 +160,25 @@ def csp_collateral_native(contract: dict) -> float | None:
     return round(strike * contracts * multiplier, 2)
 
 
+def preview_figures(
+    contracts: float, multiplier: int, premium_per_share: float, strike: float, strategy_tag: str
+) -> dict:
+    """The Record option form's live line: the premium's total cash and, for a cash-secured put,
+    the collateral it ties up. The SAME helpers a saved contract is hydrated with, so the form
+    can never show a figure the saved contract won't."""
+    draft = {
+        "contracts": max(contracts, 0),
+        "multiplier": multiplier if multiplier > 0 else 100,
+        "premium_per_share": max(premium_per_share, 0),
+        "strike": max(strike, 0),
+        "strategy_tag": strategy_tag,
+    }
+    return {
+        "total_premium_native": round(total_premium_native(draft), 2),
+        "collateral_amount_required": csp_collateral_native(draft),
+    }
+
+
 # ── Per-contract hydration ────────────────────────────────────────────────────
 
 

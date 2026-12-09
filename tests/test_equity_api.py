@@ -189,6 +189,8 @@ def test_list_grants_hydrated_shape(client):
     assert g["vested_units"] == 0.0
     assert g["unvested_units"] == 400.0
     assert g["symbol"] == "ONWAI"
+    assert g["vested_pct"] == 0
+    assert g["since_grant"] is None  # no price yet
     # Each tranche carries a status field.
     for t in g["tranches"]:
         assert "status" in t

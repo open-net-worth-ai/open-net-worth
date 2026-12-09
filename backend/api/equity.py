@@ -36,6 +36,7 @@ from backend.api._deps import _bearer_token
 from backend.core.errors import OpenNetWorthError, to_http_status
 from backend.models.equity import GrantCreate, GrantUpdate, ReleaseApply, VestApply
 from backend.services import equity as equity_service
+from backend.services import equity_previews
 from backend.services import equity_release as equity_release_service
 from backend.services.equity_report import equity_report
 
@@ -51,6 +52,12 @@ def list_grants():
     and tranche status.  Computed server-side so the frontend gets a ready-to-render
     list without any derivation."""
     return {"grants": equity_service.hydrated_grants()}
+
+
+@router.get("/api/equity/vest-preview")
+def vest_preview(units: float = 0, fmv_per_unit: float = 0, price_paid_per_unit: float = 0):
+    """The Mark vested form's gross gain for what is typed: units × (FMV − price paid)."""
+    return {"gross_gain": equity_previews.vest_gross_gain(units, fmv_per_unit, price_paid_per_unit)}
 
 
 # ── Grant writes ────────────────────────────────────────────────────────────────────

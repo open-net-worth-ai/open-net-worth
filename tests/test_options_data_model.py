@@ -1320,3 +1320,25 @@ class TestSummaryIsOpenOnly:
         assert s["holdings"] == []
         assert s["uncovered_call_count"] == 0
         assert s["open_count"] == 0
+
+
+def test_preview_endpoint_gives_the_premium_total_and_csp_collateral(options_client):
+    """The Record option form's live line: OCC per-share premium, and collateral only for a CSP."""
+    client, _ = options_client
+    resp = client.get(
+        "/api/options/preview",
+        params={
+            "contracts": 2,
+            "multiplier": 100,
+            "premium_per_share": 2.5,
+            "strike": 40,
+            "strategy_tag": "csp",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"total_premium_native": 500.0, "collateral_amount_required": 8000.0}
+    covered = client.get(
+        "/api/options/preview",
+        params={"contracts": 1, "premium_per_share": 1.2, "strike": 40, "strategy_tag": "cc"},
+    ).json()
+    assert covered == {"total_premium_native": 120.0, "collateral_amount_required": None}
