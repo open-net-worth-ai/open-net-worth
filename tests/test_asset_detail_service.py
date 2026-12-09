@@ -1666,3 +1666,66 @@ def test_last_after_hours_rides_a_closed_market_price_block_but_never_a_live_ext
     assert _last_after_hours(post, SimpleNamespace(is_extended=True, price=147.61)) is None
     assert _last_after_hours(None, closed) is None
     assert _last_after_hours({"price": None}, closed) is None
+
+
+def test_each_open_lot_carries_its_share_of_unrealized_pl(isolated):
+    """Per-lot unrealized P&L is the server's figure: the holding's base value split by remaining
+    quantity, less its base cost split by remaining basis. A sold-out lot gets none."""
+    inst = _inst(isolated["tmp_path"], quote_per_unit=1.0)
+    pos = _pos(account_id="acc-1", quantity=10.0, cost_basis=95.0, cost_currency="USD")
+    InstrumentStore().bulk_insert([inst])
+    PositionStore().bulk_insert([pos])
+    _write_accounts([_acct("acc-1")])
+    _seed_price_history({"TEST.US": [{"date": "2026-01-01", "price": 100.0}]})
+
+    def lot(lot_id: str, qty: float, remaining: float, cost: float) -> dict:
+        return {
+            "id": lot_id,
+            "position_id": pos["id"],
+            "account_id": "acc-1",
+            "acquired_at": "2026-01-01",
+            "original_qty": qty,
+            "remaining_qty": remaining,
+            "unit_cost": cost,
+            "cost_currency": "USD",
+            "closed": remaining == 0,
+        }
+
+    LotStore().bulk_insert(
+        [lot("lot-a", 6.0, 6.0, 90.0), lot("lot-b", 4.0, 4.0, 102.5), lot("lot-c", 3.0, 0.0, 80.0)]
+    )
+
+    p = read_asset_detail("inst-1")["position"]
+    by_id = {row["id"]: row for row in p["lots"]}
+    a, b = by_id["lot-a"]["unrealized_pl_base"], by_id["lot-b"]["unrealized_pl_base"]
+    assert by_id["lot-c"]["unrealized_pl_base"] is None
+    # The open lots' shares add back up to the holding's own figure.
+    assert a + b == pytest.approx(p["unrealized_pl_base"], abs=0.02)
+    # The cheaper lot (90 vs 102.5 a unit) has the bigger gain per unit.
+    assert a / 6 > b / 4
+
+
+def test_lot_unrealized_is_none_when_the_holdings_cost_is_unknown(isolated):
+    inst = _inst(isolated["tmp_path"], quote_per_unit=1.0)
+    pos = _pos(account_id="acc-1", quantity=5.0, cost_basis=None, cost_currency="USD")
+    InstrumentStore().bulk_insert([inst])
+    PositionStore().bulk_insert([pos])
+    _write_accounts([_acct("acc-1")])
+    _seed_price_history({"TEST.US": [{"date": "2026-01-01", "price": 100.0}]})
+    LotStore().bulk_insert(
+        [
+            {
+                "id": "lot-a",
+                "position_id": pos["id"],
+                "account_id": "acc-1",
+                "acquired_at": "2026-01-01",
+                "original_qty": 5.0,
+                "remaining_qty": 5.0,
+                "unit_cost": None,
+                "cost_currency": "USD",
+                "closed": False,
+            }
+        ]
+    )
+    p = read_asset_detail("inst-1")["position"]
+    assert p["lots"][0]["unrealized_pl_base"] is None

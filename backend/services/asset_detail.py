@@ -526,6 +526,34 @@ def _lot_rows(position_id: str, with_predecessors: bool = False) -> list[dict]:
     return lots_for_position(position_id, with_predecessors=with_predecessors)
 
 
+def _with_lot_unrealized(
+    lots: list[dict], market_value_base: float, cost_base_total: float | None
+) -> list[dict]:
+    """Each open lot's share of the holding's unrealized P&L, in base: its share of the market
+    value by remaining quantity, less its share of the cost by remaining basis (the split the
+    web's lot table made in the browser, now made once here so every client reads one figure).
+    A sold-out lot, a lot with no known cost, or a holding whose cost is unknown gets None."""
+    open_lots = [lot for lot in lots if float(lot.get("remaining_qty") or 0) > 0]
+    total_qty = sum(float(lot["remaining_qty"]) for lot in open_lots)
+    total_basis = sum(
+        float(lot["remaining_basis"]) for lot in open_lots if lot.get("remaining_basis") is not None
+    )
+    out = []
+    for lot in lots:
+        value = None
+        remaining = float(lot.get("remaining_qty") or 0)
+        if remaining > 0 and cost_base_total is not None and lot.get("remaining_basis") is not None:
+            market = market_value_base * remaining / total_qty if total_qty > 0 else 0.0
+            cost = (
+                cost_base_total * float(lot["remaining_basis"]) / total_basis
+                if total_basis > 0
+                else 0.0
+            )
+            value = round(market - cost, 2)
+        out.append({**lot, "unrealized_pl_base": value})
+    return out
+
+
 def _realized_rows(
     position_id: str, account_names: dict[str, str], base: str, with_predecessors: bool = False
 ) -> list[dict]:
@@ -799,11 +827,15 @@ def _position_block(inst: dict, rows: list[dict], fx: dict, base: str) -> dict |
     account_names = {a["account_id"]: a["account_name"] for a in per_account if a["account_id"]}
 
     position_id = position_ids[0] if len(position_ids) == 1 else None
-    lots = [
-        {**lot, "account_name": account_names.get(lot.get("account_id") or "", "")}
-        for pid in position_ids
-        for lot in _lot_rows(pid, with_predecessors=True)
-    ]
+    lots = _with_lot_unrealized(
+        [
+            {**lot, "account_name": account_names.get(lot.get("account_id") or "", "")}
+            for pid in position_ids
+            for lot in _lot_rows(pid, with_predecessors=True)
+        ],
+        market_value_base,
+        None if any_cost_unknown else cost_base_total,
+    )
 
     # Merged realized/income across every contributing LIQUID position — computed ONLY for the
     # ambiguous multi-account case (each is an extra realized_pnl/income_summary read per
