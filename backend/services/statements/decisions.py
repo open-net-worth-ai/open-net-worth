@@ -37,6 +37,7 @@ from backend.services.statements import (
 )
 from backend.services.statements import match_policy as policy_service
 from backend.services.statements.canonical import CanonicalRow, ParseResult, StatementMeta
+from backend.services.statements.drift import linked_drift
 from backend.services.statements.enrich import enrich_drafts
 from backend.services.statements.guards import apply_chain_reconcile
 from backend.services.statements.importer import (
@@ -999,11 +1000,24 @@ def _apply_batch_match(
         # `_existing_summary` is the same projection `existing` below uses — original_amount /
         # original_currency included, so a foreign charge's two sides are comparable on screen.
         by_id = {c.id: c.txn for c in rm.candidates if c.id}
-        alternatives = [
-            {"id": alt_id, "existing": _existing_summary(by_id[alt_id], opening_ids)}
-            for alt_id in rm.alternatives
-            if alt_id in by_id
-        ]
+        anchor_id = r.draft.get(
+            "to_account_id" if r.draft.get("kind") == "income" else "from_account_id"
+        )
+        alternatives = []
+        for alt_id in rm.alternatives:
+            if alt_id not in by_id:
+                continue
+            alt_existing = _existing_summary(by_id[alt_id], opening_ids)
+            alternatives.append(
+                {
+                    "id": alt_id,
+                    "existing": alt_existing,
+                    "drift": linked_drift(
+                        r.draft, alt_existing, cand.klass.value, anchor_id=anchor_id
+                    ),
+                }
+            )
+        cand_existing = _existing_summary(cand.txn, opening_ids)
         derived[r.line - 1] = [
             cand.id,
             *(alt_id for alt_id in rm.alternatives if alt_id in by_id),
@@ -1019,7 +1033,10 @@ def _apply_batch_match(
                 # reusing this one.
                 "reason": "; ".join(cand.reasons),
                 "existing_id": cand.id,
-                "existing": _existing_summary(cand.txn, opening_ids),
+                "existing": cand_existing,
+                "drift": linked_drift(
+                    r.draft, cand_existing, cand.klass.value, anchor_id=anchor_id
+                ),
                 "score": cand.score,
                 "klass": cand.klass.value,
                 "band": rm.band,

@@ -441,6 +441,11 @@ def test_picker_merge_into_a_non_assigned_alternative_is_accepted(monkeypatch):
     ]
     for a in flag["alternatives"]:
         assert {"original_amount", "original_currency"} <= set(a["existing"])
+    # The "Off by" figure rides with the winner and each option, worked out by the server
+    # (14.63 on the statement vs 14.20 / 14.00 in the ledger); a same-kind merge adopts the
+    # statement's figure, so only a skip would keep the entry's own.
+    assert flag["drift"] == {"off_by": 0.43, "merge_keeps": False}
+    assert [a["drift"] for a in flag["alternatives"]] == [{"off_by": 0.63, "merge_keeps": False}]
     # The winner is covered; the alternative stays in the uncovered set, which is exactly why
     # the manual-link path accepts it without the acceptance set being widened.
     assert [r["id"] for r in res["ledger_check"]["rows"]] == [alt["id"]]
