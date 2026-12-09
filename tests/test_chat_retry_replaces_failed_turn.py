@@ -127,3 +127,21 @@ def test_a_plain_post_still_appends(monkeypatch):
     seen: list[list[dict]] = []
     _post(False, seen, monkeypatch)
     assert [m["content"] for m in seen[0]].count("add my accounts") == 2
+
+
+def test_retrying_the_newest_of_two_unanswered_messages_drops_only_that_one():
+    # Two sends failed back to back: unanswered messages share one turn, which starts at the
+    # OLDER one, so matching only the turn's first message left the retried words stored twice.
+    first = {"role": "user", "content": "first try"}
+    second = {"role": "user", "content": "second try"}
+    _seed([*GOOD_TURN, first, second])
+    assert assistant.discard_failed_turn(SID, "second try") is True
+    assert _kept(SID) == [*GOOD_TURN, first]
+
+
+def test_retrying_words_that_are_not_the_newest_message_drops_nothing():
+    first = {"role": "user", "content": "first try"}
+    second = {"role": "user", "content": "second try"}
+    _seed([first, second])
+    assert assistant.discard_failed_turn(SID, "first try") is False
+    assert _kept(SID) == [first, second]

@@ -1417,7 +1417,7 @@ def _entry_user_text(entry: dict) -> str:
 
 
 def discard_failed_turn(session_id: str, text: str) -> bool:
-    """Drop the last turn from the transcript so a Retry REPLACES it instead of repeating it.
+    """Drop the last message's failed attempt so a Retry REPLACES it instead of repeating it.
 
     Retry re-sends the failed message; appending it again persisted the same user message
     twice. Dropped only when it is safe to forget: the session's last turn FAILED, it is the
@@ -1432,7 +1432,19 @@ def discard_failed_turn(session_id: str, text: str) -> bool:
     boundaries = _turn_boundaries(history) if history else []
     if not boundaries:
         return False
-    start = boundaries[-1]["start_idx"]
+    # Messages sent while the last one went unanswered share its turn (``_turn_boundaries``),
+    # which starts at the OLDEST of them; a retry re-sends the NEWEST, so that is the one
+    # matched and dropped. The earlier ones were sent too and stay.
+    start = max(
+        (
+            i
+            for i in range(boundaries[-1]["start_idx"], len(history))
+            if history[i].get("role") == "user"
+            and not _is_tool_result_reply(history[i].get("content"))
+            and not _is_injected_user_entry(history[i].get("content"))
+        ),
+        default=boundaries[-1]["start_idx"],
+    )
     if _entry_user_text(history[start]).strip() != text.strip():
         return False
     for entry in history[start:]:
