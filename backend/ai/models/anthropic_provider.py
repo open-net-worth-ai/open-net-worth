@@ -20,10 +20,14 @@ log = logging.getLogger(__name__)
 # xhigh (Anthropic's "Extra" tier) arrived with Opus 4.7 — the full low/medium/high/
 # xhigh/max ladder is a NATIVE effort value on Fable 5 / Mythos 5 / Opus 4.8 / 4.7 /
 # Sonnet 5; Opus 4.6 / Sonnet 4.6 take low/medium/high/max (no xhigh). Verified against
-# the Claude API reference (claude-api skill, 2026-07-18).
+# the Claude API reference (claude-api skill, 2026-07-18). Opus 5 / 5.5 and Haiku 5.5
+# take the same ladder and REJECT budget_tokens (re-verified 2026-12-10): left on the
+# legacy path they lost Medium in the picker and 400'd at High and above.
 _XHIGH_CAPABLE_PREFIXES = (
     "claude-fable-5",
     "claude-mythos-5",
+    "claude-opus-5",
+    "claude-haiku-5",
     "claude-opus-4-8",
     "claude-opus-4-7",
     "claude-sonnet-5",

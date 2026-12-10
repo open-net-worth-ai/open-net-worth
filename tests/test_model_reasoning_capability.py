@@ -12,6 +12,8 @@ from backend.ai.models.capabilities import (
     reasoning_supported,
 )
 
+FULL = ["low", "medium", "high", "xhigh", "max"]
+
 
 class TestReasoningSupported:
     def test_anthropic_always_true(self):
@@ -105,6 +107,20 @@ class TestEffortLevels:
             "high",
             "max",
         ]
+
+    def test_anthropic_5x_models_offer_the_whole_ladder(self):
+        # Regression: Haiku 5.5 / Opus 5.5 fell through to the legacy rungs and lost Medium.
+        for mid in ("claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"):
+            assert effort_levels("anthropic", "", mid) == FULL, mid
+
+    def test_anthropic_5x_models_never_get_budget_tokens(self):
+        from backend.ai.models.anthropic_provider import _thinking_kwargs
+
+        for mid in ("claude-haiku-5-5", "claude-opus-5-5"):
+            assert _thinking_kwargs(mid, "medium") == {"output_config": {"effort": "medium"}}
+            high = _thinking_kwargs(mid, "high")
+            assert high["thinking"] == {"type": "adaptive"}
+            assert "budget_tokens" not in str(high)
 
     def test_anthropic_legacy_budget_rungs(self):
         assert effort_levels("anthropic", "", "claude-haiku-4-5") == ["low", "high", "xhigh", "max"]
