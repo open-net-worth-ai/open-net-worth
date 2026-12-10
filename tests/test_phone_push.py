@@ -16,6 +16,8 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from fastapi.testclient import TestClient
 
 from backend.api.demo_lockdown import is_demo_locked
+from backend.core import config
+from backend.core.errors import ConflictError
 from backend.db.auth_store import AuthStore
 from backend.db.phone_push_store import PhonePushStore
 from backend.services import notify
@@ -23,6 +25,7 @@ from backend.services.phone_push import envelope, hpke, relay, service
 from tests.flags import flags
 
 REG = "reg_" + "b" * 26
+GATEWAY_TOKEN = "g" * 40
 REG2 = "reg_" + "c" * 26
 TOKEN = "A" * 43
 
@@ -58,11 +61,26 @@ def _open(payload: str, device: X25519PrivateKey, server_pk: str, reg: str = REG
 
 
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean(monkeypatch):
+    # Push is Private Cloud only: these tests run as an instance behind the gateway.
+    monkeypatch.setenv("ONW_GATEWAY_TOKEN", GATEWAY_TOKEN)
+    config._settings = None
     PhonePushStore().save({})
     yield
     PhonePushStore().save({})
     relay.transport = None
+    config._settings = None
+
+
+def test_a_self_hosted_server_never_offers_push(monkeypatch):
+    monkeypatch.delenv("ONW_GATEWAY_TOKEN", raising=False)
+    config._settings = None
+    with flags(phone_push=True):
+        assert service.enabled() is False
+        status = service.status()
+        assert status["enabled"] is False and status["private_cloud_only"] is True
+        with pytest.raises(ConflictError, match="Private Cloud"):
+            service.pair(REG, "ab" * 32, "t" * 43, "Test phone")
 
 
 class FakeRelay:
@@ -141,8 +159,13 @@ def test_an_unknown_kind_is_refused():
 
 def test_off_says_so_and_pairs_nothing():
     with flags(phone_push=False):
-        assert service.status() == {"enabled": False, "relay_url": None, "devices": []}
-        client = TestClient(_app())
+        assert service.status() == {
+            "enabled": False,
+            "relay_url": None,
+            "devices": [],
+            "private_cloud_only": False,
+        }
+        client = _client()
         resp = client.post(
             "/api/phone-push/devices",
             json={"registration_id": REG, "device_pk": "0" * 64, "send_token": TOKEN},
@@ -153,7 +176,7 @@ def test_off_says_so_and_pairs_nothing():
 
 def test_pairing_pins_one_server_key_and_lists_the_phone():
     with flags(phone_push=True):
-        client = TestClient(_app())
+        client = _client()
         pk = hpke.raw_public(X25519PrivateKey.generate().public_key()).hex()
         body = {"registration_id": REG, "device_pk": pk, "send_token": TOKEN, "name": "ACME phone"}
         first = client.post("/api/phone-push/devices", json=body).json()["server_pk"]
@@ -173,14 +196,14 @@ def test_pairing_pins_one_server_key_and_lists_the_phone():
 def test_a_malformed_pairing_is_refused(field, value):
     body = {"registration_id": REG, "device_pk": "ab" * 32, "send_token": TOKEN, field: value}
     with flags(phone_push=True):
-        assert TestClient(_app()).post("/api/phone-push/devices", json=body).status_code == 422
+        assert _client().post("/api/phone-push/devices", json=body).status_code == 422
 
 
 def test_unpair_forgets_the_phone_and_tells_the_relay():
     fake = FakeRelay()
     with flags(phone_push=True):
         _pair(X25519PrivateKey.generate())
-        client = TestClient(_app())
+        client = _client()
         assert client.delete(f"/api/phone-push/devices/{REG}").status_code == 204
         assert client.delete(f"/api/phone-push/devices/{REG}").status_code == 404
     assert fake.deletes == [f"/v1/registrations/{REG}"]
@@ -273,13 +296,16 @@ def test_a_paired_phone_is_a_channel_an_alert_kind_can_pick():
 def test_a_test_push_needs_a_paired_phone():
     FakeRelay()
     with flags(phone_push=True):
-        client = TestClient(_app())
+        client = _client()
         assert client.post("/api/phone-push/test").status_code == 409
         _pair(X25519PrivateKey.generate())
         assert client.post("/api/phone-push/test").json()["sent"] == 1
 
 
-def _app():
+def _client() -> TestClient:
+    """The app as Private Cloud's gateway calls it: its token, and a signed-in session."""
     from backend.main import app
 
-    return app
+    return TestClient(
+        app, headers={"X-Onw-Gateway-Token": GATEWAY_TOKEN, "X-Onw-Gateway-Auth": "session"}
+    )

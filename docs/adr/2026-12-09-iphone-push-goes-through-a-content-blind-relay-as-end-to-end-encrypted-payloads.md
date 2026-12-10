@@ -158,3 +158,12 @@ Built behind flag `phone_push` (default off). Where the build differs from the f
   device.
 - **Not yet:** approval cards as push (`kind: approval`) and the daily briefing as its own kind;
   today every push is `kind: alert`.
+
+## Amendment (2026-12-11): Private Cloud only for now
+
+The owner limited push to Private Cloud until the relay is running and self-hosters have a way
+to use it. `services.phone_push.service.enabled()` is now the flag AND `private_cloud()`, which
+is true when the instance runs behind our gateway (`ONW_GATEWAY_TOKEN` set). A self-hosted
+server answers `enabled: false, private_cloud_only: true`, and refuses pairing and test pushes
+with a message naming Private Cloud
+(`tests/test_phone_push.py::test_a_self_hosted_server_never_offers_push`).

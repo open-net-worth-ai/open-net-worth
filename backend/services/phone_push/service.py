@@ -1,7 +1,9 @@
 """Phone push: pairing a phone and sending it notifications (ADR
 ``2026-12-09-iphone-push-goes-through-a-content-blind-relay-as-end-to-end-encrypted-payloads``).
 
-Flag ``phone_push``: off, the status says so and nothing is paired or sent. Every send is sealed
+Flag ``phone_push``: off, the status says so and nothing is paired or sent. Push is also
+Private Cloud only for now: the relay is ours and signs with our Apple team, so a self-hosted
+server offers no push even with the flag on. Every send is sealed
 here, for one phone, before it leaves; the relay and Apple only ever carry ciphertext.
 """
 
@@ -14,6 +16,7 @@ from typing import Optional
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
+from backend.core.config import get_settings
 from backend.core.errors import (
     ConflictError,
     ExternalServiceError,
@@ -33,8 +36,19 @@ _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _HEX_KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
+def private_cloud() -> bool:
+    """A Private Cloud instance is the one behind our gateway (``ONW_GATEWAY_TOKEN``)."""
+    return get_settings().gateway_token is not None
+
+
 def enabled() -> bool:
-    return flag_enabled(FLAG)
+    return private_cloud() and flag_enabled(FLAG)
+
+
+def _off_message() -> str:
+    if not private_cloud():
+        return "Phone notifications are available on Private Cloud for now."
+    return "Phone notifications are off on this server."
 
 
 def relay_url() -> str:
@@ -60,9 +74,19 @@ def has_devices() -> bool:
 def status() -> dict:
     """What Settings › Notifications on the phone shows (``PhonePushStatus``)."""
     if not enabled():
-        return {"enabled": False, "relay_url": None, "devices": []}
+        return {
+            "enabled": False,
+            "relay_url": None,
+            "devices": [],
+            "private_cloud_only": not private_cloud(),
+        }
     devices = PhonePushStore().get().get("devices") or []
-    return {"enabled": True, "relay_url": relay_url(), "devices": [_public(d) for d in devices]}
+    return {
+        "enabled": True,
+        "relay_url": relay_url(),
+        "devices": [_public(d) for d in devices],
+        "private_cloud_only": False,
+    }
 
 
 def _validate(registration_id: str, device_pk: str, send_token: str, name: str) -> str:
@@ -80,7 +104,7 @@ def pair(registration_id: str, device_pk: str, send_token: str, name: str) -> di
     """Remember a phone and hand back this server's push key for it to pin. Pairing the same
     registration again replaces it (the phone re-registered with a new APNs token)."""
     if not enabled():
-        raise ConflictError("Phone notifications are off on this server.")
+        raise ConflictError(_off_message())
     clean_name = _validate(registration_id, device_pk, send_token, name)
     device = {
         "registration_id": registration_id,
@@ -184,7 +208,7 @@ async def deliver(content: envelope.PushContent, *, priority: int = 10) -> dict:
 
 async def send_test() -> dict:
     if not enabled():
-        raise ConflictError("Phone notifications are off on this server.")
+        raise ConflictError(_off_message())
     result = await deliver(
         envelope.PushContent(
             kind="alert",
