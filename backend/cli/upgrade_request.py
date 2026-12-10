@@ -243,6 +243,33 @@ def running_server() -> RunningServer | None:
     return RunningServer(url, version) if url and version else None
 
 
+def folder_held() -> bool:
+    """A live process holds this book's working folder. The lock FILE outlives a crash; the
+    process lock on it doesn't, so this is true only while a server is really there."""
+    from backend.core.instance_lock import held_by_other
+
+    return held_by_other(request_path().parent)
+
+
+def unresponsive_server() -> RunningServer | None:
+    """This book's server when it holds the folder but doesn't answer, hung or busy. `onw stop`
+    and `onw restart` still reach it: their request is a file a thread watches, not a route.
+    Its version is empty, since it couldn't say."""
+    url = discovered_base_url()
+    return RunningServer(url, "") if url and folder_held() else None
+
+
+def holder_pid() -> int | None:
+    """The pid the folder's holder recorded, for a message naming it."""
+    from backend.core.instance_lock import LOCK_NAME
+
+    try:
+        pid = json.loads((request_path().parent / LOCK_NAME).read_text(encoding="utf-8"))["pid"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return pid if type(pid) is int else None
+
+
 def _heard(path: Path, wait: float, poll: float) -> bool:
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:

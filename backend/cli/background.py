@@ -33,6 +33,7 @@ from backend.core import process_tree
 
 BOOT_WAIT_SECONDS = 3 * 60.0  # a first boot creates the book; a later one may migrate it
 STOP_HEARD_SECONDS = 10.0
+UNRESPONSIVE_HEARD_SECONDS = 60.0
 STOP_WAIT_SECONDS = 90.0  # longer than the server waits for writes plus its shutdown grace
 POLL_SECONDS = 0.5
 DEFAULT_LOG_LINES = 50
@@ -161,10 +162,33 @@ def _wait_until(condition: Callable[[], bool], wait: float, poll: float) -> bool
     return False
 
 
+def _find_server() -> upgrade_request.RunningServer | None:
+    """The server to ask: one that answers, or one that holds the folder without answering.
+    A hung server is the one most in need of a restart, so not answering is no reason to skip it."""
+    server = upgrade_request.running_server()
+    if server is not None:
+        return server
+    server = upgrade_request.unresponsive_server()
+    if server is not None:
+        print(f"The server at {server.url} isn't answering. Asking it anyway.", flush=True)
+    return server
+
+
+def _gone(server: upgrade_request.RunningServer) -> Callable[[], bool]:
+    """Stopped: one that answered stops answering; a hung one, which never did, lets go of the
+    folder (a restart re-execs or respawns, and the lock is free until the new one claims it)."""
+    if server.version:
+        return lambda: server_version(server.url) is None
+    return lambda: not upgrade_request.folder_held()
+
+
 def _asked(
     server: upgrade_request.RunningServer, word: str, doing: str, *, heard_wait: float, poll: float
 ) -> bool:
     """Writes the request and waits for the server to hear it, or says why it can't."""
+    if not server.version:
+        # Its watcher is a thread, but a busy server starves it of the GIL: give it longer.
+        heard_wait = max(heard_wait, UNRESPONSIVE_HEARD_SECONDS)
     if upgrade_request.read_state(upgrade_request.request_path())[0] == upgrade_request.WORKING:
         print("It's upgrading right now. Try again once it's finished.", file=sys.stderr)
         print("See how it's going with: onw status", file=sys.stderr)
@@ -175,6 +199,12 @@ def _asked(
     if _wait_until(lambda: not path.exists(), heard_wait, poll):
         return True
     upgrade_request.clear(path)
+    if not server.version:
+        pid = upgrade_request.holder_pid()
+        print("It's too stuck to hear the request.", file=sys.stderr)
+        if pid is not None:
+            print(f"Stop it with: kill -TERM {pid}   then: onw start", file=sys.stderr)
+        return False
     print("It didn't answer: it's on a version from before it could be asked,", file=sys.stderr)
     print("or it wasn't started with `onw start`. Do this where it runs.", file=sys.stderr)
     return False
@@ -187,7 +217,7 @@ def stop(
     poll: float = POLL_SECONDS,
 ) -> int:
     """`onw stop`: stop this book's server, however it was started, except as a boot service."""
-    server = upgrade_request.running_server()
+    server = _find_server()
     if server is None:
         print("Open Net Worth isn't running.")
         return 0
@@ -197,7 +227,7 @@ def stop(
         return 1
     if not _asked(server, "stop", "Stopping", heard_wait=heard_wait, poll=poll):
         return 1
-    if _wait_until(lambda: server_version(server.url) is None, stop_wait, poll):
+    if _wait_until(_gone(server), stop_wait, poll):
         print("==> Stopped.")
         return 0
     print("It hasn't stopped yet. Check with: onw status", file=sys.stderr)
@@ -213,7 +243,7 @@ def restart(
 ) -> int:
     """`onw restart`: comes back the way it was running, in its terminal, in the background or as
     the boot service, so unlike `onw stop` a service is no reason to refuse."""
-    server = upgrade_request.running_server()
+    server = _find_server()
     if server is None:
         print("Open Net Worth isn't running. Start it with: onw start", file=sys.stderr)
         return 1
@@ -221,7 +251,7 @@ def restart(
         server, upgrade_request.RESTART_WORD, "Restarting", heard_wait=heard_wait, poll=poll
     ):
         return 1
-    if _wait_until(lambda: server_version(server.url) is None, stop_wait, poll) and _wait_until(
+    if _wait_until(_gone(server), stop_wait, poll) and _wait_until(
         lambda: server_version(server.url) is not None, boot_wait, poll
     ):
         print(f"==> Running {server_version(server.url)} at {server.url}.")

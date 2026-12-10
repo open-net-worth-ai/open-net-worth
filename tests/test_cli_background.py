@@ -646,3 +646,87 @@ def test_following_a_log_written_on_windows_does_not_double_its_line_endings(log
             file.write(b"new\r\n")
 
     assert follow_while(log, capsys, add) == "new\n"
+
+
+# ── a server that holds the folder but doesn't answer ─────────────────────────
+
+
+@pytest.fixture
+def hung(root, monkeypatch):
+    """A real folder lock held, as a live server holds it, by a server that never answers."""
+    from backend.core.file_lock import lock_exclusive
+
+    monkeypatch.setattr(background, "server_version", lambda _url: None)
+    monkeypatch.setattr(background, "boot_service_runs_this_folder", lambda: False)
+    monkeypatch.setattr(background, "UNRESPONSIVE_HEARD_SECONDS", 0.0)
+    write_lock(root, 4242)
+    handle = open(root / LOCK_NAME, "a+", encoding="utf-8")
+    lock_exclusive(handle)
+    holder = SimpleNamespace(handle=handle)
+    yield holder
+    if not handle.closed:
+        handle.close()
+
+
+def leaves_when_asked(holder) -> threading.Thread:
+    """The server's watcher: hears the request, removes it, and lets go of the folder."""
+
+    def run():
+        path = upgrade_request.stop_path()
+        deadline = time.monotonic() + 5
+        while not path.exists() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        path.unlink(missing_ok=True)
+        time.sleep(0.01)
+        holder.handle.close()
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread
+
+
+def test_a_lock_with_no_live_holder_is_not_a_hung_server(root):
+    write_lock(root, 4242)  # left by a crash: the file is there, nobody holds it
+
+    assert upgrade_request.unresponsive_server() is None
+
+
+def test_a_hung_server_is_found_by_the_folder_it_holds(hung):
+    assert upgrade_request.unresponsive_server() == RunningServer("http://127.0.0.1:1", "")
+
+
+def test_a_hung_server_can_be_stopped(hung, capsys):
+    thread = leaves_when_asked(hung)
+
+    code = background.stop(heard_wait=5, stop_wait=5, poll=0.001)
+    thread.join(5)
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "isn't answering" in out
+    assert "Stopped." in out
+
+
+def test_a_hung_server_can_be_restarted(hung, monkeypatch, capsys):
+    thread = leaves_when_asked(hung)
+    # Answers again only once it has let go of the folder and come back.
+    monkeypatch.setattr(
+        background,
+        "server_version",
+        lambda _url: None if not hung.handle.closed else "9.9.9",
+    )
+
+    code = background.restart(heard_wait=5, stop_wait=5, boot_wait=5, poll=0.001)
+    thread.join(5)
+
+    assert code == 0
+    assert "Running 9.9.9 at http://127.0.0.1:1" in capsys.readouterr().out
+
+
+def test_a_server_too_stuck_to_hear_is_named_with_its_pid(hung, capsys):
+    assert background.restart(heard_wait=0.02, stop_wait=0.02, boot_wait=0.02, poll=0.001) == 1
+
+    err = capsys.readouterr().err
+    assert "too stuck to hear" in err
+    assert "kill -TERM 4242" in err
+    assert not upgrade_request.stop_path().exists()
