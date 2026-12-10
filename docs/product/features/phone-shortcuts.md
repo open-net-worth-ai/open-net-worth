@@ -43,6 +43,30 @@ See [Exposing this beyond localhost](../operations/exposing-beyond-localhost.md)
 
 ## iPhone
 
+### With the Open Net Worth iPhone app
+
+The app has both jobs built in, as Shortcuts actions: **Log Apple Pay Purchases** and **Log
+Finance Notifications**. They appear in Shortcuts as soon as the app is installed and use the
+app's own sign-in, so there is nothing to download and no setup code, and rotating your API token
+doesn't break them. The app's **Settings → Phone shortcuts** walks you through the one automation
+iOS makes you create yourself:
+
+- **Apple Pay, iOS 27+**: in Shortcuts, make a new shortcut and add **Log Apple Pay Purchases**.
+  Tap **Search** (bottom) → **Automation** → **Wallet** and pick your cards. Then tap **Amount** in
+  the action and pick **Amount** from the Wallet step, and the same for Merchant, Name and Card or
+  Pass.
+- **Apple Pay, iOS 26 and earlier**: Shortcuts → **Automation** → **+** → **Wallet**, pick your
+  cards, **Run Immediately**, then a blank automation with **Log Apple Pay Purchases**, each field
+  filled from **Shortcut Input**.
+- **Finance notifications, iOS 27+**: a new shortcut with **Log Finance Notifications**, then
+  **Search** → **Automation** → **Notification** and your bank and wallet apps, each field filled
+  from the Notification step.
+
+They send exactly what the downloadable shortcuts send (the same sentence, `source` and `ref`), so
+everything below about duplicates applies to them too. A payment made without signal is kept on
+the phone and sent the next time you open the app. Without the app, use the downloadable
+shortcuts below.
+
 ### 1. Open the setup page
 
 **Settings → Phone shortcuts → iPhone**:
