@@ -177,7 +177,8 @@ def setup_data(
         path=_SETUP_PATH,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        # Behind a TLS-terminating tunnel the app sees http; the phone is on https.
+        secure=request.url.scheme == "https" or detect_base_url(request).startswith("https://"),
     )
     return response
 

@@ -64,7 +64,7 @@ and returns a QR for `/phone-setup?t=…`, an app page that `main.tsx` renders b
 gate (`components/phoneSetup/`), with the app's theme and UI kit. It reads
 `GET /api/shortcuts/setup?t=` (auth-exempt; the ticket is the credential) for the setup code and the
 install links.
-`GET /api/shortcuts/file?t=&slug=` serves the signed file. A ticket is bound to the API token it
+`GET /api/shortcuts/file/<slug>.shortcut?t=` serves (the older `file?t=&slug=` form still works) the signed file. A ticket is bound to the API token it
 was minted under (any rotation kills it) and, on first view, to that device by an HttpOnly cookie.
 A forwarded link or a photographed QR stops showing the code after first use. Changing or removing
 the password revokes every open ticket too.

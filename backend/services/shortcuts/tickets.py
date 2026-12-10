@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import threading
 import time
 from dataclasses import dataclass, replace
 from typing import Dict, Optional
@@ -44,6 +45,9 @@ class Ticket:
 
 
 _tickets: Dict[str, Ticket] = {}
+# ``claim`` is check-then-set and the setup route is sync (threadpool): two phones opening one
+# link at once must not both see an unbound ticket.
+_claim_lock = threading.Lock()
 
 
 def _fingerprint(api_token: str) -> str:
@@ -92,13 +96,14 @@ def redeem(token: str, api_token: str, *, now: Optional[float] = None) -> Option
 def claim(token: str, device: Optional[str]) -> Optional[str]:
     """Bind ``token`` to the first device that views it; return that device's id, or ``None``
     when ``device`` is not the one it is bound to. Call only after :func:`redeem` succeeded."""
-    ticket = _tickets.get(token or "")
-    if ticket is None:
-        return None
-    if ticket.device is None:
-        bound = device or secrets.token_urlsafe(24)
-        _tickets[token] = replace(ticket, device=bound)
-        return bound
+    with _claim_lock:
+        ticket = _tickets.get(token or "")
+        if ticket is None:
+            return None
+        if ticket.device is None:
+            bound = device or secrets.token_urlsafe(24)
+            _tickets[token] = replace(ticket, device=bound)
+            return bound
     if device and hmac.compare_digest(ticket.device, device):
         return device
     return None

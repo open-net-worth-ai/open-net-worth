@@ -11,13 +11,15 @@ happened.
 Three properties this turn does NOT share with an interactive chat turn:
 
 * **Nobody is watching.** ``set_unattended(True)`` is a statement of fact about
-  the caller, and the hardline tier reads it: ``delete_transactions_where`` and
-  ``apply_payee_rules`` refuse outright, because a "model chose the set"
-  operation cannot be verified after it runs with no human present. Routine
-  writes proceed — see the ADR for why no envelope is imposed here.
+  the caller. It no longer refuses any tool by itself (the hardline tier was
+  removed 2026-08-10, see ``_confirm_gate_v2.enforce_unattended_write``): only a
+  tool set to Blocked is refused here.
 * **The surface cannot render a confirm card.** ``capture:<source>`` is neither
-  ``web`` nor ``connector*``, so ``_confirm_gate`` correctly declines to stage a
-  card nobody could ever tap.
+  ``web`` nor ``connector*``, so the gate declines to stage a card nobody could
+  ever tap, and an Ask-level tool RUNS (an open owner decision, ADR
+  ``2026-10-11-permissions-are-one-value-per-tool``). That is why the captured
+  text is fenced with its markup neutralised (``_fence``): a third party's
+  notification must not be able to close the data block and speak as the prompt.
 * **The session is disposable.** A fresh id per call, cleared in ``finally``, so
   fifty taps a week don't become fifty entries in the session list and no
   unbounded history accumulates.
@@ -95,9 +97,21 @@ notification, so no markdown and no preamble."""
 NO_ANSWER_ERROR = "the turn ended without an answer — nothing was recorded"
 
 _REF_CLAUSE = """
-Set external_refs to [{{"source": "{source}", "ref": "{ref}"}}] on the transaction
-you create. This is the ledger's idempotency key — without it a retried capture
-books the purchase twice."""
+Set external_refs to {refs} on the transaction you create, or, for a trade, pass
+idempotency_key {key} to acquire_lots / dispose_lots. This is the ledger's
+idempotency key — without it a retried capture books the money twice."""
+
+# Tools whose reply names the ledger row a capture created, and the key that row's id is
+# under: ``add_transactions`` lists ``results[].id``; a trade books its own cash row and
+# reports it as ``cash_leg_id`` (single call) or ``results[].cash_leg_id`` (batch form).
+_BOOKING_TOOLS = ("add_transactions", "acquire_lots", "dispose_lots")
+
+
+def _fence(text: str) -> str:
+    """``text`` with its angle brackets neutralised, so nothing inside it can close
+    ``</captured_text>`` and continue as prompt — a notification's wording is chosen by
+    whoever sent it, and a capture turn runs Ask-level tools with no card."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _today() -> str:
@@ -166,9 +180,14 @@ async def run_capture(
     _tool_names: dict[str, str] = {}
     created_txn_ids: list[str] = []
 
-    prompt = _PROMPT.format(source=source, text=text, today=_today())
+    prompt = _PROMPT.format(source=json.dumps(source), text=_fence(text), today=_today())
     if ref:
-        prompt += _REF_CLAUSE.format(source=source, ref=ref)
+        # JSON-encoded, never spliced raw: ``ref`` is caller-chosen and a bare quote in it
+        # would end the string and continue as prompt.
+        refs = json.dumps([{"source": source, "ref": ref}], ensure_ascii=False)
+        prompt += _REF_CLAUSE.format(
+            refs=refs, key=json.dumps(f"capture:{source}:{ref}", ensure_ascii=False)
+        )
 
     # The conversation is KEPT — it is the record of what came in and what Lucius booked —
     # but is listed under Captures, never among the chats you switch between.
@@ -197,7 +216,7 @@ async def run_capture(
                     tools_used.append(name)
                     _tool_names[event.get("id", "")] = name
             elif kind == "tool_done":
-                if _tool_names.get(event.get("id", "")) == "add_transactions":
+                if _tool_names.get(event.get("id", "")) in _BOOKING_TOOLS:
                     created_txn_ids.extend(_created_ids(event.get("result")))
             elif kind == "data_changed":
                 domains.update(event.get("domains") or [])
@@ -282,8 +301,9 @@ def capture_title(text: str) -> str:
 
 
 def _created_ids(result: object) -> list[str]:
-    """Transaction ids ``add_transactions`` reports as newly created, from its own JSON reply
-    (``results: [{"index", "status", "id"}, ...]`` — see ``ai/tools/ledger.py``). Tolerant of
+    """Transaction ids a booking tool reports as newly created, from its own JSON reply:
+    ``add_transactions``' ``results: [{"index", "status", "id"}, ...]`` (``ai/tools/ledger.py``)
+    or a trade's ``cash_leg_id`` (``ai/tools/lots.py``, single or batch form). Tolerant of
     anything else: a malformed or error result yields no ids rather than raising, since this
     is read for a best-effort idempotency attach, never for the turn's own success/failure."""
     if not isinstance(result, str):
@@ -295,9 +315,15 @@ def _created_ids(result: object) -> list[str]:
     if not isinstance(parsed, dict):
         return []
     ids = []
-    for row in parsed.get("results") or []:
-        if isinstance(row, dict) and row.get("status") == "created" and row.get("id"):
+    rows = parsed.get("results") if isinstance(parsed.get("results"), list) else [parsed]
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if row.get("status") == "created" and row.get("id"):
             ids.append(row["id"])
+        # A trade's own cash row; an idempotent replay wrote nothing new.
+        elif row.get("ok") and not row.get("idempotent") and row.get("cash_leg_id"):
+            ids.append(row["cash_leg_id"])
     return ids
 
 
@@ -409,7 +435,7 @@ async def _run_with_retries(text: str, *, source: str, ref: Optional[str]) -> di
 def _safe_to_retry(result: dict, source: str, ref: Optional[str]) -> bool:
     """A retry must never book a purchase twice: only a turn that changed nothing, and whose
     ref has not landed on a row, runs again."""
-    if result.get("domains_changed") or "add_transactions" in (result.get("tools_used") or []):
+    if result.get("domains_changed") or set(_BOOKING_TOOLS) & set(result.get("tools_used") or []):
         return False
     return not (ref and already_captured(source, ref))
 
