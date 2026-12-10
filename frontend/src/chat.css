@@ -2115,6 +2115,15 @@
       visibility: visible;
     }
   }
+  /* A touch screen has no hover, and tapping a bubble (a plain div) never focuses it: with
+     only the rules above, Copy and the time were unreachable on a phone. Always shown there. */
+  @media (hover: none) {
+    .msg-footer,
+    .msg-footer:has(.msg-restore, .msg-restore-done) > * {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
   .msg-footer .msg-copy-btn,
   .msg-footer .msg-restore-trigger {
     height: 100%;

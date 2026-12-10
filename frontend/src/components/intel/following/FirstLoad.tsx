@@ -6,7 +6,7 @@ import { Crumb } from './Crumb'
  *  view: what is being fetched and why it takes a moment, over a skeleton of what is coming. */
 export function FetchBanner({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="fol-fetch-dock">
+    <div className="fol-fetch-dock mb-anchored">
       <div className="asd-refreshing-banner" role="status" aria-live="polite">
         <span className="asd-refreshing-spinner" aria-hidden="true" />
         <div className="asd-refreshing-text">

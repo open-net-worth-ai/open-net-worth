@@ -24,6 +24,8 @@ const ANCHORED: Record<string, string> = {
   '../tabs/assets/Assets.tsx': 'as-toast mb-anchored',
   '../tabs/overview/OvToast.tsx': 'ov-toast mb-anchored',
   '../intel/ScanToast.tsx': 'intel-scan-toast mb-anchored',
+  '../tabs/connectors/primitives.tsx': 'rd-toast mb-anchored',
+  '../intel/following/FirstLoad.tsx': 'fol-fetch-dock mb-anchored',
 }
 
 describe('mobile tab-bar clearance', () => {

@@ -154,6 +154,13 @@
   gap: 10px;
   padding-top: 4px;
 }
+/* Unlayered, so the desktop ceiling above beats the phone sheet's (@layer legacy): restate it.
+   `100vh` on iOS is the large viewport and ignores the keyboard. */
+@media (max-width: 640px) {
+  .ui-modal-card.rl-editor {
+    max-height: var(--sheet-visible-max-height);
+  }
+}
 @media (max-width: 600px) {
   .ui-modal-card.rl-editor {
     align-self: auto;

@@ -546,7 +546,7 @@ export function useToast(): [(m: string) => void, JSX.Element | null] {
     timer.current = setTimeout(() => setMsg(null), 2200)
   }
   const node = msg ? (
-    <div className="rd-toast" role="status">
+    <div className="rd-toast mb-anchored" role="status">
       {msg}
     </div>
   ) : null
