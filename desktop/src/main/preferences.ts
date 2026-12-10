@@ -12,6 +12,7 @@ export interface DevicePreferences {
   notifications: boolean;
   keepAwake: boolean;
   activitySetupComplete: boolean;
+  localePreference?: string;
   folders: FolderLocator[];
   deliveredNotifications: string[];
   moved: MovedMarker | null;
@@ -28,6 +29,11 @@ interface StoredPreferences extends Omit<DevicePreferences, keyof BookPreference
 
 // A port the backend would refuse reads as "none yet": a bad value must never stop a book opening.
 const bookPort = (value: unknown): number | null => Number.isInteger(value) && (value as number) >= 1024 && (value as number) <= 65535 ? value as number : null;
+
+// The renderer knows which languages it ships, including on a server newer than this host.
+export function localePreference(value: unknown): string | undefined {
+  return typeof value === 'string' && (value === 'system' || /^[a-z]{2}$/.test(value)) ? value : undefined;
+}
 
 class InvalidPreferences extends Error { constructor() { super('Desktop preferences are invalid.'); } }
 
@@ -57,7 +63,7 @@ export class Preferences {
       if (typeof saved.activitySetupComplete !== 'boolean' || typeof saved.keepAwake !== 'boolean') throw new InvalidPreferences();
       if (saved.selectedServerUrl !== null && typeof saved.selectedServerUrl !== 'string') throw new InvalidPreferences();
       if (typeof saved.background !== 'boolean' || typeof saved.launchAtLogin !== 'boolean' || typeof saved.notifications !== 'boolean' || !saved.books || typeof saved.books !== 'object' || Array.isArray(saved.books) || saved.selectedBookFolder !== null && typeof saved.selectedBookFolder !== 'string' || Object.values(saved.books).some(book => !Array.isArray(book.folders) || !Array.isArray(book.deliveredNotifications))) throw new InvalidPreferences();
-      this.value = saved;
+      this.value = { ...saved, localePreference: localePreference(saved.localePreference) };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') await this.setAside(error);
       return;
@@ -82,7 +88,8 @@ export class Preferences {
     return nextWrite;
   }
 
-  async activateBook(root: string): Promise<void> { await this.writes; this.activeBook = root; }
+  flush(): Promise<void> { return this.writes; }
+  async activateBook(root: string): Promise<void> { await this.flush(); this.activeBook = root; }
   rememberBook(root: string): Promise<void> { return this.save({ selectedBookFolder: root }); }
   bookPort(root: string): number | null { return this.scope(root).port; }
   rememberBookPort(root: string, port: number): Promise<void> { return this.saveForBook(root, { port }); }
