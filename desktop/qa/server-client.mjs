@@ -290,6 +290,33 @@ try {
     "browser and desktop share the server book while ordinary web has no connection controls",
   );
 
+  const appearance = `${serverA.origin}/settings?sub=appearance`;
+  await page.goto(appearance);
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("ru");
+  const russianLanguage = page.getByRole("combobox", {
+    name: "Язык",
+    exact: true,
+  });
+  await russianLanguage.waitFor();
+  assert.equal(
+    await page.evaluate(() => window.onwDesktopClient.getLocalePreference()),
+    "ru",
+  );
+  await browserPage.goto(appearance);
+  assert.equal(
+    await browserPage
+      .getByRole("combobox", { name: "Language", exact: true })
+      .inputValue(),
+    "system",
+  );
+  await russianLanguage.selectOption("en");
+  await page.getByRole("combobox", { name: "Language", exact: true }).waitFor();
+  check(
+    "server mode saves the desktop language independently of a browser on the same book",
+  );
+
   await menu("Connection…");
   await (
     await choice()
@@ -380,6 +407,11 @@ try {
   assert.equal(
     (await api(page, `/api/accounts/${account.id}`)).balance,
     1221.5,
+  );
+  await page.goto(appearance);
+  assert.equal(
+    await page.getByRole("combobox", { name: "Language", exact: true }).inputValue(),
+    "en",
   );
   check(
     "restart remembers server mode, preserves the local book and keeps server changes",

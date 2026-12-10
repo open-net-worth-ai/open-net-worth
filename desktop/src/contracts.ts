@@ -12,6 +12,8 @@ export interface DesktopClientBridge {
   getConnection(): Promise<DesktopConnection>;
   changeConnection(serverForm?: boolean): Promise<void>;
   openBrowser(): Promise<void>;
+  getLocalePreference?(): Promise<string | undefined>;
+  setLocalePreference?(preference: string): Promise<void>;
   // Private Cloud only: replace this window's session through a forced sign-in, then return to `returnPath`.
   requestFreshSignIn?(returnPath: string): Promise<void>;
   openActivitySettings?(): Promise<void>;

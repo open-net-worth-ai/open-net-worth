@@ -4,8 +4,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 // translation has not reached yet falls back to it per key.
 // Each language is a folder of one flat JSON file per AREA of the app (locales/<lang>/<area>.json,
 // keys prefixed `<area>.`), merged here, so areas are translated and reviewed independently.
-// Per-DEVICE (localStorage), like the theme: each person picks the language on the device
-// they use. Number, date and currency formatting are a separate preference (utils/format.ts)
+// Per-device: stored in the browser or in the desktop host's preferences.
+// Number, date and currency formatting are a separate preference (utils/format.ts)
 // and do not follow this. ADR 2026-12-02-the-interface-language-is-a-per-device-choice-over-flat-locale-files.
 // That every key used in code exists, and every language covers every key, is enforced by
 // i18n.test.ts and scripts/check-i18n.mjs (no inline interface text left in components).
@@ -42,12 +42,14 @@ export type LocalePreference = Locale | 'system'
 export const LOCALE_STORAGE_KEY = 'onw-locale'
 
 const listeners = new Set<() => void>()
+let desktopPreference: LocalePreference | undefined
 
 function isLocale(v: string | null | undefined): v is Locale {
   return !!v && Object.prototype.hasOwnProperty.call(LOCALES, v)
 }
 
 export function getLocalePreference(): LocalePreference {
+  if (desktopPreference !== undefined) return desktopPreference
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY)
     return isLocale(stored) ? stored : 'system'
@@ -79,18 +81,43 @@ function apply() {
   listeners.forEach((l) => l())
 }
 
-export function setLocalePreference(pref: LocalePreference): void {
-  try {
-    if (pref === 'system') localStorage.removeItem(LOCALE_STORAGE_KEY)
-    else localStorage.setItem(LOCALE_STORAGE_KEY, pref)
-  } catch {
-    // Private-mode storage failure: the language still applies for this page load.
+export async function setLocalePreference(pref: LocalePreference): Promise<void> {
+  const save = globalThis.window?.onwDesktopClient?.setLocalePreference
+  if (save) {
+    await save(pref)
+    desktopPreference = pref
+  } else {
+    try {
+      if (pref === 'system') localStorage.removeItem(LOCALE_STORAGE_KEY)
+      else localStorage.setItem(LOCALE_STORAGE_KEY, pref)
+    } catch {
+      // Some browser privacy settings block access to local storage.
+    }
   }
   apply()
 }
 
 /** Boot-time wiring: stamp <html lang> and follow a browser language change while 'system'. */
-export function initLocale(): void {
+export async function initLocale(): Promise<void> {
+  desktopPreference = undefined
+  const bridge = globalThis.window?.onwDesktopClient
+  if (bridge?.getLocalePreference) {
+    try {
+      const stored = await bridge.getLocalePreference()
+      if (stored !== undefined) {
+        desktopPreference = isLocale(stored) ? stored : 'system'
+      } else {
+        // A connection switch clears the storage used by older desktop clients.
+        const previous = getLocalePreference()
+        if (previous !== 'system' && bridge.setLocalePreference) {
+          await bridge.setLocalePreference(previous)
+          desktopPreference = previous
+        }
+      }
+    } catch {
+      // Fall back to the current origin's storage if the desktop settings are unavailable.
+    }
+  }
   apply()
   if (typeof window !== 'undefined') window.addEventListener('languagechange', apply)
 }
@@ -211,7 +238,7 @@ export function useLocale(): Locale {
 
 export function useLocalePreference(): {
   preference: LocalePreference
-  setPreference: (p: LocalePreference) => void
+  setPreference: (p: LocalePreference) => Promise<void>
 } {
   const preference = useSyncExternalStore(subscribe, getLocalePreference, getLocalePreference)
   return { preference, setPreference: setLocalePreference }

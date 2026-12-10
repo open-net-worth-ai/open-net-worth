@@ -44,7 +44,8 @@ On a phone the sections are a grouped list — tap one to open it, and use the b
 1. Open **Settings → Appearance**.
 2. Under **Theme**, pick a **Language**: English, Deutsch (German), Tiếng Việt (Vietnamese), Русский (Russian), Español (Spanish), or 简体中文 (Simplified Chinese).
    **Browser default** uses your browser's language when it is one of these, else English.
-3. It applies to this device only, straight away, to every screen. Numbers and dates keep the
+3. It applies to this device only, straight away, to every screen. The desktop app remembers
+   the choice after a restart and when you open another book. Numbers and dates keep the
    **Currency & format** setting, and Lucius answers in whatever language you write in. Text
    the server writes (error details, Lucius's own messages, these help pages) stays as written.
 

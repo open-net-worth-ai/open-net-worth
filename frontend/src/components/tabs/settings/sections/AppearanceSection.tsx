@@ -130,7 +130,11 @@ export function AppearanceSection({ toast }: SectionProps) {
           >
             <Select
               value={language.preference}
-              onChange={(e) => language.setPreference(e.target.value as LocalePreference)}
+              onChange={(e) => {
+                void language
+                  .setPreference(e.target.value as LocalePreference)
+                  .catch(() => toast(t('settings.desktop.saveFailed')))
+              }}
               aria-label={t('settings.appearance.language')}
             >
               <option value="system">{t('language.system')}</option>

@@ -64,6 +64,7 @@ jobs:
           ONW_DESKTOP_RUNTIME="$PWD/runtime" node qa/default-book.mjs
           ONW_DESKTOP_RUNTIME="$PWD/runtime" node qa/book-picker.mjs
           ONW_DESKTOP_RUNTIME="$PWD/runtime" node qa/close.mjs
+          ONW_DESKTOP_RUNTIME="$PWD/runtime" node qa/language.mjs
           npx playwright install chromium
           ONW_DESKTOP_RUNTIME="$PWD/runtime" node qa/browser.mjs
           node qa/server-client.mjs
@@ -338,6 +339,7 @@ jobs:
           xvfb-run -a node qa/default-book.mjs
           xvfb-run -a node qa/book-picker.mjs
           xvfb-run -a node qa/close.mjs
+          xvfb-run -a node qa/language.mjs
           npx playwright install --with-deps chromium
           xvfb-run -a node qa/browser.mjs
           # qa/server-client.mjs runs on macOS only: on Linux, Escape in the activity prompt closes

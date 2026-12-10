@@ -203,11 +203,52 @@ describe('translate', () => {
 })
 
 describe('locale preference', () => {
-  afterEach(() => {
+  afterEach(async () => {
     localStorage.clear()
     vi.restoreAllMocks()
-    setLocalePreference('system')
+    vi.unstubAllGlobals()
+    await initLocale()
   })
+
+  it('moves an existing desktop language out of storage cleared on connection switch', async () => {
+    let saved: string | undefined
+    const save = vi.fn(async (value: string) => {
+      saved = value
+    })
+    vi.stubGlobal('onwDesktopClient', {
+      getLocalePreference: async () => saved,
+      setLocalePreference: save,
+    })
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru')
+    await initLocale()
+    localStorage.clear()
+    await initLocale()
+    expect(getLocale()).toBe('ru')
+    expect(save).toHaveBeenCalledExactlyOnceWith('ru')
+  })
+
+  it.each([
+    ['system', 'en'],
+    ['de', 'de'],
+    ['read error', 'ru'],
+  ])(
+    'does not import the old language over a desktop choice or failed read (%s)',
+    async (stored, expected) => {
+      const save = vi.fn()
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+      vi.stubGlobal('onwDesktopClient', {
+        getLocalePreference: async () => {
+          if (stored === 'read error') throw new Error('Unavailable')
+          return stored
+        },
+        setLocalePreference: save,
+      })
+      localStorage.setItem(LOCALE_STORAGE_KEY, 'ru')
+      await initLocale()
+      expect(getLocale()).toBe(expected)
+      expect(save).not.toHaveBeenCalled()
+    },
+  )
 
   it('defaults from the browser languages, matching on the base tag', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR', 'de-AT', 'en'])

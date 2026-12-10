@@ -12,7 +12,7 @@ import { chooseImportFiles, saveExport } from './dialogs';
 import { readSelectedFiles, supportedFile } from './files';
 import { FolderWatcher } from './folders';
 import { NativeNotifications } from './notifications';
-import { Preferences, settingsPatch, type SettingsPatch } from './preferences';
+import { localePreference, Preferences, settingsPatch, type SettingsPatch } from './preferences';
 import { setKeepAwake } from './keep-awake';
 import { handOverToInstaller, showUpdateProgress } from './update-progress';
 import { UPDATE_HANDOFF_FLAG, installNotice, macBundlePath, notificationsOn, pendingMacInstall, reopenAfterInstall } from './update-handoff';
@@ -157,7 +157,7 @@ function shutdown(): Promise<void> {
   activity?.destroy();
   reports?.destroy();
   main?.prepareQuit();
-  const stop = async () => { await drainWorkers(); await backend?.stop(); };
+  const stop = async () => { await drainWorkers(); await Promise.all([backend?.stop(), preferences?.flush()]); };
   return (books ? books.exclusive(stop) : stop()).finally(() => {
     tray?.destroy();
     tray = null;
@@ -567,6 +567,16 @@ function withLocalBackend<T>(root: string, work: (local: MoveEndpoint) => Promis
 }
 
 function registerIpc(): void {
+  ipcMain.handle('desktop-client:get-locale', event => {
+    main!.authorizeClient(event);
+    return preferences!.current.localePreference;
+  });
+  ipcMain.handle('desktop-client:set-locale', (event, value: unknown) => {
+    main!.authorizeClient(event);
+    const preference = localePreference(value);
+    if (!preference) throw new Error('Invalid interface language.');
+    return preferences!.save({ localePreference: preference });
+  });
   ipcMain.handle('desktop-client:activity-settings', event => { main!.authorizeClient(event); if (!activity || connectionDialog?.isOpen || starting || quitting) throw new Error('Wait for the current operation to finish.'); return activity.show(); });
   ipcMain.handle('desktop-report:open', (event, error: unknown) => { main!.authorizeClient(event, true); return openReport(typeof error === 'string' ? error.slice(0, 4000) : undefined); });
   ipcMain.handle('desktop-client:get-connection', event => { main!.authorizeClient(event, true); return currentConnection(); });
