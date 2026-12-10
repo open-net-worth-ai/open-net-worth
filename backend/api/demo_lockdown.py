@@ -64,6 +64,8 @@ _LOCKED: tuple[_Rule, ...] = (
         r"^/api/model-config/providers/[^/]+/reveal-key$",
         r"^/api/connectors/[^/]+/secret/[^/]+$",
         r"^/api/shortcuts/(setup|file|setup-code)(/[^/]+)?$",
+        # pairing a phone for push hands its relay credential to this server
+        r"^/api/phone-push(/.*)?$",
         r"^/api/auth/api-token(/rotate)?$",
     ),
     *_rules(

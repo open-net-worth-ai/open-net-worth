@@ -232,6 +232,12 @@ jobs:
       - name: pytest (token_context_window on)
         run: python3 -m pytest -q -m "not integration" -n auto --flag token_context_window=on $(cat tests/token_context_window_on_files.txt)
 
+      # docs/FEATURE_FLAGS.md rule 3: phone_push defaults OFF, so the `test` job proves the off
+      # path; every notify fan-out and the password-change revoke run again with it ON (the
+      # phone channel is then registered and consulted on every send). Remove with the flag.
+      - name: pytest (phone_push on)
+        run: python3 -m pytest -q -m "not integration" -n auto --flag phone_push=on tests/test_notify_service.py tests/test_outbound_channels.py tests/test_notification_titles_and_single_row.py tests/test_alert_channels.py tests/test_auth.py tests/test_mcp_oauth_server_tokens.py
+
   # --- test-windows: the backend imports and the Windows-ported areas pass on windows-latest.
   # The focused list is every area with platform-specific code (locks, process trees, anchored
   # directory access, the sandbox, autostart, self-upgrade, instance claim, desktop bootstrap). The full suite

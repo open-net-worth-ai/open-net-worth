@@ -466,7 +466,17 @@ def notifiable_channels() -> List[dict]:
         }
         for view in list_connectors()
         if CATALOG[view.kind].notify_channel is not None
-    ]
+    ] + _phone_push_channel()
+
+
+def _phone_push_channel() -> List[dict]:
+    """The paired iPhones, as one more channel an alert kind can be routed to. Not a connector
+    (pairing happens on the phone), so it joins only while flag ``phone_push`` is on."""
+    from backend.services.phone_push import service as phone_push
+
+    if not phone_push.enabled():
+        return []
+    return [{"id": "phone_push", "label": "iPhone", "available": phone_push.has_devices()}]
 
 
 def known_channel_ids() -> set[str]:

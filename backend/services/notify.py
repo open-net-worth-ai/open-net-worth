@@ -158,3 +158,6 @@ async def _in_app_send(message: str, title: str | None = None) -> dict:
 # Register the in-app channel at import so there is always ≥1 channel (AC-9). The
 # Telegram channel registers itself from connectors/ when the connector boots.
 register_channel("in_app", _in_app_send)
+
+# The iPhone push channel registers itself the same way; it sends nothing while its flag is off.
+from backend.services.phone_push import channel as _phone_push_channel  # noqa: E402,F401

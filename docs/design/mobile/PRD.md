@@ -184,7 +184,10 @@ Rules:
   Home Screen widgets for net worth and Ready to Assign.
 - **v0.3 — push:** approvals and the daily briefing on the lock screen. Needs an ADR choosing a
   relay model. Recommended: an open-source, content-blind relay — the push carries "Lucius needs
-  an answer", never an amount, a payee or a name.
+  an answer", never an amount, a payee or a name. Accepted and built (flag `phone_push`): ADR
+  `2026-12-09-iphone-push-goes-through-a-content-blind-relay-as-end-to-end-encrypted-payloads`
+  (content is end-to-end encrypted to the device, so it can be shown and the relay stays blind);
+  protocol sketch in [`PUSH_RELAY.md`](PUSH_RELAY.md).
 - **Later:** voice calls (the server already resolves spoken approvals, `voice/cards.py`); native
   screens only where the web view is clearly worse; multiple servers; household-aware pairing
   (each partner's phone is that partner).

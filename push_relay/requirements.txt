@@ -1,0 +1,5 @@
+fastapi>=0.110
+uvicorn>=0.29
+httpx[http2]>=0.27
+cryptography>=42
+pydantic>=2

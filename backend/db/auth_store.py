@@ -50,15 +50,21 @@ from backend.db.tables import secret_config
 
 
 def _revoke_connected_apps(reason: str) -> None:
-    """Every app connected through the MCP OAuth server was approved with the OLD password, so a
-    change, reset or removal revokes them all — first, so a failure here fails the password write
-    rather than leaving a grant the owner meant to cut off (ADR
+    """Every app connected through the MCP OAuth server, and every phone paired for push, was
+    approved with the OLD password, so a change, reset or removal revokes them all — first, so
+    a failure here fails the password write rather than leaving a grant the owner meant to cut
+    off (ADR
     2026-11-16-hosted-ai-apps-connect-to-mcp-through-the-apps-own-oauth-server)."""
     from datetime import datetime, timezone
 
     from backend.db.mcp_oauth_store import McpOAuthStore
+    from backend.db.phone_push_store import PhonePushStore
 
     McpOAuthStore().revoke_all_if_present(reason, datetime.now(timezone.utc).isoformat())
+    # A phone paired for push was paired under the old password too: it stops getting
+    # notifications until it is paired again (its relay registration simply goes unused).
+    if PhonePushStore().get().get("devices"):
+        PhonePushStore().forget_devices()
 
 
 class AuthStore(NamespacedSettingsStore):

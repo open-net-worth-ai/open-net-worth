@@ -51,8 +51,9 @@ export interface AlertChannel {
 
 // Channels the backend can send to but the Connectors screen offers no way to add
 // (connectors/catalog.ts: webhook is "intentionally not an addable card"). Offering one that is
-// not already set up would point the user at a setup screen that does not exist.
-const NOT_ADDABLE = new Set(['webhook'])
+// not already set up would point the user at a setup screen that does not exist. An iPhone is
+// paired from the phone itself (Settings → Notifications in the iOS app), never from here.
+const NOT_ADDABLE = new Set(['webhook', 'phone_push'])
 
 /** The channels worth showing: every one that works, plus an addable one to set up, plus any
  * `inUse` id (so a saved choice is never hidden) — never a dead end. */

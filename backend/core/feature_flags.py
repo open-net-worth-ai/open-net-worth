@@ -354,6 +354,21 @@ FLAGS: tuple[Flag, ...] = (
         kind="kill_switch",
     ),
     Flag(
+        name="phone_push",
+        title="Notifications on your iPhone",
+        description=(
+            "The iPhone app can get your notifications on its Lock Screen. Each one is "
+            "encrypted on this server for that phone alone, so the push relay and Apple carry "
+            "it without being able to read it; tapping it only opens the app. Off: the phone "
+            "gets no notifications, and nothing is sent to the relay."
+        ),
+        default=False,
+        owner="owner",
+        added=date(2026, 12, 10),
+        remove_by=date(2027, 4, 1),
+        kind="release",
+    ),
+    Flag(
         name="token_context_window",
         title="Compact Lucius conversations by size, not message count",
         description=(

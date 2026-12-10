@@ -180,6 +180,7 @@ from backend.api.options import router as options_router
 from backend.api.paper_trading import qa_router as paper_trading_qa_router
 from backend.api.paper_trading import router as paper_trading_router
 from backend.api.payees import router as payees_router
+from backend.api.phone_push import router as phone_push_router
 from backend.api.plaid_api import router as plaid_router
 from backend.api.plan_outlook import router as plan_outlook_router
 from backend.api.plan_state import router as plan_state_router
@@ -1218,6 +1219,7 @@ app.include_router(desktop_router)
 app.include_router(chat_suggestions_router)
 app.include_router(capture_router)
 app.include_router(shortcuts_router)
+app.include_router(phone_push_router)
 app.include_router(mcp_connect_router)
 app.include_router(upload_router)
 app.include_router(import_router)

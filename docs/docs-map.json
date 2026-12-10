@@ -59,6 +59,9 @@
     { "glob": "frontend/src/components/tabs/settings/sections/[Mm]cp*", "docs": ["docs/product/operations/connect-ai-apps.md", "docs/product/features/settings.md"] },
     { "glob": "frontend/src/components/tabs/settings/sections/Shortcuts*", "docs": ["docs/product/features/phone-shortcuts.md", "docs/product/features/settings.md"] },
     { "glob": "backend/services/shortcuts/**", "docs": ["docs/product/features/phone-shortcuts.md"] },
+    { "glob": "backend/services/phone_push/**", "docs": ["docs/product/features/phone-notifications.md"] },
+    { "glob": "backend/api/phone_push*", "docs": ["docs/product/features/phone-notifications.md"] },
+    { "glob": "push_relay/**", "docs": ["push_relay/README.md", "docs/product/features/phone-notifications.md"] },
     { "glob": "backend/api/shortcuts*", "docs": ["docs/product/features/phone-shortcuts.md"] },
     { "glob": "frontend/src/**", "docs": ["docs/product/features", "docs/product/getting-started"] },
     { "glob": "backend/api/**", "docs": ["docs/product/features", "docs/product/reference"] }

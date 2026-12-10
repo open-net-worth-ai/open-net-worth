@@ -977,7 +977,7 @@ def test_notifiable_channels_lists_delivery_capable_only_with_availability():
     chans = svc.notifiable_channels()
     by_id = {c["id"]: c for c in chans}
     # telegram/webhook/email-send are notify channels; no mcp, no in_app.
-    assert set(by_id) == {"telegram", "webhook", "email"}
+    assert set(by_id) - {"phone_push"} == {"telegram", "webhook", "email"}
     assert by_id["telegram"]["available"] is True
     assert by_id["webhook"]["available"] is False  # configured but disabled
     assert by_id["email"]["available"] is False  # nothing set up

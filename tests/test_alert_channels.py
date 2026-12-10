@@ -77,7 +77,7 @@ def test_alert_channels_endpoint_lists_connector_derived_channels(isolate):
     assert res.status_code == 200
     by_id = {c["id"]: c for c in res.json()["channels"]}
     # telegram/webhook/email-send; no in_app, no mcp.
-    assert set(by_id) == {"telegram", "webhook", "email"}
+    assert set(by_id) - {"phone_push"} == {"telegram", "webhook", "email"}
     assert by_id["telegram"]["available"] is True
     assert by_id["webhook"]["available"] is False
 
@@ -360,4 +360,4 @@ def test_get_alert_channels_tool_lists_channels(isolate):
     text, proposed = asyncio.run(get_alert_channels({}))
     assert proposed is None
     ids = {c["id"] for c in json.loads(text)["channels"]}
-    assert ids == {"telegram", "webhook", "email"}
+    assert ids - {"phone_push"} == {"telegram", "webhook", "email"}
