@@ -43,7 +43,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from backend.core.config import get_settings
+from backend.core.config import gateway_active, get_settings
 from backend.db.payload_store import NamespacedSettingsStore
 from backend.db.tables import runtime_state
 
@@ -109,6 +109,13 @@ BACKUP_ENABLED_FLAG = "backup_enabled"
 BACKUP_RETENTION_DAYS_KEY = "backup_retention_days"
 MCP_PUBLIC_URL_KEY = "mcp_public_url"
 DEFAULT_BACKUP_RETENTION_DAYS = 30
+# A hosted (gateway-mode) agent has a small data disk and an operator who never sees it fill:
+# when its owner has not chosen a window, daily backups are kept for a week, not a month.
+HOSTED_BACKUP_RETENTION_DAYS = 7
+# Outcome of the daily backup, written by services/backup.py and read by GET /api/health:
+# the last success (ISO UTC) and, while runs keep failing, when the failing began.
+BACKUP_LAST_OK_KEY = "backup_last_ok_at"
+BACKUP_FAILING_SINCE_KEY = "backup_failing_since"
 
 # Unattended-write notification toggle (Settings > Permissions). Default TRUE (opt-out, not
 # opt-in) — unlike the script/code-exec kill switches above, an unattended write's immediate
@@ -224,16 +231,35 @@ class AppConfigStore(NamespacedSettingsStore):
             self.save(raw, conn=conn)
 
     def get_backup_retention_days(self) -> int:
-        """How many days of daily backups to keep (services/backup.py). Default 30;
-        clamped to [1, 365] on read so a bad stored value can't disable pruning entirely
-        or discard everything on the next run."""
-        try:
-            days = int(
-                self._read_raw().get(BACKUP_RETENTION_DAYS_KEY, DEFAULT_BACKUP_RETENTION_DAYS)
+        """How many days of daily backups to keep (services/backup.py). The owner's stored
+        choice wins; with none, 30 days — or 7 on a hosted agent (gateway mode). Clamped to
+        [1, 365] on read so a bad stored value can't disable pruning entirely or discard
+        everything on the next run."""
+        raw = self._read_raw().get(BACKUP_RETENTION_DAYS_KEY)
+        if raw is None:
+            return (
+                HOSTED_BACKUP_RETENTION_DAYS if gateway_active() else DEFAULT_BACKUP_RETENTION_DAYS
             )
+        try:
+            days = int(raw)
         except (TypeError, ValueError):
             return DEFAULT_BACKUP_RETENTION_DAYS
         return max(1, min(365, days))
+
+    def get_backup_outcome(self) -> dict:
+        """``{last_ok_at, failing_since}`` of the daily backup; either is None when unknown."""
+        raw = self._read_raw()
+        return {
+            "last_ok_at": raw.get(BACKUP_LAST_OK_KEY),
+            "failing_since": raw.get(BACKUP_FAILING_SINCE_KEY),
+        }
+
+    def set_backup_outcome(self, *, last_ok_at: str | None, failing_since: str | None) -> None:
+        with self._use_conn(None) as conn:
+            raw = self._read_raw(conn=conn)
+            raw[BACKUP_LAST_OK_KEY] = last_ok_at
+            raw[BACKUP_FAILING_SINCE_KEY] = failing_since
+            self.save(raw, conn=conn)
 
     def set_backup_retention_days(self, days: int) -> int:
         """Persist the backup retention window (clamped to [1, 365])."""

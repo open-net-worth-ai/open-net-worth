@@ -17,7 +17,8 @@ from pathlib import Path
 from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 
-from backend.core.errors import MigrationError
+from backend.core import disk_space
+from backend.core.errors import InsufficientDiskSpaceError, MigrationError
 from backend.core.instance_lock import held_by_other
 from backend.core.paths import DATA_DIR
 
@@ -26,8 +27,9 @@ _log = logging.getLogger(__name__)
 # ONW_DATABASE_URL points the database file itself.
 BACKUP_DIR = DATA_DIR / "backups" / "db"
 # Retention: an unbounded pre-migrate-*.db pile grows one file per boot that hits a
-# pending migration. Keep the newest N (the new backup itself counts as one of them).
-_BACKUP_KEEP = 5
+# pending migration. Keep the newest N (the new backup itself counts as one of them) — and
+# fewer when they take too much of the disk (`disk_space.over_budget`).
+_BACKUP_KEEP = 2
 # How long ensure_migrated waits for a database another process has open to reach
 # head on its own before refusing — see the live-instance-lock guard below.
 # Overridable by tests so the wait doesn't actually take 30 real seconds.
@@ -209,6 +211,7 @@ def _unknown_current_revision(url: str) -> str | None:
 
 def _sqlite_backup(db_path: Path) -> Path:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    _make_room(db_path)
     # Owner-only (FR-I3): pre-migrate-*.db backups are full copies of the financial
     # database — they must not sit world-readable at 0755.
     os.chmod(BACKUP_DIR, 0o700)
@@ -237,6 +240,39 @@ def _sqlite_backup(db_path: Path) -> Path:
         raise MigrationError(f"pre-migrate backup failed verification: {ok}", path=str(dest))
     _prune_old_backups(dest)
     return dest
+
+
+def _old_backups_newest_first(keep: Path | None = None) -> list[Path]:
+    dated: list[tuple[float, Path]] = []
+    for p in BACKUP_DIR.glob("pre-migrate-*.db"):
+        if p == keep:
+            continue
+        try:
+            dated.append((p.stat().st_mtime, p))
+        except OSError:
+            continue  # vanished between glob and stat — nothing to prune
+    dated.sort(key=lambda pair: pair[0], reverse=True)
+    return [p for _, p in dated]
+
+
+def _make_room(db_path: Path) -> None:
+    """Refuse BEFORE writing when the copy would leave the disk under its free floor: a
+    half-written copy on a full disk is what stranded a hosted agent's update (2026-12-11).
+    Older copies are dropped oldest-first to make room, but the newest one is never touched —
+    the live database is not modified here, so refusing leaves everything as it was and the
+    boot stops (fail-closed), telling the operator what to free."""
+    needed = disk_space.file_bytes(db_path)
+    droppable = list(reversed(_old_backups_newest_first()[1:]))  # oldest first
+    while True:
+        try:
+            disk_space.require_room(BACKUP_DIR, needed, what="the pre-update database copy")
+            return
+        except InsufficientDiskSpaceError as exc:
+            if not droppable:
+                raise MigrationError(f"{exc} Refusing to migrate.", path=str(db_path)) from exc
+            stale = droppable.pop(0)
+            _unlink_with_sidecars(stale)
+            _log.warning("removed old pre-migrate backup to make room: %s", stale)
 
 
 def _unlink_with_sidecars(db_path: Path) -> None:
@@ -279,16 +315,12 @@ def _prune_old_backups(keep: Path) -> None:
     backup that just succeeded. Each pruned ``.db``'s own ``-wal``/``-shm`` sidecars are
     removed with it, and any pre-existing orphan sidecar (its ``.db`` already gone) is
     swept too — see ``_unlink_with_sidecars``/``_prune_orphan_sidecars``."""
-    dated: list[tuple[float, Path]] = []
-    for p in BACKUP_DIR.glob("pre-migrate-*.db"):
-        if p == keep:
+    older = _old_backups_newest_first(keep)
+    held = disk_space.file_bytes(keep) + sum(disk_space.file_bytes(p) for p in older)
+    for index, stale in enumerate(older):
+        if index < _BACKUP_KEEP - 1 and not disk_space.over_budget(BACKUP_DIR, held):
             continue
-        try:
-            dated.append((p.stat().st_mtime, p))
-        except OSError:
-            continue  # vanished between glob and stat — nothing to prune
-    dated.sort(key=lambda pair: pair[0], reverse=True)
-    for _, stale in dated[_BACKUP_KEEP - 1 :]:
+        held -= disk_space.file_bytes(stale)
         _unlink_with_sidecars(stale)
         _log.info("pruned old pre-migrate backup: %s", stale)
     _prune_orphan_sidecars()

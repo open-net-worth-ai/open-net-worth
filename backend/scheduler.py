@@ -330,6 +330,20 @@ async def _run_refresh_dividend_meta() -> None:
         logger.exception("scheduler: refresh_dividend_meta error: %s", exc)
 
 
+async def _run_wal_checkpoint() -> None:
+    """Truncate the SQLite write-ahead log. A long reader keeps it from shrinking on its own
+    and an unbounded WAL filled a hosted agent's disk; blocking + disk I/O, so off the loop."""
+    try:
+        import asyncio
+
+        from backend.db.engine import checkpoint_wal
+
+        if not await asyncio.to_thread(checkpoint_wal):
+            logger.debug("scheduler: wal_checkpoint left the log in place (busy or not sqlite)")
+    except Exception as exc:
+        logger.exception("scheduler: wal_checkpoint error: %s", exc)
+
+
 async def _run_daily_backup() -> None:
     """Daily full-data backup (services/backup.py) — a disaster-recovery snapshot
     independent of the AI-turn checkpoint system. shutil.copytree is sync + disk I/O,
@@ -835,6 +849,16 @@ def start() -> None:
         misfire_grace_time=3600,
     )
     logger.info("scheduler: daily_backup scheduled — daily at 03:30 local")
+
+    _scheduler.add_job(
+        _run_wal_checkpoint,
+        trigger=IntervalTrigger(hours=3),
+        id="wal_checkpoint",
+        replace_existing=True,
+        misfire_grace_time=600,
+        coalesce=True,
+    )
+    logger.info("scheduler: wal_checkpoint scheduled — every 3 hours")
 
     # Boot already listed every server's tools, so the first re-read is a day out.
     _scheduler.add_job(

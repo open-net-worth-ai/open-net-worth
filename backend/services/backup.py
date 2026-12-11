@@ -44,7 +44,8 @@ from sqlalchemy import Table, select
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import insert as sa_insert
 
-from backend.core.errors import DataIntegrityError
+from backend.core import disk_space
+from backend.core.errors import DataIntegrityError, InsufficientDiskSpaceError
 from backend.core.io import _atomic_write_bytes
 from backend.core.paths import BACKUPS_DIR, DATA_DIR, DB_FILE, SESSIONS_DIR
 from backend.core.sensitive import (
@@ -68,6 +69,8 @@ from backend.db.tables import metadata
 logger = logging.getLogger(__name__)
 
 _TIMESTAMP_FMT = "%Y%m%dT%H%M%SZ"
+# However full the disk, the newest backups are never pruned for space.
+MIN_KEPT_BACKUPS = 3
 _SUFFIX = ".zip"
 # How a backup was triggered, carried in the FILENAME rather than a sidecar state file — same
 # reasoning as the timestamp: the directory listing IS the state, so nothing can drift out of
@@ -249,6 +252,12 @@ def run_backup(
 
     BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
     swept = _sweep_stale_temp(now=now)
+    try:
+        _make_room_for_backup(keep=keep)
+    except InsufficientDiskSpaceError as exc:
+        logger.error("backup: refused, no room: %s", exc)
+        _record_outcome(ok=False, trigger=trigger, error=str(exc), now=now)
+        return {"ok": False, "error": str(exc), "code": exc.code}
 
     # Written to `<name>.zip.partial` and renamed into place only once complete — a crash or
     # kill mid-write must never leave a TRUNCATED `<name>.zip` sitting in the directory
@@ -268,12 +277,14 @@ def run_backup(
     except Exception as exc:
         logger.error("backup: run failed: %s", type(exc).__name__)
         partial.unlink(missing_ok=True)
+        _record_outcome(ok=False, trigger=trigger, error=str(exc), now=now)
         return {"ok": False, "error": str(exc)}
 
     # Prune against the SAME clock the backup was stamped with. Reading the real clock here
     # instead meant a run with an explicit `now` (tests, a backfill) could delete the backup it
     # had just written, the moment real time drifted past the retention window from that stamp.
     pruned = _prune_old_backups(cfg.get_backup_retention_days(), now=now, keep=keep)
+    _record_outcome(ok=True, trigger=trigger, now=now)
     logger.info(
         "backup: created %s (%d files, %d bytes zipped); pruned %d old backup(s), "
         "swept %d stale temp entr(y/ies)",
@@ -326,8 +337,9 @@ def resolve_backup(name: str):
 def _prune_old_backups(
     retain_days: int, *, now: datetime | None = None, keep: str | None = None
 ) -> list[str]:
-    """Remove backup zips older than ``retain_days``. Parses each filename as the
-    timestamp it was created at (rather than trusting filesystem mtime, which a
+    """Remove backup zips older than ``retain_days``, then — whatever their age — the oldest
+    ones while the backups take too much of the disk (``_prune_for_space``). Parses each
+    filename as the timestamp it was created at (rather than trusting filesystem mtime, which a
     copy/sync operation can rewrite) — a file with an unparseable name is left alone."""
     cutoff = (now or datetime.now(timezone.utc)).timestamp() - retain_days * 86400
     removed: list[str] = []
@@ -340,7 +352,113 @@ def _prune_old_backups(
         if created.timestamp() < cutoff:
             entry.unlink(missing_ok=True)
             removed.append(entry.name[: -len(_SUFFIX)])
+    removed.extend(_prune_for_space(keep=keep))
     return removed
+
+
+def _backup_zips_oldest_first() -> list[tuple[datetime, Path]]:
+    found = []
+    for entry in BACKUPS_DIR.iterdir():
+        created = _parse_backup_name(entry.name)
+        if created is not None and entry.is_file():
+            found.append((created, entry))
+    return sorted(found)
+
+
+def _prune_for_space(*, keep: str | None = None, extra_bytes: int = 0) -> list[str]:
+    """Delete the oldest backups while they would hold more than ``disk_space.MAX_BACKUP_SHARE``
+    of the filesystem or free space is under ``PRUNE_BELOW_FREE`` — retention by days alone let
+    27 daily zips fill a hosted 10 GB disk. The newest ``MIN_KEPT_BACKUPS`` (and ``keep``) are
+    never touched, so a full disk can thin the history but never empty it."""
+    backups = _backup_zips_oldest_first()
+    protected = {path for _, path in backups[-MIN_KEPT_BACKUPS:]}
+    held = sum(disk_space.file_bytes(path) for _, path in backups) + extra_bytes
+    removed: list[str] = []
+    for _, path in backups:
+        if not disk_space.over_budget(BACKUPS_DIR, held):
+            break
+        if path in protected or path.name == f"{keep}{_SUFFIX}":
+            continue
+        size = disk_space.file_bytes(path)
+        path.unlink(missing_ok=True)
+        held -= size
+        removed.append(path.name[: -len(_SUFFIX)])
+    if removed:
+        logger.warning("backup: pruned %d old backup(s) to bound disk use", len(removed))
+    return removed
+
+
+def _make_room_for_backup(*, keep: str | None) -> None:
+    """Refuse (``InsufficientDiskSpaceError``) before writing when the backup would leave the
+    disk under its free floor. The estimate is the database's size: the consistent snapshot is
+    written next to the archive built from it, so the peak is about twice that. Old backups are
+    thinned first — they are what usually holds the space."""
+    db_path = _live_db_path()
+    estimate = 2 * disk_space.file_bytes(db_path) if db_path is not None else 0
+    _prune_for_space(keep=keep, extra_bytes=estimate)
+    disk_space.require_room(BACKUPS_DIR, estimate, what="a backup")
+
+
+def _record_outcome(*, ok: bool, trigger: str, now: datetime | None, error: str = "") -> None:
+    """Keep what ``GET /api/health`` reports about the daily backup, and tell the owner once
+    when it starts failing — nothing surfaced a week of failed backups on a hosted agent
+    (2026-12-11). Only the scheduled run's failure counts; a manual run's success clears it."""
+    if not ok and trigger != "auto":
+        return
+    stamp = (now or datetime.now(timezone.utc)).isoformat()
+    try:
+        cfg = AppConfigStore()
+        previous = cfg.get_backup_outcome()
+        if ok:
+            cfg.set_backup_outcome(last_ok_at=stamp, failing_since=None)
+            return
+        cfg.set_backup_outcome(
+            last_ok_at=previous["last_ok_at"], failing_since=previous["failing_since"] or stamp
+        )
+        if not previous["failing_since"]:
+            _notify_backup_failing(error)
+    except Exception:
+        logger.exception("backup: could not record the outcome")
+
+
+def _notify_backup_failing(error: str) -> None:
+    from backend.db import NotificationLogStore
+
+    NotificationLogStore().append(
+        {
+            "type": "notification",
+            "severity": "warning",
+            "title": "Daily backup is failing",
+            "summary": (
+                f"The automatic backup could not run: {error} Your data is unchanged, but you "
+                "have no new backup until this is fixed. Free disk space or lower the backup "
+                "retention in Settings, then use Back up now."
+            ),
+            "trigger": "backup",
+        }
+    )
+
+
+def health_fields() -> dict:
+    """Backup and disk figures for the unauthenticated ``GET /api/health``: sizes and
+    timestamps only — never a path or a file name. ``statvfs`` + ``stat`` + one settings row."""
+    total, free = disk_space.usage(DATA_DIR)
+    db_path = resolved_sqlite_path(database_url())
+    fields: dict = {
+        "disk_free_bytes": free,
+        "disk_total_bytes": total,
+        "wal_bytes": disk_space.file_bytes(Path(f"{db_path}-wal")) if db_path else 0,
+        "last_backup_ok_at": None,
+        "backup_failing_since": None,
+    }
+    try:
+        outcome = AppConfigStore().get_backup_outcome()
+    except Exception:
+        logger.debug("backup: health could not read the outcome", exc_info=True)
+        return fields
+    fields["last_backup_ok_at"] = outcome["last_ok_at"]
+    fields["backup_failing_since"] = outcome["failing_since"]
+    return fields
 
 
 def list_backups() -> list[dict]:

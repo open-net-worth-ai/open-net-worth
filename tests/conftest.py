@@ -302,6 +302,15 @@ def _clear_tier2_tables(engine) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _roomy_disk(monkeypatch):
+    """Backups prune and refuse by how full the disk is (`core.disk_space`); a test must not
+    depend on the machine it runs on. A test of the space rules puts its own `usage` back."""
+    from backend.core import disk_space
+
+    monkeypatch.setattr(disk_space, "usage", lambda _path: (1 << 40, 1 << 39))
+
+
+@pytest.fixture(autouse=True)
 def _no_real_codex_catalog_fetch(monkeypatch):
     """A test that probes a real `codex` on PATH must never make it fetch its model list from
     OpenAI (network, and a write into the CLI's home). The fetch fails as an offline CLI's would;

@@ -272,6 +272,14 @@ class MigrationError(DataIntegrityError):
     a financial app on a half-migrated database is worse than one that is down."""
 
 
+class InsufficientDiskSpaceError(OpenNetWorthError):
+    """A write that needs room (a backup, a pre-migrate copy) would leave the data disk below
+    its free-space floor, so it is refused before a single byte is written — a half-written
+    copy on a full disk is what turns "the disk is filling" into "the app cannot start"."""
+
+    code = "insufficient_disk_space"
+
+
 # Stable mapping from error code → HTTP status. Returns plain ints so this module
 # imports no web framework. Routers (or a single app-level exception handler) use
 # this to translate domain errors to responses.
@@ -291,6 +299,7 @@ _STATUS_BY_CODE: dict[str, int] = {
     "redirect_not_registered": 409,
     "mention_error": 422,
     "data_integrity": 500,
+    "insufficient_disk_space": 507,
     "missing_filter": 400,
     "error": 500,
 }

@@ -1340,9 +1340,12 @@ app.include_router(terminal_router)
 async def health():
     """Liveness probe — exempt from auth (for reverse proxies / uptime checks). ``gateway`` is
     true only while gateway mode is active, so a proxy can tell an app that really enforces its
-    token from one that is merely up. ``contracts`` are the versioned surfaces a peer (portal,
-    desktop) checks before it talks to this instance."""
+    token from one that is merely up. ``disk_*``/``wal_bytes`` and the two backup timestamps let
+    an operator see a disk filling or a backup failing before an update has no room.
+    ``contracts`` are the versioned surfaces a peer (portal, desktop) checks before it talks to
+    this instance."""
     from backend.core.host_memory import snapshot
+    from backend.services import backup as backup_service
 
     body = {
         "status": "ok",
@@ -1353,6 +1356,7 @@ async def health():
     memory = snapshot()
     if memory is not None:  # sizes only, no contents: the operator picks machine sizes from it
         body["memory"] = memory
+    body.update(backup_service.health_fields())  # sizes + timestamps: no paths, no names
     return body
 
 
