@@ -85,13 +85,19 @@ def test_status_reports_gateway_mode_and_email(gateway_env):
     assert body["mode"] == "gateway"
     assert body["authenticated"] is True
     assert body["required"] is False
-    assert body["gateway"] == {"email": "a@example.com", "portal_url": None}
+    assert body["gateway"] == {"email": "a@example.com", "portal_url": None, "plan": None}
+
+
+def test_status_reports_the_owners_plan(gateway_env):
+    gateway_env()
+    r = _client().get("/api/auth/status", headers={**HEADER, "X-Onw-Plan": "Private monthly"})
+    assert r.json()["gateway"]["plan"] == "Private monthly"
 
 
 def test_status_email_is_optional(gateway_env):
     gateway_env()
     body = _client().get("/api/auth/status", headers=HEADER).json()
-    assert body["gateway"] == {"email": None, "portal_url": None}
+    assert body["gateway"] == {"email": None, "portal_url": None, "plan": None}
 
 
 def test_status_reports_the_portal_url(gateway_env):

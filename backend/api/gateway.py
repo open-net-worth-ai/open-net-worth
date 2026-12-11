@@ -6,8 +6,9 @@ authority: EVERY request (HTTP, SSE, websocket, the static SPA) must carry the s
 request ``gateway_authenticated`` so ``require_auth`` and ``/api/auth/status`` treat it as
 signed in. ``X-Onw-User-Email`` and ``X-Onw-Portal-Url`` are display-only — never an
 authorization input — and, like ``X-Onw-Session-Started`` (the unix time the proxy minted the
-signed-in session, read by the terminal's freshness check), are only believed on a request the
-proxy marked ``session``; a pass-through request's copies are dropped.
+signed-in session, read by the terminal's freshness check) and ``X-Onw-Plan`` (the owner's cloud
+plan, shown in the apps' Settings), are only believed on a request the proxy marked ``session``;
+a pass-through request's copies are dropped.
 
 The proxy also stamps every forwarded request with ``X-Onw-Gateway-Auth``: ``session`` when it
 has signed the owner in, ``none`` when it has not (a phone Shortcut or MCP client carrying its
@@ -35,6 +36,8 @@ TOKEN_HEADER = "x-onw-gateway-token"
 EMAIL_HEADER = "x-onw-user-email"
 AUTH_HEADER = "x-onw-gateway-auth"
 PORTAL_URL_HEADER = "x-onw-portal-url"
+PLAN_HEADER = "x-onw-plan"
+_MAX_PLAN_LEN = 64
 SESSION_STARTED_HEADER = "x-onw-session-started"
 _SESSION_VALUE = "session"
 _HEALTH_PATH = "/api/health"
@@ -89,6 +92,8 @@ class GatewayTokenMiddleware:
             email = (headers.get(EMAIL_HEADER) or "").strip()
             state["gateway_email"] = email[:_MAX_EMAIL_LEN] or None
             state["gateway_portal_url"] = _portal_url(headers.get(PORTAL_URL_HEADER))
+            plan = (headers.get(PLAN_HEADER) or "").strip()
+            state["gateway_plan"] = plan[:_MAX_PLAN_LEN] or None
             state["gateway_session_started"] = _session_started(headers.get(SESSION_STARTED_HEADER))
         else:
             state["gateway_passthrough"] = True

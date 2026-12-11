@@ -150,6 +150,7 @@ and have the proxy add these headers to every request it forwards:
 | `X-Onw-Gateway-Auth` | `session` when the proxy has signed the owner in; `none` when it has not. The proxy must strip this header from clients and set it itself. Only the exact value `session` signs the request in — anything else is treated as not signed in. |
 | `X-Onw-User-Email` | Optional. Shown in the app for display only — never used to decide who may do anything. |
 | `X-Onw-Portal-Url` | Optional. An absolute `http(s)` URL; the app shows it as a "Private Cloud portal" link. Display only. |
+| `X-Onw-Plan` | Optional. The owner's plan name (64 characters at most); the apps show it in Settings. Display only. |
 | `X-Onw-Session-Started` | Optional. Unix time the proxy signed this session in. Only the [terminal](terminal.md) reads it, to ask for a recent sign-in. |
 
 The three optional headers are believed only on a request that also carries

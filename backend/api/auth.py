@@ -137,6 +137,7 @@ def status(request: Request):
             "gateway": {
                 "email": getattr(request.state, "gateway_email", None),
                 "portal_url": getattr(request.state, "gateway_portal_url", None),
+                "plan": getattr(request.state, "gateway_plan", None),
             },
         }
     if demo_open_access_active():
