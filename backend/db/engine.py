@@ -89,6 +89,11 @@ def _attach_request_memo_invalidation(eng: Engine) -> None:
 
 
 _SQLITE_MAX_OVERFLOW = 45
+# A WAL never shrinks on its own: a long-lived reader pins it, it grows through every write
+# meanwhile, and the file stays at its high-water mark after the reader leaves (a hosted
+# agent's reached 3 GB on a 450 MB database). The limit makes SQLite truncate it back after a
+# checkpoint; `checkpoint_wal` is what forces one.
+WAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024
 
 
 def _make_engine(url: str) -> Engine:
@@ -118,6 +123,7 @@ def _make_engine(url: str) -> Engine:
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA busy_timeout=5000")
             cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute(f"PRAGMA journal_size_limit={WAL_SIZE_LIMIT_BYTES}")
             cur.close()
             _restrict_sqlite_modes(sqlite_path)
 
@@ -128,6 +134,29 @@ def _make_engine(url: str) -> Engine:
     _attach_request_timing(eng)
     _attach_request_memo_invalidation(eng)
     return eng
+
+
+def checkpoint_wal(*, attempts: int = 3, retry_delay_s: float = 5.0) -> bool:
+    """Fold the WAL into the database and truncate it to zero (``wal_checkpoint(TRUNCATE)``).
+
+    A reader holding an old snapshot makes SQLite answer "busy" and leave the log alone, so the
+    call is retried a few times before giving up; a miss costs nothing, the next scheduled run
+    tries again. Blocking (sleeps between tries) — call it off the event loop. Returns True
+    once the log was truncated; False when busy throughout, or for a non-SQLite database."""
+    if not database_url().startswith("sqlite"):
+        return False
+    for attempt in range(attempts):
+        raw = get_engine().raw_connection()
+        try:
+            busy = raw.cursor().execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        finally:
+            raw.close()
+        if not busy:
+            return True
+        if attempt + 1 < attempts:
+            time.sleep(retry_delay_s)
+    _log.warning("wal checkpoint stayed busy across %d attempts; will retry on schedule", attempts)
+    return False
 
 
 def resolved_sqlite_path(url: str) -> Path | None:
