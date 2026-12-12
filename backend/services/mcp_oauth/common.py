@@ -19,7 +19,9 @@ REFRESH_IDLE_TTL = timedelta(days=30)
 GRANT_TTL = timedelta(days=180)
 REQUEST_TTL = timedelta(minutes=10)
 CODE_TTL = timedelta(seconds=60)
-REFRESH_RETRY_GRACE = timedelta(seconds=60)
+# A refresh answer can be lost to a slow server for minutes, not seconds (2026-12-12: a 69s reply
+# the client had already abandoned, retried 11 min later, was read as theft). Still under ACCESS_TTL.
+REFRESH_RETRY_GRACE = timedelta(minutes=15)
 
 ACCESS_PREFIX = "onw_at_"
 REFRESH_PREFIX = "onw_rt_"

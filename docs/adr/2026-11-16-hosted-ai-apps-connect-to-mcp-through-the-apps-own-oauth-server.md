@@ -35,8 +35,8 @@ authorization server only for Flask and Django and lists no CIMD support.
 - **Tokens:** opaque, prefixed (`onw_at_` / `onw_rt_`), stored only as SHA-256 hashes in four
   tables that are SECRET (SQL-denied, stripped from a sanitised backup, never restored) and
   checkpoint-excluded. Access tokens last 1 hour; refresh tokens rotate on every use, expire after
-  30 idle days, and a grant ends after 180 days. A rotated refresh token presented again within 60
-  seconds while its successor is unused is a retry and answered once; any other reuse, or a reused
+  30 idle days, and a grant ends after 180 days. A rotated refresh token presented again within 15
+  minutes (amended 2026-12-12, below) while its successor is unused is a retry and answered once; any other reuse, or a reused
   authorization code, revokes the grant and notifies the owner.
 - **Scopes:** `read` and `write`. With `read` only, a tool runs only if it is registered,
   `readOnlyHint`, and not `may_change_something` (the two classifiers, decided per call, so a REST
@@ -80,6 +80,18 @@ authorization server only for Flask and Django and lists no CIMD support.
 - Loopback trust must be off. A same-host proxy or tunnel makes every visitor "loopback", so an
   instance with trust on and a public address is already open without a password.
 - Gateway (Private Cloud) support and DCR are follow-ups. Gateway support: ADR `2026-12-11-private-cloud-mcp-oauth-consent-is-the-portal-session`.
+
+## Amendment 2026-12-12 — the retry window is 15 minutes, not 60 seconds
+
+A server starved by a build answered a refresh in 69 s; claude.ai had hung up, never got the new
+pair, and retried the old token 11 min later. Sixty seconds read that as theft and revoked the grant.
+A lost answer on a loaded host takes minutes, so a rotated token presented again within **15 minutes
+of its FIRST rotation** is a retry while its successor is unused (still well under the 1 h access
+token). A retry re-mints but keeps the original rotation time, so retrying never extends the window.
+Unchanged: a used successor, or any reuse after the window, revokes the grant and tells the owner.
+The cost is a longer span in which a copied-then-replayed old token is honoured. A retry RETIRES the
+superseded successor instead of deleting it, so when its holder then presents it, that is reuse: the
+grant is revoked and the owner is told, rather than a silent "unknown token".
 
 ## Alternatives considered
 
