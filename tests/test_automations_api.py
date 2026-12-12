@@ -61,3 +61,16 @@ def test_get_activity_returns_active_and_scheduled_rows(client, db_isolated):
     assert scheduled_row["automation_id"] == scheduled_automation["id"]
     assert scheduled_row["automation_name"] == "Weekly Report"
     assert scheduled_row["next_run_at"] == future
+
+
+def test_get_one_automation_200_and_404(client, db_isolated):
+    made = AutomationStore().create({"name": "Weekly Report"})
+    got = client.get(f"/api/automations/{made['id']}")
+    assert got.status_code == 200
+    assert got.json()["id"] == made["id"] and got.json()["name"] == "Weekly Report"
+    assert client.get("/api/automations/auto_missing").status_code == 404
+
+
+def test_one_automation_route_does_not_shadow_options_or_activity(client, db_isolated):
+    assert client.get("/api/automations/activity").status_code == 200
+    assert client.get("/api/automations/options").status_code == 200

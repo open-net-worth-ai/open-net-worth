@@ -61,6 +61,19 @@ def test_get_include_archived_returns_all(client, store):
     assert _ids(rows) == {"feed-1", "feed-2", "arch-1", "res-1"}
 
 
+def test_get_archived_only_returns_just_the_archive(client, store):
+    rows = client.get("/api/intel/signals?archived_only=true").json()
+    assert _ids(rows) == {"arch-1", "res-1"}
+
+
+def test_get_pages_with_limit_and_offset(client, store):
+    everything = client.get("/api/intel/signals?include_archived=true").json()
+    first = client.get("/api/intel/signals?include_archived=true&limit=3").json()
+    rest = client.get("/api/intel/signals?include_archived=true&limit=3&offset=3").json()
+    assert [r["id"] for r in first + rest] == [r["id"] for r in everything]
+    assert len(first) == 3 and len(rest) == 1
+
+
 def test_patch_mark_read(client, store):
     r = client.patch("/api/intel/signals/feed-1", json={"read": True})
     assert r.status_code == 200
