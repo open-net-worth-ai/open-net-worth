@@ -41,6 +41,7 @@ from backend.monitoring.price_movement_prompt import (
     live_figures_restated,
     select_evidence,
 )
+from backend.services import onw_ai as onw_ai_credit
 from backend.services import price_movements as _svc
 
 logger = logging.getLogger(__name__)
@@ -520,7 +521,7 @@ async def ensure_narrations(
         prev = max((d for d in session_dates if d < row["session_date"]), default=None)
         nxt = min((d for d in session_dates if d > row["session_date"]), default=None)
         due.append((row, prev, nxt))
-    if not due:
+    if not due or onw_ai_credit.background_ai_held():
         return 0
     gate = asyncio.Semaphore(NARRATION_CONCURRENCY)
 
@@ -668,7 +669,7 @@ async def run_price_movement_sweep() -> int:
             continue
         _last_full_check[iid] = now
         due.append(iid)
-    if not due:
+    if not due or onw_ai_credit.background_ai_held():
         return 0
     gate = asyncio.Semaphore(NARRATION_CONCURRENCY)
 

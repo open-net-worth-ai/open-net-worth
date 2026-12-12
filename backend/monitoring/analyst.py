@@ -205,6 +205,7 @@ from backend.monitoring.analyst_prompt import (
     source_dicts,
 )
 from backend.monitoring.text_sanitize import content_tokens, sanitize_untrusted_text, tokenize
+from backend.services import onw_ai as onw_ai_credit
 from backend.services import position_verdict, thesis_judgment
 from backend.services.intel_stories import apply_story_change
 from backend.services.watchlist import is_topic, read_watchlist
@@ -1667,6 +1668,11 @@ async def run_analysis_sweep() -> int:
     remaining = _DAILY_ANALYSIS_CAP - await asyncio.to_thread(pa_store.count_done_since, cutoff_24h)
     if remaining <= 0:
         logger.info("analyst: daily cap (%d) reached — skipping sweep", _DAILY_ANALYSIS_CAP)
+        return 0
+
+    if onw_ai_credit.background_ai_held():
+        # Rows stay pending and are analysed once there is credit: claiming them now only
+        # spent the whole preparation on a call that is refused, ~100 times an hour (2026-12-12).
         return 0
 
     pending = await asyncio.to_thread(pa_store.pending, min(_PER_SWEEP_CAP, remaining))
