@@ -16,7 +16,6 @@ from typing import Optional
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
-from backend.core.config import get_settings
 from backend.core.errors import (
     ConflictError,
     ExternalServiceError,
@@ -36,18 +35,13 @@ _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _HEX_KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
-def private_cloud() -> bool:
-    """A Private Cloud instance is the one behind our gateway (``ONW_GATEWAY_TOKEN``)."""
-    return get_settings().gateway_token is not None
-
-
 def enabled() -> bool:
-    return private_cloud() and flag_enabled(FLAG)
+    """Any instance, self-hosted or Private Cloud: the relay needs nothing from the server but the
+    send token a phone hands over at pairing (ADR amendment 2026-12-13)."""
+    return flag_enabled(FLAG)
 
 
 def _off_message() -> str:
-    if not private_cloud():
-        return "Phone notifications are available on Private Cloud for now."
     return "Phone notifications are off on this server."
 
 
@@ -78,7 +72,7 @@ def status() -> dict:
             "enabled": False,
             "relay_url": None,
             "devices": [],
-            "private_cloud_only": not private_cloud(),
+            "private_cloud_only": False,
         }
     devices = PhonePushStore().get().get("devices") or []
     return {

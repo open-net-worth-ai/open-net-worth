@@ -62,7 +62,7 @@ def _open(payload: str, device: X25519PrivateKey, server_pk: str, reg: str = REG
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    # Push is Private Cloud only: these tests run as an instance behind the gateway.
+    # These tests run as an instance behind the gateway; a self-hosted one behaves the same.
     monkeypatch.setenv("ONW_GATEWAY_TOKEN", GATEWAY_TOKEN)
     config._settings = None
     PhonePushStore().save({})
@@ -72,14 +72,17 @@ def _clean(monkeypatch):
     config._settings = None
 
 
-def test_a_self_hosted_server_never_offers_push(monkeypatch):
+def test_a_self_hosted_server_offers_push_with_the_flag_on(monkeypatch):
     monkeypatch.delenv("ONW_GATEWAY_TOKEN", raising=False)
     config._settings = None
     with flags(phone_push=True):
-        assert service.enabled() is False
+        assert service.enabled() is True
         status = service.status()
-        assert status["enabled"] is False and status["private_cloud_only"] is True
-        with pytest.raises(ConflictError, match="Private Cloud"):
+        assert status["enabled"] is True and status["private_cloud_only"] is False
+        assert status["relay_url"] == relay.DEFAULT_RELAY_URL
+    with flags(phone_push=False):
+        assert service.enabled() is False
+        with pytest.raises(ConflictError, match="off on this server"):
             service.pair(REG, "ab" * 32, "t" * 43, "Test phone")
 
 

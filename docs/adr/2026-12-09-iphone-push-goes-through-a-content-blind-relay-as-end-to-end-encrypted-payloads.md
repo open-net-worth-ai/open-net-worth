@@ -167,3 +167,12 @@ is true when the instance runs behind our gateway (`ONW_GATEWAY_TOKEN` set). A s
 server answers `enabled: false, private_cloud_only: true`, and refuses pairing and test pushes
 with a message naming Private Cloud
 (`tests/test_phone_push.py::test_a_self_hosted_server_never_offers_push`).
+
+## Amendment (2026-12-13): every instance, self-hosted included
+
+The relay now runs at `push.opennetworth.ai` (onw-cloud#181), and a self-hosted server needs
+nothing from us to use it: it sends with the send token its paired phone handed over, and the
+relay already rate-limits per registration. So the 2026-12-11 limit is lifted:
+`services.phone_push.service.enabled()` is the `phone_push` flag alone, on any instance.
+`private_cloud_only` stays in the status response, always false, for apps that still read it
+(`tests/test_phone_push.py::test_a_self_hosted_server_offers_push_with_the_flag_on`).

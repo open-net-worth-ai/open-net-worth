@@ -15,9 +15,9 @@ The Open Net Worth iPhone app can show your notifications on the Lock Screen. Ea
 encrypted on your instance for that phone alone. The push relay and Apple carry it without being
 able to read it.
 
-Notifications on your iPhone are available on **Private Cloud** for now. A server you run
-yourself doesn't offer them yet, even with the flag on: the push relay is ours and signs with
-our Apple developer account.
+Notifications on your iPhone work on Private Cloud and on a server you run yourself. Your server
+needs to reach `push.opennetworth.ai` over HTTPS to send; your phone only needs to reach your
+server once, while it pairs.
 
 ## Turn it on
 
