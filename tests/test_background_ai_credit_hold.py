@@ -166,3 +166,25 @@ def test_the_analyst_checks_its_own_task_model(tmp_path, managed, db_isolated):
     assert not credit_service.background_ai_held()  # the default provider isn't held
     assert asyncio.run(analyst_mod.run_analysis_sweep()) == 0
     assert [r["id"] for r in pas_mod.PendingAnalysisStore().pending(10)] == [row["id"]]
+
+
+def test_a_fraction_of_a_cent_does_not_lift_the_hold(managed):
+    """The portal reports $0.0003 left; the relay refuses at that level, so the hold stays."""
+    _hold()
+
+    def answer(remaining):
+        body = {
+            "remaining_usd": remaining,
+            "limit_usd": 10,
+            "resets_at": "2027-01-05T00:00:00+00:00",
+        }
+        return NS(get=lambda *_a, **_k: httpx.Response(200, json=body))
+
+    managed.setattr(credit_service, "httpx", answer(0.00029))
+    credit_service._portal_credit(CREDIT_URL)
+    assert credit_service.background_ai_held()
+
+    managed.setattr(credit_service, "_cached", None)
+    managed.setattr(credit_service, "httpx", answer(0.5))
+    credit_service._portal_credit(CREDIT_URL)
+    assert not credit_service.background_ai_held()
