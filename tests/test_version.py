@@ -41,7 +41,7 @@ def test_health_reports_the_running_version():
     from backend.main import app
 
     body = TestClient(app).get("/api/health").json()
-    assert body == {
+    assert {k: body[k] for k in ("status", "version", "gateway", "contracts")} == {
         "status": "ok",
         "version": mod.APP_VERSION,
         "gateway": False,

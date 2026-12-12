@@ -96,6 +96,12 @@ current base; otherwise recompute via `txn_base_amount()`.
   Any other migration on `~/.open-net-worth`, the pointer's root, or `backend/data` is REFUSED
   before it touches the file, whatever the mode. A scratch run isolates with `ONW_ROOT` (or
   `DATA_DIR`+`CACHE_DIR`+`LOGS_DIR`) **and** `ONW_QA_MODE=1` — `ONW_DATA_DIR` is not a variable.
+- The data disk is bounded: the WAL by `journal_size_limit` + a scheduled `checkpoint_wal`, daily
+  backups and pre-migrate copies by days AND space (`core/disk_space.py`: ≤25% of the disk, prune
+  below 20% free, newest 3 daily zips never), and a backup or pre-migrate copy that would leave
+  <10% free is REFUSED before writing — a refused migration stops the boot with the database
+  untouched. `/api/health` reports the sizes (ADR
+  `2026-12-12-backups-are-bounded-by-disk-space-not-only-by-days`).
 - Full inventory + rationale: [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) / [`docs/adr/`](docs/adr/).
 
 ## Key invariants

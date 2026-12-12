@@ -1063,10 +1063,10 @@ def test_finish_cutovers_treats_a_missing_source_as_already_renamed_by_a_sibling
     assert any("already renamed" in r.message for r in caplog.records)
 
 
-def test_sqlite_backup_prunes_to_keep_5(tmp_path, monkeypatch):
-    """Item 1: after a verified backup, only the newest _BACKUP_KEEP (5)
+def test_sqlite_backup_prunes_to_keep_2(tmp_path, monkeypatch):
+    """Item 1: after a verified backup, only the newest _BACKUP_KEEP (2)
     pre-migrate-*.db files survive in BACKUP_DIR — the new backup counts as
-    one of the 5. Seeds 6 fake backups with staggered mtimes so the survivor
+    one of them. Seeds 6 fake backups with staggered mtimes so the survivor
     set is unambiguous, then asserts the EXACT set that remains."""
     import os
     import time
@@ -1089,11 +1089,9 @@ def test_sqlite_backup_prunes_to_keep_5(tmp_path, monkeypatch):
     new_backup = _migrate._sqlite_backup(db)
 
     remaining = set(_migrate.BACKUP_DIR.glob("pre-migrate-*.db"))
-    assert len(remaining) == 5
-    assert new_backup in remaining
-    assert remaining == {fakes[2], fakes[3], fakes[4], fakes[5], new_backup}, (
-        "must keep exactly the 5 newest files (the 4 newest fakes + the new backup) "
-        "and prune the 2 oldest fakes"
+    assert len(remaining) == 2
+    assert remaining == {fakes[5], new_backup}, (
+        "must keep exactly the newest fake + the new backup and prune the 5 older fakes"
     )
 
 
@@ -1130,7 +1128,7 @@ def test_prune_never_deletes_the_just_verified_backup_on_mtime_ties(tmp_path, mo
 
     remaining = set(_migrate.BACKUP_DIR.glob("pre-migrate-*.db"))
     assert new_backup in remaining, "the just-verified backup must never be pruned"
-    assert len(remaining) == 5
+    assert len(remaining) == 2
 
 
 def test_sqlite_backup_dest_is_collision_proof_on_same_second_boots(tmp_path, monkeypatch):
@@ -1196,7 +1194,7 @@ def test_prune_over_cap_tie_deletes_only_non_keep_files():
 
     remaining_set = set(_migrate.BACKUP_DIR.glob("pre-migrate-*.db"))
     assert keep in remaining_set, "keep must survive an over-cap tie"
-    assert len(remaining_set) == 5
+    assert len(remaining_set) == 2
     assert keep not in (before_set - remaining_set), "keep must never be among the deleted files"
 
 
@@ -1278,11 +1276,11 @@ def test_prune_old_backups_removes_sidecars_of_a_pruned_backup(tmp_path):
 
     ``keep`` (this run's own fresh backup) always survives PLUS the newest
     ``_BACKUP_KEEP - 1`` entries in ``BACKUP_DIR`` — six more distinctly-timed entries
-    (s0 newest .. s5 oldest) means exactly s4/s5 are pruned, s0-s3 survive; sidecars are
+    (s0 newest .. s5 oldest) means exactly s1-s5 are pruned, s0 survives; sidecars are
     planted on s0 (must survive) and s5 (must be pruned with it)."""
     from backend.db import migrate as _migrate
 
-    assert _migrate._BACKUP_KEEP == 5
+    assert _migrate._BACKUP_KEEP == 2
     base = 1_700_000_000.0
     keep = _migrate.BACKUP_DIR / "pre-migrate-keep.db"
     _touch_backup(keep, base + 100)
@@ -1296,11 +1294,10 @@ def test_prune_old_backups_removes_sidecars_of_a_pruned_backup(tmp_path):
     _migrate._prune_old_backups(keep)
 
     assert keep.exists()
-    for survivor in (s0, s1, s2, s3):
-        assert survivor.exists(), survivor
+    assert s0.exists()
     assert s0.with_name(s0.name + "-wal").exists()
     assert s0.with_name(s0.name + "-shm").exists()
-    for pruned in (s4, s5):
+    for pruned in (s1, s2, s3, s4, s5):
         assert not pruned.exists(), pruned
     assert not s5.with_name(s5.name + "-wal").exists()
     assert not s5.with_name(s5.name + "-shm").exists()
@@ -1332,3 +1329,75 @@ def test_unlink_with_sidecars_is_best_effort_for_a_missing_file(tmp_path):
 
     # No file exists at all — every unlink raises FileNotFoundError, all swallowed.
     _migrate._unlink_with_sidecars(tmp_path / "does-not-exist.db")
+
+
+def test_pre_migrate_copy_refused_when_it_would_leave_under_10_percent_free(tmp_path, monkeypatch):
+    """The copy is estimated from the database's size BEFORE a byte is written; refusing raises
+    MigrationError, leaves no partial copy and leaves the live database untouched."""
+    db = _boot(tmp_path, monkeypatch)
+    from backend.core import disk_space
+    from backend.core.errors import MigrationError
+    from backend.db import migrate as _migrate
+
+    _migrate.ensure_migrated()
+    before = db.read_bytes()
+    size = db.stat().st_size
+    # Free space is exactly the copy's size, so writing it leaves 0% free.
+    monkeypatch.setattr(disk_space, "usage", lambda _p: (size * 100, size))
+
+    with pytest.raises(MigrationError, match="Refusing to migrate"):
+        _migrate._sqlite_backup(db)
+
+    assert not list(_migrate.BACKUP_DIR.glob("pre-migrate-*.db"))
+    assert db.read_bytes() == before
+
+
+def test_pre_migrate_copy_drops_old_copies_oldest_first_to_make_room(tmp_path, monkeypatch):
+    """Room is made by deleting older copies, oldest first, but never the newest one."""
+    import os
+
+    db = _boot(tmp_path, monkeypatch)
+    from backend.core import disk_space
+    from backend.db import migrate as _migrate
+
+    _migrate.ensure_migrated()
+    _migrate.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    old = []
+    for i in range(3):
+        f = _migrate.BACKUP_DIR / f"pre-migrate-old{i}.db"
+        f.write_bytes(b"x" * 1000)
+        os.utime(f, (1_000_000 + i, 1_000_000 + i))
+        old.append(f)
+
+    need = db.stat().st_size
+
+    def usage(_p):  # each removed old copy frees 0.6x the copy's size; two are needed
+        left = len(list(_migrate.BACKUP_DIR.glob("pre-migrate-old*.db")))
+        return 100 * need, 10 * need + int((3 - left) * 0.6 * need)
+
+    monkeypatch.setattr(disk_space, "usage", usage)
+    # Never refuse for the post-write prune: only the make-room path is under test here.
+    monkeypatch.setattr(disk_space, "over_budget", lambda *_a: False)
+
+    _migrate._make_room(db)
+
+    assert not old[0].exists() and not old[1].exists()
+    assert old[2].exists(), "the newest older copy is never dropped to make room"
+
+
+def test_pre_migrate_prune_goes_below_keep_when_over_the_space_budget(tmp_path, monkeypatch):
+    db = _boot(tmp_path, monkeypatch)
+    from backend.core import disk_space
+    from backend.db import migrate as _migrate
+
+    _migrate.ensure_migrated()
+    _migrate.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stale = _migrate.BACKUP_DIR / "pre-migrate-stale.db"
+    stale.write_bytes(b"x")
+    new_backup = _migrate._sqlite_backup(db)
+    assert stale.exists()
+
+    monkeypatch.setattr(disk_space, "over_budget", lambda *_a: True)
+    _migrate._prune_old_backups(new_backup)
+
+    assert new_backup.exists() and not stale.exists()
