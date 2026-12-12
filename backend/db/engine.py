@@ -28,6 +28,8 @@ from backend.core import req_timing, request_memo
 from backend.core.paths import DB_FILE
 
 _log = logging.getLogger(__name__)
+# Patched by tests: patching time.sleep itself would also catch every other thread's sleep.
+_sleep = time.sleep
 
 _lock = threading.Lock()
 _engine: Optional[Engine] = None
@@ -154,7 +156,7 @@ def checkpoint_wal(*, attempts: int = 3, retry_delay_s: float = 5.0) -> bool:
         if not busy:
             return True
         if attempt + 1 < attempts:
-            time.sleep(retry_delay_s)
+            _sleep(retry_delay_s)
     _log.warning("wal checkpoint stayed busy across %d attempts; will retry on schedule", attempts)
     return False
 

@@ -84,7 +84,7 @@ def test_busy_checkpoint_is_retried_until_the_reader_leaves(file_engine, monkeyp
         sleeps.append(seconds)
         reader.rollback()
 
-    monkeypatch.setattr(eng.time, "sleep", release_on_first_wait)
+    monkeypatch.setattr(eng, "_sleep", release_on_first_wait)
 
     assert eng.checkpoint_wal(attempts=3, retry_delay_s=7) is True
     assert sleeps == [7]
