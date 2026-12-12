@@ -3000,3 +3000,79 @@ def test_a_voice_that_cannot_speak_the_language_is_refused(client):
         json={"language": "vi", "stt_model": "auto", "tts_model": "inworld/inworld-tts-2"},
     )
     assert fine.status_code == 200
+
+
+def _end_call_of(host, session_id: str, room: str) -> None:
+    host._sessions[session_id] = {room: time.monotonic()}
+    host._rooms[room] = session_id
+    asyncio.run(host._call("end_call", {"session_id": session_id, "room": room}))
+
+
+def _saved(session_id: str, history: list) -> None:
+    from backend.ai import assistant
+
+    assistant.save_session_durable(session_id, history)
+
+
+def _exists(session_id: str) -> bool:
+    from backend.ai import assistant
+
+    return assistant.load_session_durable(session_id) is not None
+
+
+GREETING = {"role": "assistant", "content": [{"type": "text", "text": "Hi, how can I help?"}]}
+
+
+def test_a_call_made_conversation_the_owner_never_spoke_in_is_removed_at_the_end(
+    db_isolated, monkeypatch
+):
+    """Owner, 2026-12-12: calling and hanging up without a word left a "New conversation"
+    holding only Lucius's greeting."""
+    from backend.connectors.voice.host import Host
+
+    monkeypatch.setattr(service, "calls_allowed", lambda: True)
+    _saved("call-1", [GREETING])
+    service.register_call("voice-1", "call-1", 60, made_by_call=True)
+
+    _end_call_of(Host(None, None), "call-1", "voice-1")
+
+    assert not _exists("call-1")
+
+
+def test_a_call_made_conversation_the_owner_spoke_in_stays(db_isolated, monkeypatch):
+    from backend.connectors.voice.host import Host
+
+    monkeypatch.setattr(service, "calls_allowed", lambda: True)
+    said = {"role": "user", "content": [{"type": "text", "text": "What did I spend on ACME?"}]}
+    _saved("call-2", [GREETING, said])
+    service.register_call("voice-2", "call-2", 60, made_by_call=True)
+
+    _end_call_of(Host(None, None), "call-2", "voice-2")
+
+    assert _exists("call-2")
+
+
+def test_a_call_into_an_existing_conversation_never_removes_it(db_isolated, monkeypatch):
+    from backend.connectors.voice.host import Host
+
+    monkeypatch.setattr(service, "calls_allowed", lambda: True)
+    _saved("chat-3", [GREETING])
+    service.register_call("voice-3", "chat-3", 60)
+
+    _end_call_of(Host(None, None), "chat-3", "voice-3")
+
+    assert _exists("chat-3")
+
+
+def test_a_hidden_note_alone_is_not_the_owner_speaking(db_isolated, monkeypatch):
+    from backend.ai.tool_text import harness_note
+    from backend.connectors.voice.host import Host
+
+    monkeypatch.setattr(service, "calls_allowed", lambda: True)
+    note = {"role": "user", "content": [{"type": "text", "text": harness_note("On a voice call.")}]}
+    _saved("call-4", [note, GREETING])
+    service.register_call("voice-4", "call-4", 60, made_by_call=True)
+
+    _end_call_of(Host(None, None), "call-4", "voice-4")
+
+    assert not _exists("call-4")

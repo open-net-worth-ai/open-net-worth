@@ -177,6 +177,12 @@ class Host:
                 demo_calls.end(room)
             for room in ended:
                 service.note_call_connection(room, False)
+            if (
+                session_id
+                and session_id not in self._sessions
+                and service.take_made_by_call(session_id)
+            ):
+                desk.discard_if_unspoken(session_id)
             return None
         if method == "call_connection":
             room = self._room_of(self._owned(args), args)

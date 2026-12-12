@@ -291,9 +291,9 @@ def voice_ready(monkeypatch):
     registered = {}
     real_register = service.register_call
 
-    def register(room, session_id, ttl_s):
+    def register(room, session_id, ttl_s, **kwargs):
         registered[room] = ttl_s
-        real_register(room, session_id, ttl_s)
+        real_register(room, session_id, ttl_s, **kwargs)
 
     monkeypatch.setattr(service, "register_call", register)
     return registered

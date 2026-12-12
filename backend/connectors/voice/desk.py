@@ -803,3 +803,38 @@ async def _follow(session_id: str, turn_id: str) -> AsyncIterator[DeskEvent]:
         if event is not None:
             yield event
     yield DeskEvent("end")
+
+
+def discard_if_unspoken(session_id: str) -> bool:
+    """A conversation a call made, removed when the owner never said a word in it: hanging up on
+    the ring left a "New conversation" holding only Lucius's greeting (owner, 2026-12-12). Anything
+    the owner said or sent keeps it. Never raises: a call's end must not fail on this."""
+    try:
+        history = assistant.load_session_durable(session_id) or []
+        if any(_owner_said_something(m) for m in history):
+            return False
+        removed = assistant.clear_interactive_session(session_id)
+        if removed:
+            log.info("voice: removed a call's conversation the owner never spoke in")
+        return removed
+    except Exception:  # noqa: BLE001 — the hang-up already happened; keep the conversation
+        log.warning("voice: couldn't check a silent call's conversation", exc_info=True)
+        return False
+
+
+def _owner_said_something(message: dict) -> bool:
+    if message.get("role") != "user":
+        return False
+    content = message.get("content")
+    if isinstance(content, str):
+        return bool(content.strip()) and not is_harness_note(content)
+    for block in content or []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "text":
+            text = str(block.get("text") or "")
+            if text.strip() and not is_harness_note(text):
+                return True
+        elif block.get("type") != "tool_result":
+            return True  # a photo or file they sent
+    return False
