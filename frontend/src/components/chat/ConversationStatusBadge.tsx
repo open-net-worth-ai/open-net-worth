@@ -2,7 +2,8 @@
 // and the full list (ConversationBrowser).
 //
 // .claude/rfcs/concurrent-conversations-ui-spec.md §2/§5.1. Three genuinely different
-// SHAPES for the three "look at me" states — Bell (needs_you), AlertCircle (failed), and a
+// SHAPES for the three "look at me" states — a raised Hand (needs_you: a run waits for your
+// go-ahead; a Bell read as "something happened"), AlertCircle (failed), and a
 // dot with a different fill (working pulses, done is static) — satisfy "not colour alone"
 // (acceptance E5) more robustly than three colours of the same dot would. `idle` renders
 // nothing at all: absence of a marker IS the idle state, not a grey placeholder dot.
@@ -13,7 +14,7 @@
 // so the word is real, visible text in the row's own accessible name instead of being
 // duplicated inside this glyph.
 
-import { AlertCircle, Bell } from '../../ui/icons'
+import { AlertCircle, Hand } from '../../ui/icons'
 import type { ConvRowStatus } from '../../types/chat'
 import { t } from '../../i18n'
 
@@ -47,7 +48,7 @@ export function ConversationStatusBadge({ status }: { status: ConvRowStatus }) {
   return (
     <span className={`conv-row-status ${VARIANT_CLASS[status]}`} aria-hidden="true">
       {status === 'needs_you' ? (
-        <Bell size={11} strokeWidth={1.8} className="conv-row-status-icon" />
+        <Hand size={11} strokeWidth={1.8} className="conv-row-status-icon" />
       ) : status === 'failed' || status === 'run_failed' ? (
         <AlertCircle size={11} strokeWidth={1.8} className="conv-row-status-icon" />
       ) : (

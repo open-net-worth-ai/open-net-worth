@@ -61,6 +61,7 @@ export {
   X,
   Link2,
   Bell,
+  Hand,
   BellOff,
   Plus,
   Minus,
