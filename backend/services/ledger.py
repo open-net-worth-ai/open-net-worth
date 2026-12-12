@@ -650,6 +650,20 @@ def account_kind_and_band(
     return kind, band
 
 
+def unpriced_fallback(row: dict, base: str, rates: dict | None = None) -> tuple[float, str]:
+    """(value in `base`, source) of a held row that has no price: its cost (`"cost"`, the same
+    fallback `/api/returns` uses), else 0 (`"none"`). `cost_basis` is per unit, in the row's
+    cost `currency`. ADR 2026-12-12-a-position-with-no-price-is-valued-at-cost-and-listed."""
+    try:
+        qty = float(row.get("quantity") or 0)
+        cost = float(row.get("cost_basis") or 0)
+    except (TypeError, ValueError):
+        return 0.0, "none"
+    if qty <= 0 or cost <= 0:
+        return 0.0, "none"
+    return to_base(qty * cost, row.get("currency") or base, base, rates), "cost"
+
+
 def row_base_value(
     row: dict, base: str, *, price: float | None = None, rates: dict | None = None
 ) -> float:
@@ -671,6 +685,8 @@ def row_base_value(
         qpu = float(row.get("quote_per_unit") or 1.0) or 1.0
     except (TypeError, ValueError):
         return 0.0
+    if price is None and px <= 0:
+        return unpriced_fallback(row, base, rates)[0]
     # qty × price × qpu is expressed in quote_currency (the currency the market price is
     # denominated in), NOT cost_currency.  When a holding is bought in USD but quoted in
     # HKD (e.g. an HKD-listed ETF held in a USD account) the legacy "currency" field
@@ -682,7 +698,10 @@ def row_base_value(
 
 
 def _market_values_base(
-    base: str, rates: dict | None = None, retirement_ids: set[str] | None = None
+    base: str,
+    rates: dict | None = None,
+    retirement_ids: set[str] | None = None,
+    unpriced: list | None = None,
 ) -> tuple[float, float]:
     """Σ market-valued positions (qty × price → base). Excludes cash/receivable rows,
     which are modelled as accounts, AND `vesting_state="unvested"` rows (unvested equity — see
@@ -706,7 +725,27 @@ def _market_values_base(
         total += value
         if retirement_ids and row.get("account_id") in retirement_ids:
             retirement += value
+        if unpriced is not None and _is_unpriced(row):
+            unpriced.append(_unpriced_entry(row, base, rates))
     return round(total, 2), round(retirement, 2)
+
+
+def _is_unpriced(row: dict) -> bool:
+    try:
+        return float(row.get("quantity") or 0) > 0 and float(row.get("price") or 0) <= 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _unpriced_entry(row: dict, base: str, rates: dict | None) -> dict:
+    value, source = unpriced_fallback(row, base, rates)
+    return {
+        "instrument_id": row.get("instrument_id"),
+        "symbol": row.get("ticker") or "",
+        "name": row.get("label") or row.get("ticker") or "",
+        "source": source,
+        "value_base": round(value, 2),
+    }
 
 
 def _market_value_base(base: str, rates: dict | None = None) -> float:
@@ -811,7 +850,10 @@ def net_worth(base: str | None = None, *, book: LedgerBook | None = None) -> dic
 
     asset_total = sum(account_classes.values())
     retirement_ids = {a["id"] for a in accts if a.get("type") == "retirement"}
-    market_total, retirement_positions = _market_values_base(base, rates, retirement_ids)
+    unpriced_positions: list[dict] = []
+    market_total, retirement_positions = _market_values_base(
+        base, rates, retirement_ids, unpriced_positions
+    )
     options_mark = _compute_options_mark_base(base)
     unvested_base = _unvested_value_base(base, rates=rates)
     net = round(asset_total + liability_total + market_total + options_mark, 2)
@@ -826,6 +868,7 @@ def net_worth(base: str | None = None, *, book: LedgerBook | None = None) -> dic
         "retirement_positions_base": retirement_positions,
         "owned_assets": owned_assets_total,
         "market_positions": market_total,
+        "unpriced_positions": unpriced_positions,
         "options_mark": round(options_mark, 2),
     }
     if retirement_untracked:

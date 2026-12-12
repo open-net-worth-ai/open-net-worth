@@ -99,6 +99,12 @@ Refreshing prices fetches the missing rate; everything above returns on its own.
 The top bar shows **Prices: live**, and the price changes within a minute or two of the market
 moving.
 
+## A holding no source can price
+
+If nothing can quote an instrument (a fund with only an ISIN, one that stopped trading), net worth
+counts the holding at what you paid for it instead of zero, and lists it under the net worth
+breakdown's `unpriced_positions`. Give it a manual price on its page to replace that estimate.
+
 ## Related
 
 - [Price sources — Yahoo Finance & CoinGecko](../connectors/price-sources.md)
