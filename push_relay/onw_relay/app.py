@@ -13,8 +13,8 @@ from typing import Callable, Literal, TypeVar
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from starlette.types import Lifespan
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from starlette.types import Lifespan
 
 from .apns import ApnsOutcome, ApnsSender
 from .attest import AttestationError, AttestationVerifier
@@ -72,8 +72,15 @@ class PushIn(_Body):
 
 
 class Counters:
-    NAMES = ("registrations_created", "registrations_deleted", "registrations_gone",
-             "pushes_accepted", "client_errors", "server_errors", "rate_limited")
+    NAMES = (
+        "registrations_created",
+        "registrations_deleted",
+        "registrations_gone",
+        "pushes_accepted",
+        "client_errors",
+        "server_errors",
+        "rate_limited",
+    )
 
     def __init__(self) -> None:
         self._values = dict.fromkeys(self.NAMES, 0)
@@ -119,18 +126,32 @@ def _bearer(request: Request) -> str:
     return token
 
 
-def create_app(settings: Settings, verifier: AttestationVerifier, sender: ApnsSender, store: Store,
-               clock: Callable[[], float] = time.time, lifespan: Lifespan | None = None) -> FastAPI:
+def create_app(
+    settings: Settings,
+    verifier: AttestationVerifier,
+    sender: ApnsSender,
+    store: Store,
+    clock: Callable[[], float] = time.time,
+    lifespan: Lifespan | None = None,
+) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     counters = Counters()
-    per_registration = TokenBuckets(settings.registration_rate_per_hour, settings.registration_burst, clock)
+    per_registration = TokenBuckets(
+        settings.registration_rate_per_hour, settings.registration_burst, clock
+    )
     ip_push = TokenBuckets(settings.ip_push_rate_per_hour, settings.ip_push_burst, clock)
-    ip_register = TokenBuckets(settings.ip_register_rate_per_hour, settings.ip_register_burst, clock)
+    ip_register = TokenBuckets(
+        settings.ip_register_rate_per_hour, settings.ip_register_burst, clock
+    )
 
     def source_ip(request: Request) -> str:
         hops = settings.trusted_proxy_hops
         if hops:
-            forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+            forwarded = [
+                p.strip()
+                for p in request.headers.get("x-forwarded-for", "").split(",")
+                if p.strip()
+            ]
             if len(forwarded) >= hops:
                 return forwarded[-hops]
         return request.client.host if request.client else "unknown"
@@ -172,15 +193,28 @@ def create_app(settings: Settings, verifier: AttestationVerifier, sender: ApnsSe
         if not store.consume_challenge(body.app_attest.challenge, int(clock())):
             raise RelayError(400, "invalid_challenge")
         try:
-            verifier.verify(key_id=body.app_attest.key_id, attestation=body.app_attest.attestation,
-                            challenge=body.app_attest.challenge, environment=body.environment)
+            verifier.verify(
+                key_id=body.app_attest.key_id,
+                attestation=body.app_attest.attestation,
+                challenge=body.app_attest.challenge,
+                environment=body.environment,
+            )
         except AttestationError as exc:
             log.warning("attestation refused: %s", exc.reason)
             raise RelayError(403, "attestation_failed") from None
-        registration_id = "reg_" + base64.b32encode(secrets.token_bytes(16)).decode().rstrip("=").lower()
+        registration_id = (
+            "reg_" + base64.b32encode(secrets.token_bytes(16)).decode().rstrip("=").lower()
+        )
         send_token = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
-        store.add_registration(Registration(registration_id, body.apns_token, body.environment,
-                                            hash_token(send_token), int(clock())))
+        store.add_registration(
+            Registration(
+                registration_id,
+                body.apns_token,
+                body.environment,
+                hash_token(send_token),
+                int(clock()),
+            )
+        )
         counters.bump("registrations_created")
         return {"registration_id": registration_id, "send_token": send_token}
 
@@ -192,8 +226,12 @@ def create_app(settings: Settings, verifier: AttestationVerifier, sender: ApnsSe
         decode_payload(body.payload)
         reg = authenticate(body.registration_id, token)
         throttle(per_registration, reg.registration_id)
-        outcome = await sender.send(token=reg.apns_token, environment=reg.environment,
-                                    priority=body.priority, payload=body.payload)
+        outcome = await sender.send(
+            token=reg.apns_token,
+            environment=reg.environment,
+            priority=body.priority,
+            payload=body.payload,
+        )
         if outcome is ApnsOutcome.GONE:
             store.delete_registration(reg.registration_id)
             counters.bump("registrations_gone")
@@ -213,7 +251,10 @@ def create_app(settings: Settings, verifier: AttestationVerifier, sender: ApnsSe
 
     @app.get("/healthz")
     async def healthz() -> dict[str, object]:
-        return {"status": "ok", "registrations": store.count_registrations(),
-                "counters": counters.snapshot()}
+        return {
+            "status": "ok",
+            "registrations": store.count_registrations(),
+            "counters": counters.snapshot(),
+        }
 
     return app

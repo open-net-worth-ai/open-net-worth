@@ -1,11 +1,14 @@
 from pathlib import Path
 
 import pytest
-
 from onw_relay.config import ConfigError, Settings
 from onw_relay.ratelimit import TokenBuckets
 
-ENV = {"RELAY_APNS_KEY_PATH": "/k.p8", "RELAY_APNS_KEY_ID": "KID", "RELAY_ATTEST_ROOT_CA_PATH": "/root.pem"}
+ENV = {
+    "RELAY_APNS_KEY_PATH": "/k.p8",
+    "RELAY_APNS_KEY_ID": "KID",
+    "RELAY_ATTEST_ROOT_CA_PATH": "/root.pem",
+}
 
 
 def test_settings_defaults():
@@ -16,13 +19,21 @@ def test_settings_defaults():
 
 
 def test_settings_overrides():
-    s = Settings.from_env({**ENV, "RELAY_TEAM_ID": "TEAM", "RELAY_BUNDLE_ID": "x.y", "RELAY_REGISTRATION_BURST": "3"})
+    s = Settings.from_env(
+        {**ENV, "RELAY_TEAM_ID": "TEAM", "RELAY_BUNDLE_ID": "x.y", "RELAY_REGISTRATION_BURST": "3"}
+    )
     assert s.app_id == "TEAM.x.y" and s.registration_burst == 3
 
 
-@pytest.mark.parametrize("env", [
-    {}, {**ENV, "RELAY_APNS_KEY_ID": " "}, {**ENV, "RELAY_IP_PUSH_BURST": "many"}, {**ENV, "RELAY_IP_PUSH_BURST": "-1"},
-])
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {**ENV, "RELAY_APNS_KEY_ID": " "},
+        {**ENV, "RELAY_IP_PUSH_BURST": "many"},
+        {**ENV, "RELAY_IP_PUSH_BURST": "-1"},
+    ],
+)
 def test_settings_refuse_bad_config(env):
     with pytest.raises(ConfigError):
         Settings.from_env(env)

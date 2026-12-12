@@ -1,9 +1,8 @@
 import base64
 
 import pytest
-from cryptography.hazmat.primitives.serialization import Encoding
-
 from attest_fixtures import APP_ID, Authority, build_attestation, cbor_encode
+from cryptography.hazmat.primitives.serialization import Encoding
 from onw_relay.attest import AAGUID_PRODUCTION, AttestationError, AttestationVerifier, extract_nonce
 
 CHALLENGE = "challenge-for-tests"
@@ -19,8 +18,9 @@ def verifier_for(authority, **kwargs):
 
 
 def verify(authority, key_id, attestation, *, challenge=CHALLENGE, environment="sandbox", **kwargs):
-    verifier_for(authority, **kwargs).verify(key_id=key_id, attestation=attestation,
-                                             challenge=challenge, environment=environment)
+    verifier_for(authority, **kwargs).verify(
+        key_id=key_id, attestation=attestation, challenge=challenge, environment=environment
+    )
 
 
 @pytest.mark.parametrize("environment", ["sandbox", "production"])
@@ -34,7 +34,8 @@ def test_root_loaded_from_pem_file(authority, tmp_path):
     pem.write_bytes(authority.root_cert.public_bytes(Encoding.PEM))
     key_id, att = build_attestation(authority, CHALLENGE)
     AttestationVerifier.from_pem_file(pem, APP_ID).verify(
-        key_id=key_id, attestation=att, challenge=CHALLENGE, environment="sandbox")
+        key_id=key_id, attestation=att, challenge=CHALLENGE, environment="sandbox"
+    )
 
 
 CASES = [
@@ -48,7 +49,12 @@ CASES = [
     ("wrong_app", {}, {"app_id": "TEAMID1234.other.app"}, "app_id_mismatch"),
     ("sign_count", {"sign_count": 1}, {}, "sign_count_nonzero"),
     ("sandbox_declared_production", {}, {"environment": "production"}, "environment_mismatch"),
-    ("production_declared_sandbox", {"environment": "production"}, {"environment": "sandbox"}, "environment_mismatch"),
+    (
+        "production_declared_sandbox",
+        {"environment": "production"},
+        {"environment": "sandbox"},
+        "environment_mismatch",
+    ),
     ("bad_aaguid", {"aaguid": b"appattestdevelop"[::-1]}, {}, "environment_mismatch"),
     ("credential_id", {"credential_id_override": b"\x02" * 32}, {}, "credential_id_mismatch"),
     ("fmt", {"fmt": "packed"}, {}, "format_unsupported"),
@@ -78,6 +84,7 @@ def test_intermediate_must_be_a_ca():
 def test_malformed_nonce_extension(authority):
     from cryptography import x509
     from onw_relay.attest import NONCE_OID
+
     bogus = x509.UnrecognizedExtension(NONCE_OID, b"\x30\x03\x04\x01\x00")
     key_id, att = build_attestation(authority, CHALLENGE, extension=bogus)
     with pytest.raises(AttestationError) as err:
@@ -85,14 +92,28 @@ def test_malformed_nonce_extension(authority):
     assert err.value.reason == "nonce_extension_malformed"
 
 
-@pytest.mark.parametrize("key_id,att,reason", [
-    ("!!!", "AAAA", "key_id_invalid"),
-    ("AAAA", "!!!", "attestation_invalid"),
-    ("AAAA", base64.b64encode(b"\xff\xff").decode(), "attestation_malformed"),
-    ("AAAA", base64.b64encode(cbor_encode({"fmt": "apple-appattest"})).decode(), "attestation_malformed"),
-    ("AAAA", base64.b64encode(cbor_encode({"fmt": "apple-appattest", "authData": b"", "attStmt": {"x5c": [b"x", b"y"]}})).decode(),
-     "certificate_malformed"),
-])
+@pytest.mark.parametrize(
+    "key_id,att,reason",
+    [
+        ("!!!", "AAAA", "key_id_invalid"),
+        ("AAAA", "!!!", "attestation_invalid"),
+        ("AAAA", base64.b64encode(b"\xff\xff").decode(), "attestation_malformed"),
+        (
+            "AAAA",
+            base64.b64encode(cbor_encode({"fmt": "apple-appattest"})).decode(),
+            "attestation_malformed",
+        ),
+        (
+            "AAAA",
+            base64.b64encode(
+                cbor_encode(
+                    {"fmt": "apple-appattest", "authData": b"", "attStmt": {"x5c": [b"x", b"y"]}}
+                )
+            ).decode(),
+            "certificate_malformed",
+        ),
+    ],
+)
 def test_garbage_is_refused(authority, key_id, att, reason):
     with pytest.raises(AttestationError) as err:
         verify(authority, key_id, att)

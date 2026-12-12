@@ -9,8 +9,13 @@ from typing import Callable
 class TokenBuckets:
     """`rate_per_hour` tokens refill continuously up to `burst`; each allowed call costs one."""
 
-    def __init__(self, rate_per_hour: int, burst: int, clock: Callable[[], float] = time.time,
-                 max_keys: int = 50_000) -> None:
+    def __init__(
+        self,
+        rate_per_hour: int,
+        burst: int,
+        clock: Callable[[], float] = time.time,
+        max_keys: int = 50_000,
+    ) -> None:
         self._rate = rate_per_hour / 3600.0
         self._burst = float(burst)
         self._clock = clock
@@ -31,8 +36,11 @@ class TokenBuckets:
 
     def _prune(self, now: float) -> None:
         # A bucket that has refilled to full is indistinguishable from an unseen key.
-        full = [k for k, (t, s) in self._buckets.items()
-                if min(self._burst, t + (now - s) * self._rate) >= self._burst]
+        full = [
+            k
+            for k, (t, s) in self._buckets.items()
+            if min(self._burst, t + (now - s) * self._rate) >= self._burst
+        ]
         for key in full:
             del self._buckets[key]
         if len(self._buckets) > self._max_keys:
