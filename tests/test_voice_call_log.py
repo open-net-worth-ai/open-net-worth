@@ -2462,3 +2462,58 @@ def test_a_line_the_front_voice_words_cant_carry_an_answer():
     assert not agent._usable_line("You spent 1180 dollars.")
     assert not agent._usable_line(" ".join(["word"] * 31))
     assert agent._usable_line("I can't approve that one by voice, so please tap it on screen.")
+
+
+def _recording_desk():
+    _agent, desk_ = _desk()
+    recorded = []
+
+    async def call(method, **args):
+        recorded.append((method, args))
+
+    desk_._session_id = "s1"
+    desk_._rt = type("Rt", (), {"app": type("App", (), {"call": staticmethod(call)})()})()
+    desk_._last_answer = type("Speech", (), {"done": lambda _self: True})()
+    return desk_, recorded
+
+
+def _added(desk_, *lines):
+    import asyncio
+
+    async def run():
+        for role, text, interrupted in lines:
+            desk_.item_added(role, text, 2.0, interrupted=interrupted)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+
+
+def test_a_greeting_cut_off_before_its_first_sentence_is_not_saved():
+    """A hang-up one word into the greeting left a chat that said only "Good" (owner, 2026-12-12)."""
+    desk_, recorded = _recording_desk()
+    _added(desk_, ("assistant", "Good", True))
+    assert recorded == []
+
+
+def test_a_cut_off_line_keeps_only_its_whole_sentences():
+    desk_, recorded = _recording_desk()
+    _added(desk_, ("assistant", "Good afternoon, Mr. Acme. This", True))
+    assert [a["reply"] for _m, a in recorded] == ["Good afternoon, Mr. Acme."]
+
+
+def test_a_line_that_played_to_the_end_is_saved_whole():
+    desk_, recorded = _recording_desk()
+    _added(desk_, ("assistant", "Good afternoon. This is Lucius", False))
+    assert [a["reply"] for _m, a in recorded] == ["Good afternoon. This is Lucius"]
+
+
+def test_the_owners_words_are_kept_even_when_the_reply_to_them_was_cut_short():
+    desk_, recorded = _recording_desk()
+    _added(desk_, ("user", "are you there", False), ("assistant", "Yes", True))
+    assert [(a["said"], a["reply"]) for _m, a in recorded] == [("are you there", "Yes")]
+
+
+def test_a_title_is_not_the_end_of_a_sentence():
+    desk_, recorded = _recording_desk()
+    _added(desk_, ("assistant", "Good afternoon, Mr. Ac", True))
+    assert recorded == []

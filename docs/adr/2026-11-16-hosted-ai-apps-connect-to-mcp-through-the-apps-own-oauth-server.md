@@ -79,7 +79,7 @@ authorization server only for Flask and Django and lists no CIMD support.
 - An app that does CIMD from another host needs owner-created credentials until the host list grows.
 - Loopback trust must be off. A same-host proxy or tunnel makes every visitor "loopback", so an
   instance with trust on and a public address is already open without a password.
-- Gateway (Private Cloud) support and DCR are follow-ups.
+- Gateway (Private Cloud) support and DCR are follow-ups. Gateway support: ADR `2026-12-11-private-cloud-mcp-oauth-consent-is-the-portal-session`.
 
 ## Alternatives considered
 

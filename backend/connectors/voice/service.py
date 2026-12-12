@@ -106,15 +106,31 @@ def call_connection_trouble(room: str) -> bool:
     return room in _troubled_rooms
 
 
-def register_call(room: str, session_id: str, ttl_s: float) -> None:
+# Conversations a call made for itself (from an empty chat): one the owner never spoke in is
+# removed when its call ends, so hanging up on the ring leaves no "New conversation" behind.
+_made_by_call: set[str] = set()
+
+
+def register_call(room: str, session_id: str, ttl_s: float, *, made_by_call: bool = False) -> None:
     global _call_problem
     _call_problem = None
     now = time.monotonic()
+    if made_by_call:
+        _made_by_call.add(session_id)
     with _calls_lock:
         for stale in [r for r, (_s, until) in _calls.items() if until < now]:
             del _calls[stale]
             _troubled_rooms.discard(stale)
         _calls[room] = (session_id, now + ttl_s)
+
+
+def take_made_by_call(session_id: str) -> bool:
+    """Whether a call made this conversation; asked once, when that call ends."""
+    with _calls_lock:
+        if session_id in _made_by_call:
+            _made_by_call.discard(session_id)
+            return True
+    return False
 
 
 def is_expected(room: str) -> bool:

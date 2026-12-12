@@ -783,7 +783,6 @@
   "settings.mcp.reason.authDisabled": "Đăng nhập đang bị tắt trên phiên bản này.",
   "settings.mcp.reason.loopbackTrusted": "Trong Cài đặt → Bảo mật, hãy tắt \"Không hỏi mật khẩu trên máy tính này\": sau proxy hoặc tunnel, mọi khách truy cập đều trông như máy tính này.",
   "settings.mcp.reason.demo": "Không khả dụng trên bản demo công khai.",
-  "settings.mcp.reason.gateway": "Chưa khả dụng khi chạy sau gateway của Open Net Worth.",
   "settings.mcp.reason.desktop": "Ứng dụng desktop chỉ nhận kết nối từ máy tính này.",
   "settings.mcp.state.notSetUp": "Chưa thiết lập",
   "settings.mcp.state.ready": "Sẵn sàng",

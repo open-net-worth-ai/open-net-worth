@@ -178,7 +178,7 @@ def start_call(body: StartCallRequest, request: Request):
     # On a demo the record lasts only as long as a call may ring (``demo_calls.CLAIM_WINDOW_S``).
     on_demo = admission.limit_s is not None
     claim_ttl = demo_calls.CLAIM_WINDOW_S if on_demo else TTL_S
-    voice_service.register_call(room, session_id, claim_ttl)
+    voice_service.register_call(room, session_id, claim_ttl, made_by_call=not body.session_id)
     token = mint_call_token(
         api_key=config["api_key"],
         api_secret=config["api_secret"],

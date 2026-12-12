@@ -783,7 +783,6 @@
   "settings.mcp.reason.authDisabled": "Die Anmeldung ist auf dieser Instanz ausgeschaltet.",
   "settings.mcp.reason.loopbackTrusted": "Schalte unter Einstellungen → Sicherheit „Auf diesem Computer nicht nach dem Passwort fragen“ aus: Hinter einem Proxy oder Tunnel sieht jeder Besucher wie dieser Computer aus.",
   "settings.mcp.reason.demo": "In der öffentlichen Demo nicht verfügbar.",
-  "settings.mcp.reason.gateway": "Hinter dem Open Net Worth Gateway noch nicht verfügbar.",
   "settings.mcp.reason.desktop": "Die Desktop-App nimmt nur Verbindungen von diesem Computer an.",
   "settings.mcp.state.notSetUp": "Nicht eingerichtet",
   "settings.mcp.state.ready": "Bereit",

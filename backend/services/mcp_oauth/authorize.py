@@ -168,6 +168,19 @@ def signed_in_for(cookie: Optional[str], request_id: str, now: Optional[float] =
     return 0 <= age <= CONSENT_SIGN_IN_SECONDS
 
 
+def portal_signed_in(
+    authenticated: bool, started: Optional[int], now: Optional[float] = None
+) -> bool:
+    """Private Cloud: the owner proved themselves at the portal within the last few minutes.
+    ``authenticated`` and ``started`` come from the gateway middleware, which believes them only
+    on a request the proxy marked ``session``; the window is the password cookie's, never the
+    Terminal's two hours, so a stale portal tab cannot approve a link someone else started."""
+    if not authenticated or not isinstance(started, int) or isinstance(started, bool):
+        return False
+    age = (time.time() if now is None else now) - started
+    return 0 <= age <= CONSENT_SIGN_IN_SECONDS
+
+
 @dataclass(frozen=True)
 class Decision:
     redirect: str
