@@ -402,6 +402,18 @@ def _with_earlier(earlier: str, said: str) -> str:
     return _joined(earlier, said)
 
 
+# A title's dot ("Mr. Acme") is not where a sentence ends.
+_FINISHED_SENTENCE = re.compile(
+    r"(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bDr)(?<!\bSt)[.!?…][\"'”’)]*(?=\s|$)"
+)
+
+
+def _whole_sentences(text: str) -> str:
+    """The part of a line up to its last finished sentence; "" when none finished."""
+    ends = list(_FINISHED_SENTENCE.finditer(text))
+    return text[: ends[-1].end()].strip() if ends else ""
+
+
 def _joined(earlier: str, text: str) -> str:
     """The owner's words so far this turn. Going on talking cancels the reply to what came before,
     so that piece gets no reply to carry it to the chat, and only the last piece was being kept:
@@ -1021,9 +1033,13 @@ class LuciusDesk:
                 line.interrupt()
         self._say(text, answer=True)
 
-    def item_added(self, role: str, text: str, started_at: float | None = None) -> None:
+    def item_added(
+        self, role: str, text: str, started_at: float | None = None, *, interrupted: bool = False
+    ) -> None:
         """A line joined the call's conversation, once it has played: put it in the chat, at the
-        place it was heard. ``started_at``: when it began, as this fires at its end."""
+        place it was heard. ``started_at``: when it began, as this fires at its end.
+        ``interrupted``: it was cut off (they spoke over it, or the call ended), so ``text`` is
+        only the part said aloud."""
         text = (text or "").strip()
         if not text:
             return
@@ -1048,6 +1064,14 @@ class LuciusDesk:
             if task is not None:
                 task.answered = True
             return
+        # A line of the voice's own that was cut off keeps only its whole sentences: a hang-up one
+        # word into the greeting saved a chat that said only "Good" (owner, 2026-12-12). With
+        # nothing whole left it is dropped, unless the owner's words wait to go in beside it.
+        if interrupted:
+            whole = _whole_sentences(text)
+            if not whole and not self._turn_said:
+                return
+            text = whole or text
         # Saved only once it has played: by then Lucius's answer can be in the chat, and a line
         # simply appended landed after it (owner, 2026-11-06).
         beside_request, self._reply_beside_request = self._reply_beside_request, False
@@ -2034,7 +2058,10 @@ async def entrypoint(ctx: JobContext) -> None:
         role = getattr(item, "role", None)
         if role in ("user", "assistant"):
             lucius.item_added(
-                role, getattr(item, "text_content", "") or "", getattr(item, "created_at", None)
+                role,
+                getattr(item, "text_content", "") or "",
+                getattr(item, "created_at", None),
+                interrupted=bool(getattr(item, "interrupted", False)),
             )
 
     # LiveKit refusing the call's models (out of inference credit, or rate-limited) ends the
