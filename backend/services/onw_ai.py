@@ -257,6 +257,10 @@ def call_succeeded(base_url: str) -> None:
 def background_ai_held(model: str = "", now: Optional[datetime] = None) -> bool:
     """True while the hold lasts and ``model`` (else the default provider) is Open Net Worth AI.
 
+    Pass the model the work will actually call — a task's own assignment (``task_model_override``)
+    — not ``""``: with the chat on another provider and the task on Open Net Worth AI, ``""`` says
+    "not held" and the work runs into the refusal anyway.
+
     Background work asks this BEFORE it does anything: a refused call still cost its whole
     preparation, and on 2026-12-12 an agent out of credit spent its CPU allowance retrying them."""
     now = now or datetime.now(timezone.utc)
