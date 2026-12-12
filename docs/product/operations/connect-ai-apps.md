@@ -255,6 +255,17 @@ secret is shown once, with **Copy client ID** and **Copy secret** buttons. An ap
 **Firewalls.** If you limit who can reach your address, allow Anthropic's outbound range
 (`160.79.104.0/21`) for Claude and OpenAI's published egress addresses for ChatGPT.
 
+### On Private Cloud
+
+**Experimental — needs "Mcp oauth" under Settings → Developer →
+Experimental.** Your Private Cloud sets the public address itself, so there is nothing to type
+and no app password. Add the instance's `/mcp` address in claude.ai or ChatGPT, and the approval
+page asks you to confirm with your Private Cloud sign-in: if you signed in more than 10 minutes
+ago, **Sign in again** takes you through the portal and straight back to the same request. Then
+choose read-only, read and change, or talk-only, and **Allow**. Revoking works exactly as
+elsewhere (Settings → MCP), and **Sign out everywhere** in the portal is the way to cut off a
+phone you lost. The API token keeps working for anything that can send it.
+
 ### Behind a reverse proxy or a sign-in gateway
 
 If something in front of Open Net Worth asks for its own login (Authelia, Authentik, Cloudflare

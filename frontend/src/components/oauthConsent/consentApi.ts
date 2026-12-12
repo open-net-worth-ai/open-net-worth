@@ -11,6 +11,9 @@ export interface ConsentDetails {
   requested_scopes: string[]
   expires_at: string
   signed_in: boolean
+  /** Private Cloud: the owner approves with the portal session, not a password. */
+  portal?: boolean
+  portal_email?: string | null
 }
 
 export type DecideResult =

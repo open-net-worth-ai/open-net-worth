@@ -783,7 +783,6 @@
   "settings.mcp.reason.authDisabled": "此实例已关闭登录。",
   "settings.mcp.reason.loopbackTrusted": "请在「设置 → 安全」中关闭「在此电脑上不要求密码」：在代理或隧道后面，每个访问者看起来都像是这台电脑。",
   "settings.mcp.reason.demo": "公开演示中不可用。",
-  "settings.mcp.reason.gateway": "暂不支持在 Open Net Worth 网关后使用。",
   "settings.mcp.reason.desktop": "桌面应用只接受来自此电脑的连接。",
   "settings.mcp.state.notSetUp": "未设置",
   "settings.mcp.state.ready": "就绪",

@@ -8,7 +8,9 @@ signed in. ``X-Onw-User-Email`` and ``X-Onw-Portal-Url`` are display-only — ne
 authorization input — and, like ``X-Onw-Session-Started`` (the unix time the proxy minted the
 signed-in session, read by the terminal's freshness check) and ``X-Onw-Plan`` (the owner's cloud
 plan, shown in the apps' Settings), are only believed on a request the proxy marked ``session``;
-a pass-through request's copies are dropped.
+a pass-through request's copies are dropped. ``X-Onw-Client-Ip`` (the caller's address as the proxy
+saw it) is believed on any request with a valid token: it only keys rate limits, and without it
+every caller shares the proxy's address.
 
 The proxy also stamps every forwarded request with ``X-Onw-Gateway-Auth``: ``session`` when it
 has signed the owner in, ``none`` when it has not (a phone Shortcut or MCP client carrying its
@@ -24,6 +26,7 @@ bypass app-level dependencies). With the variable unset it is a pass-through.
 from __future__ import annotations
 
 import hmac
+import ipaddress
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers
@@ -37,6 +40,7 @@ EMAIL_HEADER = "x-onw-user-email"
 AUTH_HEADER = "x-onw-gateway-auth"
 PORTAL_URL_HEADER = "x-onw-portal-url"
 PLAN_HEADER = "x-onw-plan"
+CLIENT_IP_HEADER = "x-onw-client-ip"
 _MAX_PLAN_LEN = 64
 SESSION_STARTED_HEADER = "x-onw-session-started"
 _SESSION_VALUE = "session"
@@ -55,6 +59,15 @@ def _portal_url(raw: str | None) -> str | None:
     if parts.scheme not in ("http", "https") or not parts.netloc or parts.username:
         return None
     return value
+
+
+def _client_ip(raw: str | None) -> str | None:
+    """The caller's address as the proxy saw it, or None. Only a literal IP counts: the value keys
+    rate limits, so a free-form string would let one caller mint a bucket per request."""
+    try:
+        return str(ipaddress.ip_address((raw or "").strip()))
+    except ValueError:
+        return None
 
 
 def _session_started(raw: str | None) -> int | None:
@@ -87,6 +100,7 @@ class GatewayTokenMiddleware:
             await self._deny(scope, receive, send)
             return
         state = scope.setdefault("state", {})
+        state["gateway_client_ip"] = _client_ip(headers.get(CLIENT_IP_HEADER))
         if headers.getlist(AUTH_HEADER) == [_SESSION_VALUE]:
             state["gateway_authenticated"] = True
             email = (headers.get(EMAIL_HEADER) or "").strip()
