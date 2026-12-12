@@ -97,6 +97,17 @@ household sharing, Actual Budget is the more established budget, and Ghostfolio 
 portfolio tracker. All of them side by side:
 [Open source net worth trackers compared](https://opennetworth.ai/blog/open-source-net-worth-tracker/).
 
+## Guides
+
+Step-by-step posts for the jobs people ask about most:
+
+- [Self-host a personal finance app](https://opennetworth.ai/blog/how-to-self-host-personal-finance-app/): desktop, `onw` server or Docker, and what each costs you in upkeep
+- [Connect your bank: SimpleFIN, Plaid or Enable Banking](https://opennetworth.ai/blog/simplefin-personal-finance/): which connector fits which country, and what each one asks of you
+- [Enable Banking for personal use](https://opennetworth.ai/blog/enable-banking-personal-use/): EU and UK banks without a company account
+- [Run Lucius on a local model with Ollama](https://opennetworth.ai/blog/local-llm-personal-finance-ollama/): what a local model can and can't do with your ledger
+- [Import bank statements](https://opennetworth.ai/blog/import-bank-statements-budget-app/): PDF, CSV, Excel, OFX, QIF, MT940 and CAMT.053
+- [TWR vs MWR](https://opennetworth.ai/blog/twr-vs-mwr-return/): which return figure to trust for your own portfolio
+
 ## What's inside
 
 | | |
