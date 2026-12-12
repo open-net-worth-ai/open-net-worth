@@ -234,7 +234,15 @@ async def _start_connector(name: str, start) -> None:
     """Start an optional chat connector without ever failing the boot. Connectors reach out
     to third-party services in the background; an unreachable service or a config-read error
     must degrade gracefully (logged) — never abort startup. The connectors themselves retry
-    their network connection in the background, so this only guards the synchronous spawn."""
+    their network connection in the background, so this only guards the synchronous spawn.
+
+    Never under ONW_QA_MODE: a scratch copy of a real book carries its connector settings, and
+    a second Telegram poller on the owner's bot fights the live server for its messages."""
+    from backend.core.config import get_settings as _connector_settings
+
+    if _connector_settings().onw_qa_mode:
+        _log.info("%s connector not started: isolated QA run", name)
+        return
     try:
         await start()
     except Exception:
