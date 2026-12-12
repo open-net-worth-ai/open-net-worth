@@ -74,6 +74,7 @@ _LOCKED: tuple[_Rule, ...] = (
         r"^/api/model-config(/.*)?$",
         r"^/api/preferred-models$",
         r"^/api/auth/(change|remove)-password$",
+        r"^/api/auth/sign-out-others$",
         r"^/api/auth/settings$",
         r"^/api/shortcuts/prepare$",
         r"^/api/(connectors|tool-permissions)(/.*)?$",

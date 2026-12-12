@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "Поиск по настройкам",
   "settings.shell.clearSearch": "Очистить поиск",
   "settings.shell.noHits": "Нет соответствующих настроек",
-  "settings.shell.yourProfile": "Ваш профиль"
+  "settings.shell.yourProfile": "Ваш профиль",
+  "settings.password.signOutOthers": "Выйти на других устройствах",
+  "settings.password.signOutOthersHelp": "Также отключает подключённые ИИ-приложения и телефоны, привязанные для уведомлений. Если выключено, всё остаётся в системе.",
+  "settings.password.signOutOthersNow": "Выйти на других устройствах",
+  "settings.password.changedSignedOut": "Пароль изменён. На других устройствах выполнен выход.",
+  "settings.password.changedKept": "Пароль изменён. Другие устройства остаются в системе.",
+  "settings.password.signedOutOthers": "На других устройствах выполнен выход.",
+  "settings.password.signOutOthersFailed": "Не удалось выйти на других устройствах."
 }

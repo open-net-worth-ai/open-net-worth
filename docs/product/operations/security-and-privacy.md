@@ -39,8 +39,13 @@ One password, set in **Settings → Security** — there are no separate user ac
   many attempts, try again later"). The count resets when the app restarts.
 - **Staying signed in:** 30 days by default; change it under **Settings → Security → Auth
   behaviour → Stay signed in for** (8 hours, 7 days or 30 days).
-- **Changing your password signs out every other device** at once; the device you changed it on
-  stays signed in. You always need the current password to change it.
+- **Changing your password signs out every other device** at once, along with connected AI apps
+  and phones paired for notifications, unless you turn off **Sign out other devices** under the
+  form; then all of them stay connected. The device you changed it on stays signed in either way. You
+  always need the current password to change it.
+- **Sign out other devices** (the button under the password form, and in the iPhone app's
+  **Settings → Security**) ends every other sign-in without changing the password — for a lost
+  phone or a borrowed laptop.
 - **Password-free on this computer.** By default, the computer running Open Net Worth doesn't
   have to sign in — so local tools and the browser on that machine just open. Turn off **Don't
   ask for the password on this computer** (in **Settings → Security → Auth behaviour**) on a

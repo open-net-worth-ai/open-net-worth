@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "Search settings",
   "settings.shell.clearSearch": "Clear search",
   "settings.shell.noHits": "No matching settings",
-  "settings.shell.yourProfile": "Your profile"
+  "settings.shell.yourProfile": "Your profile",
+  "settings.password.signOutOthers": "Sign out other devices",
+  "settings.password.signOutOthersHelp": "Also disconnects connected AI apps and phones paired for notifications. Off, everything stays signed in.",
+  "settings.password.signOutOthersNow": "Sign out other devices",
+  "settings.password.changedSignedOut": "Password changed. Other devices are signed out.",
+  "settings.password.changedKept": "Password changed. Other devices stay signed in.",
+  "settings.password.signedOutOthers": "Other devices are signed out.",
+  "settings.password.signOutOthersFailed": "Couldn't sign out other devices."
 }

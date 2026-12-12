@@ -50,6 +50,9 @@ class LoginBody(BaseModel):
 class ChangePasswordBody(BaseModel):
     new_password: str
     old_password: Optional[str] = None
+    # Off keeps every other session, connected app and paired phone; the caller stays signed
+    # in either way. On by default: most people change a password because someone has it.
+    sign_out_others: bool = True
 
 
 class RemovePasswordBody(BaseModel):
@@ -339,7 +342,10 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     # Also rotates the signing key so a password change is a real session kill-switch:
     # every previously-issued cookie stops verifying (RFC P3-AUTH §10 hardening).
     # Harmless on the onboarding set-path (no cookies outstanding yet).
-    store.replace_password(hash_password(new_pw))
+    if body.sign_out_others or first_password:
+        store.replace_password(hash_password(new_pw))
+    else:
+        store.change_password_keeping_sessions(hash_password(new_pw))
     # The pre-password API token was the bootstrap credential (open to anything that could
     # reach it while the instance was unconfigured); once a password exists it is replaced.
     if first_password:
@@ -347,6 +353,42 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     # Same kill-switch reach for open phone-setup links (they show the API token).
     shortcut_tickets.revoke_all()
     # Issue a fresh session (signed with the NEW key) so the caller stays logged in.
+    _set_session_cookie(request, response)
+    return {"ok": True}
+
+
+def _holds_session(request: Request, store: AuthStore) -> bool:
+    """A verified login cookie, the desktop app's own credential, or a gateway sign-in; never a
+    Bearer token, even alongside a cookie."""
+    if _bearer_token(request) is not None:
+        return False
+    if getattr(request.state, "desktop_authenticated", False):
+        return True
+    if getattr(request.state, "gateway_authenticated", False):
+        return True
+    cookie = request.cookies.get(_SESSION_COOKIE)
+    return bool(cookie) and verify_session(cookie, store.session_key_bytes()) is not None
+
+
+@router.post("/api/auth/sign-out-others")
+def sign_out_others(request: Request, response: Response):
+    """Sign every OTHER browser and app session out, keeping the password and this session.
+
+    Rotates the session signing key, then issues the caller a cookie under the new key. A
+    session stolen with the old key stops working; the owner never needs a new password to cut
+    off a lost device. API tokens and Private Cloud's own sign-in are not sessions here and are
+    untouched; open phone-setup links are revoked, as on a password change.
+    """
+    _require_xhr(request)
+    store = AuthStore()
+    if not store.is_password_set():
+        raise HTTPException(409, "set a password first: without one there are no sessions to end")
+    # Only a caller already holding a session may get the re-issued cookie: an API token, loopback
+    # trust or auth_disabled must never mint one (the Terminal admits a real session only).
+    if not _holds_session(request, store):
+        raise HTTPException(403, "sign in with the password to sign other devices out")
+    store.rotate_session_key()
+    shortcut_tickets.revoke_all()
     _set_session_cookie(request, response)
     return {"ok": True}
 

@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "Einstellungen durchsuchen",
   "settings.shell.clearSearch": "Suche löschen",
   "settings.shell.noHits": "Keine passenden Einstellungen",
-  "settings.shell.yourProfile": "Dein Profil"
+  "settings.shell.yourProfile": "Dein Profil",
+  "settings.password.signOutOthers": "Andere Geräte abmelden",
+  "settings.password.signOutOthersHelp": "Trennt auch verbundene KI-Apps und für Mitteilungen gekoppelte Telefone. Aus: Alles bleibt angemeldet.",
+  "settings.password.signOutOthersNow": "Andere Geräte abmelden",
+  "settings.password.changedSignedOut": "Passwort geändert. Andere Geräte sind abgemeldet.",
+  "settings.password.changedKept": "Passwort geändert. Andere Geräte bleiben angemeldet.",
+  "settings.password.signedOutOthers": "Andere Geräte sind abgemeldet.",
+  "settings.password.signOutOthersFailed": "Andere Geräte konnten nicht abgemeldet werden."
 }

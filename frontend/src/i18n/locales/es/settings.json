@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "Buscar ajustes",
   "settings.shell.clearSearch": "Borrar búsqueda",
   "settings.shell.noHits": "No hay ajustes que coincidan",
-  "settings.shell.yourProfile": "Tu perfil"
+  "settings.shell.yourProfile": "Tu perfil",
+  "settings.password.signOutOthers": "Cerrar sesión en otros dispositivos",
+  "settings.password.signOutOthersHelp": "También desconecta las apps de IA conectadas y los teléfonos emparejados para notificaciones. Desactivado, todo sigue con la sesión iniciada.",
+  "settings.password.signOutOthersNow": "Cerrar sesión en otros dispositivos",
+  "settings.password.changedSignedOut": "Contraseña cambiada. Se cerró la sesión en otros dispositivos.",
+  "settings.password.changedKept": "Contraseña cambiada. Los otros dispositivos siguen con la sesión iniciada.",
+  "settings.password.signedOutOthers": "Se cerró la sesión en otros dispositivos.",
+  "settings.password.signOutOthersFailed": "No se pudo cerrar la sesión en otros dispositivos."
 }

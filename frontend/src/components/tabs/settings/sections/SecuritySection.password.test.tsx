@@ -90,7 +90,7 @@ describe('SecuritySection password panel', () => {
 
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]!.path).toBe('/api/auth/change-password')
-    expect(posts[0]!.body).toEqual({ new_password: 'brand-new-pw' })
+    expect(posts[0]!.body).toEqual({ new_password: 'brand-new-pw', sign_out_others: true })
   })
 
   it('anywhere else: Current + New + Confirm, Change button, and the recovery pointer', async () => {
@@ -263,5 +263,34 @@ describe('SecuritySection password panel', () => {
     fireEvent.click(screen.getByRole('button', { name: button }))
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Current password is wrong'))
+  })
+
+  it('a password change can keep other devices signed in', async () => {
+    serve({ password_set: true, current_password_required: false })
+    const toast = vi.fn()
+    const { container } = render(<SecuritySection toast={toast} />)
+    const reset = await screen.findByRole('button', { name: 'Reset password' })
+    fireEvent.click(screen.getAllByRole('switch', { name: 'Sign out other devices' })[0]!)
+    const [fresh, confirm] = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[autocomplete="new-password"]'),
+    )
+    fireEvent.change(fresh!, { target: { value: 'brand-new-pw' } })
+    fireEvent.change(confirm!, { target: { value: 'brand-new-pw' } })
+    fireEvent.click(reset)
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]!.body).toEqual({ new_password: 'brand-new-pw', sign_out_others: false })
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith('Password changed. Other devices stay signed in.'),
+    )
+  })
+
+  it('signs other devices out without a new password', async () => {
+    serve({ password_set: true, current_password_required: true })
+    const toast = vi.fn()
+    render(<SecuritySection toast={toast} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out other devices' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]!.path).toBe('/api/auth/sign-out-others')
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Other devices are signed out.'))
   })
 })

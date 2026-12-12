@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { authFetch } from '../../../../api/client'
 import { tooManyAttemptsMessage } from '../../../../api/rateLimit'
 import { PasswordField } from '../../../ui/PasswordField'
-import { Btn, Field, Panel } from '../ds'
+import { Btn, Field, Panel, Toggle, row } from '../ds'
 import { Trans } from '../../../../i18n/Trans'
 import { useT } from '../../../../i18n'
 
@@ -37,6 +37,8 @@ export function PasswordPanel({
   const [confirmPw, setConfirmPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingRemove, setConfirmingRemove] = useState(false)
+  // On by default: most people change a password because someone else may have it.
+  const [signOutOthers, setSignOutOthers] = useState(true)
 
   // Until settings load, assume the strictest panel (Current + New + Confirm) rather than
   // flashing a no-current-password form that the server may then refuse.
@@ -118,8 +120,40 @@ export function PasswordPanel({
       toast(t('settings.password.mismatch'))
       return
     }
-    const ok = await submit('/api/auth/change-password', { new_password: newPw }, verbFailed)
-    if (ok) toast(isSet ? t('settings.password.changed') : t('settings.password.setDone'))
+    const ok = await submit(
+      '/api/auth/change-password',
+      { new_password: newPw, sign_out_others: signOutOthers },
+      verbFailed,
+    )
+    if (!ok) return
+    if (!isSet) toast(t('settings.password.setDone'))
+    else
+      toast(
+        signOutOthers
+          ? t('settings.password.changedSignedOut')
+          : t('settings.password.changedKept'),
+      )
+  }
+
+  // Ends every other browser and app session; this one and the password stay.
+  async function signOutOtherDevices() {
+    setBusy(true)
+    try {
+      const res = await authFetch('/api/auth/sign-out-others', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      toast(
+        res.ok
+          ? t('settings.password.signedOutOthers')
+          : t('settings.password.signOutOthersFailed'),
+      )
+    } catch {
+      toast(t('settings.password.unreachable'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function removePassword() {
@@ -198,6 +232,18 @@ export function PasswordPanel({
           </>
         )}
       </div>
+      {isSet &&
+        !confirmingRemove &&
+        row(
+          t('settings.password.signOutOthers'),
+          t('settings.password.signOutOthersHelp'),
+          <Toggle
+            on={signOutOthers}
+            disabled={busy}
+            label={t('settings.password.signOutOthers')}
+            onChange={setSignOutOthers}
+          />,
+        )}
       {confirmingRemove && (
         <div className="rd-help">
           {removalBlocked
@@ -224,6 +270,11 @@ export function PasswordPanel({
             <Btn variant="primary" disabled={busy} onClick={() => void savePassword()}>
               {primaryLabel}
             </Btn>
+            {isSet && (
+              <Btn disabled={busy} onClick={() => void signOutOtherDevices()}>
+                {t('settings.password.signOutOthersNow')}
+              </Btn>
+            )}
             {isSet && (
               <Btn disabled={busy} onClick={() => setConfirmingRemove(true)}>
                 {t('settings.password.remove')}

@@ -169,6 +169,25 @@ class AuthStore(NamespacedSettingsStore):
             data["session_signing_key"] = generate_token()
             self.save(data, conn=conn)
 
+    def change_password_keeping_sessions(self, password_hash: str) -> None:
+        """Set a new password WITHOUT signing anyone out: the signing key, connected apps and
+        paired phones all stay. Only when the owner turned "Sign out other devices" off (ADR
+        2026-12-12-signing-out-other-devices-is-the-owners-choice)."""
+        self.get()
+        with self._use_serialized_namespace_conn(None) as conn:
+            data = super().get(conn=conn)
+            data["password_hash"] = password_hash
+            self.save(data, conn=conn)
+
+    def rotate_session_key(self) -> None:
+        """Sign every browser and app session out, password unchanged: a fresh signing key
+        makes every cookie issued so far stop verifying. API tokens are not sessions."""
+        self.get()
+        with self._use_serialized_namespace_conn(None) as conn:
+            data = super().get(conn=conn)
+            data["session_signing_key"] = generate_token()
+            self.save(data, conn=conn)
+
     def remove_password(self) -> None:
         """Clear the password (the instance is "not configured" again) and sign everyone out."""
         self.replace_password("")

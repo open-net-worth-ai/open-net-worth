@@ -1103,3 +1103,101 @@ def test_auth_password_notice_never_says_to_remove_it(auth_env, monkeypatch):
     assert "ignored" in notice
     assert "remove" not in notice.lower()
     log.exception.assert_not_called()
+
+
+# ── signing out other devices is the owner's choice ──────────────────────────
+
+
+def _signed_in(auth_env, key="key-xyz"):
+    configure, auth_json = auth_env
+    _seed_auth_json(auth_json, password_hash=security.hash_password("orig"), session_key=key)
+    configure(AUTH_PASSWORD_HASH="x", AUTH_TRUST_LOOPBACK="false")
+    cookie = security.sign_session({}, key.encode(), ttl=600)
+    c = _client()
+    c.cookies.set("onw_session", cookie)
+    return c, cookie
+
+
+def _works(cookie) -> bool:
+    c = _client()
+    c.cookies.set("onw_session", cookie)
+    return c.get("/api/portfolio").status_code == 200
+
+
+def test_change_password_can_keep_other_sessions(auth_env):
+    c, other = _signed_in(auth_env)
+    res = c.post(
+        "/api/auth/change-password",
+        json={"new_password": "newer-pass", "old_password": "orig", "sign_out_others": False},
+    )
+    assert res.status_code == 200
+    assert _works(other)  # another device signed in before the change stays in
+    assert _works(res.cookies["onw_session"])
+    # The new password is the one that signs in.
+    from backend.db.auth_store import AuthStore
+
+    assert security.verify_password("newer-pass", AuthStore().password_hash())
+
+
+def test_change_password_signs_others_out_by_default(auth_env):
+    c, other = _signed_in(auth_env)
+    res = c.post(
+        "/api/auth/change-password", json={"new_password": "newer-pass", "old_password": "orig"}
+    )
+    assert res.status_code == 200
+    assert not _works(other)
+    assert _works(res.cookies["onw_session"])
+
+
+def test_keeping_sessions_still_needs_the_old_password(auth_env):
+    c, other = _signed_in(auth_env)
+    res = c.post(
+        "/api/auth/change-password",
+        json={"new_password": "newer-pass", "old_password": "wrong", "sign_out_others": False},
+    )
+    assert res.status_code in (401, 403)
+    from backend.db.auth_store import AuthStore
+
+    assert security.verify_password("orig", AuthStore().password_hash())
+
+
+def test_sign_out_others_keeps_the_caller_and_the_password(auth_env):
+    c, other = _signed_in(auth_env)
+    res = c.post("/api/auth/sign-out-others")
+    assert res.status_code == 200
+    assert not _works(other)
+    assert _works(res.cookies["onw_session"])
+    from backend.db.auth_store import AuthStore
+
+    assert security.verify_password("orig", AuthStore().password_hash())
+
+
+def test_sign_out_others_refuses_a_cross_site_post(auth_env):
+    _, cookie = _signed_in(auth_env)
+    bare = _client(xhr=False)
+    bare.cookies.set("onw_session", cookie)
+    assert bare.post("/api/auth/sign-out-others").status_code == 403
+    assert _works(cookie)
+
+
+def test_sign_out_others_needs_a_signed_in_caller(auth_env):
+    _signed_in(auth_env)
+    assert _client(remote=True).post("/api/auth/sign-out-others").status_code == 401
+
+
+def test_sign_out_others_never_mints_a_cookie_for_an_api_token(auth_env):
+    configure, auth_json = auth_env
+    _seed_auth_json(auth_json, password_hash=security.hash_password("orig"), api_token="tok-abc")
+    configure(AUTH_PASSWORD_HASH="x", AUTH_TRUST_LOOPBACK="false")
+    res = _client().post("/api/auth/sign-out-others", headers={"Authorization": "Bearer tok-abc"})
+    assert res.status_code == 403
+    assert "onw_session" not in res.cookies
+
+
+def test_sign_out_others_never_mints_a_cookie_for_loopback_trust(auth_env):
+    configure, auth_json = auth_env
+    _seed_auth_json(auth_json, password_hash=security.hash_password("orig"))
+    configure(AUTH_PASSWORD_HASH="x", AUTH_TRUST_LOOPBACK="true")
+    res = _client().post("/api/auth/sign-out-others")
+    assert res.status_code == 403
+    assert "onw_session" not in res.cookies

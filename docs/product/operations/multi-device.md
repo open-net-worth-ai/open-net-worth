@@ -44,9 +44,10 @@ are signed in at once. Each device stays signed in for 30 days by default; chang
 - **Sign out one device** — on a phone, open the **More** menu and choose **Log out**. It only
   signs out that browser. (A computer's browser has no Log out button; clear the site's cookies
   there, or use the next option.)
-- **Sign out every other device** — **change your password** in **Settings → Security**. Every
-  other device is signed out at once and needs the new password; the device you changed it on
-  stays signed in. There's no list of devices to sign out one by one.
+- **Sign out every other device** — **Settings → Security → Sign out other devices**. Every other
+  browser and app is signed out at once and signs in again with the same password; this device
+  stays signed in. Changing your password does the same, unless you turn off **Sign out other
+  devices** under the form. There's no list of devices to sign out one by one.
 
 Your API token (used by other AI apps and phone shortcuts) isn't affected by a password change.
 To cut those off, rotate the token — see [Security and privacy](security-and-privacy.md#login).

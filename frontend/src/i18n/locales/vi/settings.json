@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "Tìm trong cài đặt",
   "settings.shell.clearSearch": "Xóa tìm kiếm",
   "settings.shell.noHits": "Không có cài đặt phù hợp",
-  "settings.shell.yourProfile": "Hồ sơ của bạn"
+  "settings.shell.yourProfile": "Hồ sơ của bạn",
+  "settings.password.signOutOthers": "Đăng xuất các thiết bị khác",
+  "settings.password.signOutOthersHelp": "Đồng thời ngắt các ứng dụng AI đã kết nối và điện thoại đã ghép để nhận thông báo. Khi tắt, mọi thứ vẫn đăng nhập.",
+  "settings.password.signOutOthersNow": "Đăng xuất các thiết bị khác",
+  "settings.password.changedSignedOut": "Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.",
+  "settings.password.changedKept": "Đã đổi mật khẩu. Các thiết bị khác vẫn đăng nhập.",
+  "settings.password.signedOutOthers": "Các thiết bị khác đã bị đăng xuất.",
+  "settings.password.signOutOthersFailed": "Không thể đăng xuất các thiết bị khác."
 }

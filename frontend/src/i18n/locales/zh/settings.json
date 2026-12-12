@@ -1267,5 +1267,12 @@
   "settings.shell.searchLabel": "搜索设置",
   "settings.shell.clearSearch": "清除搜索",
   "settings.shell.noHits": "没有匹配的设置",
-  "settings.shell.yourProfile": "你的个人资料"
+  "settings.shell.yourProfile": "你的个人资料",
+  "settings.password.signOutOthers": "退出其他设备",
+  "settings.password.signOutOthersHelp": "同时断开已连接的 AI 应用和已配对接收通知的手机。关闭时，一切保持登录。",
+  "settings.password.signOutOthersNow": "退出其他设备",
+  "settings.password.changedSignedOut": "密码已更改。其他设备已退出登录。",
+  "settings.password.changedKept": "密码已更改。其他设备保持登录。",
+  "settings.password.signedOutOthers": "其他设备已退出登录。",
+  "settings.password.signOutOthersFailed": "无法退出其他设备。"
 }
