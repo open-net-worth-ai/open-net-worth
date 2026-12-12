@@ -37,6 +37,12 @@ _cached: Optional[tuple[float, str, dict]] = None  # (monotonic, credit_url, cre
 _refreshing = False
 _held_until: Optional[datetime] = None
 
+# Below one cent the relay refuses every call, though the portal still reports a remainder
+# ($0.0003 on 2026-12-12). Treating that as "credit is back" lifted the hold every minute, so the
+# background work ran into the refusal over and over. The same line as Settings' "empty"
+# (frontend onwAiStatus.ts EMPTY_CREDIT_USD).
+EMPTY_CREDIT_USD = 0.01
+
 PASTED_KEY_OUT_OF_CREDIT = (
     "Your Open Net Worth AI credit is used up. Add credit at cloud.opennetworth.ai."
 )
@@ -73,7 +79,7 @@ def _portal_credit(credit_url: str) -> Optional[dict]:
     credit = {"remaining_usd": max(remaining, 0.0), "limit_usd": limit, "resets_at": resets_at}
     with _lock:
         _cached = (time.monotonic(), credit_url, credit)
-    if credit["remaining_usd"] > 0:
+    if credit["remaining_usd"] >= EMPTY_CREDIT_USD:
         clear_hold()
     return credit
 
