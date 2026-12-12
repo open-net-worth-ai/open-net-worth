@@ -54,7 +54,10 @@ def normalize_public_url(value: str) -> str:
 
 
 def _configured_public_url() -> tuple[str, str]:
-    """``(value, source)`` — the env wins over the stored setting."""
+    """``(value, source)`` — the env wins over the stored setting; behind a Private Cloud
+    gateway only the env counts (the operator provisions the address, never a stored value)."""
+    if portal_mode():
+        return get_settings().public_url, "env"
     env = get_settings().public_url
     if env:
         return env, "env"
@@ -91,6 +94,11 @@ def flag_on() -> bool:
     return enabled(FLAG)
 
 
+def portal_mode() -> bool:
+    """True behind a Private Cloud gateway: the owner proves consent with the portal session."""
+    return gateway_active()
+
+
 def availability() -> Availability:
     """Whether the OAuth server is on, and if not, every reason why (Settings shows them)."""
     settings = get_settings()
@@ -103,17 +111,19 @@ def availability() -> Availability:
         reasons.append("no_public_url")
     elif not url:
         reasons.append("invalid_public_url")
+    portal = portal_mode()
     store = AuthStore()
-    if not store.is_password_set():
-        reasons.append("no_password")
-    if not settings.auth_enabled or store.auth_disabled():
-        reasons.append("auth_disabled")
-    if store.trust_loopback():
-        reasons.append("loopback_trusted")
+    if not portal:
+        # A portal-mode request is never loopback and never opened by the stored switches, and the
+        # owner has no app password to type: none of these describe that instance.
+        if not store.is_password_set():
+            reasons.append("no_password")
+        if not settings.auth_enabled or store.auth_disabled():
+            reasons.append("auth_disabled")
+        if store.trust_loopback():
+            reasons.append("loopback_trusted")
     if settings.demo_mode:
         reasons.append("demo")
-    if gateway_active():
-        reasons.append("gateway")
     if settings.desktop_mode:
         reasons.append("desktop")
     return Availability(not reasons, tuple(reasons), url, source)

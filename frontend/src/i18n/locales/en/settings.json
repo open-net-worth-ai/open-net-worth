@@ -783,7 +783,6 @@
   "settings.mcp.reason.authDisabled": "Sign-in is turned off on this instance.",
   "settings.mcp.reason.loopbackTrusted": "In Settings → Security, turn off \"Don't ask for the password on this computer\": behind a proxy or tunnel every visitor looks like this computer.",
   "settings.mcp.reason.demo": "Not available on the public demo.",
-  "settings.mcp.reason.gateway": "Not available behind the Open Net Worth gateway yet.",
   "settings.mcp.reason.desktop": "The desktop app only accepts connections from this computer.",
   "settings.mcp.state.notSetUp": "Not set up",
   "settings.mcp.state.ready": "Ready",

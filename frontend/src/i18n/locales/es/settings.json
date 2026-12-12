@@ -783,7 +783,6 @@
   "settings.mcp.reason.authDisabled": "El inicio de sesión está desactivado en esta instancia.",
   "settings.mcp.reason.loopbackTrusted": "En Ajustes → Seguridad, desactiva \"No pedir la contraseña en este equipo\": detrás de un proxy o túnel, cada visitante parece este equipo.",
   "settings.mcp.reason.demo": "No disponible en la demo pública.",
-  "settings.mcp.reason.gateway": "Aún no disponible detrás del gateway de Open Net Worth.",
   "settings.mcp.reason.desktop": "La app de escritorio solo acepta conexiones desde este equipo.",
   "settings.mcp.state.notSetUp": "Sin configurar",
   "settings.mcp.state.ready": "Listo",

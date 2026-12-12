@@ -169,3 +169,29 @@ it('says to try again when the approve call gets no normal answer, and lets you 
   fireEvent.click(screen.getByRole('button', { name: 'Allow read access' }))
   await waitFor(() => expect(assign).toHaveBeenCalled())
 })
+
+it('on Private Cloud asks for a fresh portal sign-in instead of a password', async () => {
+  fetchMock.mockImplementation(() =>
+    json(200, { ...DETAILS, signed_in: false, portal: true, portal_email: 'owner@example.com' }),
+  )
+  render(<ConsentPage />)
+  expect(await screen.findByText("Confirm it's you to connect Claude")).toBeTruthy()
+  expect(document.querySelector('input[type="password"]')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Allow read access' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
+  await waitFor(() => expect(assign).toHaveBeenCalled())
+  const url = new URL(String(assign.mock.calls[0]![0]))
+  expect(url.pathname).toBe('/_gateway/refresh')
+  expect(url.searchParams.get('return')).toContain('request=req-abc')
+})
+
+it('on Private Cloud goes straight to the choice while the portal session is fresh', async () => {
+  fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+    !init || init.method !== 'POST'
+      ? json(200, { ...DETAILS, portal: true, portal_email: 'owner@example.com' })
+      : json(200, { redirect: 'https://claude.ai/api/mcp/auth_callback?code=x' }),
+  )
+  render(<ConsentPage />)
+  expect(await screen.findByText('Connect Claude to Open Net Worth?')).toBeTruthy()
+  expect(document.querySelector('input[type="password"]')).toBeNull()
+})

@@ -483,7 +483,7 @@ frontend/src/
   scope the OWNER picks — read, read+write, or `talk` (only `talk_to_lucius`: a real Lucius
   conversation under the owner's permissions, Auto by default; ADR
   `2026-11-22-talk-to-lucius-is-a-third-mcp-access-mode`). `mcp.adapter.tool_allowed(name, scopes)`
-  is THE scope seam, resources included. Nonce staging fires server-STORED args —
+  is THE scope seam, resources included. On Private Cloud (flag `mcp_oauth`) consent is the portal session confirmed within 10 minutes, never a typed password (ADR `2026-12-11-private-cloud-mcp-oauth-consent-is-the-portal-session`). Nonce staging fires server-STORED args —
   approve-then-substitute is structurally impossible.
 - External MCP: `tool_permissions` is the SINGLE authority on whether a call fires — no
   unconfigurable floor, for every tool in the app. `discovered_tools` is what WE observed in a

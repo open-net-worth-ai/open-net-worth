@@ -41,7 +41,6 @@ export const REASONS: Record<string, MessageKey> = {
   auth_disabled: 'settings.mcp.reason.authDisabled',
   loopback_trusted: 'settings.mcp.reason.loopbackTrusted',
   demo: 'settings.mcp.reason.demo',
-  gateway: 'settings.mcp.reason.gateway',
   desktop: 'settings.mcp.reason.desktop',
 }
 
@@ -61,7 +60,7 @@ export function useOAuthStatus(): { status: OAuthStatus | null; refresh: () => v
 }
 
 /** Reasons nothing on this instance's settings can fix: the path just isn't offered here. */
-export const BLOCKERS = new Set(['demo', 'gateway', 'desktop'])
+export const BLOCKERS = new Set(['demo', 'desktop'])
 
 /** What the OAuth card says about its path. */
 export function oauthState(
