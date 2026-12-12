@@ -174,8 +174,8 @@ an approval card waits for you, and tools it loads mid-chat are reached without 
 walk away from an approval card for a very long time, the reply simply restarts from the
 conversation when you answer. Off: nothing changes.
 
-To cut costs: turn off **Follow-up suggestions** in **Settings → Chat** (that stops a
-model call per reply), route background tasks to a cheaper model, and use **Low** effort for
+To cut costs: leave **Follow-up suggestions** in **Settings → Chat** off (the default; on, it
+adds a model call per reply), route background tasks to a cheaper model, and use **Low** effort for
 simple chats.
 
 ## Troubleshooting

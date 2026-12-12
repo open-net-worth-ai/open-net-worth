@@ -1,7 +1,7 @@
 """Regression tests for the chat-suggestions master switch.
 
 Covers:
-  - profile.chat_suggestions_enabled defaults to True
+  - profile.chat_suggestions_enabled defaults to False (each chip set costs a model call)
   - PUT /api/profile persists the flag both ways (round-trip)
   - POST /api/chat/suggestions short-circuits to {suggestions: []} when OFF,
     WITHOUT calling the model (proves no Haiku cost is incurred)
@@ -34,10 +34,24 @@ def client(monkeypatch, tmp_path):
     return TestClient(app)
 
 
-def test_default_enabled_true(client):
-    """A fresh profile reports the chip switch ON."""
+def test_default_is_off(client):
+    """A fresh profile reports the chip switch OFF."""
     body = client.get("/api/profile").json()
-    assert body["chat_suggestions_enabled"] is True
+    assert body["chat_suggestions_enabled"] is False
+
+
+def test_a_fresh_profile_calls_no_model(client, monkeypatch):
+    """Never touched the switch → no starter generation, no model call."""
+    called: list[int] = []
+
+    async def fake_generate(*_a, **_k):
+        called.append(1)
+        return ["should not be reached"]
+
+    monkeypatch.setattr(cs, "_generate", fake_generate)
+    r = client.post("/api/chat/suggestions", json={})
+    assert r.json() == {"suggestions": []}
+    assert called == []
 
 
 def test_screen_awareness_default_starts_off_and_round_trips(client):
@@ -88,7 +102,7 @@ def test_disabled_short_circuits_without_model_call(client, monkeypatch):
 
 
 def test_enabled_reaches_generator(client, monkeypatch):
-    """ON (default) + no session → starter mode calls the generator."""
+    """ON + no session → starter mode calls the generator."""
     called: list[int] = []
 
     async def fake_generate(*_a, **_k):
@@ -97,6 +111,7 @@ def test_enabled_reaches_generator(client, monkeypatch):
 
     monkeypatch.setattr(cs, "_generate", fake_generate)
     monkeypatch.setattr(cs, "_starter_context", lambda: "ctx")
+    client.put("/api/profile", json={"chat_suggestions_enabled": True})
 
     r = client.post("/api/chat/suggestions", json={})
     assert r.status_code == 200

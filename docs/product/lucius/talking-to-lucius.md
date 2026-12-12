@@ -210,8 +210,9 @@ something, the retry adds your message again so Lucius still knows what was done
 
 **Settings → Chat** has a few switches for how chat behaves:
 
-- **Follow-up suggestions** — suggested next questions under a reply. Off also saves the model
-  call that writes them.
+- **Follow-up suggestions** — suggested next questions under a reply. Off by default, because
+  each set costs a model call. Off, you still get the tappable choices on Lucius's first
+  "what would you like to do first?" message when you start, since those cost nothing.
 - **Show cost per turn** — the tokens, price and model under each reply.
 - **Group reasoning into one block** — show Lucius's thinking as one block above the answer,
   instead of step by step.

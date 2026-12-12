@@ -13,7 +13,6 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from backend.core.errors import ValidationError
-from backend.models.profile import DEFAULT_BRIEFING_FOCUS
 from backend.services.countries import COUNTRY_CODE_SET
 
 logger = logging.getLogger(__name__)
@@ -57,69 +56,6 @@ def _normalize_country_code(v: str) -> str:
     if code not in COUNTRY_CODE_SET:
         raise ValueError(f"'{v}' is not a recognized ISO-3166 country code")
     return code
-
-
-DEFAULT_PROFILE = {
-    "name": None,
-    # What the assistant should call you — a short form of `name`, fed to Lucius so it
-    # addresses you the way you asked rather than by your legal name.
-    "nickname": None,
-    "nationalities": [],
-    "countries_of_residence": [],
-    # A separate concept from countries_of_residence: some jurisdictions (the US, notably) tax
-    # by citizenship, so a person's tax obligations can span a country they no longer live in.
-    "tax_residencies": [],
-    "employment_types": [],
-    "marital_status": None,
-    "risk_tolerance": "moderate",
-    "risk_concentration_guideline": 20.0,
-    "risk_stress_drop_pct": 30.0,
-    "preferred_benchmark": "SPY",
-    "retirement_target_age": None,
-    "date_of_birth": None,
-    "monthly_net_income": None,
-    "monthly_expenses": None,
-    "monthly_saving": None,
-    "cashflow_low_balance_threshold": None,
-    "liabilities": [],
-    "notes": "",
-    "fire_expected_return_pct": 7.0,
-    "fire_withdrawal_rate_pct": 4.0,
-    "fire_monthly_retirement_spending": None,
-    "fire_volatility_pct": None,
-    "fire_life_expectancy": None,
-    # Target portfolio allocation per investment asset_class, stored as fractions (0–1) that sum
-    # to ~1 over the investment book (markets only — cash/property/receivable excluded). Keys are
-    # asset_class values (equity|crypto|commodity|bond|…); not a fixed list. Empty = no targets set.
-    "target_allocation": {},
-    # Master switch for the chat panel's AI-generated suggestion chips (see services/profile.py).
-    "chat_suggestions_enabled": False,
-    "chat_cost_visible": True,
-    "chat_multi_turn_enabled": False,
-    # Draw reasoning as one merged block instead of a block per round. Default OFF (split).
-    "chat_thinking_grouped": False,
-    # How much detail Lucius puts in an answer (brief | normal | detailed). None = normal.
-    "chat_response_detail": None,
-    # A device with no choice of its own sends the screen with each message. Default OFF.
-    "screen_awareness_default": False,
-    "seen_intros": [],
-    # Display formats — how amounts and dates are WRITTEN. Purely presentational: they never
-    # change a stored value, only how the frontend renders one. `None` means "follow the
-    # browser locale", which is what every screen did before these existed.
-    "date_format": None,  # dmy | mdy | iso
-    "number_format": None,  # comma | space | dot
-    "week_start": None,  # mon | sun
-    # Which sections the daily briefing may include + an optional free-text focus the user gives
-    # Lucius. Section flags are advisory toggles consumed by backend/api/briefing.py.
-    "briefing_preferences": {
-        "holdings_news": True,
-        "fx": True,
-        "spending": True,
-        "accounts": True,
-        "upcoming_actions": True,
-        "custom_focus": DEFAULT_BRIEFING_FOCUS,
-    },
-}
 
 
 from backend.services.profile import (  # noqa: E402 — re-export for callers that import from here

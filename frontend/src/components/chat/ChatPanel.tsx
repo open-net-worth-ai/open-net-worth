@@ -52,7 +52,7 @@ import { FileDropMask } from './lucius/FileDropMask'
 import { useFileDropZone } from './lucius/useFileDropZone'
 import type { LuciusComposerHandle, ComposerParsed } from './lucius/Composer'
 import { chatSessions } from '../../state/chatSessions'
-import { loadEarlierMessages, restoreSuggestions } from '../../state/chatReducer'
+import { clearSuggestions, loadEarlierMessages, restoreSuggestions } from '../../state/chatReducer'
 import { positionalCounter } from '../../utils/chatStore'
 import { authFetch } from '../../api/client'
 import { useVisibleIdsValue } from '../../lucius/visibleIds'
@@ -520,9 +520,18 @@ export function ChatPanel({
   // Master switch (Settings → Appearance → Chat).
   const { enabled: suggestionsEnabled, loaded: suggestionsPrefLoaded } = useChatSuggestionsEnabled()
 
-  // When the switch is off, hide the AI suggestion chips immediately.
-  const visibleSuggestions = suggestionsEnabled ? suggestions : []
+  // With the switch off the server calls no model and answers only the onboarding skill's
+  // fixed first-menu chips, so whatever it returns is shown. No placeholder bars while off:
+  // there is nothing to wait for on an ordinary turn.
+  const visibleSuggestions = suggestions
   const suggestionsBusy = suggestionsEnabled ? suggestionsLoading : false
+
+  // Turning the switch off hides chips already on screen at once (generated ones it paid for).
+  const wasSuggestionsEnabledRef = useRef(suggestionsEnabled)
+  useEffect(() => {
+    if (wasSuggestionsEnabledRef.current && !suggestionsEnabled) clearSuggestions(activeId)
+    wasSuggestionsEnabledRef.current = suggestionsEnabled
+  }, [suggestionsEnabled, activeId])
 
   // Per-conversation model picker.
   const modelInfo = useModels(true)

@@ -170,7 +170,9 @@ def test_suggestions_never_read_another_visitors_conversation(demo, monkeypatch)
     demo_visitors.claim("alice-chat", f"c:{_ALICE}")
     monkeypatch.setattr(assistant, "_load_session", lambda sid: [{"role": "user"}])
     monkeypatch.setattr(chat_suggestions, "_last_exchange", lambda h: ("SECRET Q", "SECRET A"))
-    monkeypatch.setattr(chat_suggestions, "read_profile", lambda: {})
+    monkeypatch.setattr(
+        chat_suggestions, "read_profile", lambda: {"chat_suggestions_enabled": True}
+    )
     prompts = []
 
     async def fake_generate(system, tool, prompt):

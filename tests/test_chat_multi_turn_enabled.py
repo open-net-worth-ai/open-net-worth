@@ -139,7 +139,7 @@ async def test_multi_turn_on_still_drains_mid_turn_c3(monkeypatch):
 
 async def test_defaults_to_multi_turn_disabled_when_the_profile_key_is_absent(monkeypatch):
     """A profile saved before this setting existed has no key for it at all — must
-    default OFF (the real default, api/profile.py's DEFAULT_PROFILE), not crash and not
+    default OFF (the real default, services/profile.py's DEFAULT_PROFILE), not crash and not
     silently drain a queue the frontend never should have let form in the first place."""
     monkeypatch.setattr(assistant, "get_provider", lambda *a, **k: _TextThenTextProvider())
     monkeypatch.setattr(profile_service, "read_profile", lambda: {})  # key absent entirely

@@ -47,6 +47,8 @@ def _history(reply: str, *, skill: bool = True) -> list[dict]:
 
 @pytest.fixture
 def client(monkeypatch):
+    # Generated chips on, so a non-menu reply really reaches the (failing) generator.
+    monkeypatch.setattr(cs, "read_profile", lambda: {"chat_suggestions_enabled": True})
     app = FastAPI()
     app.include_router(cs.router)
     return TestClient(app)
@@ -65,6 +67,20 @@ def test_the_first_menu_gets_the_fixed_chips_without_a_model_call(client, monkey
     r = _post(client, monkeypatch, _history(MENU))
     assert r.status_code == 200
     assert r.json()["suggestions"] == list(ai_cs.ONBOARDING_MENU_CHOICES)
+
+
+@pytest.mark.parametrize("profile", [{}, {"chat_suggestions_enabled": False}])
+def test_the_first_menu_survives_suggestions_being_off(client, monkeypatch, profile):
+    """The switch saves tokens; the fixed menu costs none, so a new user still gets a tap."""
+    monkeypatch.setattr(cs, "read_profile", lambda: profile)
+    r = _post(client, monkeypatch, _history(MENU))
+    assert r.json()["suggestions"] == list(ai_cs.ONBOARDING_MENU_CHOICES)
+
+
+def test_an_ordinary_reply_gets_nothing_when_suggestions_are_off(client, monkeypatch):
+    monkeypatch.setattr(cs, "read_profile", lambda: {})
+    r = _post(client, monkeypatch, _history(BUDGET_STYLE))  # _post fails on any model call
+    assert r.json() == {"suggestions": []}
 
 
 def test_a_later_option_question_in_onboarding_is_not_the_menu(client, monkeypatch):

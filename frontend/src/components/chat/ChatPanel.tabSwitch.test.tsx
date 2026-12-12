@@ -59,8 +59,11 @@ vi.mock('../../state/luciusChat', () => ({
 vi.mock('../../state/chatSessions', () => ({
   chatSessions: { statusFor: () => 'idle' },
 }))
+const clearSuggestions = vi.fn()
 vi.mock('../../state/chatReducer', () => ({
   loadEarlierMessages: vi.fn(async () => 0),
+  restoreSuggestions: vi.fn(() => false),
+  clearSuggestions: (id: string) => clearSuggestions(id),
 }))
 vi.mock('../../utils/chatStore', () => ({
   positionalCounter: () => null,
@@ -169,6 +172,8 @@ afterEach(() => {
   vi.clearAllMocks()
   suggestionsEnabled = false
   profileData = null
+  chatState.messages = []
+  chatState.suggestions = []
   vi.useRealTimers()
 })
 
@@ -276,5 +281,38 @@ describe('the dock empty state', () => {
     ).toBeTruthy()
     expect(screen.queryByText('Your Personal Wealth Manager')).toBeNull()
     expect(chatState.fetchSuggestions).not.toHaveBeenCalled()
+  })
+})
+
+// Suggestions default OFF to save tokens; with the switch off the server calls no model and
+// sends only the onboarding skill's fixed first-menu chips, which must still be tappable.
+describe('chips with the suggestions switch off', () => {
+  function withExchange(suggestions: string[]) {
+    chatState.messages = [
+      { id: 'm-1', role: 'user', text: 'hi' },
+      { id: 'm-2', role: 'assistant', text: 'What would you like to do first?' },
+    ]
+    chatState.suggestions = suggestions
+  }
+  const panel = () => (
+    <ChatComposerProvider>
+      <ChatPanel open onOpenChange={() => {}} autoFocusComposer={false} />
+    </ChatComposerProvider>
+  )
+
+  it('shows the chips the server sent (the onboarding menu)', () => {
+    withExchange(['Help me set up a budget'])
+    render(panel())
+    expect(screen.getByRole('button', { name: 'Help me set up a budget' })).toBeTruthy()
+  })
+
+  it('turning the switch off clears chips already on screen', () => {
+    suggestionsEnabled = true
+    withExchange(['A generated follow-up'])
+    const { rerender } = render(panel())
+    expect(clearSuggestions).not.toHaveBeenCalled()
+    suggestionsEnabled = false
+    rerender(panel())
+    expect(clearSuggestions).toHaveBeenCalledWith('conv-1')
   })
 })

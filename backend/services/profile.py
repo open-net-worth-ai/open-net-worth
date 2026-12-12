@@ -63,9 +63,9 @@ DEFAULT_PROFILE: dict = {
     "import_review_default": "merge",
     # Master switch for the chat panel's AI-generated suggestion chips (both the
     # tailored opening questions on an empty chat and the post-turn follow-ups).
-    # When False the chat panel never calls /api/chat/suggestions, so no Haiku
-    # cost is incurred and the empty hero degrades to its static starter hints.
-    "chat_suggestions_enabled": True,
+    # Default OFF (each chip set costs a model call): /api/chat/suggestions then calls no
+    # model and returns only the onboarding skill's fixed first-menu chips.
+    "chat_suggestions_enabled": False,
     # Feature intros already shown, e.g. "assets" (UI state, never model-facing).
     "seen_intros": [],
     # Default OFF ("one turn only") — see ADR docs/adr/2026-08-10-multi-turn-chat-defaults-off.md.

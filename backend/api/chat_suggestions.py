@@ -409,10 +409,10 @@ async def _generate(system: str, tool: dict, prompt: str) -> List[str]:
 
 @router.post("/api/chat/suggestions")
 async def chat_suggestions(req: SuggestionsRequest, request: Request):
-    # Master switch (Settings → Appearance → Chat). When off, never build context
-    # or call the model — the chat panel falls back to its static starter hints.
-    if not read_profile().get("chat_suggestions_enabled", True):
-        return {"suggestions": []}
+    # Master switch (Settings → Appearance → Chat), default OFF: when off, never build context
+    # or call the model. The onboarding skill's first menu is the one exception — its chips are
+    # a fixed list (no model call), and a new user's first choice should be a tap, not typing.
+    enabled = read_profile().get("chat_suggestions_enabled", False) is True
 
     # FOLLOW-UP mode: session exists and has a completed assistant turn. On a public demo
     # only for the visitor's own conversation — another visitor's falls back to starters.
@@ -426,6 +426,8 @@ async def chat_suggestions(req: SuggestionsRequest, request: Request):
                 user_q, assistant_a = exchange
                 if menu := onboarding_menu_choices(history, assistant_a):
                     return {"suggestions": menu}
+                if not enabled:
+                    return {"suggestions": []}
                 prompt = (
                     f"The client asked:\n{user_q[:1500] or '(opening message)'}\n\n"
                     f"You replied:\n{assistant_a[:3000]}\n\n"
@@ -433,6 +435,9 @@ async def chat_suggestions(req: SuggestionsRequest, request: Request):
                     "Decide case A or B, then propose what the client would tap to send next."
                 )
                 return {"suggestions": await _generate(_FOLLOWUP_SYSTEM, _FOLLOWUP_TOOL, prompt)}
+
+    if not enabled:
+        return {"suggestions": []}
 
     # STARTER mode (cached briefly — portfolio context changes slowly).
     now = time.time()
