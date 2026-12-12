@@ -147,3 +147,22 @@ def test_the_analyst_leaves_rows_pending_while_held(tmp_path, managed, db_isolat
     assert asyncio.run(analyst_mod.run_analysis_sweep()) == 0
     pending = pas_mod.PendingAnalysisStore().pending(10)
     assert [r["id"] for r in pending] == [row["id"]]
+
+
+def test_the_analyst_checks_its_own_task_model(tmp_path, managed, db_isolated):
+    """Chat on another provider, analysis pinned to Open Net Worth AI: the sweep still pauses."""
+    import backend.db.pending_analysis_store as pas_mod
+    import backend.monitoring.analyst as analyst_mod
+
+    _stub_analyst(managed, tmp_path, db_isolated, llm_response=RuntimeError("never reached"))
+    managed.setattr(analyst_mod, "_analysis_model", lambda: "onw_ai:acme-flash")
+    managed.setattr(
+        credit_service.ModelConfigStore, "default_provider_key", lambda self: "anthropic"
+    )
+    _seed_signal(tmp_path, db_isolated)
+    row = _seed_pending_row(tmp_path, db_isolated)
+    _hold()
+
+    assert not credit_service.background_ai_held()  # the default provider isn't held
+    assert asyncio.run(analyst_mod.run_analysis_sweep()) == 0
+    assert [r["id"] for r in pas_mod.PendingAnalysisStore().pending(10)] == [row["id"]]

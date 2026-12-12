@@ -1670,7 +1670,7 @@ async def run_analysis_sweep() -> int:
         logger.info("analyst: daily cap (%d) reached — skipping sweep", _DAILY_ANALYSIS_CAP)
         return 0
 
-    if onw_ai_credit.background_ai_held():
+    if onw_ai_credit.background_ai_held(_analysis_model() or ""):
         # Rows stay pending and are analysed once there is credit: claiming them now only
         # spent the whole preparation on a call that is refused, ~100 times an hour (2026-12-12).
         return 0

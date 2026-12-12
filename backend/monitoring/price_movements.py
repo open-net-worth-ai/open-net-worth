@@ -521,7 +521,7 @@ async def ensure_narrations(
         prev = max((d for d in session_dates if d < row["session_date"]), default=None)
         nxt = min((d for d in session_dates if d > row["session_date"]), default=None)
         due.append((row, prev, nxt))
-    if not due or onw_ai_credit.background_ai_held():
+    if not due or onw_ai_credit.background_ai_held(_model()):
         return 0
     gate = asyncio.Semaphore(NARRATION_CONCURRENCY)
 
