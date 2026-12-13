@@ -123,5 +123,16 @@
   "vault.table.rowsLoading": "Строки 1–{shown} — загружаются следующие…",
   "vault.table.rowsMore": "Строки 1–{shown} — прокрутите, чтобы увидеть следующие",
   "vault.table.moreColumns": "Показаны первые столбцы ({columns}) — скачайте файл, чтобы увидеть остальные.",
-  "vault.table.sheets": "Листы"
+  "vault.table.sheets": "Листы",
+  "vault.error.tagTooLong": "Тег может содержать не более {max} символов.",
+  "vault.error.tooManyTags": "У элемента может быть не более {max} тегов.",
+  "vault.error.noDocument": "Документ {id} не найден.",
+  "vault.error.noteTooLong": "Заметка может содержать не более {max} символов.",
+  "vault.error.yearNotNumber": "Год должен быть целым числом, например 2025.",
+  "vault.error.yearRange": "Год должен быть в диапазоне от {min} до {max}.",
+  "vault.error.nameEmpty": "Название не может быть пустым.",
+  "vault.error.artifactNotFound": "Артефакт не найден: {id}",
+  "vault.error.onlyOwnFilesDelete": "Здесь можно удалять только ваши собственные файлы.",
+  "vault.error.onlyOwnFilesEdit": "Редактировать данные можно только у ваших собственных файлов.",
+  "vault.error.fileTooLarge": "Файл слишком большой."
 }

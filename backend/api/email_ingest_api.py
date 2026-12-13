@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import field_validator
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db import EmailConfigStore
 from backend.models.base import ONBaseModel, _blank_to_none
 from backend.services import connectors
@@ -88,6 +90,8 @@ async def test_email_send():
     from backend.connectors.email_out.channel import _send
 
     if EmailConfigStore().smtp_credentials(require_enabled=False) is None:
-        raise HTTPException(400, "email is not configured")
+        raise ui_error(
+            400, "email is not configured", ui_msg("connectors.error.emailNotConfigured")
+        )
     result = await _send("Open Net Worth test notification — your channel is working.")
     return {"name": "email", "result": result}

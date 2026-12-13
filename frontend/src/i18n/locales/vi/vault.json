@@ -123,5 +123,16 @@
   "vault.table.rowsLoading": "Hàng 1–{shown} — đang tải thêm…",
   "vault.table.rowsMore": "Hàng 1–{shown} — cuộn để xem thêm",
   "vault.table.moreColumns": "Đang hiển thị {columns} cột đầu tiên — tải xuống để xem phần còn lại.",
-  "vault.table.sheets": "Trang tính"
+  "vault.table.sheets": "Trang tính",
+  "vault.error.tagTooLong": "Một thẻ dài tối đa {max} ký tự.",
+  "vault.error.tooManyTags": "Một mục có tối đa {max} thẻ.",
+  "vault.error.noDocument": "Không có tài liệu {id}.",
+  "vault.error.noteTooLong": "Một ghi chú dài tối đa {max} ký tự.",
+  "vault.error.yearNotNumber": "Năm phải là số nguyên, ví dụ 2025.",
+  "vault.error.yearRange": "Năm phải nằm trong khoảng từ {min} đến {max}.",
+  "vault.error.nameEmpty": "Tên không được để trống.",
+  "vault.error.artifactNotFound": "Không tìm thấy artifact: {id}",
+  "vault.error.onlyOwnFilesDelete": "Ở đây chỉ có thể xóa tệp của chính bạn.",
+  "vault.error.onlyOwnFilesEdit": "Chỉ tệp của chính bạn mới có thông tin chỉnh sửa được.",
+  "vault.error.fileTooLarge": "Tệp quá lớn."
 }

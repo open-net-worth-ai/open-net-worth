@@ -10,6 +10,7 @@
 // that read `res.body.getReader()` (e.g. the chat SSE stream in useChat.ts)
 // keep working.
 
+import { tServer, type ServerMessage } from '../i18n'
 import { reauthUrlFrom } from '../utils/gatewayReauth'
 
 /** `reauth` is the gateway's sign-back-in URL when the 401 carried one. */
@@ -109,5 +110,40 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
   if (res.status === 401) unauthorizedHandler?.(await reauthUrlFrom(res))
 
-  return res
+  return translateErrorDetail(res)
+}
+
+/** An error whose JSON body carries `detail_i18n` (backend/api/error_i18n.py) comes back with
+ *  `detail` in the interface language, so every caller that shows `detail` shows it
+ *  translated. A structured `detail` object (a refusal with its evidence attached) does the
+ *  same for its `message`, from its own `message_i18n`. Anything else — a success, a stream, a
+ *  body without either — is returned as is. */
+export async function translateErrorDetail(res: Response): Promise<Response> {
+  if (res.ok || !res.headers.get('content-type')?.includes('application/json')) return res
+  let body: { detail?: unknown; detail_i18n?: ServerMessage }
+  try {
+    body = await res.clone().json()
+  } catch {
+    return res
+  }
+  const translated = translatedDetail(body)
+  if (translated === undefined) return res
+  return new Response(JSON.stringify({ ...body, detail: translated }), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  })
+}
+
+function translatedDetail(body: { detail?: unknown; detail_i18n?: ServerMessage }): unknown {
+  const { detail } = body
+  if (typeof detail === 'string') {
+    if (!body.detail_i18n) return undefined
+    const text = tServer(detail, body.detail_i18n)
+    return text === detail ? undefined : text
+  }
+  const structured = detail as { message?: unknown; message_i18n?: ServerMessage } | null
+  if (typeof structured?.message !== 'string' || !structured.message_i18n) return undefined
+  const text = tServer(structured.message, structured.message_i18n)
+  return text === structured.message ? undefined : { ...structured, message: text }
 }

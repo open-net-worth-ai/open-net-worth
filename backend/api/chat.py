@@ -25,7 +25,9 @@ from backend.ai.permissions import engine as permission_engine
 from backend.ai.tool_text import ONBOARDING_INIT, is_harness_note
 from backend.api import demo_visitor
 from backend.api._deps import _bearer_token
+from backend.api.error_i18n import ui_error
 from backend.core.errors import ConfigurationError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.models.screen import ScreenSnapshot
 from backend.services import conversation_approval, demo_quota, demo_visitors, onw_ai
 from backend.services.mentions import (
@@ -432,7 +434,7 @@ async def chat(req: ChatRequest, request: Request):
     # On a demo a conversation belongs to the visitor who started it: another visitor's id (or an
     # Automation run's) is refused before anything is loaded, and a new one is claimed below.
     if req.session_id and not demo_visitors.may_access(req.session_id, _visitor, write=True):
-        raise HTTPException(status_code=404, detail="No such conversation.")
+        raise ui_error(404, "No such conversation.", ui_msg("chat.error.noConversation"))
     session_id, _history = assistant.get_or_create_session(req.session_id)
     if demo_visitors.enabled():
         demo_visitors.claim(session_id, _visitor)
@@ -481,9 +483,10 @@ async def chat(req: ChatRequest, request: Request):
         from backend.services.profile import read_profile as _read_profile_for_gate
 
         if not bool(_read_profile_for_gate().get("chat_multi_turn_enabled", False)):
-            raise HTTPException(
-                status_code=409,
-                detail="Lucius is still working on the previous message — wait for it to finish before sending another.",
+            raise ui_error(
+                409,
+                "Lucius is still working on the previous message — wait for it to finish before sending another.",
+                ui_msg("chat.error.stillWorking"),
             )
         _text = _original_user_text
         if _text.strip():
@@ -886,12 +889,11 @@ async def resolve_pending(session_id: str, req: ResolvePendingRequest):
 @router.delete("/api/chat/{session_id}")
 def clear_chat(session_id: str):
     if not assistant.clear_interactive_session(session_id):
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Automation run conversations are owned by their Automation and cannot be "
-                "deleted from Chat. Delete the Automation to remove its run history."
-            ),
+        raise ui_error(
+            409,
+            "Automation run conversations are owned by their Automation and cannot be "
+            "deleted from Chat. Delete the Automation to remove its run history.",
+            ui_msg("chat.error.automationConversation"),
         )
     return {"ok": True}
 
@@ -1097,7 +1099,9 @@ def get_session_tool_detail(session_id: str, tool_use_id: str):
     """The full input/result for one tool call — the fetch-on-tap half of elision."""
     detail = assistant.rehydrated_tool_detail(session_id, tool_use_id)
     if detail is None:
-        raise HTTPException(status_code=404, detail="No such tool call in this conversation.")
+        raise ui_error(
+            404, "No such tool call in this conversation.", ui_msg("chat.error.noToolCall")
+        )
     return detail
 
 

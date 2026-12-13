@@ -39,7 +39,9 @@ from typing import Optional
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.skill_store import SkillStore, validate_skill_id
 from backend.services import skills as skills_service
 
@@ -136,7 +138,7 @@ def add_starter(starter_id: str):
 
     starter = next((s for s in STARTER_SKILLS if s.get("id") == starter_id), None)
     if starter is None:
-        raise HTTPException(404, "Unknown starter skill")
+        raise ui_error(404, "Unknown starter skill", ui_msg("skills.error.unknownStarter"))
     store = _store()
     existing = store.find_by_id(starter_id)
     # The managed skill-creator installer must run even when the skill record already exists:
@@ -172,11 +174,15 @@ def _safe_unzip(raw: bytes) -> dict[str, bytes]:
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
-        raise HTTPException(400, "Not a valid .zip file")
+        raise ui_error(400, "Not a valid .zip file", ui_msg("skills.error.notZip"))
 
     infos = zf.infolist()
     if len(infos) > _MAX_ENTRIES:
-        raise HTTPException(400, f"Too many files in the zip (>{_MAX_ENTRIES})")
+        raise ui_error(
+            400,
+            f"Too many files in the zip (>{_MAX_ENTRIES})",
+            ui_msg("skills.error.zipTooManyFiles", max=_MAX_ENTRIES),
+        )
 
     out: dict[str, bytes] = {}
     total = 0
@@ -186,7 +192,11 @@ def _safe_unzip(raw: bytes) -> dict[str, bytes]:
             continue
         # Symlink reject (the high 16 bits of external_attr hold the unix mode).
         if stat.S_ISLNK((zi.external_attr >> 16) & 0xFFFF):
-            raise HTTPException(400, f"Zip contains a symlink ('{name}') — refused")
+            raise ui_error(
+                400,
+                f"Zip contains a symlink ('{name}') — refused",
+                ui_msg("skills.error.zipSymlink", name=f"'{name}'"),
+            )
         # Path-traversal / absolute-path reject.
         path = PurePosixPath(name)
         canonical_name = path.as_posix()
@@ -197,14 +207,30 @@ def _safe_unzip(raw: bytes) -> dict[str, bytes]:
             or any(part in {"", ".", ".."} for part in name.split("/"))
             or canonical_name != name
         ):
-            raise HTTPException(400, f"Unsafe path in zip: '{name}'")
+            raise ui_error(
+                400,
+                f"Unsafe path in zip: '{name}'",
+                ui_msg("skills.error.zipUnsafePath", name=f"'{name}'"),
+            )
         if canonical_name in out:
-            raise HTTPException(400, f"Duplicate path in zip: '{canonical_name}'")
+            raise ui_error(
+                400,
+                f"Duplicate path in zip: '{canonical_name}'",
+                ui_msg("skills.error.zipDuplicatePath", name=f"'{canonical_name}'"),
+            )
         if zi.file_size > _MAX_ENTRY_BYTES:
-            raise HTTPException(400, f"File '{name}' is too large (>{_MAX_ENTRY_BYTES} bytes)")
+            raise ui_error(
+                400,
+                f"File '{name}' is too large (>{_MAX_ENTRY_BYTES} bytes)",
+                ui_msg("skills.error.zipFileTooLarge", name=f"'{name}'", max=_MAX_ENTRY_BYTES),
+            )
         total += zi.file_size
         if total > _MAX_TOTAL_UNCOMPRESSED:
-            raise HTTPException(400, "Zip contents exceed the total size limit")
+            raise ui_error(
+                400,
+                "Zip contents exceed the total size limit",
+                ui_msg("skills.error.zipTotalTooLarge"),
+            )
         with zf.open(zi) as fh:
             out[canonical_name] = fh.read(_MAX_ENTRY_BYTES + 1)
     return out
@@ -234,7 +260,11 @@ def _sub_files(files: dict[str, bytes], prefix: str) -> dict[str, str]:
         try:
             out[path[len(prefix) :]] = content.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise HTTPException(400, f"'{path}' must be UTF-8 text") from exc
+            raise ui_error(
+                400,
+                f"'{path}' must be UTF-8 text",
+                ui_msg("skills.error.notUtf8", name=f"'{path}'"),
+            ) from exc
     return out
 
 
@@ -257,14 +287,20 @@ async def upload_skill(file: UploadFile = File(...)):
     """
     raw = await file.read(_MAX_ZIP_BYTES + 1)
     if len(raw) > _MAX_ZIP_BYTES:
-        raise HTTPException(400, f"Upload exceeds the {_MAX_ZIP_BYTES}-byte limit")
+        raise ui_error(
+            400,
+            f"Upload exceeds the {_MAX_ZIP_BYTES}-byte limit",
+            ui_msg("skills.error.uploadTooLarge", max=_MAX_ZIP_BYTES),
+        )
     if not raw:
-        raise HTTPException(400, "Empty upload")
+        raise ui_error(400, "Empty upload", ui_msg("skills.error.emptyUpload"))
 
     files = _strip_common_wrapper(_safe_unzip(raw))  # G1: unwrap a `skill-name/` directory
     if "SKILL.md" not in files:
-        raise HTTPException(
-            400, "Zip must contain a SKILL.md (standard frontmatter + instructions)"
+        raise ui_error(
+            400,
+            "Zip must contain a SKILL.md (standard frontmatter + instructions)",
+            ui_msg("skills.error.zipNoSkillMd"),
         )
 
     from backend.services.skill_bundles import (
@@ -280,7 +316,9 @@ async def upload_skill(file: UploadFile = File(...)):
     try:
         skill_md = files["SKILL.md"].decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise HTTPException(400, "SKILL.md must be UTF-8 text") from exc
+        raise ui_error(
+            400, "SKILL.md must be UTF-8 text", ui_msg("skills.error.notUtf8", name="SKILL.md")
+        ) from exc
     meta, body = parse_skill_md(skill_md)
 
     from backend.services.skill_bundles import validate_skill_md_frontmatter
@@ -296,7 +334,11 @@ async def upload_skill(file: UploadFile = File(...)):
     try:
         openai_text = files.get("agents/openai.yaml", b"").decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise HTTPException(400, "agents/openai.yaml must be UTF-8 text") from exc
+        raise ui_error(
+            400,
+            "agents/openai.yaml must be UTF-8 text",
+            ui_msg("skills.error.notUtf8", name="agents/openai.yaml"),
+        ) from exc
     openai_problems = validate_openai_yaml(openai_text)
     if openai_problems:
         raise HTTPException(400, "Invalid agents/openai.yaml: " + "; ".join(openai_problems))
@@ -444,7 +486,7 @@ def get_skill(skill_id: str):
     skill_id = _validated_skill_id(skill_id)
     s = _store().find_by_id(skill_id)
     if s is None:
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     known = skills_service.tool_names()
     return skills_service.to_list_row(s, known_tools=known)
 
@@ -454,7 +496,7 @@ def update_skill(skill_id: str, body: SkillUpdate):
     skill_id = _validated_skill_id(skill_id)
     existing = _store().find_by_id(skill_id)
     if existing is None:
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     changes = dict(body.changes)
     merged = {**existing, **changes}
     problems = skills_service.validate(merged, require_standard_fields=True)
@@ -462,7 +504,7 @@ def update_skill(skill_id: str, body: SkillUpdate):
         raise HTTPException(400, "; ".join(problems))
     s = _store().update_skill(skill_id, changes)
     if s is None:
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     return {"ok": True, "skill": s}
 
 
@@ -505,7 +547,7 @@ def get_skill_bundle(skill_id: str):
     skill_id = _validated_skill_id(skill_id)
     s = _store().find_by_id(skill_id)
     if s is None:
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     return _bundle_view(s)
 
 
@@ -517,7 +559,7 @@ def export_skill(skill_id: str):
     skill_id = _validated_skill_id(skill_id)
     s = _store().find_by_id(skill_id)
     if s is None:
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     data = _build_skill_zip(s)
     slug = (
         "".join(c if c.isalnum() else "-" for c in (s.get("name") or "skill").lower()).strip("-")[
@@ -536,5 +578,5 @@ def export_skill(skill_id: str):
 def delete_skill(skill_id: str):
     skill_id = _validated_skill_id(skill_id)
     if not _store().delete(skill_id):
-        raise HTTPException(404, "Skill not found")
+        raise ui_error(404, "Skill not found", ui_msg("skills.error.notFound"))
     return {"ok": True}

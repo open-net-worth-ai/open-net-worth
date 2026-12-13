@@ -268,9 +268,13 @@ def set_timezone(name: Optional[str], source: str) -> dict:
     """Store ``name`` (None clears it back to the server's zone) — the ONE write both the Settings
     select and the browser auto-capture funnel through."""
     from backend.core.errors import ValidationError
+    from backend.core.ui_text import ui_msg
 
     if name is not None and not user_time.is_valid_zone(name):
-        raise ValidationError(f"'{name}' is not a recognized IANA time zone")
+        raise ValidationError(
+            f"'{name}' is not a recognized IANA time zone",
+            ui=ui_msg("settings.error.timezoneInvalid", name=f"'{name}'"),
+        )
     data = read_profile_raw()
     data["timezone"] = name
     data["timezone_source"] = source if name else None
@@ -324,15 +328,22 @@ def write_profile(profile: dict) -> None:
     number undefined; refuse it at the write choke instead of letting it land and be
     silently coerced back to the default by every reader)."""
     from backend.core.errors import ValidationError
+    from backend.core.ui_text import ui_msg
 
     fire_wr = profile.get("fire_withdrawal_rate_pct")
     if fire_wr is not None:
         try:
             fire_wr = float(fire_wr)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("fire_withdrawal_rate_pct must be a finite number") from exc
+            raise ValidationError(
+                "fire_withdrawal_rate_pct must be a finite number",
+                ui=ui_msg("settings.error.fireRateNumber"),
+            ) from exc
         if not math.isfinite(fire_wr) or fire_wr <= 0:
-            raise ValidationError("fire_withdrawal_rate_pct must be a finite number greater than 0")
+            raise ValidationError(
+                "fire_withdrawal_rate_pct must be a finite number greater than 0",
+                ui=ui_msg("settings.error.fireRatePositive"),
+            )
 
     spending = profile.get("fire_monthly_retirement_spending")
     if spending is not None:
@@ -340,11 +351,13 @@ def write_profile(profile: dict) -> None:
             spending = float(spending)
         except (TypeError, ValueError) as exc:
             raise ValidationError(
-                "fire_monthly_retirement_spending must be a finite non-negative number"
+                "fire_monthly_retirement_spending must be a finite non-negative number",
+                ui=ui_msg("settings.error.fireSpending"),
             ) from exc
         if not math.isfinite(spending) or spending < 0:
             raise ValidationError(
-                "fire_monthly_retirement_spending must be a finite non-negative number"
+                "fire_monthly_retirement_spending must be a finite non-negative number",
+                ui=ui_msg("settings.error.fireSpending"),
             )
         from backend.services.fire import DEFAULT_WITHDRAWAL_PCT, fire_number
 
@@ -355,13 +368,22 @@ def write_profile(profile: dict) -> None:
         try:
             saving = float(saving)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("monthly_saving must be a finite number") from exc
+            raise ValidationError(
+                "monthly_saving must be a finite number",
+                ui=ui_msg("settings.error.monthlySaving"),
+            ) from exc
         if not math.isfinite(saving):
-            raise ValidationError("monthly_saving must be a finite number")
+            raise ValidationError(
+                "monthly_saving must be a finite number",
+                ui=ui_msg("settings.error.monthlySaving"),
+            )
 
     zone = profile.get("timezone")
     if zone is not None and not user_time.is_valid_zone(zone):
-        raise ValidationError(f"'{zone}' is not a recognized IANA time zone")
+        raise ValidationError(
+            f"'{zone}' is not a recognized IANA time zone",
+            ui=ui_msg("settings.error.timezoneInvalid", name=f"'{zone}'"),
+        )
 
     from backend.services.budgets import write_profile_raw
 

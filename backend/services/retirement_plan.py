@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.models.retirement import OutlookLevers
 from backend.services import ledger as ledger_service
 from backend.services import montecarlo as mc
@@ -190,7 +191,8 @@ def _read_book() -> _Book:
     if current_age is None:
         raise ValidationError(
             "The retirement outlook needs a date of birth — ask for it and save it "
-            "(update_profile date_of_birth) before simulating."
+            "(update_profile date_of_birth) before simulating.",
+            ui=ui_msg("plan.error.needsBirthDate"),
         )
     base = ledger_service.base_currency()
     return _Book(

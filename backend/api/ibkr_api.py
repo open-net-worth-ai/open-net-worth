@@ -22,9 +22,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db.ibkr_config_store import IbkrConfigStore
 
 router = APIRouter()
@@ -66,9 +68,10 @@ def update_ibkr_config(body: IbkrConfigUpdate):
         effective_token = token or store.flex_token()
         effective_qid = query_id or store.flex_query_id()
         if body.enabled and (not effective_token or not effective_qid):
-            raise HTTPException(
+            raise ui_error(
                 422,
                 "Provide both a Flex token and a query ID before enabling IBKR sync.",
+                ui_msg("connectors.error.ibkrNeedsBoth"),
             )
         changes["enabled"] = bool(body.enabled)
     elif token and query_id:

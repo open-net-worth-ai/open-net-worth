@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "No se pudo marcar como pagado — inténtalo de nuevo",
   "commitments.toast.missFailed": "No se pudo marcar como que no ocurrirá — inténtalo de nuevo",
   "commitments.toast.missed": "Marcado como que no ocurrirá",
-  "commitments.toast.missedFundingPulled": "Marcado como que no ocurrirá — financiación retirada, planificando una solución"
+  "commitments.toast.missedFundingPulled": "Marcado como que no ocurrirá — financiación retirada, planificando una solución",
+  "commitments.error.paidTxnMissing": "La transacción «{id}» no está en el libro: vincula la transacción que lo pagó, o márcalo como pagado sin vínculo.",
+  "commitments.error.notFound": "No se encontró el compromiso",
+  "commitments.error.installmentNotFound": "No se encontró el compromiso o la cuota",
+  "commitments.error.fundingNotFound": "No se encontró el compromiso o la fuente de financiación",
+  "commitments.error.actionNotFound": "No se encontró el compromiso o la acción"
 }

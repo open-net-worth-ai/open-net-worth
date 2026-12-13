@@ -10,6 +10,7 @@ from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
 from backend.core.io import fire_db_write_hook
 from backend.core.net_guard import UnsafeUrlError, assert_public_url
+from backend.core.ui_text import ui_msg
 from backend.db.engine import _lock_for_table
 from backend.db.tables import DEFAULT_BOOK_ID, watchlists
 from backend.db.watchlist_topics import TOPIC_TYPES, is_topic  # noqa: F401 — re-exported
@@ -338,9 +339,14 @@ class WatchlistStore:
             raw, _ = self._get_raw()
             wls = raw["watchlists"]
             if not (name or "").strip():
-                raise ValidationError("A watchlist name cannot be blank")
+                raise ValidationError(
+                    "A watchlist name cannot be blank", ui=ui_msg("intel.error.watchlistNameBlank")
+                )
             if self._name_collision(wls, name):
-                raise ConflictError(f"A watchlist named {name!r} already exists")
+                raise ConflictError(
+                    f"A watchlist named {name!r} already exists",
+                    ui=ui_msg("intel.error.watchlistNameTaken", name=repr(name)),
+                )
             order = max((wl.get("order", 0) for wl in wls), default=0) + 1
             watchlist = {
                 "id": new_id("wl"),
@@ -364,13 +370,22 @@ class WatchlistStore:
             wls = raw["watchlists"]
             idx = next((i for i, wl in enumerate(wls) if wl.get("id") == watchlist_id), None)
             if idx is None:
-                raise NotFoundError(f"Watchlist {watchlist_id!r} not found")
+                raise NotFoundError(
+                    f"Watchlist {watchlist_id!r} not found",
+                    ui=ui_msg("intel.error.watchlistNotFound", id=repr(watchlist_id)),
+                )
             # A rename may not collide with a different watchlist (case/whitespace-folded).
             if "name" in changes:
                 if not (changes["name"] or "").strip():
-                    raise ValidationError("A watchlist name cannot be blank")
+                    raise ValidationError(
+                        "A watchlist name cannot be blank",
+                        ui=ui_msg("intel.error.watchlistNameBlank"),
+                    )
                 if self._name_collision(wls, changes["name"], exclude_id=watchlist_id):
-                    raise ConflictError(f"A watchlist named {changes['name']!r} already exists")
+                    raise ConflictError(
+                        f"A watchlist named {changes['name']!r} already exists",
+                        ui=ui_msg("intel.error.watchlistNameTaken", name=repr(changes["name"])),
+                    )
             wls[idx] = {**wls[idx], **{k: v for k, v in changes.items() if k in _ALLOWED}}
             self._save_raw(raw)
             return wls[idx]
@@ -383,12 +398,18 @@ class WatchlistStore:
         that survived because they still belong to another watchlist.
         """
         if watchlist_id == MY_HOLDINGS_ID:
-            raise ConflictError("The My holdings watchlist cannot be deleted (it is auto-managed)")
+            raise ConflictError(
+                "The My holdings watchlist cannot be deleted (it is auto-managed)",
+                ui=ui_msg("intel.error.holdingsNotDeletable"),
+            )
         with self._write_lock:
             raw, _ = self._get_raw()
             wls = raw["watchlists"]
             if not any(wl.get("id") == watchlist_id for wl in wls):
-                raise NotFoundError(f"Watchlist {watchlist_id!r} not found")
+                raise NotFoundError(
+                    f"Watchlist {watchlist_id!r} not found",
+                    ui=ui_msg("intel.error.watchlistNotFound", id=repr(watchlist_id)),
+                )
             raw["watchlists"] = [wl for wl in wls if wl.get("id") != watchlist_id]
             kept: list[dict] = []
             reassigned = 0
@@ -550,9 +571,15 @@ class WatchlistStore:
                     is_topic(i) and (i.get("value") or "").strip().casefold() == value
                     for i in raw["items"]
                 ):
-                    raise ConflictError(f"already following {item.get('value')!r}")
+                    raise ConflictError(
+                        f"already following {item.get('value')!r}",
+                        ui=ui_msg("intel.error.alreadyFollowing", value=repr(item.get("value"))),
+                    )
             elif not wl_ids:
-                raise ValidationError("watchlist_ids is required — choose or create a watchlist")
+                raise ValidationError(
+                    "watchlist_ids is required — choose or create a watchlist",
+                    ui=ui_msg("intel.error.chooseWatchlistRequired"),
+                )
             item = {**item, "watchlist_ids": wl_ids}
             if item.get("label"):
                 item["label"] = _normalize_label(item["label"])
@@ -572,7 +599,8 @@ class WatchlistStore:
                 if wid in locked:
                     raise ConflictError(
                         "My holdings is auto-managed — it mirrors your owned positions and cannot "
-                        "be added to by hand; choose or create another watchlist"
+                        "be added to by hand; choose or create another watchlist",
+                        ui=ui_msg("intel.error.holdingsLockedAdd"),
                     )
             raw["items"].append(item)
             self._save_raw(raw)
@@ -641,7 +669,8 @@ class WatchlistStore:
             if watchlist_id in self._auto_sync_ids(raw):
                 raise ConflictError(
                     "My holdings is auto-managed — it mirrors your owned positions and cannot be "
-                    "edited by hand"
+                    "edited by hand",
+                    ui=ui_msg("intel.error.holdingsLockedHand"),
                 )
             items = raw["items"]
             for i, item in enumerate(items):

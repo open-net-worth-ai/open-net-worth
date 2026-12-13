@@ -1295,8 +1295,14 @@ def _broadcast_write(domains: tuple[str, ...]) -> None:
 
 
 def _compact_json(text: str) -> str:
-    """Re-serialize JSON with minimal separators, leaving non-JSON untouched."""
+    """Re-serialize JSON with minimal separators, leaving non-JSON untouched.
+
+    A refusal's ``error_ui`` (the catalog key a SCREEN shows, ``api/result_error.py``) is
+    dropped: the model reads the English ``error`` beside it."""
     try:
-        return json.dumps(json.loads(text), separators=(",", ":"), ensure_ascii=False)
+        data = json.loads(text)
     except Exception:
         return text
+    if isinstance(data, dict):
+        data.pop("error_ui", None)
+    return json.dumps(data, separators=(",", ":"), ensure_ascii=False)

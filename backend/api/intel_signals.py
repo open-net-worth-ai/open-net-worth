@@ -9,9 +9,11 @@ DELETE /api/intel/signals/{id}         — permanent hard delete
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.services import intel_stories as svc
 
 router = APIRouter()
@@ -34,7 +36,7 @@ def get_intel_signal(signal_id: str):
     story whose list-embedded timeline was truncated at `list_signals`' own bounded default."""
     signal = svc.get_signal(signal_id)
     if signal is None:
-        raise HTTPException(status_code=404, detail="Signal not found")
+        raise ui_error(404, "Signal not found", ui_msg("intel.error.signalNotFound"))
     return signal
 
 
@@ -47,7 +49,7 @@ def patch_intel_signal(signal_id: str, state: SignalState):
         resolved=state.resolved,
     )
     if updated is None:
-        raise HTTPException(status_code=404, detail="Signal not found")
+        raise ui_error(404, "Signal not found", ui_msg("intel.error.signalNotFound"))
     return updated
 
 

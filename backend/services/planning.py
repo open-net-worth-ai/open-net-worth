@@ -152,6 +152,7 @@ from sqlalchemy import Connection
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
 from backend.core.txn_sources import display_source
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.core.write_receipt import record_write
 from backend.db.budget_assignments_store import BudgetAssignmentsStore
@@ -279,7 +280,10 @@ def _resolve_envelope(ref: str) -> dict:
     NotFoundError otherwise: an archived or unknown id is not a budget row."""
     envelope = envelopes_service.envelope_store.find_by_id(ref)
     if envelope is None or envelope.get("archived"):
-        raise NotFoundError(f"'{ref}' is not a live envelope")
+        raise NotFoundError(
+            f"'{ref}' is not a live envelope",
+            ui=ui_msg("plan.error.envelopeNotLive", ref=ref),
+        )
     return envelope
 
 
@@ -2860,9 +2864,15 @@ def undo_fresh_start(token: str) -> None:
     with locked_unit_of_work(budget_assignments_table, plan_state_table, profile_table) as conn:
         snapshot = plan_state_store.get_fresh_start_undo()
         if not snapshot:
-            raise ConflictError("There is nothing to undo — this fresh start was already undone")
+            raise ConflictError(
+                "There is nothing to undo — this fresh start was already undone",
+                ui=ui_msg("plan.error.undoFreshStartDone"),
+            )
         if snapshot.get("token") != token:
-            raise ConflictError("This undo is no longer the most recent fresh start")
+            raise ConflictError(
+                "This undo is no longer the most recent fresh start",
+                ui=ui_msg("plan.error.undoFreshStartStale"),
+            )
         month = _valid_month(snapshot.get("month"))
         assignments = snapshot.get("assignments") or {}
         for env_id, amount in assignments.items():
@@ -4130,7 +4140,10 @@ def envelope_delete_preview(envelope_id: str, month: str) -> dict:
         raise ValidationError("envelope_id is required")
     envelope = envelopes_service.envelope_store.find_by_id(envelope_id)
     if envelope is None:
-        raise NotFoundError(f"envelope {envelope_id} not found")
+        raise NotFoundError(
+            f"envelope {envelope_id} not found",
+            ui=ui_msg("plan.error.envelopeNotFound", id=envelope_id),
+        )
     envelopes_service.assert_deletable(envelope)
     return _envelope_delete_delta(_build_context(month), month, envelope)
 
@@ -4238,7 +4251,8 @@ def _require_envelope_id(ref: str) -> str:
         return _resolve_envelope(ref)["id"]
     except NotFoundError:
         raise ValidationError(
-            f"'{ref}' is not a known envelope — call list_envelopes for valid ids"
+            f"'{ref}' is not a known envelope — call list_envelopes for valid ids",
+            ui=ui_msg("plan.error.envelopeUnknown", ref=ref),
         )
 
 
@@ -4257,11 +4271,20 @@ def _op_assign(
     try:
         amount = round(float(change.get("amount")), 2)
     except (TypeError, ValueError):
-        raise ValidationError("amount must be a number")
+        raise ValidationError(
+            "amount must be a number",
+            ui=ui_msg("plan.error.amountNumber"),
+        )
     if not math.isfinite(amount):
-        raise ValidationError("amount must be a finite number")
+        raise ValidationError(
+            "amount must be a finite number",
+            ui=ui_msg("plan.error.amountFinite"),
+        )
     if amount < 0 and not allow_negative:
-        raise ValidationError("assigned amount cannot be negative (use move_money to pull back)")
+        raise ValidationError(
+            "assigned amount cannot be negative (use move_money to pull back)",
+            ui=ui_msg("plan.error.assignNegative"),
+        )
     _set_assigned_amt(month, env_id, amount, conn=conn)
     _rec("update", env_id, "envelope", "assign", month)
     logger.info("apply_budget_change assign %s/%s = %s", month, env_id, amount)
@@ -4294,13 +4317,22 @@ def _op_move_money(change: dict) -> dict:
     from_is_rta = from_ref == _RTA_SENTINEL
     to_is_rta = to_ref == _RTA_SENTINEL
     if from_is_rta and to_is_rta:
-        raise ValidationError("from_envelope_id and to_envelope_id cannot both be Ready to Assign")
+        raise ValidationError(
+            "from_envelope_id and to_envelope_id cannot both be Ready to Assign",
+            ui=ui_msg("plan.error.moveBothRta"),
+        )
     try:
         amount = round(float(change.get("amount")), 2)
     except (TypeError, ValueError):
-        raise ValidationError("amount must be a number")
+        raise ValidationError(
+            "amount must be a number",
+            ui=ui_msg("plan.error.amountNumber"),
+        )
     if amount <= 0:
-        raise ValidationError("move amount must be greater than 0")
+        raise ValidationError(
+            "move amount must be greater than 0",
+            ui=ui_msg("plan.error.moveAmountPositive"),
+        )
 
     ctx = _build_context(month)
 
@@ -4312,7 +4344,10 @@ def _op_move_money(change: dict) -> dict:
     src = _require_envelope_id(from_ref)
     dst = _require_envelope_id(to_ref)
     if src == dst:
-        raise ValidationError("from_envelope_id and to_envelope_id must differ")
+        raise ValidationError(
+            "from_envelope_id and to_envelope_id must differ",
+            ui=ui_msg("plan.error.moveSame"),
+        )
     _check_move_cap(ctx, month, src, amount)
     new_src = round(_assigned_amt(month, src) - amount, 2)
     new_dst = round(_assigned_amt(month, dst) + amount, 2)
@@ -4337,7 +4372,8 @@ def _check_move_cap(ctx: dict, month: str, src: str, amount: float) -> None:
     available_src = _available(ctx, month, src)
     if amount > available_src:
         raise ValidationError(
-            f"cannot move more than '{src}' has available this month ({available_src:.2f})"
+            f"cannot move more than '{src}' has available this month ({available_src:.2f})",
+            ui=ui_msg("plan.error.moveExceeds", envelope=src, available=f"{available_src:.2f}"),
         )
 
 
@@ -4410,9 +4446,15 @@ def _op_set_target(change: dict) -> dict:
     try:
         amount = round(float(change.get("amount")), 2)
     except (TypeError, ValueError):
-        raise ValidationError("amount must be a number")
+        raise ValidationError(
+            "amount must be a number",
+            ui=ui_msg("plan.error.amountNumber"),
+        )
     if amount <= 0:
-        raise ValidationError("target amount must be greater than 0 (omit type to clear)")
+        raise ValidationError(
+            "target amount must be greater than 0 (omit type to clear)",
+            ui=ui_msg("plan.error.targetAmountPositive"),
+        )
     spec: dict = {"type": ttype, "amount": amount}
     # needs_whole_amount defaults True; only write False to keep stored data lean.
     needs_whole_amount = change.get("needs_whole_amount", True)
@@ -4421,7 +4463,10 @@ def _op_set_target(change: dict) -> dict:
     if ttype == "by_date":
         tdate = (change.get("date") or "").strip()
         if len(tdate) < 7:
-            raise ValidationError("by_date target requires a 'date' (YYYY-MM-DD)")
+            raise ValidationError(
+                "by_date target requires a 'date' (YYYY-MM-DD)",
+                ui=ui_msg("plan.error.targetNeedsDate"),
+            )
         spec["date"] = tdate
     _apply_target_deadline_fields(change, ttype, spec)
     if snooze_until:
@@ -4488,11 +4533,20 @@ def _valid_group_name(raw) -> str:
     mistaken for a real group)."""
     name = (raw or "").strip()
     if not name:
-        raise ValidationError("group name is required")
+        raise ValidationError(
+            "group name is required",
+            ui=ui_msg("plan.error.groupNameRequired"),
+        )
     if name in _SYNCED_GROUP_NAMES:
-        raise ValidationError(f"'{name}' is a group the app keeps — pick another name")
+        raise ValidationError(
+            f"'{name}' is a group the app keeps — pick another name",
+            ui=ui_msg("plan.error.groupNameKept", name=name),
+        )
     if _SENTINEL_NAME_RE.match(name):
-        raise ValidationError(f"'{name}' is reserved for the app — pick another name")
+        raise ValidationError(
+            f"'{name}' is reserved for the app — pick another name",
+            ui=ui_msg("plan.error.groupNameReserved", name=name),
+        )
     return name
 
 
@@ -4512,7 +4566,10 @@ def _op_group_rename(change: dict) -> dict:
         patch["collapsed"] = bool(change.get("collapsed"))
     updated = groups_store.update_group(gid, patch)
     if updated is None:
-        raise NotFoundError(f"group {gid} not found")
+        raise NotFoundError(
+            f"group {gid} not found",
+            ui=ui_msg("plan.error.groupNotFound", id=gid),
+        )
     return {"ok": True, "group": updated}
 
 
@@ -4531,9 +4588,15 @@ def _op_group_delete(change: dict) -> dict:
     gid = change.get("group_id") or ""
     group = groups_store.find_by_id(gid)
     if group is None:
-        raise NotFoundError(f"group {gid} not found")
+        raise NotFoundError(
+            f"group {gid} not found",
+            ui=ui_msg("plan.error.groupNotFound", id=gid),
+        )
     if group.get("is_others"):
-        raise ValidationError("the 'Others' group is the default catch-all and cannot be deleted")
+        raise ValidationError(
+            "the 'Others' group is the default catch-all and cannot be deleted",
+            ui=ui_msg("plan.error.groupOthersDelete"),
+        )
     others = groups_store.ensure_others()
     envelope_store = envelopes_service.envelope_store
     envelopes = envelopes_service.all_envelopes()
@@ -4574,12 +4637,16 @@ def _op_move_category(change: dict) -> dict:
     dest_id = change.get("group_id") or ""
     dest = groups_store.find_by_id(dest_id)
     if dest is None:
-        raise NotFoundError(f"group {dest_id} not found")
+        raise NotFoundError(
+            f"group {dest_id} not found",
+            ui=ui_msg("plan.error.groupNotFound", id=dest_id),
+        )
     # The destination half of the synced-group guard below: the app keeps these groups, and a
     # row moved in could never be moved back out (the table locks them).
     if dest.get("name", "") in _SYNCED_GROUP_NAMES:
         raise ValidationError(
-            f"'{dest.get('name')}' is kept in sync by the app — nothing can be moved into it"
+            f"'{dest.get('name')}' is kept in sync by the app — nothing can be moved into it",
+            ui=ui_msg("plan.error.groupSyncedDest", name=dest.get("name")),
         )
     raw_index = change.get("index")
     index = None
@@ -4592,19 +4659,27 @@ def _op_move_category(change: dict) -> dict:
     if ref in _income_category_keys():
         raise ValidationError(
             "income categories have no envelope and belong to no group — only a spending "
-            "envelope can be moved into a group"
+            "envelope can be moved into a group",
+            ui=ui_msg("plan.error.incomeCategoryNoGroup"),
         )
 
     envelope = _resolve_envelope(ref)
     if envelopes_service.is_commitments_synced(envelope):
-        raise ValidationError("Commitments envelopes cannot be moved to another group")
+        raise ValidationError(
+            "Commitments envelopes cannot be moved to another group",
+            ui=ui_msg("plan.error.syncedCommitmentsMove"),
+        )
     if envelopes_service.is_card_payment_synced(envelope):
-        raise ValidationError("Credit Card Payment envelopes cannot be moved to another group")
+        raise ValidationError(
+            "Credit Card Payment envelopes cannot be moved to another group",
+            ui=ui_msg("plan.error.syncedCardMove"),
+        )
     cats = list(envelope.get("category_ids") or [])
     if len(cats) > 1:
         raise ValidationError(
             f"'{ref}' is part of the merged envelope '{envelope.get('name') or ref}' — "
-            "split it out first"
+            "split it out first",
+            ui=ui_msg("plan.error.mergedEnvelopeMove", ref=ref, name=envelope.get("name") or ref),
         )
 
     # `index` picks the insert position among the destination group's OTHER envelope rows;
@@ -4644,7 +4719,10 @@ def _op_reorder_categories(change: dict) -> dict:
     gid = (change.get("group_id") or "").strip()
     group = groups_store.find_by_id(gid)
     if group is None:
-        raise NotFoundError(f"group {gid} not found")
+        raise NotFoundError(
+            f"group {gid} not found",
+            ui=ui_msg("plan.error.groupNotFound", id=gid),
+        )
     requested = [str(c).strip() for c in (change.get("categories") or []) if str(c).strip()]
 
     envelope_store = envelopes_service.envelope_store
@@ -4699,7 +4777,8 @@ def _op_category_create(change: dict) -> dict:
     if change.get("group_id"):
         raise ValidationError(
             "a category belongs to no group — groups hold envelopes; link the category to an "
-            "envelope instead"
+            "envelope instead",
+            ui=ui_msg("plan.error.categoryNoGroup"),
         )
     result = categories_service.create_category(
         label=change.get("label"),

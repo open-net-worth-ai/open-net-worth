@@ -28,7 +28,9 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.commitments_store import CommitmentsStore
 from backend.services.commitments import COVERAGE_HORIZON_MONTHS
 
@@ -165,7 +167,7 @@ def create_commitment(body: CommitmentCreate):
 def get_commitment(commitment_id: str):
     c = _store().find_by_id(commitment_id)
     if c is None:
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     return c
 
 
@@ -177,7 +179,7 @@ def update_commitment(commitment_id: str, body: CommitmentUpdate):
     changes = {k: v for k, v in (body.changes or {}).items() if k != "envelope_id"}
     c = _store().update_commitment(commitment_id, changes)
     if c is None:
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     return {"ok": True, "commitment": c}
 
 
@@ -186,7 +188,7 @@ def delete_commitment(commitment_id: str):
     store = _store()
     commitment = store.find_by_id(commitment_id)
     if commitment is None or not store.delete(commitment_id):
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     # Retire the synced budget envelope too. sync_commitment_envelopes only reconciles envelopes
     # of commitments that STILL exist, so a hard-deleted commitment would otherwise ORPHAN its
     # envelope forever — a live, unarchived Commitments-group row nobody owns.
@@ -214,7 +216,7 @@ def set_installments(commitment_id: str, body: InstallmentsBody):
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if c is None:
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     return {"ok": True, "commitment": c}
 
 
@@ -230,7 +232,11 @@ def patch_installment(commitment_id: str, installment_id: str, body: Installment
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if c is None:
-        raise HTTPException(404, "Commitment or installment not found")
+        raise ui_error(
+            404,
+            "Commitment or installment not found",
+            ui_msg("commitments.error.installmentNotFound"),
+        )
     return {"ok": True, "commitment": c}
 
 
@@ -241,7 +247,7 @@ def patch_installment(commitment_id: str, installment_id: str, body: Installment
 def set_funding_plan(commitment_id: str, body: FundingBody):
     c = _store().set_funding_plan(commitment_id, body.funding_plan)
     if c is None:
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     return {"ok": True, "commitment": c}
 
 
@@ -254,7 +260,11 @@ def patch_funding_source(commitment_id: str, funding_id: str, body: FundingSourc
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if c is None:
-        raise HTTPException(404, "Commitment or funding source not found")
+        raise ui_error(
+            404,
+            "Commitment or funding source not found",
+            ui_msg("commitments.error.fundingNotFound"),
+        )
     return {"ok": True, "commitment": c}
 
 
@@ -265,7 +275,7 @@ def patch_funding_source(commitment_id: str, funding_id: str, body: FundingSourc
 def set_actions(commitment_id: str, body: ActionsBody):
     c = _store().set_actions(commitment_id, body.actions)
     if c is None:
-        raise HTTPException(404, "Commitment not found")
+        raise ui_error(404, "Commitment not found", ui_msg("commitments.error.notFound"))
     return {"ok": True, "commitment": c}
 
 
@@ -273,5 +283,7 @@ def set_actions(commitment_id: str, body: ActionsBody):
 def patch_action(commitment_id: str, action_id: str, body: ActionPatch):
     c = _store().update_action(commitment_id, action_id, body.changes)
     if c is None:
-        raise HTTPException(404, "Commitment or action not found")
+        raise ui_error(
+            404, "Commitment or action not found", ui_msg("commitments.error.actionNotFound")
+        )
     return {"ok": True, "commitment": c}

@@ -219,7 +219,10 @@ export function useLocalePreference(): {
 
 export type TFunction = (key: MessageKey, vars?: MessageVars) => string
 
-export type TServerFunction = (text: string | null | undefined, msg?: ServerMessage | null) => string
+export type TServerFunction = (
+  text: string | null | undefined,
+  msg?: ServerMessage | null,
+) => string
 
 /** `const ts = useTServer(); ts(signal.narrative, signal.i18n?.narrative)` */
 export function useTServer(): TServerFunction {

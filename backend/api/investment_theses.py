@@ -15,7 +15,9 @@ from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.db.investment_thesis_store import THESIS_FIELDS
 from backend.services import investment_theses
 
@@ -49,7 +51,9 @@ def list_investment_theses():
 def investment_thesis_for(instrument_id: Optional[str] = None, ticker: Optional[str] = None):
     found = investment_theses.editor_context(instrument_id, ticker)
     if found is None:
-        raise HTTPException(404, "No instrument for that ticker yet.")
+        raise ui_error(
+            404, "No instrument for that ticker yet.", ui_msg("intel.error.thesisNoInstrument")
+        )
     return found
 
 

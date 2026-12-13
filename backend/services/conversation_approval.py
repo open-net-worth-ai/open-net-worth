@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from backend.core.conversation_approval import AUTO, DEFAULT_MODE, MODES, normalize_mode
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 
 _KEY = "permission_mode"
 
@@ -101,7 +102,8 @@ def set_mode(session_id: str, mode: str) -> str:
         # The Automation's own setting governs its runs, and the Automation editor is where
         # it is changed. Accepting a write here would store a value the gate never reads.
         raise ValidationError(
-            "this conversation is an Automation run — change its approval mode on the Automation"
+            "this conversation is an Automation run — change its approval mode on the Automation",
+            ui=ui_msg("chat.error.automationApprovalMode"),
         )
     text = str(mode or "").strip().lower()
     if text not in MODES:

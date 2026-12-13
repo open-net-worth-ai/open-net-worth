@@ -26,6 +26,8 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db import alpaca_config_store as alpaca_store
 from backend.db.alpaca_config_store import AlpacaConfigStore
 from backend.services.aggregation import alpaca as alpaca_service
@@ -49,14 +51,23 @@ def _probe_keys(base_url: str, key_id: str, secret: str) -> None:
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         if code in (401, 403):
-            raise HTTPException(
+            raise ui_error(
                 422,
                 "Alpaca rejected those credentials (check the key/secret and that they match "
                 "the selected paper/live environment).",
+                ui_msg("connectors.error.alpacaRejected"),
             ) from exc
-        raise HTTPException(422, f"Alpaca returned HTTP {code} validating the key.") from exc
+        raise ui_error(
+            422,
+            f"Alpaca returned HTTP {code} validating the key.",
+            ui_msg("connectors.error.alpacaHttp", status=code),
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(422, f"Could not reach Alpaca to validate the key: {exc}") from exc
+        raise ui_error(
+            422,
+            f"Could not reach Alpaca to validate the key: {exc}",
+            ui_msg("connectors.error.alpacaUnreachable", reason=str(exc)),
+        ) from exc
 
 
 @router.get("/api/alpaca/status")
@@ -77,7 +88,11 @@ def update_alpaca_config(body: AlpacaConfigUpdate):
     secret = (body.secret_key or "").strip()
     # Both-or-neither: a half-set credential is rejected (mirrors the store's discipline).
     if bool(key_id) != bool(secret):
-        raise HTTPException(422, "Provide BOTH the API key id and secret, or neither.")
+        raise ui_error(
+            422,
+            "Provide BOTH the API key id and secret, or neither.",
+            ui_msg("connectors.error.alpacaBothOrNeither"),
+        )
 
     # Resolve the environment we'd validate against (incoming change wins, else saved).
     env = (body.environment or "").strip().lower()

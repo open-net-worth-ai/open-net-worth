@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.services.paper_trading.book import Book
 from backend.services.paper_trading.kinds import kind_for
 from backend.services.paper_trading.kinds.base import fmt_price
@@ -57,7 +58,7 @@ def normalize(req: dict, asset: PaperAsset, home: str) -> dict:
     """A clean order request, or ValidationError naming the first thing wrong with it."""
     side = str(req.get("side") or "").lower()
     if side not in ("buy", "sell"):
-        raise ValidationError("Choose buy or sell.")
+        raise ValidationError("Choose buy or sell.", ui=ui_msg("intel.error.paperChooseSide"))
     otype = str(req.get("order_type") or "market").lower()
     if asset.kind == "fund_nav":
         otype = "nav"
@@ -73,21 +74,35 @@ def normalize(req: dict, asset: PaperAsset, home: str) -> dict:
     if asset.kind == "fx":
         qty = None
         if notional is None:
-            raise ValidationError("Enter the amount to convert.")
+            raise ValidationError(
+                "Enter the amount to convert.", ui=ui_msg("intel.error.paperEnterConvert")
+            )
     elif (qty is None) == (notional is None):
-        raise ValidationError("Enter a quantity or an amount, not both.")
+        raise ValidationError(
+            "Enter a quantity or an amount, not both.", ui=ui_msg("intel.error.paperQtyOrAmount")
+        )
     limit = _positive(req.get("limit_price"), "Limit price")
     stop = _positive(req.get("stop_price"), "Stop price")
     if otype == "limit" and limit is None:
-        raise ValidationError("A limit order needs a limit price.")
+        raise ValidationError(
+            "A limit order needs a limit price.", ui=ui_msg("intel.error.paperLimitNeeds")
+        )
     if otype == "stop" and stop is None:
-        raise ValidationError("A stop order needs a stop price.")
+        raise ValidationError(
+            "A stop order needs a stop price.", ui=ui_msg("intel.error.paperStopNeeds")
+        )
     note = str(req.get("note") or "").strip()
     if len(note) > NOTE_MAX:
-        raise ValidationError(f"The note is at most {NOTE_MAX} characters.")
+        raise ValidationError(
+            f"The note is at most {NOTE_MAX} characters.",
+            ui=ui_msg("intel.error.paperNoteMax", max=NOTE_MAX),
+        )
     from_ccy = str(req.get("from_currency") or home).upper()
     if asset.kind == "fx" and from_ccy == asset.currency:
-        raise ValidationError("Convert between two different currencies.")
+        raise ValidationError(
+            "Convert between two different currencies.",
+            ui=ui_msg("intel.error.paperConvertDifferent"),
+        )
     return {
         "side": "buy" if asset.kind == "fx" else side,
         "order_type": otype,
@@ -103,15 +118,34 @@ def normalize(req: dict, asset: PaperAsset, home: str) -> dict:
     }
 
 
+_LABEL_KEYS = {
+    "Quantity": "intel.error.paperLabelQuantity",
+    "Amount": "intel.error.paperLabelAmount",
+    "Limit price": "intel.error.paperLabelLimitPrice",
+    "Stop price": "intel.error.paperLabelStopPrice",
+    "Price": "intel.error.paperLabelPrice",
+}
+
+
+def _label_ui(label: str) -> dict:
+    return ui_msg(_LABEL_KEYS[label])
+
+
 def _positive(value, label: str) -> float | None:
     if value in (None, ""):
         return None
     try:
         n = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValidationError(f"{label} must be a number.") from exc
+        raise ValidationError(
+            f"{label} must be a number.",
+            ui=ui_msg("intel.error.paperMustBeNumber", label=_label_ui(label)),
+        ) from exc
     if not math.isfinite(n) or n <= 0:
-        raise ValidationError(f"{label} must be more than zero.")
+        raise ValidationError(
+            f"{label} must be more than zero.",
+            ui=ui_msg("intel.error.paperMustBePositive", label=_label_ui(label)),
+        )
     return n
 
 

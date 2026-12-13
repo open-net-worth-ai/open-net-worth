@@ -33,7 +33,10 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 
+from backend.api.error_i18n import ui_error
+from backend.api.result_error import result_error
 from backend.core.errors import DuplicateTransactionError, OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.models.lot import InstrumentLotCreate, LotAmend, LotCreate
 from backend.models.realized_event import DisposalCreate
 from backend.services import lots as lots_service
@@ -79,12 +82,12 @@ def _dispose_fields(body: DisposalCreate) -> dict:
     }
 
 
-def _refusal(exc: OpenNetWorthError) -> str:
-    """What the lot and sale screens show for a refusal. A duplicate's own message is written
-    for an agent (a retry flag, a tool to call), so a person gets the row it matched and the
-    two ways forward instead."""
+def _refusal(exc: OpenNetWorthError) -> tuple[str, dict | None]:
+    """What the lot and sale screens show for a refusal, with its interface text. A duplicate's
+    own message is written for an agent (a retry flag, a tool to call), so a person gets the
+    row it matched and the two ways forward instead."""
     if not isinstance(exc, DuplicateTransactionError):
-        return exc.message or str(exc)
+        return exc.message or str(exc), None
     found = exc.context.get("existing") or {}
     amount = found.get("amount")
     parts = [
@@ -93,10 +96,19 @@ def _refusal(exc: OpenNetWorthError) -> str:
         f"for {abs(float(amount)):,.2f}" if amount is not None else "",
         f"in {found['account_name']}" if found.get("account_name") else "",
     ]
-    return (
+    message = (
         f"This is already in your ledger as {' '.join(p for p in parts if p)}, so nothing was "
         "saved. Leave the account empty to save without moving cash, or delete or edit that "
         "transaction first."
+    )
+    if not all(found.get(k) for k in ("description", "date", "account_name")) or amount is None:
+        return message, None
+    return message, ui_msg(
+        "investments.error.alreadyInLedger",
+        description=str(found["description"]),
+        date=str(found["date"]),
+        amount=f"{abs(float(amount)):,.2f}",
+        account=str(found["account_name"]),
     )
 
 
@@ -106,17 +118,20 @@ def _apply(change: dict) -> dict:
     try:
         return lots_service.apply_lot_change(change)
     except OpenNetWorthError as exc:
-        raise HTTPException(to_http_status(exc), _refusal(exc)) from exc
+        message, ui = _refusal(exc)
+        if ui is not None:
+            raise ui_error(to_http_status(exc), message, ui) from exc
+        raise HTTPException(to_http_status(exc), message) from exc
 
 
 def _raise_lot_write(result: dict) -> dict:
     if not result.get("error"):
         return result
     if result.get("existing_lot_id") or result.get("existing_event_id"):
-        raise HTTPException(409, result["error"])
+        raise result_error(409, result)
     # Only a missing thing is a 404; every other refusal is the request being invalid.
     status = 404 if "not found" in (result["error"] or "") else 422
-    raise HTTPException(status, result["error"])
+    raise result_error(status, result)
 
 
 @router.get("/api/positions/{position_id}/lots")
@@ -179,8 +194,8 @@ def record_disposal(position_id: str, body: DisposalCreate):
     result = _apply(change)  # InvalidLotSelection / InsufficientLots → 422
     if result.get("error"):
         if result.get("existing_event_id"):
-            raise HTTPException(409, result["error"])
-        raise HTTPException(404, result["error"])
+            raise result_error(409, result)
+        raise result_error(404, result)
     return result
 
 

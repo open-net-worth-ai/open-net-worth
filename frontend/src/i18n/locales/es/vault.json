@@ -123,5 +123,16 @@
   "vault.table.rowsLoading": "Filas 1–{shown}: cargando más…",
   "vault.table.rowsMore": "Filas 1–{shown}: desplázate para ver más",
   "vault.table.moreColumns": "Se muestran las primeras {columns} columnas: descárgalo para ver el resto.",
-  "vault.table.sheets": "Hojas"
+  "vault.table.sheets": "Hojas",
+  "vault.error.tagTooLong": "Una etiqueta puede tener hasta {max} caracteres.",
+  "vault.error.tooManyTags": "Un elemento puede tener hasta {max} etiquetas.",
+  "vault.error.noDocument": "No hay ningún documento {id}.",
+  "vault.error.noteTooLong": "Una nota puede tener hasta {max} caracteres.",
+  "vault.error.yearNotNumber": "El año debe ser un número entero, por ejemplo 2025.",
+  "vault.error.yearRange": "El año debe estar entre {min} y {max}.",
+  "vault.error.nameEmpty": "El nombre no puede estar vacío.",
+  "vault.error.artifactNotFound": "No se encontró el artefacto: {id}",
+  "vault.error.onlyOwnFilesDelete": "Aquí solo se pueden eliminar tus propios archivos.",
+  "vault.error.onlyOwnFilesEdit": "Solo tus propios archivos tienen detalles editables.",
+  "vault.error.fileTooLarge": "El archivo es demasiado grande."
 }

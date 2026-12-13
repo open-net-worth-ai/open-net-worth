@@ -32,6 +32,7 @@ from backend.core import rest_tools
 from backend.core.channels import unregister_channel
 from backend.core.errors import NotFoundError, ValidationError
 from backend.core.mcp_external import is_read_only
+from backend.core.ui_text import ui_msg
 from backend.db.connector_store import ConnectorStore, serialized_unit_of_work
 from backend.db.engine import get_engine
 from backend.db.pairing_store import PairingStore
@@ -322,7 +323,11 @@ def get_connector(connector_id: str, *, ladder_v2: bool = False) -> ConnectorVie
     for view in list_connectors(ladder_v2=ladder_v2):
         if view.id == connector_id:
             return view
-    raise NotFoundError(f"unknown connector: {connector_id}", connector_id=connector_id)
+    raise NotFoundError(
+        f"unknown connector: {connector_id}",
+        ui=ui_msg("connectors.error.unknownConnector", id=connector_id),
+        connector_id=connector_id,
+    )
 
 
 # ── pause / resume / remove ──────────────────────────────────────────────────────────────
@@ -387,11 +392,13 @@ def set_connector_enabled(connector_id: str, enabled: bool) -> ConnectorView:
     if not view.pausable:
         raise ValidationError(
             f"connector '{connector_id}' is always on and cannot be paused or resumed",
+            ui=ui_msg("connectors.error.alwaysOn", id=f"'{connector_id}'"),
             connector_id=connector_id,
         )
     if connector_id == rest_tools.LAUNCHER_ID:
         raise ValidationError(
             "Add a REST API first: each one you add is its own connector to pause or resume.",
+            ui=ui_msg("connectors.error.restLauncher"),
             connector_id=connector_id,
         )
     kind = kind_of(connector_id)
@@ -431,6 +438,7 @@ def remove_connector(connector_id: str) -> None:
         raise ValidationError(
             f"{view.name} powers price lookups across the app and can't be removed. "
             f"{kind.fixed_note}",
+            ui=ui_msg("connectors.error.cannotRemove", name=view.name),
             connector_id=connector_id,
         )
     if kind.remove is not None:

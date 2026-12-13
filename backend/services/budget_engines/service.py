@@ -25,6 +25,7 @@ import dataclasses
 
 from backend.core.errors import ValidationError
 from backend.core.fx import base_currency
+from backend.core.ui_text import ui_msg
 from backend.db.budget_engine_state_store import BudgetEngineStateStore
 from backend.db.budget_lens_intro_store import BudgetLensIntroStore
 from backend.services import categories as categories_service
@@ -192,7 +193,8 @@ def set_home_engine(engine_id: str) -> dict:
         raise ValidationError(
             "50/30/20 isn't set up yet, so switching to it now would leave the book on an "
             "empty method. Call apply_budget_operation with operation='configure' (params "
-            "may carry group_targets) first, then switch."
+            "may carry group_targets) first, then switch.",
+            ui=ui_msg("plan.error.proportionalNotSetUp"),
         )
     base.set_home_engine_id(engine_id)
     return list_engines()

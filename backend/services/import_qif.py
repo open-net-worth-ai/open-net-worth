@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 from backend.services.categories import all_category_rows, resolve_category_ref
 from backend.services.import_common import (
@@ -109,7 +110,7 @@ def parse_qif(content: bytes) -> list[dict]:
     ``!Type`` header, or an investment-type file (out of scope). Pure — no ledger access."""
     text = content.decode("utf-8-sig", errors="replace")
     if not text.strip():
-        raise QifImportError("The file is empty.")
+        raise QifImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
 
     lines = text.splitlines()
     qif_type: str | None = None
@@ -146,10 +147,14 @@ def parse_qif(content: bytes) -> list[dict]:
         raw.append(cur)
 
     if qif_type is None:
-        raise QifImportError("No '!Type:' header found — not a recognised QIF file.")
+        raise QifImportError(
+            "No '!Type:' header found — not a recognised QIF file.",
+            ui=ui_msg("imports.error.qifNoHeader"),
+        )
     if qif_type not in _CASH_TYPES:
         raise QifImportError(
-            f"QIF type '!Type:{qif_type}' is not a cash/bank statement and can't be imported."
+            f"QIF type '!Type:{qif_type}' is not a cash/bank statement and can't be imported.",
+            ui=ui_msg("imports.error.qifTypeUnsupported", type=qif_type),
         )
     return raw
 
