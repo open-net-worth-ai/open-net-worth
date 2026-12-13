@@ -343,7 +343,8 @@ def _build_open_option_change(input_data: dict) -> tuple[Optional[dict], Optiona
 @tool(
     "open_option",
     description=(
-        "Open an option contract (covered call, CSP, long call/put). Validates, pre-checks the "
+        "Record an option contract (covered call, CSP, long call/put); never places an order. "
+        "Validates, pre-checks the "
         "double-book guard, computes total premium + CSP collateral. If the call asks the user first, their answer runs it server-side with exactly the values shown — never call it again and never restate the values. Pass idempotency_key so a retry is a safe no-op. Optional premium cash leg books through the ledger."
     ),
     input_schema=schema_of(ApplyOpenOptionInput, tool_name="open_option"),
@@ -492,7 +493,8 @@ class ApplyCloseOptionInput(ToolInput):
 @tool(
     "close_option",
     description=(
-        "Close an open option contract. Optional close_premium_per_share + premium_account_id "
+        "Record closing an open option contract; never places an order. Optional "
+        "close_premium_per_share + premium_account_id "
         "book the cash leg (short → buy-to-close expense; long → sell-to-close income); omitted "
         "= status flip only. If the call asks the user first, their answer runs it server-side with exactly the values shown — never call it again and never restate the values. Optional "
         "cash leg books BEFORE the status flip; re-closing is an idempotent no-op (never "

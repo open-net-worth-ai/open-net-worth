@@ -110,47 +110,58 @@ def test_args_summary_reads_description_not_the_retired_note_field():
     )
 
 
-def test_annotations_derive_from_the_mutates_tag():
-    """Landmine (c): the MCP client-UX hints are re-derived from each tool's own
-    ``mutates=(…)`` registry tag (complete + enforced by tests/test_tool_domains.py) now
-    that the tier system they used to read is gone. Presentation only — never a gate."""
+def _hints(name: str) -> tuple[bool, bool, bool, bool]:
     from backend.mcp.adapter import _annotations_for
 
-    # An untagged read tool → read-only + idempotent.
+    a = _annotations_for(name)
+    return (a["readOnlyHint"], a["destructiveHint"], a["idempotentHint"], a["openWorldHint"])
+
+
+def test_annotations_derive_from_the_registry_tags():
+    """Landmine (c): the MCP client-UX hints are re-derived from each tool's own registry tags
+    (``mutates``, ``connector``, ``external_effect``; complete + enforced by
+    tests/test_tool_domains.py). Presentation only — never a gate. Tuple order:
+    (readOnly, destructive, idempotent, openWorld)."""
+    # An untagged read tool → read-only + idempotent, closed world.
     assert mutated_domains("get_net_worth") == ()
-    assert _annotations_for("get_net_worth") == {"readOnlyHint": True, "idempotentHint": True}
-    # A tagged write tool → not read-only.
+    assert _hints("get_net_worth") == (True, False, True, False)
+    # A tagged write tool → not read-only, not destructive.
     assert mutated_domains("add_transactions") == ("ledger",)
-    assert _annotations_for("add_transactions")["readOnlyHint"] is False
-    # A delete verb additionally carries the destructive hint.
-    assert _annotations_for("delete_transactions") == {
-        "readOnlyHint": False,
-        "destructiveHint": True,
-    }
-    assert _annotations_for("delete_accounts")["destructiveHint"] is True
+    assert _hints("add_transactions") == (False, False, False, False)
+    # A delete verb carries the destructive hint.
+    assert _hints("delete_transactions") == (False, True, False, False)
+    assert _hints("delete_accounts")[1] is True
     # A staging write tool is NOT read-only — the annotation describes what it CAN do.
-    assert _annotations_for("add_positions") == {"readOnlyHint": False}
-    # telegram_send_message is itself tagged (mutates=("notification_log",)) → the write
-    # branch, no special case.
+    assert _hints("add_positions") == (False, False, False, False)
+    # A send leaves this install and can't be taken back: destructive and open world.
     assert mutated_domains("telegram_send_message") == ("notification_log",)
-    assert _annotations_for("telegram_send_message") == {"readOnlyHint": False}
+    assert _hints("telegram_send_message") == (False, True, False, True)
     # An untagged tool with a real side effect must NOT be advertised read-only.
     assert mutated_domains("email_send_message") == ()
-    assert _annotations_for("email_send_message") == {"readOnlyHint": False}
-    # ...but a reviewed read (web_search) stays read-only even though it costs money.
-    assert _annotations_for("web_search") == {"readOnlyHint": True, "idempotentHint": True}
+    assert _hints("email_send_message") == (False, True, False, True)
+    # ...but a reviewed read (web_search) stays read-only, and reaches the open web.
+    assert _hints("web_search") == (True, False, True, True)
+    # A connector-scoped read reaches its provider.
+    assert _hints("plaid_list_accounts") == (True, False, True, True)
 
 
 def test_rewriting_or_removing_an_asset_value_is_destructive():
     """Security review S6: correct_asset_value rewrites a stored value in place with no
     before-image, so it carries the destructive hint remove_asset_value gets from its prefix;
     record_asset_value only appends."""
-    from backend.mcp.adapter import _annotations_for
+    assert _hints("correct_asset_value")[:2] == (False, True)
+    assert _hints("remove_asset_value")[:2] == (False, True)
+    assert _hints("record_asset_value")[:2] == (False, False)
 
-    destructive = {"readOnlyHint": False, "destructiveHint": True}
-    assert _annotations_for("correct_asset_value") == destructive
-    assert _annotations_for("remove_asset_value") == destructive
-    assert _annotations_for("record_asset_value") == {"readOnlyHint": False}
+
+@pytest.mark.parametrize(
+    "name",
+    ["restore_checkpoint", "merge_envelopes", "undo_vest", "undo_lot_disposals", "forget_fact"],
+)
+def test_rewinding_merging_or_undoing_is_destructive(name):
+    """restore_checkpoint rewinds the whole book; a merge folds one row into another (as the
+    payee and transaction merges already said); an undo or forget removes what was recorded."""
+    assert _hints(name)[:2] == (False, True)
 
 
 def test_side_effect_set_matches_the_repo_classification():
@@ -163,11 +174,35 @@ def test_side_effect_set_matches_the_repo_classification():
     assert _SIDE_EFFECT_NO_DOMAIN == frozenset(NO_DOMAIN_WRITE_TOOLS)
 
 
-def test_every_descriptor_is_annotated():
+def test_every_descriptor_has_a_title_and_every_hint_explicit():
+    """Claude's connector directory needs a title and the applicable read-only/destructive hint
+    on EVERY tool; ChatGPT's needs readOnly/destructive/openWorld as explicit booleans. MCP reads
+    an absent destructive or openWorld hint as true, so none may be left out."""
     from backend.mcp.adapter import mcp_tool_descriptors
 
-    for d in mcp_tool_descriptors():
-        assert isinstance(d["annotations"], dict) and d["annotations"], d["name"]
+    hints = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+    descriptors = mcp_tool_descriptors()
+    assert descriptors
+    for d in descriptors:
+        ann = d["annotations"]
+        assert isinstance(d["title"], str) and d["title"].strip(), d["name"]
+        assert ann["title"] == d["title"], d["name"]
+        assert "_" not in d["title"], d["name"]
+        for hint in hints:
+            assert isinstance(ann[hint], bool), (d["name"], hint)
+        if ann["readOnlyHint"]:
+            assert ann["destructiveHint"] is False, d["name"]
+
+
+def test_tool_titles():
+    from backend.mcp.annotations import tool_title
+
+    assert tool_title("get_net_worth") == "Get net worth"
+    assert tool_title("get_fire_projection") == "Get FIRE projection"
+    assert tool_title("plaid_list_accounts") == "Plaid: list accounts"
+    assert tool_title("lunch_money_get_status") == "Lunch Money: get status"
+    assert tool_title("talk_to_lucius") == "Talk to Lucius"
+    assert tool_title("rest__acme_api__get_order") == "Acme api: get order"
 
 
 # ── auth gate ────────────────────────────────────────────────────────────────
@@ -292,32 +327,18 @@ def test_tools_list_advertises_the_registry(mcp_env):
     assert names == {t["name"] for t in TOOL_SCHEMAS} - flag_hidden_tools()
     # descriptor shape — annotations are client-UX hints (see _annotations_for)
     for t in tools:
-        assert set(t) == {"name", "description", "inputSchema", "annotations"}
+        assert set(t) == {"name", "title", "description", "inputSchema", "annotations"}
         assert isinstance(t["annotations"], dict)
 
 
 def test_tools_list_annotations_classify_read_vs_write(mcp_env):
-    """The annotations let a client (Claude Desktop) group reads vs writes:
-    a pure read carries readOnlyHint:true + idempotentHint:true; propose_* is read-only
-    (not idempotent); telegram_send_message is non-read-only but not destructive; a write
-    carries readOnlyHint:false."""
-    from backend.mcp.adapter import _annotations_for
-
-    # Pure read (T0).
-    assert _annotations_for("get_net_worth") == {"readOnlyHint": True, "idempotentHint": True}
-    # A staging write tool is NOT read-only: it may write (on approval), and the annotation
-    # describes what a tool CAN do. The retired ``propose_position_add`` name is gone (ADR
-    # 2026-08-25-tool-names-are-final) — ``add_positions`` is the tool.
-    assert _annotations_for("add_positions") == {"readOnlyHint": False}
-    # telegram_send_message — has a side effect, not destructive.
-    assert _annotations_for("telegram_send_message") == {"readOnlyHint": False}
-    # A write — not read-only.
-    assert _annotations_for("add_transactions") == {"readOnlyHint": False}
-    # Destructive verbs carry the extra hint so a client can confirm harder.
-    assert _annotations_for("delete_transactions") == {
-        "readOnlyHint": False,
-        "destructiveHint": True,
-    }
+    """The annotations let a client (Claude Desktop) group reads vs writes: a pure read carries
+    readOnlyHint:true; a write or a send carries readOnlyHint:false; a delete is destructive."""
+    assert _hints("get_net_worth")[0] is True
+    assert _hints("add_positions")[0] is False
+    assert _hints("telegram_send_message")[0] is False
+    assert _hints("add_transactions")[0] is False
+    assert _hints("delete_transactions")[:2] == (False, True)
 
     # Over the wire: every advertised tool carries a readOnlyHint; the read surface is read-only.
     configure, _ = mcp_env
