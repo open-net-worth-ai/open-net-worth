@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from dataclasses import replace
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -110,15 +111,25 @@ def _resolve_client_identity(
     if same_origin:
         for existing in store.all():
             ob = existing.oauth
-            if ob is not None and ob.issuer == as_meta.issuer and ob.client_id:
+            if ob is None or ob.issuer != as_meta.issuer or not ob.client_id:
+                continue
+            # A registration only covers the redirect URIs it was made with: the vendor refuses
+            # a redirect_uri the client never registered (a second device signs in through
+            # another address). A legacy row (no list) is unknown, so re-register when we can.
+            covers = redirect_uris[0] in ob.redirect_uris
+            if covers or (not ob.redirect_uris and not as_meta.registration_endpoint):
                 return oauth.ClientRegistration(
                     client_id=ob.client_id,
                     client_secret=ob.client_secret,
                     token_endpoint_auth_method=ob.token_endpoint_auth_method,
+                    redirect_uris=tuple(ob.redirect_uris),
                 )
     if manual_client_id:
         return oauth.ClientRegistration(
-            client_id=manual_client_id, client_secret="", token_endpoint_auth_method="none"
+            client_id=manual_client_id,
+            client_secret="",
+            token_endpoint_auth_method="none",
+            redirect_uris=(redirect_uris[0],),
         )
     if as_meta.client_id_metadata_document_supported:
         # CIMD (draft-ietf-oauth-client-id-metadata-document-00) is the spec-preferred
@@ -127,7 +138,8 @@ def _resolve_client_identity(
         # later (RFC §4.5); deliberately not built here (explicit non-goal).
         pass
     if as_meta.registration_endpoint:
-        return oauth.register_client(as_meta.registration_endpoint, mcp_url, redirect_uris)
+        registered = oauth.register_client(as_meta.registration_endpoint, mcp_url, redirect_uris)
+        return replace(registered, redirect_uris=tuple(redirect_uris))
     raise _NoRegistrationPossible()
 
 
@@ -350,6 +362,7 @@ def _finish_popped_flow(
         client_id=flow.client_id,
         client_secret=flow.client_secret,
         token_endpoint_auth_method=flow.token_endpoint_auth_method,
+        redirect_uris=list(flow.registered_redirect_uris),
         scope=token.scope or flow.scope,
         access_token=token.access_token,
         refresh_token=token.refresh_token,

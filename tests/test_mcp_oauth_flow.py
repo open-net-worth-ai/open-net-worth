@@ -281,6 +281,7 @@ def test_begin_reuses_a_stored_registration_for_the_same_issuer(db_isolated, mon
             client_id="reused-client-id",
             client_secret="reused-secret",
             token_endpoint_auth_method="client_secret_basic",
+            redirect_uris=[f"{BASE_URL}/api/mcp-oauth/callback"],
             access_token="",
             refresh_token="",
         ),
@@ -391,6 +392,7 @@ def test_resolve_client_identity_reuses_when_issuer_host_matches_as_url(db_isola
             client_id="real-avalara-client",
             client_secret="real-avalara-secret",
             token_endpoint_auth_method="client_secret_basic",
+            redirect_uris=["https://onw.example/callback"],
         ),
     )
     as_meta = oauth.AuthServerMetadata(
@@ -411,6 +413,102 @@ def test_resolve_client_identity_reuses_when_issuer_host_matches_as_url(db_isola
     )
     assert register_calls == []
     assert client.client_id == "real-avalara-client"
+
+
+def _store_with_registration(redirect_uris: list[str]) -> McpClientStore:
+    store = McpClientStore()
+    store.create(
+        McpServerConfig(id="a", transport="http", url="https://mcp.a.test/mcp", auth_type="oauth")
+    )
+    store.set_oauth(
+        "a",
+        McpOAuth(
+            issuer="https://as.example.test/",
+            resource="r",
+            authorization_endpoint="ae",
+            token_endpoint="te",
+            client_id="stored-client",
+            redirect_uris=redirect_uris,
+        ),
+    )
+    return store
+
+
+def _resolve(
+    store, monkeypatch, redirect_uris, *, registration_endpoint="https://as.example.test/register"
+):
+    as_meta, _ = _fake_discovery(monkeypatch, registration_endpoint=registration_endpoint)
+    calls: list[list[str]] = []
+
+    def fake_register(endpoint, mcp_url, redirects):
+        calls.append(list(redirects))
+        return oauth.ClientRegistration(client_id="fresh-client")
+
+    monkeypatch.setattr(oauth, "register_client", fake_register)
+    client = oauth_flow._resolve_client_identity(
+        store,
+        as_meta,
+        None,
+        "https://mcp.b.test/mcp",
+        redirect_uris,
+        as_url="https://as.example.test/",
+    )
+    return client, calls
+
+
+def test_a_registration_for_another_address_is_not_reused_dcr_runs_for_this_one(
+    db_isolated, monkeypatch
+):
+    store = _store_with_registration(["https://desktop.example.test/api/mcp-oauth/callback"])
+    mine = ["https://phone.example.test/api/mcp-oauth/callback", "http://127.0.0.1:8080/cb"]
+    client, calls = _resolve(store, monkeypatch, mine)
+    assert calls == [mine]
+    assert client.client_id == "fresh-client"
+    assert client.redirect_uris == tuple(mine)
+
+
+def test_a_registration_covering_the_redirect_in_use_is_reused(db_isolated, monkeypatch):
+    primary = "https://phone.example.test/api/mcp-oauth/callback"
+    store = _store_with_registration([primary, "http://127.0.0.1:8080/cb"])
+    client, calls = _resolve(store, monkeypatch, [primary])
+    assert calls == []
+    assert client.client_id == "stored-client"
+    assert primary in client.redirect_uris
+
+
+def test_a_legacy_registration_with_no_recorded_redirects_is_re_registered(
+    db_isolated, monkeypatch
+):
+    store = _store_with_registration([])
+    _, calls = _resolve(store, monkeypatch, ["https://phone.example.test/cb"])
+    assert calls == [["https://phone.example.test/cb"]]
+
+
+def test_a_legacy_registration_is_still_reused_when_the_issuer_has_no_registration_endpoint(
+    db_isolated, monkeypatch
+):
+    store = _store_with_registration([])
+    client, calls = _resolve(
+        store, monkeypatch, ["https://phone.example.test/cb"], registration_endpoint=""
+    )
+    assert calls == []
+    assert client.client_id == "stored-client"
+
+
+def test_the_registered_redirects_round_trip_through_the_store_and_a_completed_flow(
+    db_isolated, monkeypatch
+):
+    _fake_discovery(monkeypatch)
+    _fake_exchange(monkeypatch)
+    monkeypatch.setattr(
+        oauth, "register_client", lambda *a, **kw: oauth.ClientRegistration(client_id="c1")
+    )
+    begun = oauth_flow.begin(url="https://mcp.example.test/mcp", request_base_url=BASE_URL)
+    flow = oauth_pending._pending[begun["flow_id"]]
+    assert flow.registered_redirect_uris[0] == f"{BASE_URL}/api/mcp-oauth/callback"
+    result = oauth_flow.complete(state=begun["flow_id"], code="auth-code-1")
+    saved = McpClientStore().find(result["server_id"])
+    assert saved.oauth.redirect_uris == list(flow.registered_redirect_uris)
 
 
 # ── complete() ───────────────────────────────────────────────────────────────

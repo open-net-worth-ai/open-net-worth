@@ -180,6 +180,7 @@ class ClientRegistration:
     client_id: str
     client_secret: str = ""
     token_endpoint_auth_method: str = "none"
+    redirect_uris: tuple[str, ...] = ()  # what this registration is known to cover
 
 
 @dataclass(frozen=True)
