@@ -48,6 +48,8 @@ def set_public_url(body: PublicUrlBody):
     """Store the public address. Changing it revokes every connected app: their tokens name the
     old address. Refused while ``ONW_PUBLIC_URL`` is set (the env wins)."""
     _require_flag()
+    if settings.portal_mode():
+        raise HTTPException(status_code=409, detail="Your Private Cloud sets this address.")
     if settings.availability().public_url_source == "env":
         raise HTTPException(status_code=409, detail="ONW_PUBLIC_URL is set; change it there.")
     value = ""

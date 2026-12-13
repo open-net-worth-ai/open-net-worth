@@ -41,7 +41,23 @@ def _require_available() -> None:
 
 
 def _client_key(request: Request) -> str:
+    # Behind a Private Cloud gateway the TCP peer is the proxy; it names the real caller itself.
+    forwarded = getattr(request.state, "gateway_client_ip", None)
+    if forwarded:
+        return forwarded
     return request.client.host if request.client is not None else "unknown"
+
+
+def _signed_in(request: Request, request_id: str) -> bool:
+    """Whether this browser may approve THIS request: the portal session (Private Cloud) or the
+    password typed for it (everywhere else)."""
+    if settings.portal_mode():
+        state = request.state
+        return authorize.portal_signed_in(
+            bool(getattr(state, "gateway_authenticated", False)),
+            getattr(state, "gateway_session_started", None),
+        )
+    return authorize.signed_in_for(request.cookies.get(authorize.CONSENT_COOKIE), request_id)
 
 
 # ── discovery ──────────────────────────────────────────────────────────────────────
@@ -91,9 +107,10 @@ def consent_details(http: Request, request: str = ""):
         details = authorize.consent_details(request)
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    details["signed_in"] = authorize.signed_in_for(
-        http.cookies.get(authorize.CONSENT_COOKIE), request
-    )
+    details["signed_in"] = _signed_in(http, request)
+    if settings.portal_mode():
+        details["portal"] = True
+        details["portal_email"] = getattr(http.state, "gateway_email", None)
     return JSONResponse(details, headers={**_NO_STORE, **_FRAME_DENY})
 
 
@@ -146,10 +163,13 @@ async def consent_decide(body: ConsentBody, request: Request):
     if body.decision not in ("allow", "deny"):
         raise HTTPException(status_code=422, detail="decision must be allow or deny")
     approve = body.decision == "allow"
-    cookie = request.cookies.get(authorize.CONSENT_COOKIE)
-    if approve and not authorize.signed_in_for(cookie, body.request):
-        # The page signs in again and retries; nothing about the request changes.
-        return JSONResponse({"detail": "sign in again"}, status_code=401, headers=_NO_STORE)
+    if approve and not _signed_in(request, body.request):
+        # The page signs in again and retries; nothing about the request changes. On Private
+        # Cloud "again" is a fresh portal sign-in, named by the same code the Terminal uses.
+        payload = {"detail": "sign in again"}
+        if settings.portal_mode():
+            payload["code"] = "fresh_session_required"
+        return JSONResponse(payload, status_code=401, headers=_NO_STORE)
     try:
         decision = authorize.decide(
             body.request, approve, body.allow_write, talk_only=body.talk_only
@@ -173,6 +193,8 @@ def consent_sign_in(body: ConsentSignInBody, request: Request):
     """The password typed on the consent page, for THIS request only: a short cookie scoped to the
     consent routes, never the app's own session. Same brute-force budget as the main sign-in."""
     _require_available()
+    if settings.portal_mode():
+        raise HTTPException(status_code=404, detail="Not Found")
     if _cross_site(request):
         raise HTTPException(status_code=403, detail="cross-origin request refused")
     key = _client_key(request)
@@ -214,9 +236,14 @@ async def _notify_connected(decision: authorize.Decision) -> None:
         if "write" in decision.scopes
         else "read-only"
     )
+    undo = (
+        "sign out everywhere in your Private Cloud portal."
+        if settings.portal_mode()
+        else "change your password."
+    )
     message = (
         f"{decision.app_name} ({decision.app_host}) was connected to your book with {access} "
-        "access. Not you? Revoke it in Settings > MCP and change your password."
+        f"access. Not you? Revoke it in Settings > MCP and {undo}"
     )
     try:
         await notify(message, title="App connected")

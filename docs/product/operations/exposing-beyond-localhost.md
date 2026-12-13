@@ -171,6 +171,21 @@ API token (`Authorization: Bearer …`). Have the proxy forward them with `X-Onw
 none`; the app then checks the token itself, and anything else gets `401`. Such requests are
 always treated as remote: password-free local access and the *Disable auth* switch never apply.
 
+**Hosted AI apps (claude.ai, ChatGPT) with the "Mcp oauth" flag.** These call the app from
+their own servers, so the proxy forwards some paths as `none` and some as `session`, always with the
+gateway token:
+
+| Path | Forward as |
+|---|---|
+| `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server`, `POST /oauth/token`, `POST /oauth/revoke`, `/mcp` | `none` — no portal login; the app checks the OAuth token itself |
+| `GET /oauth/authorize`, the `/oauth/consent` page and its assets, `/api/oauth/consent*` | `session` — the owner's browser, signed in at the portal |
+
+Set `ONW_PUBLIC_URL` to the instance's public `https://` origin (the app ignores a stored address
+here). The app approves a connection only from a `session` request whose `X-Onw-Session-Started`
+is within the last 10 minutes; otherwise the page sends the owner through `/_gateway/refresh`, the
+same fresh sign-in the Terminal uses. Optionally send `X-Onw-Client-Ip` with the caller's address (a
+literal IP, set by the proxy, stripped from clients) so rate limits are per caller and not per proxy.
+
 Bind the app to an address only the proxy can reach and keep the token out of anything a browser
 can see — anyone who can reach the port *and* knows the token is signed in:
 

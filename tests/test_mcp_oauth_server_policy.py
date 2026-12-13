@@ -86,7 +86,6 @@ def test_turning_the_flag_off_stops_honouring_tokens_already_issued():
             "invalid_public_url",
         ),
         (lambda mp: reset_env(mp, ONW_PUBLIC_URL=PUBLIC, DEMO_MODE="1"), "demo"),
-        (lambda mp: reset_env(mp, ONW_PUBLIC_URL=PUBLIC, ONW_GATEWAY_TOKEN="g" * 40), "gateway"),
         (lambda mp: reset_env(mp, ONW_PUBLIC_URL=PUBLIC, ONW_DESKTOP_MODE="1"), "desktop"),
         (lambda mp: reset_env(mp, ONW_PUBLIC_URL=PUBLIC, AUTH_DISABLED="true"), "auth_disabled"),
     ],

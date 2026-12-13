@@ -12,6 +12,7 @@ import type { FormEvent } from 'react'
 import { useBrand } from '../../brand-context'
 import { LockKeyhole } from '../../ui/icons'
 import { Button, ErrorState, Loading, PasswordField, RadioGroup } from '../ui'
+import { desktopFreshSignIn, freshSignInUrl, startGatewayReauth } from '../../utils/gatewayReauth'
 import { decideConsent, loadConsent, signIn } from './consentApi'
 import type { ConsentDetails } from './consentApi'
 import { useT, type MessageKey, type TFunction } from '../../i18n'
@@ -61,7 +62,10 @@ export function ConsentPage() {
   return (
     <main className="oauth-consent">
       <div className="consent-card">
-        {load.state === 'ready' && !load.details.signed_in ? (
+        {load.state === 'ready' && !load.details.signed_in && load.details.portal ? (
+          <PortalStep request={request} details={load.details} />
+        ) : null}
+        {load.state === 'ready' && !load.details.signed_in && !load.details.portal ? (
           <SignInStep request={request} details={load.details} onSignedIn={() => void reload()} />
         ) : null}
         {load.state === 'ready' && load.details.signed_in ? (
@@ -195,6 +199,42 @@ function SignInStep({
         {t('shell.login.signIn')}
       </Button>
     </form>
+  )
+}
+
+/** Private Cloud: the portal is the sign-in. The owner re-confirms there (a fresh sign-in, the
+ * same one the Terminal asks for) and comes back to this request, which is still staged. */
+function PortalStep({ request, details }: { request: string; details: ConsentDetails }) {
+  const t = useT()
+  const brand = useBrand()
+  const [busy, setBusy] = useState(false)
+
+  function signInAgain() {
+    setBusy(true)
+    const desktop = desktopFreshSignIn()
+    if (desktop) {
+      void desktop.finally(() => window.location.reload())
+      return
+    }
+    startGatewayReauth(freshSignInUrl(), undefined, undefined, true)
+  }
+
+  return (
+    <div className="consent-form">
+      <Pairing app={details} request={request} />
+      <header className="consent-head">
+        <h1>{t('shell.consent.portalTitle', { app: details.app_name })}</h1>
+        <p>
+          <Trans
+            k="shell.consent.portalBody"
+            values={{ host: <strong>{details.app_host}</strong>, brand: brand.app_name }}
+          />
+        </p>
+      </header>
+      <Button type="button" variant="primary" loading={busy} onClick={signInAgain}>
+        {t('shell.consent.portalButton')}
+      </Button>
+    </div>
   )
 }
 
