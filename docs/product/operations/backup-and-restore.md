@@ -26,8 +26,9 @@ Daily backups are **on by default**. To check or change them:
 2. Under **Automatic backups**:
    - **Back up daily** — leave it on. The backup runs once a day at about 3:30 in the morning
      (the clock of the computer running Open Net Worth).
-   - **Keep for (days)** — how long to keep backups (default 30, anything from 1 to 365). Older
-     ones are deleted automatically the next time a backup runs.
+   - **Keep for (days)** — how long to keep backups (default 30, or 7 on a hosted agent until you
+     choose; anything from 1 to 365). Older ones are deleted automatically the next time a backup
+     runs.
 3. Click **Back up now** to take one immediately. The line underneath shows **Last backup** and
    how many are kept, and the new backup appears in the **Restore from a backup** list.
 
@@ -37,6 +38,20 @@ awake, or click **Back up now** now and then — especially before a big import 
 
 You can also take a backup from a terminal in a source checkout with `make backup` (it shows up
 labelled **Automatic**).
+
+### Backups never fill the disk
+
+Days are not the only limit. When backups take more than a quarter of the disk, or less than a
+fifth of it is free, the oldest backups are deleted first, even inside the **Keep for** window.
+The newest three are always kept. Before each backup (and before a database update copies your
+book) the app checks the copy would leave at least 10% of the disk free; if not, it **refuses**
+rather than half-write. A refused database update leaves your book untouched and the app does not
+start until you free space.
+
+If the daily backup fails, a **Daily backup is failing** notification appears once, and
+`GET /api/health` shows `backup_failing_since` (plus `last_backup_ok_at`, `disk_free_bytes`,
+`disk_total_bytes` and `wal_bytes`, for anyone monitoring the install). The next successful
+backup clears it.
 
 ## Where backups are stored
 
@@ -111,7 +126,7 @@ as theme and panel sizes are kept.
 - **PostgreSQL installs:** the backup covers the files in your data folder but **not the database
   itself**. Back up the database with your own tools (for example `pg_dump`).
 - **Other automatic copies.** Before updating its database the app keeps a separate copy in
-  `data/backups/db/` — see [Upgrading](upgrading.md). These, and the copy taken before a
+  `data/backups/db/` (the newest two are kept) — see [Upgrading](upgrading.md). These, and the copy taken before a
   **Reset instance**, don't appear in the restore list.
 
 ## Related pages
