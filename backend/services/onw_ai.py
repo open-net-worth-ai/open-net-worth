@@ -37,6 +37,12 @@ _cached: Optional[tuple[float, str, dict]] = None  # (monotonic, credit_url, cre
 _refreshing = False
 _held_until: Optional[datetime] = None
 
+# Below one cent the relay refuses every call, though the portal still reports a remainder
+# ($0.0003 on 2026-12-12). Treating that as "credit is back" lifted the hold every minute, so the
+# background work ran into the refusal over and over. The same line as Settings' "empty"
+# (frontend onwAiStatus.ts EMPTY_CREDIT_USD).
+EMPTY_CREDIT_USD = 0.01
+
 PASTED_KEY_OUT_OF_CREDIT = (
     "Your Open Net Worth AI credit is used up. Add credit at cloud.opennetworth.ai."
 )
@@ -73,7 +79,7 @@ def _portal_credit(credit_url: str) -> Optional[dict]:
     credit = {"remaining_usd": max(remaining, 0.0), "limit_usd": limit, "resets_at": resets_at}
     with _lock:
         _cached = (time.monotonic(), credit_url, credit)
-    if credit["remaining_usd"] > 0:
+    if credit["remaining_usd"] >= EMPTY_CREDIT_USD:
         clear_hold()
     return credit
 
@@ -254,16 +260,29 @@ def call_succeeded(base_url: str) -> None:
         clear_hold()
 
 
-def automation_held(automation: dict, now: datetime) -> bool:
-    """True while the hold lasts for an Automation that runs on Open Net Worth AI."""
+def background_ai_held(model: str = "", now: Optional[datetime] = None) -> bool:
+    """True while the hold lasts and ``model`` (else the default provider) is Open Net Worth AI.
+
+    Pass the model the work will actually call — a task's own assignment (``task_model_override``)
+    — not ``""``: with the chat on another provider and the task on Open Net Worth AI, ``""`` says
+    "not held" and the work runs into the refusal anyway.
+
+    Background work asks this BEFORE it does anything: a refused call still cost its whole
+    preparation, and on 2026-12-12 an agent out of credit spent its CPU allowance retrying them."""
+    now = now or datetime.now(timezone.utc)
     if not hold_active(now):
         return False
     cfg = onw_ai.managed()
     if cfg is not None and cfg.credit_url:
         _refresh_credit_soon(cfg.credit_url)  # credit added mid-month lifts the hold early
-    model = str(automation.get("model") or "").strip()
+    model = (model or "").strip()
     if ":" in model:
         key = model.partition(":")[0]
     else:
         key = ModelConfigStore().default_provider_key()
     return key == onw_ai.PROVIDER_KEY
+
+
+def automation_held(automation: dict, now: datetime) -> bool:
+    """True while the hold lasts for an Automation that runs on Open Net Worth AI."""
+    return background_ai_held(str(automation.get("model") or ""), now)

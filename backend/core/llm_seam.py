@@ -67,6 +67,10 @@ class LLMUnavailable(RuntimeError):
     """Raised by ``complete`` when no LLM provider has been registered on the seam."""
 
 
+class AICreditHeld(LLMUnavailable):
+    """Raised by ``complete`` while Open Net Worth AI is out of credit: nothing was sent."""
+
+
 def register_llm(complete: Optional[CompleteFn], parse_json: Optional[ParseJsonFn]) -> None:
     """Install (or clear, with ``None``) the LLM provider's completion + JSON-parse hooks.
 

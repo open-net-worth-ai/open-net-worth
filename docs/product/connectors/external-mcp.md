@@ -85,6 +85,9 @@ search or filter; click one to read about it and add it. **Sort** orders the ful
    - **OAuth** servers (Mercury, Monarch, Interactive Brokers, Robinhood, moomoo, Webull, Longbridge,
      Tiger Brokers, Upstox, Expensify, Avalara, Twelve Data): click **Connect** and sign in to the
      vendor in the window that opens.
+     Signing in from a second device (a phone through a tunnel, say) registers Open Net Worth
+     with the vendor again for that address, so the sign-in no longer fails with an invalid
+     authorization request.
    - **Zerodha Kite** needs nothing to connect. Once it's added, ask Lucius to log in to Kite,
      open the link it gives you, and sign in on Zerodha's own page.
    - **API key** servers (Stripe): paste the key into **API key**. For Stripe, a *restricted*

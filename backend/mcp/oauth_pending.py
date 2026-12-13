@@ -60,6 +60,7 @@ class PendingFlow:
     token_endpoint: str
     revocation_endpoint: str
     expires_at: float
+    registered_redirect_uris: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ def stage(
         token_endpoint=as_meta.token_endpoint,
         revocation_endpoint=as_meta.revocation_endpoint,
         expires_at=current + TTL_SECONDS,
+        registered_redirect_uris=client.redirect_uris,
     )
     return state
 

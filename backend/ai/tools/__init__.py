@@ -184,7 +184,11 @@ async def _llm_complete(  # noqa: E402
     (the OpenAI provider honors them with a graceful retry-without; Anthropic ignores).
     """
     from backend.ai.assistant import get_provider
+    from backend.core.llm_seam import AICreditHeld
+    from backend.services import onw_ai as onw_ai_credit
 
+    if onw_ai_credit.background_ai_held(model):
+        raise AICreditHeld("the AI credit is used up")
     bare_model = model
     if model and ":" in model:
         from backend.db.model_config_store import ModelConfigStore
@@ -193,16 +197,20 @@ async def _llm_complete(  # noqa: E402
         if resolved is not None:
             bare_model = resolved["model"]
 
-    return await get_provider(model or None).complete(
-        prompt,
-        system=system,
-        model=bare_model,
-        max_tokens=max_tokens,
-        source=source,
-        images=images,
-        response_format=response_format,
-        effort=effort,
-    )
+    try:
+        return await get_provider(model or None).complete(
+            prompt,
+            system=system,
+            model=bare_model,
+            max_tokens=max_tokens,
+            source=source,
+            images=images,
+            response_format=response_format,
+            effort=effort,
+        )
+    except Exception as exc:
+        onw_ai_credit.record_out_of_credit(exc)  # holds the next calls; a no-op for any other error
+        raise
 
 
 _register_llm(_llm_complete, _ai_parse_json)

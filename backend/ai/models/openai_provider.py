@@ -872,6 +872,8 @@ class OpenAIProvider(AIProvider):
         try:
             resp = await _create(response_format, extra_body)
         except Exception as exc:
+            if onw_ai_credit.out_of_credit_message(exc) is not None:
+                raise  # a refusal for credit is not a rejected field: a weaker retry is refused too
             # DEGRADE LADDER, so a strict endpoint that 400s on an unsupported field NEVER
             # breaks a flow: native json_schema → json_object (GLM etc. support this) →
             # plain (caller still prompts for JSON + parses tolerantly). Reasoning extras

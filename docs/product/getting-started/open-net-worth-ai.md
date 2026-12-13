@@ -65,6 +65,11 @@ again, the scheduled runs of Automations that use Open Net Worth AI wait instead
 on Private Cloud until the credit resets (or sooner, once credit is added), with a key for an
 hour at a time. The first scheduled run after that goes ahead.
 
+Background AI work pauses the same way: Intel's news analysis, the price-move notes, briefs and
+the other jobs that run on their own stop calling the AI until there is credit again. Their
+queue waits, and they pick it up once credit is added or resets. Prices, alerts and everything
+that doesn't use AI keep running as usual.
+
 ## Privacy
 
 Requests pass through our relay to the model provider and back. The relay doesn't store your
