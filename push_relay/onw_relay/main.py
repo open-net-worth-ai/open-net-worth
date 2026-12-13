@@ -20,12 +20,17 @@ log = logging.getLogger("onw_relay")
 def create_app_from_env() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env()
-    for label, path in (("APNs key", settings.apns_key_path), ("App Attest root CA", settings.attest_root_path)):
+    for label, path in (
+        ("APNs key", settings.apns_key_path),
+        ("App Attest root CA", settings.attest_root_path),
+    ):
         if not path.is_file():
             raise ConfigError(f"{label} not found at {path}")
     try:
         verifier = AttestationVerifier.from_pem_file(settings.attest_root_path, settings.app_id)
-        jwt = ApnsJwtProvider.from_p8(settings.apns_key_path, settings.apns_key_id, settings.team_id)
+        jwt = ApnsJwtProvider.from_p8(
+            settings.apns_key_path, settings.apns_key_id, settings.team_id
+        )
     except ValueError as exc:
         raise ConfigError(f"unreadable key material: {exc}") from None
     sender = HttpxApnsSender(jwt, topic=settings.bundle_id)
