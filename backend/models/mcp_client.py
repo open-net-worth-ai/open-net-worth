@@ -230,6 +230,9 @@ class McpOAuth(ONBaseModel):
     client_id: str
     client_secret: str = ""  # SECRET — some ASes issue one (Twelve Data, Avalara)
     token_endpoint_auth_method: str = "none"
+    redirect_uris: List[
+        str
+    ] = []  # the redirect URIs this client_id is registered for; [] = unknown
     scope: str = ""
     access_token: str = ""  # SECRET
     refresh_token: str = ""  # SECRET
