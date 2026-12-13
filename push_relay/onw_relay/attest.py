@@ -97,7 +97,9 @@ def _b64decode(value: str, reason: str) -> bytes:
 
 
 class AttestationVerifier:
-    def __init__(self, root: x509.Certificate, app_id: str, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self, root: x509.Certificate, app_id: str, clock: Callable[[], float] = time.time
+    ) -> None:
         self._root = root
         self._rp_id_hash = hashlib.sha256(app_id.encode("utf-8")).digest()
         self._clock = clock
@@ -146,8 +148,12 @@ class AttestationVerifier:
             x5c, auth = obj["attStmt"]["x5c"], obj["authData"]
         except (cbor.CborError, KeyError, TypeError):
             raise AttestationError("attestation_malformed") from None
-        if not isinstance(auth, bytes) or not isinstance(x5c, list) or len(x5c) != 2 \
-                or not all(isinstance(c, bytes) for c in x5c):
+        if (
+            not isinstance(auth, bytes)
+            or not isinstance(x5c, list)
+            or len(x5c) != 2
+            or not all(isinstance(c, bytes) for c in x5c)
+        ):
             raise AttestationError("attestation_malformed")
         return obj
 
@@ -161,7 +167,9 @@ class AttestationVerifier:
             if not cert.not_valid_before_utc <= now <= cert.not_valid_after_utc:
                 raise AttestationError("certificate_expired")
         try:
-            constraints = intermediate.extensions.get_extension_for_class(x509.BasicConstraints).value
+            constraints = intermediate.extensions.get_extension_for_class(
+                x509.BasicConstraints
+            ).value
             if not constraints.ca:
                 raise AttestationError("chain_invalid")
             leaf.verify_directly_issued_by(intermediate)

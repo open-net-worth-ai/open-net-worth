@@ -4,9 +4,8 @@ import re
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-
 from attest_fixtures import APP_ID, Authority, build_attestation
+from fastapi.testclient import TestClient
 from onw_relay.apns import ApnsOutcome
 from onw_relay.app import MAX_PAYLOAD_BYTES, create_app
 from onw_relay.attest import AttestationVerifier
@@ -37,8 +36,14 @@ class Clock:
 class Relay:
     def __init__(self, **limits):
         team, bundle = APP_ID.split(".", 1)
-        self.settings = Settings(apns_key_path=Path("k"), apns_key_id="K", attest_root_path=Path("r"),
-                                 team_id=team, bundle_id=bundle, **limits)
+        self.settings = Settings(
+            apns_key_path=Path("k"),
+            apns_key_id="K",
+            attest_root_path=Path("r"),
+            team_id=team,
+            bundle_id=bundle,
+            **limits,
+        )
         self.authority = Authority()
         self.sender = FakeSender()
         self.store = Store(":memory:")
@@ -54,9 +59,14 @@ class Relay:
 
     def register_body(self, challenge=None, environment="sandbox", **attest_kwargs):
         challenge = challenge or self.challenge()
-        key_id, att = build_attestation(self.authority, challenge, environment=environment, **attest_kwargs)
-        return {"apns_token": APNS_TOKEN, "environment": environment,
-                "app_attest": {"key_id": key_id, "attestation": att, "challenge": challenge}}
+        key_id, att = build_attestation(
+            self.authority, challenge, environment=environment, **attest_kwargs
+        )
+        return {
+            "apns_token": APNS_TOKEN,
+            "environment": environment,
+            "app_attest": {"key_id": key_id, "attestation": att, "challenge": challenge},
+        }
 
     def register(self, **kwargs) -> dict:
         resp = self.http.post("/v1/registrations", json=self.register_body(**kwargs))
@@ -66,9 +76,15 @@ class Relay:
     def push(self, reg, payload=None, priority=10, token=None, headers=None):
         payload = payload or base64.urlsafe_b64encode(b"c" * 64).rstrip(b"=").decode()
         headers = {"Authorization": f"Bearer {token or reg['send_token']}", **(headers or {})}
-        return self.http.post("/v1/push", headers=headers,
-                              json={"registration_id": reg["registration_id"], "payload": payload,
-                                    "priority": priority})
+        return self.http.post(
+            "/v1/push",
+            headers=headers,
+            json={
+                "registration_id": reg["registration_id"],
+                "payload": payload,
+                "priority": priority,
+            },
+        )
 
 
 @pytest.fixture
@@ -121,20 +137,26 @@ def test_attestation_from_another_root_refused(relay):
     other = Authority()
     challenge = relay.challenge()
     key_id, att = build_attestation(other, challenge)
-    body = {"apns_token": APNS_TOKEN, "environment": "sandbox",
-            "app_attest": {"key_id": key_id, "attestation": att, "challenge": challenge}}
+    body = {
+        "apns_token": APNS_TOKEN,
+        "environment": "sandbox",
+        "app_attest": {"key_id": key_id, "attestation": att, "challenge": challenge},
+    }
     assert relay.http.post("/v1/registrations", json=body).status_code == 403
 
 
-@pytest.mark.parametrize("mutate", [
-    lambda b: b.pop("apns_token"),
-    lambda b: b.update(apns_token="not-hex"),
-    lambda b: b.update(apns_token="ab"),
-    lambda b: b.update(environment="staging"),
-    lambda b: b.pop("app_attest"),
-    lambda b: b["app_attest"].pop("challenge"),
-    lambda b: b.update(apns_token=123),
-])
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda b: b.pop("apns_token"),
+        lambda b: b.update(apns_token="not-hex"),
+        lambda b: b.update(apns_token="ab"),
+        lambda b: b.update(environment="staging"),
+        lambda b: b.pop("app_attest"),
+        lambda b: b["app_attest"].pop("challenge"),
+        lambda b: b.update(apns_token=123),
+    ],
+)
 def test_malformed_registration_is_400(relay, mutate):
     body = relay.register_body()
     mutate(body)
@@ -144,7 +166,12 @@ def test_malformed_registration_is_400(relay, mutate):
 
 def test_non_json_and_oversized_bodies_are_400(relay):
     assert relay.http.post("/v1/registrations", content=b"{nope").status_code == 400
-    assert relay.http.post("/v1/push", headers={"Authorization": "Bearer x"}, content=b"x" * 40_000).status_code == 400
+    assert (
+        relay.http.post(
+            "/v1/push", headers={"Authorization": "Bearer x"}, content=b"x" * 40_000
+        ).status_code
+        == 400
+    )
 
 
 def test_push_is_forwarded_untouched(relay):
@@ -152,7 +179,9 @@ def test_push_is_forwarded_untouched(relay):
     payload = b64url(100)
     resp = relay.push(reg, payload=payload, priority=5)
     assert resp.status_code == 202
-    assert relay.sender.calls == [{"token": APNS_TOKEN, "environment": "sandbox", "priority": 5, "payload": payload}]
+    assert relay.sender.calls == [
+        {"token": APNS_TOKEN, "environment": "sandbox", "priority": 5, "payload": payload}
+    ]
 
 
 def test_production_registration_sends_to_production(relay):
@@ -175,7 +204,10 @@ def test_push_needs_a_bearer_token(relay):
     reg = relay.register()
     body = {"registration_id": reg["registration_id"], "payload": b64url(10), "priority": 10}
     assert relay.http.post("/v1/push", json=body).status_code == 401
-    assert relay.http.post("/v1/push", json=body, headers={"Authorization": "Basic abc"}).status_code == 401
+    assert (
+        relay.http.post("/v1/push", json=body, headers={"Authorization": "Basic abc"}).status_code
+        == 401
+    )
 
 
 def test_payload_limits(relay):
@@ -221,9 +253,15 @@ def test_source_ip_rate_limit():
 def test_forwarded_for_used_when_proxy_hops_configured():
     relay = Relay(ip_push_burst=1, ip_push_rate_per_hour=60, trusted_proxy_hops=1)
     reg = relay.register()
-    assert relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.1"}).status_code == 202
-    assert relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.1"}).status_code == 429
-    assert relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.2"}).status_code == 202
+    assert (
+        relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.1"}).status_code == 202
+    )
+    assert (
+        relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.1"}).status_code == 429
+    )
+    assert (
+        relay.push(reg, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.2"}).status_code == 202
+    )
 
 
 def test_registration_endpoints_are_ip_limited():
@@ -253,11 +291,19 @@ def test_apns_failure_is_502_and_keeps_the_registration(relay):
 def test_delete_registration(relay):
     reg = relay.register()
     url = f"/v1/registrations/{reg['registration_id']}"
-    assert relay.http.delete(url, headers={"Authorization": "Bearer " + "z" * 43}).status_code == 404
+    assert (
+        relay.http.delete(url, headers={"Authorization": "Bearer " + "z" * 43}).status_code == 404
+    )
     assert relay.http.delete(url).status_code == 401
-    assert relay.http.delete(url, headers={"Authorization": f"Bearer {reg['send_token']}"}).status_code == 204
+    assert (
+        relay.http.delete(url, headers={"Authorization": f"Bearer {reg['send_token']}"}).status_code
+        == 204
+    )
     assert relay.push(reg).status_code == 404
-    assert relay.http.delete(url, headers={"Authorization": f"Bearer {reg['send_token']}"}).status_code == 404
+    assert (
+        relay.http.delete(url, headers={"Authorization": f"Bearer {reg['send_token']}"}).status_code
+        == 404
+    )
 
 
 def test_healthz_reports_only_aggregates(relay):
@@ -284,4 +330,8 @@ def test_nothing_secret_is_logged(relay, caplog):
     relay.push(reg)
     relay.register(sign_count=0)
     logged = caplog.text
-    assert APNS_TOKEN not in logged and reg["send_token"] not in logged and reg["registration_id"] not in logged
+    assert (
+        APNS_TOKEN not in logged
+        and reg["send_token"] not in logged
+        and reg["registration_id"] not in logged
+    )

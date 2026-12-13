@@ -56,20 +56,29 @@ class Store:
         with self._lock:
             self._db.execute(
                 "INSERT INTO registrations VALUES (?, ?, ?, ?, ?)",
-                (reg.registration_id, reg.apns_token, reg.environment, reg.token_hash, reg.created_at),
+                (
+                    reg.registration_id,
+                    reg.apns_token,
+                    reg.environment,
+                    reg.token_hash,
+                    reg.created_at,
+                ),
             )
 
     def get_registration(self, registration_id: str) -> Registration | None:
         with self._lock:
             row = self._db.execute(
                 "SELECT registration_id, apns_token, environment, token_hash, created_at "
-                "FROM registrations WHERE registration_id = ?", (registration_id,)
+                "FROM registrations WHERE registration_id = ?",
+                (registration_id,),
             ).fetchone()
         return Registration(*row) if row else None
 
     def delete_registration(self, registration_id: str) -> bool:
         with self._lock:
-            cur = self._db.execute("DELETE FROM registrations WHERE registration_id = ?", (registration_id,))
+            cur = self._db.execute(
+                "DELETE FROM registrations WHERE registration_id = ?", (registration_id,)
+            )
         return cur.rowcount > 0
 
     def count_registrations(self) -> int:
@@ -83,7 +92,9 @@ class Store:
             open_count = self._db.execute("SELECT COUNT(*) FROM challenges").fetchone()[0]
             if open_count >= max_open:
                 return False
-            self._db.execute("INSERT INTO challenges VALUES (?, ?)", (_challenge_key(challenge), expires_at))
+            self._db.execute(
+                "INSERT INTO challenges VALUES (?, ?)", (_challenge_key(challenge), expires_at)
+            )
         return True
 
     def consume_challenge(self, challenge: str, now: int) -> bool:
