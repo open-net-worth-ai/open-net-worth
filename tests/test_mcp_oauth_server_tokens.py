@@ -163,13 +163,30 @@ def test_refresh_rotates_and_the_new_pair_works(client):
     assert rpc(client, body["access_token"], "ping").status_code == 200
 
 
-def test_a_lost_refresh_response_can_be_retried_once_within_a_minute(client):
+def test_a_lost_refresh_response_can_be_retried_within_the_grace_window(client):
     first = connect(client)
-    lost = refresh(client, first["refresh_token"]).json()
+    refresh(client, first["refresh_token"])
     retry = refresh(client, first["refresh_token"])
     assert retry.status_code == 200
-    assert refresh(client, lost["refresh_token"]).status_code == 400  # the lost one was retired
     assert refresh(client, retry.json()["refresh_token"]).status_code == 200
+
+
+def test_the_superseded_successor_turning_up_after_a_retry_revokes_the_grant(client, monkeypatch):
+    import backend.api.mcp_oauth_server as routes
+
+    notices = []
+
+    async def fake_notify(message):
+        notices.append(message)
+
+    monkeypatch.setattr(routes, "_notify", fake_notify)
+    first = connect(client)
+    held = refresh(client, first["refresh_token"]).json()
+    retry = refresh(client, first["refresh_token"]).json()  # a second party replayed the old token
+    stolen = refresh(client, held["refresh_token"])  # the real holder arrives with its successor
+    assert stolen.status_code == 400
+    assert rpc(client, retry["access_token"], "ping").status_code == 401
+    assert notices and "used twice" in notices[0]
 
 
 def test_reusing_a_rotated_refresh_token_after_its_successor_was_used_revokes_the_grant(
@@ -193,10 +210,26 @@ def test_reusing_a_rotated_refresh_token_after_its_successor_was_used_revokes_th
     assert notices and "used twice" in notices[0]
 
 
+def test_a_retry_minutes_later_is_still_a_retry_while_the_successor_is_unused(client, monkeypatch):
+    first = connect(client)
+    refresh(client, first["refresh_token"])
+    shift_clock(monkeypatch, timedelta(minutes=11))
+    assert refresh(client, first["refresh_token"]).status_code == 200
+
+
+def test_retrying_does_not_extend_the_grace_window(client, monkeypatch):
+    first = connect(client)
+    refresh(client, first["refresh_token"])
+    shift_clock(monkeypatch, timedelta(minutes=10))
+    assert refresh(client, first["refresh_token"]).status_code == 200
+    shift_clock(monkeypatch, timedelta(minutes=16))  # absolute: 6 min after the retry
+    assert refresh(client, first["refresh_token"]).status_code == 400
+
+
 def test_reuse_after_the_grace_window_revokes_the_grant(client, monkeypatch):
     first = connect(client)
     refresh(client, first["refresh_token"])
-    shift_clock(monkeypatch, timedelta(seconds=61))
+    shift_clock(monkeypatch, timedelta(minutes=16))
     assert refresh(client, first["refresh_token"]).status_code == 400
     from backend.services.mcp_oauth import grants
 

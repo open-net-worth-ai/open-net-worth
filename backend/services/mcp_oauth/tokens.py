@@ -34,6 +34,8 @@ from backend.services.mcp_oauth.common import (
 
 logger = logging.getLogger(__name__)
 
+RETIRED = "retired"  # replaced_by_hash of a successor a retry superseded; matches no token
+
 
 @dataclass(frozen=True)
 class TokenResult:
@@ -155,10 +157,14 @@ def refresh(form: dict, client_id: Optional[str], secret: Optional[str]) -> Toke
         if parse(row["expires_at"]) <= moment:
             raise OAuthError("invalid_grant", "The refresh token has expired.")
         _check_narrowing(form.get("scope"), grant)
-        if row["rotated_at"]:
-            store.delete_token(row["replaced_by_hash"], conn)
+        first_rotation = row["rotated_at"]
+        if first_rotation:
+            # Retire, never delete: if the holder of the superseded successor shows up, that is two
+            # parties holding the chain, and the "rotated, no live successor" reuse path revokes it.
+            store.mark_rotated(row["replaced_by_hash"], RETIRED, stamp(moment), conn)
         body, new_hash = _mint(store, grant, conn, moment)
-        store.mark_rotated(row["token_hash"], new_hash, stamp(moment), conn)
+        # A retry keeps the ORIGINAL rotation time: the grace is one window, never extended by retrying.
+        store.mark_rotated(row["token_hash"], new_hash, first_rotation or stamp(moment), conn)
     return TokenResult(body)
 
 
