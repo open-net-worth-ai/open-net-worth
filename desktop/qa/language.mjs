@@ -149,6 +149,18 @@ try {
     .waitFor();
   await assertBook(page, secondBook);
   console.log("PASS desktop language survives opening a different book");
+
+  // A reloading window can request the language before the previous window's save resolves.
+  const preference = await page.evaluate(async () => {
+    const client = window.onwDesktopClient;
+    const [, value] = await Promise.all([
+      client.setLocalePreference("en"),
+      client.getLocalePreference(),
+    ]);
+    return value;
+  });
+  assert.equal(preference, "en", "The read should wait for the pending save.");
+  console.log("PASS desktop language reads wait for pending writes");
 } finally {
   await app?.close();
   await rm(root, { recursive: true, force: true });

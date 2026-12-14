@@ -81,11 +81,21 @@ function apply() {
   listeners.forEach((l) => l())
 }
 
+function acceptDesktopPreference(pref: LocalePreference) {
+  desktopPreference = pref
+  // Only discard the old choice once the desktop has confirmed a saved preference.
+  try {
+    localStorage.removeItem(LOCALE_STORAGE_KEY)
+  } catch {
+    // The desktop preference still works when browser storage is blocked.
+  }
+}
+
 export async function setLocalePreference(pref: LocalePreference): Promise<void> {
   const save = globalThis.window?.onwDesktopClient?.setLocalePreference
   if (save) {
     await save(pref)
-    desktopPreference = pref
+    acceptDesktopPreference(pref)
   } else {
     try {
       if (pref === 'system') localStorage.removeItem(LOCALE_STORAGE_KEY)
@@ -105,13 +115,13 @@ export async function initLocale(): Promise<void> {
     try {
       const stored = await bridge.getLocalePreference()
       if (stored !== undefined) {
-        desktopPreference = isLocale(stored) ? stored : 'system'
+        acceptDesktopPreference(isLocale(stored) ? stored : 'system')
       } else {
         // A connection switch clears the storage used by older desktop clients.
         const previous = getLocalePreference()
         if (previous !== 'system' && bridge.setLocalePreference) {
           await bridge.setLocalePreference(previous)
-          desktopPreference = previous
+          acceptDesktopPreference(previous)
         }
       }
     } catch {
@@ -246,7 +256,10 @@ export function useLocalePreference(): {
 
 export type TFunction = (key: MessageKey, vars?: MessageVars) => string
 
-export type TServerFunction = (text: string | null | undefined, msg?: ServerMessage | null) => string
+export type TServerFunction = (
+  text: string | null | undefined,
+  msg?: ServerMessage | null,
+) => string
 
 /** `const ts = useTServer(); ts(signal.narrative, signal.i18n?.narrative)` */
 export function useTServer(): TServerFunction {

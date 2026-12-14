@@ -567,8 +567,9 @@ function withLocalBackend<T>(root: string, work: (local: MoveEndpoint) => Promis
 }
 
 function registerIpc(): void {
-  ipcMain.handle('desktop-client:get-locale', event => {
+  ipcMain.handle('desktop-client:get-locale', async event => {
     main!.authorizeClient(event);
+    await preferences!.flush();
     return preferences!.current.localePreference;
   });
   ipcMain.handle('desktop-client:set-locale', (event, value: unknown) => {
