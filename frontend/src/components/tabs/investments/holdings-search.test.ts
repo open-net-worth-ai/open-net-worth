@@ -79,6 +79,7 @@ function makeBookRow(raw: ComputedRow, grand: number): BookRow {
     pl: raw._pl ?? 0,
     plpct: raw._plpct ?? 0,
     day: raw._daily_plpct ?? 0,
+    dayPl: raw._daily_pl ?? 0,
     cls: raw.asset_class,
     sub: raw.asset_subclass || raw.asset_class,
     account,

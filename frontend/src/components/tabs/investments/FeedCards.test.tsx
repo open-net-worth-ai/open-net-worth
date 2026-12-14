@@ -6,6 +6,7 @@ import { FeedTable } from './FeedTable'
 import type { BookGroup, BookRow } from './useInvestmentsBook'
 import type { ComputedRow } from '../../../types/portfolio'
 import { ASSET_CLASS_COLOR } from '../../../utils/constants'
+import { fBase } from '../../../utils/format'
 
 afterEach(() => cleanup())
 
@@ -18,6 +19,7 @@ function makeRow(o: Partial<BookRow> & { sym: string }): BookRow {
     pl: 5,
     plpct: 5,
     day: 1,
+    dayPl: 1,
     cls: 'equity',
     sub: 'equity',
     account: 'Vantage Brokerage',
@@ -64,18 +66,24 @@ describe('FeedCards — sortable header in card mode', () => {
   it('groups the latest price and daily move without a visible price label', () => {
     const { container } = render(
       <FeedCards
-        groups={[group([makeRow({ sym: 'AAA', price: 123.45, ccy: 'USD', day: -0.32 })])]}
+        groups={[
+          group([makeRow({ sym: 'AAA', price: 123.45, ccy: 'USD', day: -0.32, dayPl: -48.2 })]),
+        ]}
       />,
     )
 
     const market = container.querySelector('.mk-market')
     expect(market?.textContent).not.toContain('Latest price')
     expect(market?.textContent).toContain('$123.45')
-    expect(market?.nextElementSibling?.classList.contains('mk-day')).toBe(true)
-    expect(market?.nextElementSibling?.classList.contains('down')).toBe(true)
+    const day = market?.parentElement?.querySelector('.mk-day')
+    expect(day?.classList.contains('down')).toBe(true)
     expect(container.querySelector('.mk-market-move')?.getAttribute('aria-label')).toBe(
-      'Latest price $123.45, today -0.32%',
+      `Latest price $123.45, today −${fBase(48.2)}, -0.32%`,
     )
+    // The move in money, not only in % (issue #244), and kept behind the privacy mask.
+    const amt = container.querySelector('.mk-day-amt')
+    expect(amt?.textContent).toBe(`−${fBase(48.2)}`)
+    expect(amt?.classList.contains('mask')).toBe(true)
   })
 
   it('keeps a long currency quote and today move in the compact quote rail', () => {
@@ -98,7 +106,7 @@ describe('FeedCards — sortable header in card mode', () => {
     const quote = container.querySelector('.mk-market-move')
     expect(quote?.textContent).toContain('KWD 1,234,567.89')
     expect(quote?.textContent).toContain('12.34%')
-    expect(quote?.getAttribute('aria-label')).toContain('today 12.34%')
+    expect(quote?.getAttribute('aria-label')).toMatch(/today \+.+, 12\.34%$/)
     expect(container.querySelector('.mk-sym')?.textContent).toBe('LONG')
     expect(container.querySelector('.mk-nm')?.textContent).toContain('must retain space')
   })
@@ -303,5 +311,21 @@ describe('unknown cost basis renders as "—", never as a gain of zero', () => {
       expect(td.getAttribute('style') ?? '').not.toContain('--good')
       expect(td.getAttribute('style') ?? '').toContain('--muted')
     }
+  })
+})
+
+describe('FeedTable — the Day column in money (issue #244)', () => {
+  it("shows today's move as an amount over its percentage, the amount masked", () => {
+    const { container } = render(
+      <FeedTable
+        groups={[group([makeRow({ sym: 'ACME', day: 4.84, dayPl: 1176 })])]}
+        grand={200}
+        sort={{ key: 'value', dir: -1 }}
+        onSort={vi.fn()}
+      />,
+    )
+    const cell = container.querySelector('td.mk-day-cell')
+    expect(cell?.querySelector('.mask')?.textContent).toBe(`+${fBase(1176)}`)
+    expect(cell?.querySelector('.mk-day-pct')?.textContent).toBe('4.84%')
   })
 })

@@ -5,7 +5,7 @@
 // the backgroundStatements store, and its "Review" hands the statement to the Accounts tab.
 
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, cleanup, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { BackgroundStatementNotices } from './BackgroundStatementNotices'
 import {
   backgroundStatements,
@@ -98,6 +98,34 @@ describe('BackgroundStatementNotices', () => {
     expect(screen.getByText('Reading in the background')).toBeTruthy()
     await waitFor(() => expect(screen.queryByText('Reading in the background')).toBeNull())
     expect(backgroundStatements().map((s) => s.id)).toEqual(['s5'])
+  })
+
+  it('the reading pill still steps aside when its timer fires a millisecond early', async () => {
+    // A timer can fire before Date.now() reaches its deadline; the pill must not then stay up
+    // with nothing left to re-arm it (CI on #250).
+    const start = 1_000_000
+    let clock = start + 4700
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      trackBackgroundStatement({
+        id: 's6',
+        accountId: null,
+        filename: 'late.xlsx',
+        startedAt: start,
+      })
+      status('parsing')
+      render(<BackgroundStatementNotices />)
+      expect(screen.getByText('Reading in the background')).toBeTruthy()
+      clock = start + 4999 // the 300ms timer fires while the wall clock reads 1ms short
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(screen.queryByText('Reading in the background')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+      now.mockRestore()
+    }
   })
 
   it('stays quiet and keeps watching while the read is still going', async () => {

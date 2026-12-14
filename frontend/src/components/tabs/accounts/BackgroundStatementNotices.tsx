@@ -50,7 +50,12 @@ export function BackgroundStatementNotices({ onOpenAccounts }: { onOpenAccounts?
     : null
   useEffect(() => {
     if (nextExpiry === null) return
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, nextExpiry - Date.now()))
+    // At least the deadline: a timer can fire a millisecond before Date.now() reaches it, and
+    // `nextExpiry` would then be unchanged, so nothing re-arms the timer and the pill stays up.
+    const timer = window.setTimeout(
+      () => setNow(Math.max(Date.now(), nextExpiry)),
+      Math.max(0, nextExpiry - Date.now()),
+    )
     return () => window.clearTimeout(timer)
   }, [nextExpiry])
 

@@ -120,7 +120,8 @@ describe('Masthead on a phone', () => {
     expect(hits).toHaveLength(1)
     // ...and it is the hero's own sub-line, not a separate labelled cell.
     expect(container.querySelector('.mk-sum-sub [data-ctx-fact="Today"]')).not.toBeNull()
-    expect(screen.queryByText('Today')).toBeNull()
+    // The one "Today" text is the period chip that sits on that line (issue #244).
+    expect(screen.getByText('Today').closest('button')?.className).toBe('mk-period-chip')
     restore()
   })
 

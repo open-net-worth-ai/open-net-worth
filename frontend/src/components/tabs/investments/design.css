@@ -1777,6 +1777,169 @@
   white-space: nowrap;
 }
 
+/* ── Period tile (issue #244): the label is the control; the picker is a popover / sheet ── */
+.mk-sum-label--info {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.mk-period-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--muted);
+}
+.mk-period-btn:hover,
+.mk-period-btn.open {
+  background: var(--hover);
+  color: var(--ink);
+}
+.mk-period-btn:focus-visible,
+.mk-period-chip:focus-visible,
+.mk-period-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mk-period-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* A 44px tap target around a 26px chip, without growing the hero line. */
+.mk-period-chip {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 9px 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.mk-period-chip::after {
+  content: '';
+  position: absolute;
+  inset: -9px -2px;
+}
+.mk-period-dot {
+  color: var(--faint);
+}
+.mk-period-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+}
+.mk-period-pop {
+  position: fixed;
+  z-index: 100;
+  box-sizing: border-box;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.mk-period-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.mk-period-opt {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: center;
+  padding: 7px 0;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.mk-period-opt:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.mk-period-opt.on {
+  background: var(--selected);
+  color: var(--ink);
+}
+.mk-period-since {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px -10px 0;
+  padding: 10px 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.mk-period-date {
+  flex: 1;
+  min-width: 0;
+}
+.mk-period-foot {
+  margin: 8px 2px 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--faint);
+}
+.mk-period-choices--sheet .mk-period-opt {
+  min-height: 44px;
+  font-size: 14px;
+}
+.mk-period-choices--sheet .mk-period-since {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  font-size: 14px;
+}
+.mk-period-choices--sheet .mk-period-foot {
+  font-size: 12px;
+}
+/* Holdings: today's move as money over its %. */
+.mk-day-cell {
+  white-space: nowrap;
+}
+.mk-day-pct {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.mk-day-amt {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mk-day-amt.up {
+  color: var(--good);
+}
+.mk-day-amt.down {
+  color: var(--bad);
+}
+.mk-day-amt.flat {
+  color: var(--faint);
+}
+
 /* ── Toned-down top section (page title · masthead · brief) ── */
 .intel-brief-narrative {
   font-size: 13px;

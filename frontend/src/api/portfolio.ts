@@ -38,9 +38,12 @@ export async function fetchReturns(
   options?: {
     risk?: boolean
     band?: 'equity' | 'crypto' | 'commodity' | 'all_assets' | null
+    /** An exact window from this day (its first covered day) to today, in place of `period`. */
+    dateFrom?: string
   },
 ): Promise<PortfolioReturns> {
   const q = new URLSearchParams({ period })
+  if (options?.dateFrom) q.set('date_from', options.dateFrom)
   if (benchmark) q.set('benchmark', benchmark)
   if (options?.risk) q.set('risk', 'true')
   // One asset type of the book: its own value and its own buys and sells.

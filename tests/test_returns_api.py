@@ -445,3 +445,47 @@ def test_returns_risk_true_bad_period_422(real_client):
     """Bad period with risk=true still → 422 (enum validation)."""
     r = real_client.get("/api/returns", params={"period": "10Y", "risk": "true"})
     assert r.status_code == 422
+
+
+# ── Exact date windows (issue #244: the Investments header's "Since …" option) ──────────
+
+
+def test_returns_date_window_is_forwarded_to_the_service(monkeypatch):
+    from backend.services import returns as returns_service
+
+    seen = {}
+
+    def fake(period="1Y", benchmark=None, today=None, band=None, **window):
+        seen.update(window, period=period)
+        return {"period": "CUSTOM", "twr": None}
+
+    monkeypatch.setattr(returns_service, "portfolio_returns_with_benchmark", fake)
+    app = FastAPI()
+    app.include_router(router)
+    r = TestClient(app).get("/api/returns", params={"date_from": "2026-11-15"})
+    assert r.status_code == 200
+    assert seen == {"period": "1Y", "date_from": "2026-11-15"}
+
+
+def test_returns_period_only_call_passes_no_window(client):
+    # The canned service in `client` takes no date kwargs: forwarding empty ones would 500.
+    c, _ = client
+    assert c.get("/api/returns", params={"period": "1M"}).status_code == 200
+
+
+def test_returns_custom_window_over_real_service_200(real_client):
+    r = real_client.get("/api/returns", params={"date_from": "2026-11-15", "date_to": "2026-11-30"})
+    assert r.status_code == 200
+    assert r.json()["start"] <= "2026-11-15"
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"date_from": "15/11/2026"},
+        {"date_to": "2026-11-30"},
+        {"date_from": "2026-11-30", "date_to": "2026-11-01"},
+    ],
+)
+def test_returns_bad_date_window_422(real_client, params):
+    assert real_client.get("/api/returns", params=params).status_code == 422

@@ -51,6 +51,7 @@ export interface BookRow {
   pl: number | null // unrealized P&L in base ccy; null = cost basis unknown
   plpct: number | null // P&L %; null = cost basis unknown
   day: number // daily change %
+  dayPl: number // today's move in base currency (summed across accounts on a merged row)
   cls: string // asset_class key (e.g. 'equity')
   sub: string // asset_subclass or cls fallback
   account: string
@@ -145,6 +146,7 @@ function toBookRow(r: InvestedBookRow, rawByKey: Map<string, ComputedRow>): Book
     pl: r.pl,
     plpct: r.pl_pct,
     day: r.day_pct,
+    dayPl: r.day_pl,
     cls: r.cls,
     sub: r.sub,
     account: r.account,
@@ -390,7 +392,9 @@ export function sortRows(rows: BookRow[], key: string, dir: number): BookRow[] {
       case 'plpct':
         return r.plpct
       case 'day':
-        return r.day
+        // The money moved, not the % (issue #244): a big holding's small move outranks a
+        // small holding's big one, the way the column now reads.
+        return r.dayPl
       case 'qty':
         return r.qty
       case 'price':

@@ -78,6 +78,7 @@ def test_two_accounts_holding_one_instrument_fold_into_a_single_row():
     assert r["merged_count"] == 2
     assert r["account"] == "2 accounts"  # a count, never a list of venues
     assert r["day_pct"] == pytest.approx(1.5)  # per-instrument, never averaged
+    assert r["day_pl"] == pytest.approx(30)  # both legs' move in money, summed (issue #244)
     # A merged row has no single position, so per-position actions must be disabled.
     assert r["position_id"] is None
 
