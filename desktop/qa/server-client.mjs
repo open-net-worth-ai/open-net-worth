@@ -427,12 +427,35 @@ try {
     check,
   });
 
-  await closeApp();
   const prefsPath = path.join(f.profile, "desktop-settings.json");
+  // Hold the last settings write until Quit starts, with no local backend to slow shutdown.
+  await app.evaluate(({ app }, file) => {
+    const fs = process.getBuiltinModule("node:fs/promises");
+    const rename = fs.rename;
+    fs.rename = async (from, to) => {
+      if (to === file) {
+        fs.rename = rename;
+        app.qaPendingLanguage = true;
+        await new Promise((resolve) => {
+          app.once("before-quit", () => setTimeout(resolve, 250));
+        });
+      }
+      return rename(from, to);
+    };
+  }, prefsPath);
+  await page.evaluate(() => {
+    void window.onwDesktopClient.setLocalePreference("de");
+  });
+  await poll(() => app.evaluate(({ app }) => app.qaPendingLanguage));
+  await app.close();
+  app = null;
+  const saved = JSON.parse(await readFile(prefsPath, "utf8"));
+  assert.equal(saved.localePreference, "de");
+  check("quit finishes a pending language write");
   await writeFile(
     prefsPath,
     JSON.stringify({
-      ...JSON.parse(await readFile(prefsPath)),
+      ...saved,
       background: true,
     }),
   );
