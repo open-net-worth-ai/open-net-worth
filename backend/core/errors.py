@@ -171,8 +171,8 @@ class MissingFxRateError(ExternalServiceError):
 
     def __init__(self, currency: str, target: str) -> None:
         super().__init__(
-            f"Exchange rate unavailable for {currency} → {target}. "
-            "Refresh exchange rates and retry; no 1:1 conversion was assumed.",
+            f"There is no exchange rate for {currency} to {target} right now, so nothing was converted. "
+            "Try again in a few minutes.",
             currency=currency,
             target=target,
         )

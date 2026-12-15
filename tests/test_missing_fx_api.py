@@ -21,5 +21,5 @@ def test_missing_fx_response_has_pair_and_retry_guidance():
     assert response.json()["code"] == "missing_fx_rate"
     assert response.json()["currency"] == "VND"
     assert response.json()["target"] == "SGD"
-    assert "retry" in response.json()["detail"]
+    assert "Try again" in response.json()["detail"]
     assert "value" not in response.json()
