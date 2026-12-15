@@ -163,6 +163,49 @@ def test_get_payees_row_has_required_keys(client, seeded):
     assert {"txn_count", "last_used"} <= set(with_usage)
 
 
+def _book_payees(client, names):
+    ids = {}
+    for name in names:
+        r = client.post("/api/payees", json={"name": name})
+        assert r.status_code == 200
+        ids[name] = r.json()["id"]
+    return ids
+
+
+def test_get_payees_without_paging_params_keeps_the_unpaged_shape(client):
+    _book_payees(client, ["Zed Cafe", "Acme Corp"])
+    body = client.get("/api/payees?usage=true").json()
+    assert set(body) == {"payees", "count"}
+    assert body["count"] == 2
+
+
+def test_get_payees_paged_is_name_ordered_with_usage_and_has_more(client):
+    _book_payees(client, ["Zed Cafe", "acme corp", "Beta Shop"])
+    first = client.get("/api/payees?limit=2").json()
+    assert [p["name"] for p in first["payees"]] == ["acme corp", "Beta Shop"]
+    assert first["count"] == 3 and first["has_more"] is True
+    assert all("txn_count" in p for p in first["payees"])
+    rest = client.get("/api/payees?limit=2&offset=2").json()
+    assert [p["name"] for p in rest["payees"]] == ["Zed Cafe"]
+    assert rest["has_more"] is False
+
+
+def test_get_payees_q_matches_name_or_alias_and_hidden_filters(client):
+    ids = _book_payees(client, ["ACME Hardware", "Beta Shop", "Acme Cafe"])
+    client.patch(f"/api/payees/{ids['Acme Cafe']}", json={"hidden": True})
+    found = client.get("/api/payees?q=acme&limit=50").json()
+    assert [p["name"] for p in found["payees"]] == ["Acme Cafe", "ACME Hardware"]
+    assert found["count"] == 2
+    live = client.get("/api/payees?q=acme&hidden=false&limit=50").json()
+    assert [p["name"] for p in live["payees"]] == ["ACME Hardware"]
+    only_hidden = client.get("/api/payees?hidden=true&limit=50").json()
+    assert [p["name"] for p in only_hidden["payees"]] == ["Acme Cafe"]
+
+
+def test_get_payees_rejects_a_limit_past_the_cap(client):
+    assert client.get("/api/payees?limit=501").status_code == 422
+
+
 # ── PATCH /api/payees/{id} — update ──────────────────────────────────────────
 
 

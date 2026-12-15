@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from typing import Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from backend.core import audit_context
@@ -124,13 +124,26 @@ def create_payee(body: CreatePayeeRequest):
 
 
 @router.get("/api/payees")
-def get_payees(usage: bool = False):
+def get_payees(
+    usage: bool = False,
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    q: str = "",
+    hidden: Optional[bool] = None,
+):
     """First-class payee entities for the pickers + autocomplete — id, name, aliases,
     default_categories, etc., most-used first. ``usage=true`` adds each payee's live
     ``txn_count``/``last_used`` (the Manage-Payees editor). Rows label themselves via the
-    transaction's own ``payee_name``. For the derived spend report, see GET /api/payees/report."""
-    rows = payee_registry.list_registry(with_usage=usage)
-    return {"payees": rows, "count": len(rows)}
+    transaction's own ``payee_name``. For the derived spend report, see GET /api/payees/report.
+
+    Any of ``limit``/``offset``/``q``/``hidden`` switches to the paged read the phone uses:
+    name order, usage always included, ``count`` = every payee that matched and ``has_more``
+    set. With none of them the response is the unpaged one above, unchanged."""
+    if limit is None and not offset and not q.strip() and hidden is None:
+        rows = payee_registry.list_registry(with_usage=usage)
+        return {"payees": rows, "count": len(rows)}
+    rows, total = payee_registry.list_registry_page(q=q, hidden=hidden, limit=limit, offset=offset)
+    return {"payees": rows, "count": total, "has_more": offset + len(rows) < total}
 
 
 @router.get("/api/payees/report")
