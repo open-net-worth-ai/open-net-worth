@@ -86,20 +86,20 @@ def test_matching_currencies_are_unchanged():
     assert r["display_unit_cost"] == pytest.approx(80, abs=0.01)
 
 
-def test_sgd_bought_crypto_reads_as_its_cost_currency():
-    """Crypto shows in the currency you TRANSACTED in — its quote currency is just CoinGecko's
-    reference, not how the holder thinks of it. Valuation is unaffected."""
+def test_sgd_bought_crypto_reads_in_its_quote_currency():
+    """A coin shows its own quoted price, as its asset page does, whatever currency it was
+    bought in. Valuation is unaffected."""
     r = _project(_row(asset_class="crypto", currency="SGD"), BASE, FX)
-    assert r["display_currency"] == "SGD"
-    assert r["display_unit_price"] == pytest.approx(200, abs=0.01)
-    assert r["display_unit_cost"] == pytest.approx(110, abs=0.01)
+    assert r["display_currency"] == "USD"
+    assert r["display_unit_price"] == pytest.approx(100, abs=0.01)
+    assert r["display_unit_cost"] == pytest.approx(55, abs=0.01)  # 110 SGD → USD
     assert r["base_value"] == pytest.approx(200, abs=0.01)
     assert r["pl"] == pytest.approx(90, abs=0.01)
 
 
 def test_usd_bought_crypto_reads_as_usd_even_when_base_is_sgd():
     r = _project(_row(asset_class="crypto", currency="USD", cost_basis=90), BASE, FX)
-    assert r["display_currency"] == "USD"  # the purchase currency, not the SGD base
+    assert r["display_currency"] == "USD"  # the quote currency, not the SGD base
     assert r["display_unit_price"] == pytest.approx(100, abs=0.01)
     assert r["display_unit_cost"] == pytest.approx(90, abs=0.01)
     # Valuation still lands in base.
@@ -123,18 +123,24 @@ def test_sub_cent_crypto_price_survives_when_no_conversion_is_needed():
     assert r["display_unit_price"] != 0
 
 
-def test_sub_cent_crypto_price_survives_a_real_fx_conversion():
-    """Same bug, but on the branch that DOES convert — a sub-cent USD price must not get
-    rounded to zero on its way into the cost currency either."""
+def test_sub_cent_crypto_cost_survives_a_real_fx_conversion():
+    """Same bug, but on the figure that DOES convert — a sub-cent cost paid in SGD must not
+    get rounded to zero on its way into the quote currency either."""
     r = _project(
-        _row(asset_class="crypto", currency="SGD", quote_currency="USD", price=0.00000444),
+        _row(
+            asset_class="crypto",
+            currency="SGD",
+            quote_currency="USD",
+            price=0.00000444,
+            cost_basis=0.00000888,
+        ),
         BASE,
         FX,
     )
-    assert r["display_currency"] == "SGD"
-    # 0.00000444 USD × (2.0 / 1.0) = 0.00000888 SGD
-    assert r["display_unit_price"] == pytest.approx(0.00000888, rel=1e-6)
-    assert r["display_unit_price"] != 0
+    assert r["display_currency"] == "USD"
+    assert r["display_unit_price"] == pytest.approx(0.00000444, rel=1e-6)
+    # 0.00000888 SGD / 2.0 = 0.00000444 USD
+    assert r["display_unit_cost"] == pytest.approx(0.00000444, rel=1e-6)
 
 
 def test_display_unit_price_scales_by_quote_per_unit():

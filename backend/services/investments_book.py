@@ -118,9 +118,7 @@ def _book_row(row: dict, grand: float) -> dict:
         "account": account,
         "account_id": row.get("account_id") or "",
         # display_currency (from portfolio_rows._display_ccy) is what `price`/`cost` below are
-        # ACTUALLY expressed in — for crypto that's the currency you transacted in, which can
-        # differ from the instrument's quote_currency. Labelling CUR from quote_currency alone
-        # mislabels those rows (e.g. a Gemini BTC lot bought in SGD showed CUR=USD).
+        # ACTUALLY expressed in, so CUR can never name another currency than the figures.
         "currency": row.get("display_currency")
         or row.get("quote_currency")
         or row.get("currency")

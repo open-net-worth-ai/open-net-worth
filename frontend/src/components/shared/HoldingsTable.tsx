@@ -257,7 +257,7 @@ export function HoldingsTable({
 
   function renderRow(r: ComputedRow, i: number) {
     // The native Qty/Cost/Price columns are the market quote, shown in the row's display
-    // currency (_disp_ccy: the base currency for crypto, as a pair; else the quote currency).
+    // currency (_disp_ccy: its own quote currency, coins included).
     // Show them for a real priced holding that's either crypto or foreign-quoted; hide for a
     // base-currency cash/stock row where the base columns already say it all.
     const dispCcy = r._disp_ccy || r.quote_currency || r.currency

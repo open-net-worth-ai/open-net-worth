@@ -94,6 +94,11 @@ As a consequence:
   header (using the already-computed `base_value` from the Position block), not reverting
   this decision.
 
+### Extended to Holdings (2026-12-15)
+The Holdings list kept ADR 0002's rule for coins, so a coin could read in one currency there and
+in another on its own page. The owner asked for the ticker's own currency, not a converted one, so
+`portfolio_rows._display_ccy` now follows this decision too. Value and P&L stay in base.
+
 ## Alternatives considered
 
 - **Keep base-currency-always (stance 2)** — rejected: doesn't achieve true

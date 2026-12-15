@@ -238,13 +238,10 @@ def _project(row: dict, base: str, fx: dict) -> dict:
 def _display_ccy(row: dict, base: str) -> str:
     """The currency the native Price/Cost columns render in.
 
-    Crypto reads in the currency you TRANSACTED in — BTC bought in USD on Binance reads
-    BTC/USD, bought in SGD on Gemini reads BTC/SGD — because its quote currency is just
-    CoinGecko's reference, not how the holder thinks of it. Everything else keeps its real
-    quote currency. Valuation is unaffected: base_value/cost_base/P&L stay in base.
+    Always the instrument's own quote currency, coins included, so a holding's price is the
+    same figure as on its asset page (`asset_detail._display_currency`) whatever currency it
+    was bought in. Valuation is unaffected: base_value/cost_base/P&L stay in base.
     """
-    if row.get("asset_class") == "crypto":
-        return row.get("currency") or base
     return row.get("quote_currency") or row.get("currency") or base
 
 

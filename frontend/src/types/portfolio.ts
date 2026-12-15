@@ -100,8 +100,8 @@ export interface ComputedRow extends Row {
   _base: number // value in the base currency
   _pct: number
   _cost_base: number | null
-  // Display currency for the native Price/Cost columns: the holder's base currency for crypto
-  // (shown as a pair, e.g. BTC/SGD), else the quote/price currency. The two per-unit figures are
+  // Display currency for the native Price/Cost columns: the instrument's own
+  // quote currency, coins included. The two per-unit figures are
   // both expressed in it so they're directly comparable even when cost_currency ≠ quote_currency.
   _disp_ccy: string
   _disp_unit_price: number

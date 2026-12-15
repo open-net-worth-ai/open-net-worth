@@ -244,13 +244,11 @@ def test_unrealized_pl_is_a_return_on_what_was_paid(invested):
     assert book["total_pl_pct"] == pytest.approx(25, abs=0.05)
 
 
-def test_crypto_bought_in_a_currency_other_than_the_quote_currency_labels_that_currency(
+def test_crypto_bought_in_another_currency_still_reads_in_its_quote_currency(
     tmp_path, monkeypatch, db_isolated, fx_rates
 ):
-    """A BTC lot bought in SGD on Gemini reads its price/cost in SGD (the currency you
-    transacted in — see portfolio_rows._display_ccy), even though the instrument's
-    quote_currency is USD (CoinGecko's reference). CUR must name SGD, not USD, or the
-    S$-labelled COST/PRICE numbers read as a wildly wrong USD figure."""
+    """A BTC lot bought in SGD on Gemini shows BTC's own USD price, as its asset page does
+    (portfolio_rows._display_ccy), and CUR names the currency that price is in."""
     from backend.db.instrument_store import InstrumentStore
     from backend.db.position_store import PositionStore
     from backend.services import accounts as accounts_service
@@ -292,7 +290,8 @@ def test_crypto_bought_in_a_currency_other_than_the_quote_currency_labels_that_c
 
     book = investments_book()
     row = next(r for r in book["rows"] if r["symbol"] == "BTC")
-    assert row["currency"] == "SGD"
+    assert row["currency"] == "USD"
+    assert row["price"] == pytest.approx(60000.0)
 
 
 def test_concentration_is_ranked_and_flagged(invested):

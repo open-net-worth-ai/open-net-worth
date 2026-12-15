@@ -15,6 +15,10 @@ Every total, report and net worth figure is shown in one currency — your **bas
 Each account keeps its own currency (a USD brokerage, a EUR card, an SGD bank account), and the
 app converts to your base currency whenever it adds things up.
 
+A holding's **price** is the one exception: it is shown in the currency it trades in, both in
+**Holdings** and on its own page. A coin quoted in US dollars shows US dollars even if you paid in
+another currency. What the holding is worth, and its gain, are in your base currency.
+
 ## Setting your base currency
 
 You choose it during first run. To change it later:
