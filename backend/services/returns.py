@@ -340,7 +340,9 @@ def cash_flows(
     resolved (missing/unknown instrument_id or asset_class) is NOT excluded by this rule —
     only a band that's positively known to sit outside `_MARKET_BANDS` is dropped.
 
-    A flow dated on/before the window start (or with an unknown/empty date) is DROPPED, NOT
+    An UNDATED lot enters on `inception_date`, the day the value series starts counting it.
+
+    A flow dated on/before the window start (or with no date at all) is DROPPED, NOT
     clamped to start: pre-window capital is already invested at period open, so its MARKET
     VALUE is captured by the opening flow (-start_value injected by `portfolio_returns`).
     Returns (flows, has_unknown_cost) where flows is [(iso_date, base_amount)] sorted asc.
@@ -360,9 +362,11 @@ def tagged_cash_flows(
     The single implementation behind both the portfolio's flows and the per-holding ones, so
     the two can never disagree about what money moved in the window."""
     from backend.services import lots as lots_service
-    from backend.services.portfolio_history import resolve_locked_position_ids
+    from backend.services import portfolio_history as ph
 
-    locked_ids = resolve_locked_position_ids()
+    locked_ids = ph.resolve_locked_position_ids()
+    # The value series counts an undated lot from this day (portfolio_history.holdings_as_of).
+    inception = ph.inception_date()
     off_band_instrument_ids = _resolve_off_market_band_instrument_ids()
     flows: list[tuple[str, float, str]] = []
     has_unknown_cost = False
@@ -381,10 +385,11 @@ def tagged_cash_flows(
         qty = float(lot.get("original_qty") or 0)
         if qty <= 0:
             continue
-        when = _in_window(lot.get("acquired_at"), start, end)
+        undated = not lot.get("acquired_at")
+        when = _in_window(inception if undated else lot.get("acquired_at"), start, end)
         if when is None:
             continue  # outside (start, end] → not a period flow
-        if lot.get("kind") == "opening" and not lot.get("txn_id"):
+        if undated or (lot.get("kind") == "opening" and not lot.get("txn_id")):
             openings.append((when, lot))  # held at tracking start — no money moved
             continue
         if eff is None:
@@ -453,16 +458,34 @@ def _add_opening_flows(
     no price exists; returns True when neither is known."""
     if not openings:
         return False
+    from backend.services import historical_marks as hm
+    from backend.services import portfolio_history as ph
     from backend.services.lots import effective_unit_cost
-    from backend.services.portfolio_history import instrument_value_base
 
+    # The series' own fallback (manual mark, else cost) on a day with no recorded price, so a
+    # flow is worth exactly what it adds to the series.
+    costs = hm.cost_index(
+        LotStore().all(),
+        inception=ph.inception_date(),
+        locked_position_ids=ph.resolve_locked_position_ids(),
+        disposals=RealizedEventStore().query_events(),
+        parked=ph.parked_vests(),
+    )
     prices = PriceHistoryStore().as_of_maps(sorted({when for when, _ in openings}))
     instruments = {i.get("id"): i for i in InstrumentStore().all()}
     unknown = False
     for when, lot in openings:
         iid = lot.get("instrument_id") or ""
         qty = float(lot.get("original_qty") or 0)
-        value = instrument_value_base(instruments.get(iid), qty, prices.get(when, {}), base, rates)
+        value = ph.instrument_value_base(
+            instruments.get(iid),
+            qty,
+            prices.get(when, {}),
+            base,
+            rates,
+            as_of=when,
+            costs=costs,
+        )
         if value is None:
             eff = effective_unit_cost(lot)
             if eff is None:

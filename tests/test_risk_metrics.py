@@ -770,3 +770,42 @@ def test_portfolio_risk_beta_null_when_no_benchmark_series_at_all(monkeypatch):
     assert out["beta_vs_spy"] is None
     # beta_symbol still reports the canonical default (SPY) since no selection was made.
     assert out["beta_symbol"] == "SPY"
+
+
+# ── Money added or taken out is not a return ─────────────────────────────────────
+
+
+def test_buying_and_selling_is_not_volatility_or_drawdown(monkeypatch):
+    """A flat book that doubles by a purchase, pays a dividend, then halves by a sale: only the
+    dividend is a return. The feed's own `daily_return` reads +100% and -50% here."""
+    from backend.services import daily_total_value as dtv
+    from backend.services import returns as returns_svc
+    from backend.services import risk_metrics as rm
+
+    # The first day is empty (before the first purchase): it is no calm day either.
+    values = [0.0, 100.0, 200.0, 200.0, 100.0]
+    income = [0.0, 0.0, 0.0, 2.0, 2.0]
+    days = ["2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"]
+    tr, dr = dtv._build_tr_index(values, income)
+    feed = {
+        "series": [
+            {"date": d, "value_base": v, "income_cum_base": i, "tr_index": t, "daily_return": r}
+            for d, v, i, t, r in zip(days, values, income, tr, dr)
+        ]
+    }
+    monkeypatch.setattr(dtv, "total_value_series", lambda *a, **k: feed)
+    monkeypatch.setattr(
+        returns_svc,
+        "cash_flows",
+        lambda *a, **k: ([("2026-01-02", -100.0), ("2026-01-04", 100.0)], False),
+    )
+
+    dates, daily, path, income_overlay = rm._daily_return_series_from_value_series(
+        days[0], days[-1]
+    )
+
+    assert income_overlay is True
+    assert dates == days[2:]
+    assert daily == pytest.approx([0.0, 0.01, 0.0])
+    assert path == pytest.approx([1.0, 1.0, 1.01, 1.01])
+    assert rm.max_drawdown(path) == pytest.approx(0.0)

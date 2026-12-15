@@ -413,59 +413,61 @@ def _daily_return_series_from_value_series(
     start: str,
     end: str,
 ) -> tuple[list[str], list[float], list[float | None], bool]:
-    """Derive the daily return vector + TR cumulative path from the value series.
+    """The book's daily total returns and the cumulative path they chain to.
 
-    First tries the income-overlaid series from daily_total_value (the rich feed).
-    Falls back gracefully to price-only via portfolio_history if the feed is empty.
+    Money added or taken out is neutralized with the SAME flows the TWR uses, so buying is not
+    a gain and selling is not a drop. Income (daily_total_value) is money the book paid out: a
+    positive pocket flow. Without that feed the series is price-only.
 
-    Returns (dates, daily_returns_list, tr_index_list, income_overlay_flag).
-    dates and daily_returns have the same length (N-1 where N = value points);
-    tr_index has length N (the full path including the first point).
+    Returns (dates, daily_returns, path, income_overlay): the first two have length N-1 for N
+    value points from the first day anything was held; `path` has length N and starts at 1.0.
     """
-    try:
-        from backend.services import daily_total_value as dtv
-
-        result = dtv.total_value_series(start, end)
-        series = result.get("series") or []
-        if len(series) >= MIN_VALUE_POINTS:
-            dates = [pt["date"] for pt in series[1:]]  # skip first (no return on day 0)
-            dr = [pt["daily_return"] for pt in series[1:]]
-            daily = [float(r) if r is not None else 0.0 for r in dr]
-            tr_path = [pt.get("tr_index") for pt in series]
-            return dates, daily, tr_path, True
-    except Exception:
-        _log.debug("daily_total_value unavailable; falling back to price-only series")
-
-    from backend.core.fx import base_currency
-    from backend.services import portfolio_history as ph
-    from backend.services.returns import cash_flows as _cash_flows
-
-    ph_result = ph.portfolio_value_series(start, end, "daily")
-    pts = ph_result.get("series") or []
-    if len(pts) < MIN_VALUE_POINTS:
+    series, income, overlay = _value_points(start, end)
+    # Days before anything was held are no calm days: they would water every figure down.
+    first = next((i for i, pt in enumerate(series) if pt["value"] > 0), len(series))
+    series = series[first:]
+    if len(series) < MIN_VALUE_POINTS:
         return [], [], [], False
 
-    # Map to the {date, value} shape expected by daily_returns().
-    series = [{"date": pt["date"], "value": pt.get("value_base") or 0} for pt in pts]
+    from backend.core.fx import base_currency
+    from backend.services.returns import cash_flows as _cash_flows
 
-    # Load real cash flows so deposits/withdrawals are neutralized, not treated as returns.
-    # This mirrors how portfolio_returns() uses cash_flows() — same flow convention.
     try:
         flows, _ = _cash_flows(start, end, base_currency())
     except Exception:
+        _log.warning("risk metrics: cash flows unavailable, returns not neutralized", exc_info=True)
         flows = []
 
-    dates = [pt["date"] for pt in series[1:]]
-    daily = daily_returns(series, flows)
+    daily = daily_returns(series, flows + income)
+    path: list[float | None] = [1.0]
+    level = 1.0
+    for r in daily:
+        level *= 1.0 + r
+        path.append(round(level, 8))
+    return [pt["date"] for pt in series[1:]], daily, path, overlay
 
-    # Build a simple 1-based TR path for max_drawdown.
-    base_val = float(pts[0].get("value_base") or 0)
-    tr_path: list[float | None] = []
-    for pt in pts:
-        v = float(pt.get("value_base") or 0)
-        tr_path.append(round(v / base_val, 8) if base_val > 0 else None)
 
-    return dates, daily, tr_path, False
+def _value_points(start: str, end: str) -> tuple[list[dict], list[tuple[str, float]], bool]:
+    """``(series, income flows, has income overlay)``: the daily value points, with each day's
+    income as a positive flow when the income feed is available."""
+    try:
+        from backend.services import daily_total_value as dtv
+
+        feed = dtv.total_value_series(start, end).get("series") or []
+        if len(feed) >= MIN_VALUE_POINTS:
+            income = [
+                (now["date"], now["income_cum_base"] - prev["income_cum_base"])
+                for prev, now in zip(feed, feed[1:])
+                if now["income_cum_base"] != prev["income_cum_base"]
+            ]
+            return [{"date": p["date"], "value": p["value_base"]} for p in feed], income, True
+    except Exception:
+        _log.debug("daily_total_value unavailable; falling back to price-only series")
+
+    from backend.services import portfolio_history as ph
+
+    points = ph.portfolio_value_series(start, end, "daily").get("series") or []
+    return [{"date": p["date"], "value": p.get("value_base") or 0} for p in points], [], False
 
 
 def _benchmark_daily_returns(

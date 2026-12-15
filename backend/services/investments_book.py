@@ -413,11 +413,12 @@ def _with_fund_holdings(rows: list[dict], grand: float, guideline_pct: float, fh
 
 def today_move(projected: list[dict]) -> dict:
     """Today's move of the book: the summed base-currency day P&L, and that P&L as a percent of
-    the book's value at the prior close (not today's value — a +10% day reads +10%, not +9.1%).
+    the book's value at the prior close (not today's value — a +10% day reads +10%, not +9.1%). A holding that did not move today
+    is still part of that value: on a weekend the coins' move is the book's, not their own.
     `has_data` is False when no row carries a day change."""
     moves = [p for p in projected if p.get("daily_pl") is not None]
     pl = round(sum((p["daily_pl"] for p in moves), 0.0), 2)
-    prior = sum(p["base_value"] - p["daily_pl"] for p in moves if p["daily_pl"])
+    prior = sum(p["base_value"] - p["daily_pl"] for p in moves)
     return {
         "pl": pl,
         "pct": round((pl / prior) * 100, 4) if prior else 0.0,

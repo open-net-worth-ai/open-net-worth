@@ -431,6 +431,58 @@ def test_cash_flows_unknown_date_lot_excluded(isolated_stores):
     assert flows == []  # dropped — captured by the opening market-value flow instead
 
 
+def _undated_lot(**over) -> dict:
+    return {
+        "id": "L1",
+        "position_id": "p1",
+        "instrument_id": "inst-equity",
+        "acquired_at": "",
+        "original_qty": 5.0,
+        "remaining_qty": 5.0,
+        "unit_cost": 20.0,
+        "cost_currency": "USD",
+        "kind": "opening",
+        **over,
+    }
+
+
+def test_undated_lot_enters_when_the_value_series_first_counts_it(isolated_stores, monkeypatch):
+    """The series starts at the oldest DATED lot but pins undated ones to inception_date. When
+    that day is inside the window their value arrives mid-series, so it needs a flow: without
+    one the whole of it read as return (a 93x day on a real book)."""
+    from backend.services import portfolio_history as ph
+
+    _write(isolated_stores / "lots.json", [_undated_lot()])
+    monkeypatch.setattr(ph, "inception_date", lambda *a, **k: "2025-09-01")
+
+    flows, unknown = r.cash_flows("2025-06-01", "2025-12-31", "USD", rates={"USD": 1.0})
+    assert unknown is False
+    assert flows == [
+        ("2025-09-01", -100.0)
+    ]  # no recorded price → its cost, as the series falls back
+
+    result = r.twr(
+        [
+            {"date": "2025-06-01", "value": 10.0},
+            {"date": "2025-09-01", "value": 110.0},
+            {"date": "2025-12-31", "value": 110.0},
+        ],
+        flows,
+        annualize=False,
+    )
+    assert result is not None
+    assert result["period_return"] == pytest.approx(0.0)
+
+
+def test_undated_lot_held_from_the_window_start_is_no_flow(isolated_stores, monkeypatch):
+    from backend.services import portfolio_history as ph
+
+    _write(isolated_stores / "lots.json", [_undated_lot()])
+    monkeypatch.setattr(ph, "inception_date", lambda *a, **k: "2025-06-01")
+    flows, _ = r.cash_flows("2025-06-01", "2025-12-31", "USD", rates={"USD": 1.0})
+    assert flows == []  # already inside the opening value
+
+
 def test_cash_flows_excludes_lot_and_disposal_on_locked_position(isolated_stores, monkeypatch):
     """A lot (or disposal) attached to a vesting_state="unvested" position (unvested
     equity-grant units — not owned yet) must not surface as a cash flow. `value_series()`

@@ -79,7 +79,9 @@ twice.
 **Moving shares between your own accounts, gifting them, or writing them off?** In the same form,
 tick **Not a sale — transferring out, gifting, or writing off**. For a move to another of your
 accounts, choose it under **Moved to**, then add the shares there with **Add** (Kind **Transfer
-in**, same cost). Activity shows a move as one **Transfer** row, not a sale.
+in**, same cost). Activity shows a move as one **Transfer** row, not a sale. Use the same date on both
+sides: between two different dates the shares count twice, or not at all, and your returns show it as
+a gain or a loss.
 
 ## Record a dividend or interest payment
 
@@ -103,7 +105,7 @@ its shares as a lot, which you correct or remove under **Acquisition lots**.
 | Figure | What it is |
 |---|---|
 | **Market value** | What your holdings are worth right now, in your base currency. It is not the money you put in: your cost is what **Unrealized P&L** is measured against. |
-| **Today** | How much your holdings moved today, as an amount and as a percentage. It uses the latest price, including a pre-market or after-hours one while that session is trading. |
+| **Today** | How much your holdings moved today, as an amount and as a percentage. It uses the latest price, including a pre-market or after-hours one while that session is trading. The percentage is of your whole portfolio, so holdings that did not move count too. |
 | **YTD vs benchmark** | Your return since 1 January beside your benchmark's. |
 | **Unrealized P&L** | The gain or loss on what you still hold, against what you paid. |
 
@@ -114,7 +116,7 @@ its shares as a lot, which you correct or remove under **Acquisition lots**.
 | **Holdings** | One row per holding: value, weight, profit/loss, price and today's move. US-listed companies and major coins show their logo and gold funds show gold bars; other funds and everything else show their ticker on a colour. Turn logos off under **Settings → Appearance → Company logos**. Filter by asset class or account, group by class, account or currency, and click a row to open the asset's page (chart, news, and **Position** with every lot). |
 | **Watchlists** | The tickers on your [Intel](intel.md) watchlists, as cards or a table. |
 | **Analysis** | **Allocation** (it becomes **Allocation vs target**, with target markers and drift, once you set a mix with **Set targets**; until then it shows no target), **Sector & geography** (its **Region** view looks through a fund: once a fund's breakdown is saved, for example by asking Lucius to set its regions, the fund is spread across those regions instead of being placed where it is listed; a holding the app can't place shows as **Unmapped**), **Concentration & risk** (set your **Single-name guideline** under **Risk settings**; a diversified fund such as an all-world index ETF is not one company, so it is never flagged; the **20%** guideline is a default, and the Dashboard's note states the share instead of telling you to trim) and **Rebalancing**, which proposes trades toward your target. **Place with Lucius** opens the chat with those trades typed in (nothing is sent until you send it); Lucius can place them through a connected brokerage, asking you to confirm each order, or you can place them yourself. On a wide screen this sits beside Holdings instead of being a separate tab. |
-| **Performance** | **TWR** (time-weighted — your investment choices alone), **MWR** (money-weighted — includes when you added or withdrew money) and **Period gain**, with a chart you can compare against a benchmark. Pick the range above the chart (1M, 3M, 6M, YTD, 1Y, 3Y, 5Y or All); this device remembers it. Point at the chart (tap or drag on a phone; focus it and use ← → on a keyboard) to read a date: your cumulative return, the benchmark's, and the difference in points. Returns over a year or more are annualized. When your price history is shorter than the range, the figures cover what there is and say since when. A holding with no price on some days is never counted as zero: one bought before its price history starts counts at what you paid until its first price, and one you price by hand counts at what you paid until your last purchase of it, then at its manual price. A note under the chart names those holdings. |
+| **Performance** | **TWR** (time-weighted — your investment choices alone), **MWR** (money-weighted — includes when you added or withdrew money) and **Period gain**, with a chart you can compare against a benchmark. Pick the range above the chart (1M, 3M, 6M, YTD, 1Y, 3Y, 5Y or All); this device remembers it. Point at the chart (tap or drag on a phone; focus it and use ← → on a keyboard) to read a date: your cumulative return, the benchmark's, and the difference in points. Returns over a year or more are annualized. When your price history is shorter than the range, the figures cover what there is and say since when. A holding with no price on some days is never counted as zero: one bought before its price history starts counts at what you paid until its first price, and one you price by hand counts at what you paid until your last purchase of it, then at its manual price. A note under the chart names those holdings. Buying, selling and adding money never count as a gain or a loss, here or in the risk figures. A holding you added without a purchase date counts from the first day of your ledger. |
 | **Income** | Recent dividends and interest, where your income comes from, whether it's growing, and **Upcoming payments**. |
 | **Activity** | Every buy, sale, dividend and transfer, filterable by type and date range, with search. |
 | **Options** | Option contracts you've written or bought (see below). |

@@ -78,3 +78,18 @@ def test_today_pct_is_measured_against_the_prior_close():
         [_row("i1", "UP", 10, 110, day_change=100.0)], BASE, RATES
     )
     assert investments_book.today_move(projected)["pct"] == pytest.approx(10.0)
+
+
+def test_a_holding_that_did_not_move_still_counts_in_todays_pct():
+    """A weekend: the coin moved, the shares did not. The book moved 1%, not the coin's 10%."""
+    projected, _ = investments_book.project_invested(
+        [
+            _row("i1", "COIN", 10, 110, day_change=100.0),
+            _row("i2", "FLAT", 10, 900, day_change=0.0),
+        ],
+        BASE,
+        RATES,
+    )
+    today = investments_book.today_move(projected)
+    assert today["pl"] == pytest.approx(100.0)
+    assert today["pct"] == pytest.approx(1.0)
