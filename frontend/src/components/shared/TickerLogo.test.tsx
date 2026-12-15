@@ -7,9 +7,7 @@ afterEach(() => cleanup())
 
 describe('TickerLogo', () => {
   it('shows the ticker until the logo has loaded', () => {
-    const { container } = render(
-      <TickerLogo instrumentId="ins_1" symbol="ACME" assetClass="equity" />,
-    )
+    const { container } = render(<TickerLogo instrumentId="ins_1" symbol="ACME" />)
     const img = container.querySelector('img')!
     expect(img.getAttribute('src')).toMatch(/^\/api\/instruments\/ins_1\/logo\?theme=(light|dark)$/)
     expect(container.textContent).toBe('ACME')
@@ -19,24 +17,16 @@ describe('TickerLogo', () => {
   })
 
   it('keeps the ticker when there is no logo, and retries for another instrument', () => {
-    const { container, rerender } = render(
-      <TickerLogo instrumentId="ins_1" symbol="ACME" assetClass="equity" />,
-    )
+    const { container, rerender } = render(<TickerLogo instrumentId="ins_1" symbol="ACME" />)
     fireEvent.error(container.querySelector('img')!)
     expect(container.querySelector('img')).toBeNull()
     expect(container.textContent).toBe('ACME')
-    rerender(<TickerLogo instrumentId="ins_2" symbol="BETA" assetClass="equity" />)
+    rerender(<TickerLogo instrumentId="ins_2" symbol="BETA" />)
     expect(container.querySelector('img')!.getAttribute('src')).toContain('ins_2')
   })
 
-  it('never asks for a logo for a fund, a bond or a holding with no instrument', () => {
-    const { container } = render(
-      <>
-        <TickerLogo instrumentId="ins_1" symbol="WRLD" assetClass="equity" isFund />
-        <TickerLogo instrumentId="ins_2" symbol="BOND" assetClass="bond" />
-        <TickerLogo symbol="ACME" assetClass="equity" />
-      </>,
-    )
+  it('never asks for a logo for a holding with no instrument', () => {
+    const { container } = render(<TickerLogo symbol="ACME" />)
     expect(container.querySelector('img')).toBeNull()
   })
 

@@ -150,12 +150,7 @@ export function FeedCards({
                   <div className="mk-hold-inner">
                     <div className={`mk-id${showLogos ? ' has-logo' : ''}`}>
                       {showLogos ? (
-                        <TickerLogo
-                          instrumentId={instrumentId}
-                          symbol={r.sym || r.name}
-                          assetClass={r.cls}
-                          isFund={!!badge}
-                        />
+                        <TickerLogo instrumentId={instrumentId} symbol={r.sym || r.name} />
                       ) : (
                         <span
                           className="mk-hold-marker"

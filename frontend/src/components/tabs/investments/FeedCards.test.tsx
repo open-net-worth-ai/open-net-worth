@@ -323,14 +323,17 @@ describe.each([
     onSort: () => {},
   }
 
-  it('draws a logo for a share and the ticker for a fund', () => {
+  it("asks for every holding's logo and shows the ticker until one loads", () => {
     setCachedQueryData('/api/config/company-logos', { enabled: true })
     const { container } = render(<Feed {...props} />)
     expect(container.querySelectorAll('.ticker-logo')).toHaveLength(2)
     const sources = [...container.querySelectorAll('.ticker-logo img')].map((i) =>
       i.getAttribute('src'),
     )
-    expect(sources).toEqual([expect.stringContaining('/api/instruments/ins_1/logo?theme=')])
+    expect(sources).toEqual([
+      expect.stringContaining('/api/instruments/ins_1/logo?theme='),
+      expect.stringContaining('/api/instruments/ins_2/logo?theme='),
+    ])
     expect(container.querySelectorAll('.ticker-logo')[1]!.textContent).toBe('WRLD')
     expect(container.querySelector('.mk-hold-marker, .mk-row-dot')).toBeNull()
   })

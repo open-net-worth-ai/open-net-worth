@@ -270,12 +270,7 @@ export function FeedTable({
                     <td className="left">
                       <span className="mk-hcell">
                         {showLogos && (
-                          <TickerLogo
-                            instrumentId={instrumentId}
-                            symbol={r.sym || r.name}
-                            assetClass={r.cls}
-                            isFund={!!badge}
-                          />
+                          <TickerLogo instrumentId={instrumentId} symbol={r.sym || r.name} />
                         )}
                         {!showLogos && g.label == null && (
                           <span

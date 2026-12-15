@@ -64,19 +64,21 @@ def _http_error(code: int) -> urllib.error.HTTPError:
     [
         (_stock(), ("stocks", "ACME")),
         (_stock(price_source_id="ACM-B"), ("stocks", "ACMB")),
-        (_stock(price_source_id="ACME.L", quote_currency="USD"), None),
-        (_stock(quote_currency="GBP"), None),
-        (_stock(asset_subclass="etf"), None),
+        (_stock(price_source_id="ACME.L", quote_currency="USD"), ("listings", "ACME.L")),
+        (_stock(quote_currency="GBP"), ("listings", "ACME")),
+        (_stock(asset_subclass="etf"), ("listings", "ACME")),
         (_stock(price_source="manual"), None),
         (_stock(price_source_id="../../x"), None),
-        (_stock(asset_class="bond"), None),
+        (_stock(asset_class="commodity", price_source_id="ACMG.L"), ("listings", "ACMG.L")),
+        (_stock(price_source_id="AC=F"), None),
+        (_stock(price_source_id="^ACME"), None),
         ({"asset_class": "crypto", "symbol": "btc"}, ("crypto", "BTC")),
         ({"asset_class": "crypto", "symbol": "BTC-USD"}, ("crypto", "BTC")),
         ({"asset_class": "crypto", "symbol": "../X"}, None),
         ({"asset_class": "crypto", "symbol": "ACMB", "asset_subclass": "etf"}, None),
     ],
 )
-def test_logo_key_only_trusts_us_listings_and_coins(instrument, key):
+def test_logo_key_uses_the_company_set_only_for_us_listings(instrument, key):
     assert logos.logo_key(instrument) == key
 
 

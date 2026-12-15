@@ -4,12 +4,7 @@ import { useTheme } from '../../theme'
 interface Props {
   instrumentId?: string | null
   symbol: string
-  assetClass: string
-  /** A fund (ETF, ETC…): the logo set covers companies and coins only. */
-  isFund?: boolean
 }
-
-const HAS_LOGOS = new Set(['equity', 'crypto'])
 
 // The iPhone's `TickerBadgeRule` uses the same letters and colours: change both together.
 const HUES = [
@@ -37,12 +32,11 @@ export function badgeHue(symbol: string): string {
 }
 
 /** An instrument's logo, or its ticker on a colour of its own when it has none. */
-export function TickerLogo({ instrumentId, symbol, assetClass, isFund = false }: Props) {
+export function TickerLogo({ instrumentId, symbol }: Props) {
   const theme = useTheme().resolved === 'dark' ? 'dark' : 'light'
-  const src =
-    instrumentId && !isFund && HAS_LOGOS.has(assetClass)
-      ? `/api/instruments/${encodeURIComponent(instrumentId)}/logo?theme=${theme}`
-      : null
+  const src = instrumentId
+    ? `/api/instruments/${encodeURIComponent(instrumentId)}/logo?theme=${theme}`
+    : null
   // Keyed by src, not a bare flag: a reused row that shows another instrument starts over.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)

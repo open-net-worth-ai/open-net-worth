@@ -20,6 +20,9 @@ _IMG_HEADERS = {
     "Cache-Control": "private, max-age=2592000",
 }
 
+# Short, so a logo added to the host or a host that was down shows soon.
+_NONE_HEADERS = {"Cache-Control": "private, max-age=600"}
+
 
 class CompanyLogosPatch(BaseModel):
     enabled: bool
@@ -30,7 +33,7 @@ def instrument_logo(instrument_id: str, theme: ticker_logos.Theme = "light") -> 
     """The logo as WebP, or 404 when there is none. Sync, so a first fetch runs in a thread."""
     body = ticker_logos.get_logo(instrument_id, theme)
     if body is None:
-        return Response(status_code=404)
+        return Response(status_code=404, headers=_NONE_HEADERS)
     return Response(content=body, media_type="image/webp", headers=_IMG_HEADERS)
 
 
