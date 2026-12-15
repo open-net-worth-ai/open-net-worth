@@ -20,6 +20,8 @@
   "settings.appearance.accent.help": "Vacío restablece el acento predeterminado",
   "settings.appearance.accent.swatch": "Acento {color}",
   "settings.appearance.accent.updated": "Acento actualizado",
+  "settings.appearance.companyLogos": "Logotipos de empresas",
+  "settings.appearance.companyLogos.help": "Muestra logotipos junto a tus posiciones. Tu servidor obtiene cada uno de logos.opennetworth.ai la primera vez que hace falta; allí se ve el símbolo, pero nada sobre ti ni tus importes. Desactivado: no se solicita ningún logotipo.",
   "settings.appearance.saveFailed": "No se pudo guardar (HTTP {status})",
   "settings.appearance.unreachable": "No se pudo contactar con el servidor. Inténtalo de nuevo.",
   "settings.gateway.title": "Cuenta de Private Cloud",

@@ -209,6 +209,7 @@ from backend.api.skills import router as skills_router
 from backend.api.sql_query import router as sql_query_router
 from backend.api.statement_parse_api import router as statement_parse_router
 from backend.api.terminal import router as terminal_router
+from backend.api.ticker_logos import router as ticker_logos_router
 from backend.api.tool_permissions import router as tool_permissions_router
 from backend.api.upload import router as upload_router
 from backend.api.vault import router as vault_router
@@ -1213,6 +1214,7 @@ app.include_router(portfolio_router)
 app.include_router(portfolio_drivers_router)
 app.include_router(instruments_router)
 app.include_router(favicon_router)
+app.include_router(ticker_logos_router)
 app.include_router(actions_router)
 app.include_router(briefing_router)
 app.include_router(cashflow_router)

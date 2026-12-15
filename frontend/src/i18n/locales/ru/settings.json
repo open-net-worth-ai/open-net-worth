@@ -20,6 +20,8 @@
   "settings.appearance.accent.help": "Оставьте поле пустым, чтобы восстановить акцентный цвет по умолчанию.",
   "settings.appearance.accent.swatch": "Акцентный цвет: {color}",
   "settings.appearance.accent.updated": "Акцентный цвет обновлён",
+  "settings.appearance.companyLogos": "Логотипы компаний",
+  "settings.appearance.companyLogos.help": "Показывать логотипы рядом с активами. Ваш сервер загружает каждый с logos.opennetworth.ai, когда он нужен впервые; там виден только тикер, но не вы и не ваши суммы. Выключено: логотипы не запрашиваются.",
   "settings.appearance.saveFailed": "Не удалось сохранить (HTTP {status})",
   "settings.appearance.unreachable": "Не удалось связаться с сервером. Попробуйте ещё раз.",
   "settings.gateway.title": "Аккаунт Private Cloud",

@@ -80,6 +80,7 @@ These connections happen **without you asking**, as part of normal running:
 |---|---|---|
 | **Prices** (Yahoo Finance, CoinGecko) | A ticker or coin id for anything you hold or watch — never amounts or account names. | Prices are always on; pause the background checks under **Settings → Intelligence → Monitoring active**. See [Price sources](../connectors/price-sources.md). |
 | **News for Intel** | Requests to news feeds (Google News, Bing, Yahoo Finance, SEC and other publishers) about your holdings and watchlist names, plus fetching those sites' icons. | **Settings → Intelligence → Monitoring active**, or turn sources off in Intel. |
+| **Company logos** | The ticker of a US-listed company or a coin you hold or watch, to `logos.opennetworth.ai`, from your server and once per logo — never amounts or account names. | **Settings → Appearance → Company logos**. |
 | **Desktop app update check** | Your app version and platform, to `opennetworth.ai` (Linux: GitHub). Every 4 hours. | Start the app with `ONW_DESKTOP_UPDATES=0`. Servers and Docker never check. |
 
 These happen **only because you set them up**:

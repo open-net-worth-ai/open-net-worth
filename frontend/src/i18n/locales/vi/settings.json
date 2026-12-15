@@ -20,6 +20,8 @@
   "settings.appearance.accent.help": "Để trống để dùng lại màu nhấn mặc định",
   "settings.appearance.accent.swatch": "Màu nhấn {color}",
   "settings.appearance.accent.updated": "Đã cập nhật màu nhấn",
+  "settings.appearance.companyLogos": "Logo công ty",
+  "settings.appearance.companyLogos.help": "Hiển thị logo bên cạnh các khoản nắm giữ. Máy chủ của bạn tải từng logo từ logos.opennetworth.ai khi cần lần đầu; nơi đó chỉ thấy mã chứng khoán, không thấy thông tin hay số tiền của bạn. Tắt: không yêu cầu logo nào.",
   "settings.appearance.saveFailed": "Không thể lưu (HTTP {status})",
   "settings.appearance.unreachable": "Không kết nối được máy chủ. Vui lòng thử lại.",
   "settings.gateway.title": "Tài khoản Private Cloud",

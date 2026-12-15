@@ -2,7 +2,9 @@
 // Each group renders as an intel-sec with mk-hold cards.
 
 import type { BookGroup, BookRow } from './useInvestmentsBook'
+import { useCompanyLogos } from '../../../api/companyLogos'
 import { IntelStoryDot } from '../../shared/IntelStoryDot'
+import { TickerLogo } from '../../shared/TickerLogo'
 import type { TickerStories } from '../../../hooks/useIntelStoryIndex'
 import { storyKey } from './storyKey'
 import { fBase, fUnitPrice, fPct, priceDigits } from '../../../utils/format'
@@ -105,6 +107,7 @@ export function FeedCards({
   onOpenStory,
 }: Props) {
   const t = useT()
+  const showLogos = useCompanyLogos() === true
   return (
     <>
       {groups.map((g) => {
@@ -145,14 +148,23 @@ export function FeedCards({
               const inner = (
                 <>
                   <div className="mk-hold-inner">
-                    <div className="mk-id">
-                      <span
-                        className="mk-hold-marker"
-                        style={{
-                          background: g.color || ASSET_CLASS_COLOR[r.cls] || paletteColor(r.cls),
-                        }}
-                        aria-hidden
-                      />
+                    <div className={`mk-id${showLogos ? ' has-logo' : ''}`}>
+                      {showLogos ? (
+                        <TickerLogo
+                          instrumentId={instrumentId}
+                          symbol={r.sym || r.name}
+                          assetClass={r.cls}
+                          isFund={!!badge}
+                        />
+                      ) : (
+                        <span
+                          className="mk-hold-marker"
+                          style={{
+                            background: g.color || ASSET_CLASS_COLOR[r.cls] || paletteColor(r.cls),
+                          }}
+                          aria-hidden
+                        />
+                      )}
                       <div className="mk-id-copy">
                         <div className="mk-sym">
                           {r.sym}

@@ -2,7 +2,9 @@
 // Full column set: Holding, Account, Qty, Cost, Price, Cur, Value, Wt%, P&L, P&L%, Day%, actions.
 
 import { useRef, useState } from 'react'
+import { useCompanyLogos } from '../../../api/companyLogos'
 import { IntelStoryDot } from '../../shared/IntelStoryDot'
+import { TickerLogo } from '../../shared/TickerLogo'
 import type { TickerStories } from '../../../hooks/useIntelStoryIndex'
 import { storyKey } from './storyKey'
 import type { BookGroup, BookRow } from './useInvestmentsBook'
@@ -98,6 +100,7 @@ export function FeedTable({
   onOpenStory,
 }: Props) {
   const t = useT()
+  const showLogos = useCompanyLogos() === true
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadWidths)
   const [isDragging, setIsDragging] = useState(false)
   const draggingRef = useRef(false)
@@ -266,7 +269,15 @@ export function FeedTable({
                   <>
                     <td className="left">
                       <span className="mk-hcell">
-                        {g.label == null && (
+                        {showLogos && (
+                          <TickerLogo
+                            instrumentId={instrumentId}
+                            symbol={r.sym || r.name}
+                            assetClass={r.cls}
+                            isFund={!!badge}
+                          />
+                        )}
+                        {!showLogos && g.label == null && (
                           <span
                             className="mk-row-dot"
                             style={{ background: ASSET_CLASS_COLOR[r.cls] || paletteColor(r.cls) }}

@@ -6,6 +6,7 @@
 // using the instance.
 import { useEffect, useState } from 'react'
 import { authFetch } from '../../../../api/client'
+import { setCompanyLogos, useCompanyLogos } from '../../../../api/companyLogos'
 import {
   getTickerEnabled,
   getTickerMarketAlways,
@@ -47,6 +48,7 @@ export function AppearanceSection({ toast }: SectionProps) {
   const language = useLocalePreference()
   const [tickerOn, setTickerOn] = useState(getTickerEnabled)
   const [marketAlways, setMarketAlways] = useState(getTickerMarketAlways)
+  const companyLogos = useCompanyLogos()
   const { data, initialLoading, refresh } = useCachedFetchState<AppConfig>(
     '/api/config',
     async () => {
@@ -90,6 +92,14 @@ export function AppearanceSection({ toast }: SectionProps) {
       toast(t('settings.appearance.unreachable'))
       if (patch.accent_color !== undefined) setAccent(previousAccent)
       void refresh()
+    }
+  }
+
+  async function saveCompanyLogos(on: boolean) {
+    try {
+      await setCompanyLogos(on)
+    } catch {
+      toast(t('settings.appearance.unreachable'))
     }
   }
 
@@ -231,6 +241,16 @@ export function AppearanceSection({ toast }: SectionProps) {
                 />
               ))}
             </div>
+          </Field>
+          <Field
+            label={t('settings.appearance.companyLogos')}
+            help={t('settings.appearance.companyLogos.help')}
+          >
+            <Toggle
+              on={companyLogos ?? true}
+              onChange={(v) => void saveCompanyLogos(v)}
+              label={t('settings.appearance.companyLogos')}
+            />
           </Field>
         </div>
       </Panel>

@@ -60,6 +60,52 @@
   column-gap: 8px;
   min-width: 0;
 }
+.mk-id.has-logo {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.ticker-logo {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.ticker-logo[data-letters='4'] {
+  font-size: 7.5px;
+}
+.ticker-logo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.ticker-logo.is-loaded > img {
+  opacity: 1;
+}
+/* A white tile on a white card needs an edge. */
+.ticker-logo.is-loaded::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: inherit;
+  content: '';
+}
+.mk-hcell:has(> .ticker-logo) {
+  align-items: center;
+}
+.mk-hcell > .ticker-logo {
+  margin-right: 8px;
+}
 .mk-id-copy {
   min-width: 0;
 }

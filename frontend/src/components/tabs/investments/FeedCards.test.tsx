@@ -3,6 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent } from '@testing-library/react'
 import { FeedCards } from './FeedCards'
 import { FeedTable } from './FeedTable'
+import { setCachedQueryData } from '../../../state/queryCache'
 import type { BookGroup, BookRow } from './useInvestmentsBook'
 import type { ComputedRow } from '../../../types/portfolio'
 import { ASSET_CLASS_COLOR } from '../../../utils/constants'
@@ -303,5 +304,41 @@ describe('unknown cost basis renders as "—", never as a gain of zero', () => {
       expect(td.getAttribute('style') ?? '').not.toContain('--good')
       expect(td.getAttribute('style') ?? '').toContain('--muted')
     }
+  })
+})
+
+describe.each([
+  ['cards', FeedCards],
+  ['table', FeedTable],
+] as const)('company logos in the %s', (_, Feed) => {
+  const raw = { instrument_id: 'ins_1' } as ComputedRow
+  const rows = [
+    makeRow({ sym: 'ACME', _raw: raw }),
+    makeRow({ sym: 'WRLD', sub: 'etf', _raw: { instrument_id: 'ins_2' } as ComputedRow }),
+  ]
+  const props = {
+    groups: [group(rows)],
+    grand: 200,
+    sort: { key: 'sym', dir: 1 },
+    onSort: () => {},
+  }
+
+  it('draws a logo for a share and the ticker for a fund', () => {
+    setCachedQueryData('/api/config/company-logos', { enabled: true })
+    const { container } = render(<Feed {...props} />)
+    expect(container.querySelectorAll('.ticker-logo')).toHaveLength(2)
+    const sources = [...container.querySelectorAll('.ticker-logo img')].map((i) =>
+      i.getAttribute('src'),
+    )
+    expect(sources).toEqual([expect.stringContaining('/api/instruments/ins_1/logo?theme=')])
+    expect(container.querySelectorAll('.ticker-logo')[1]!.textContent).toBe('WRLD')
+    expect(container.querySelector('.mk-hold-marker, .mk-row-dot')).toBeNull()
+  })
+
+  it('keeps the plain colour marker when logos are off', () => {
+    setCachedQueryData('/api/config/company-logos', { enabled: false })
+    const { container } = render(<Feed {...props} />)
+    expect(container.querySelector('.ticker-logo')).toBeNull()
+    expect(container.querySelector('.mk-hold-marker, .mk-row-dot')).not.toBeNull()
   })
 })

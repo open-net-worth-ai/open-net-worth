@@ -20,6 +20,8 @@
   "settings.appearance.accent.help": "留空则恢复内置强调色",
   "settings.appearance.accent.swatch": "强调色 {color}",
   "settings.appearance.accent.updated": "强调色已更新",
+  "settings.appearance.companyLogos": "公司标志",
+  "settings.appearance.companyLogos.help": "在持仓旁显示标志。首次需要时，您的服务器会从 logos.opennetworth.ai 逐个获取；对方只能看到代码，看不到您的个人信息或金额。关闭后不再请求任何标志。",
   "settings.appearance.saveFailed": "无法保存（HTTP {status}）",
   "settings.appearance.unreachable": "无法连接服务器，请重试。",
   "settings.gateway.title": "私有云账户",

@@ -505,6 +505,9 @@ CLASSIFICATION_CACHE_JSON = CACHE_DIR / "classification_cache.json"
 # response cache, like the six above. A DIRECTORY constant (not a single JSON file)
 # because its content is per-domain, dynamically named, and partly binary.
 FAVICONS_DIR = CACHE_DIR / "favicons"
+# Ticker logos fetched one at a time from our own host (services/ticker_logos.py), plus a ".miss"
+# marker per ticker that has none. Rebuildable, so a cache like the favicons.
+TICKER_LOGOS_DIR = CACHE_DIR / "ticker_logos"
 # Isolated $CODEX_HOME for spawned Codex CLI child processes (ai/models/codex_home.py) —
 # NOT app-owned data at all: a third-party tool's own config/cache home (config.toml, its
 # own sqlite dbs, its own internally-shaped cache json). Must stay a real filesystem tree
@@ -628,6 +631,7 @@ INTENTIONALLY_FILE_BACKED: frozenset[Path] = frozenset(
         STATEMENTS_FILES_DIR,
         CHECKPOINTS_BLOBS,
         FAVICONS_DIR,
+        TICKER_LOGOS_DIR,
         CODEX_HOME_DIR,
         # Historical/backup record — directories; see the category comment above.
         BACKUPS_DIR,

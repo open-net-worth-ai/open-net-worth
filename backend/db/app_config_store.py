@@ -138,6 +138,10 @@ TURN_TIME_LIMIT_KEY = "turn_time_limit_s"
 # computer rather than travelling in a book export.
 KEEP_AWAKE_FLAG = "keep_awake_enabled"
 
+# Company logos beside holdings (services/ticker_logos.py). Default True; off also stops the
+# server from asking the logo host for anything.
+COMPANY_LOGOS_FLAG = "company_logos_enabled"
+
 
 # Feature flags (core/feature_flags.py): the owner's stored choices, ``{name: bool}`` under ONE
 # key so a Reset removes the entry (back to the declared default) and a list is one read. A

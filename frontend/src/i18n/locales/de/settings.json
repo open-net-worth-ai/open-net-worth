@@ -20,6 +20,8 @@
   "settings.appearance.accent.help": "Leer lassen, um die integrierte Akzentfarbe zu verwenden.",
   "settings.appearance.accent.swatch": "Akzentfarbe {color}",
   "settings.appearance.accent.updated": "Akzentfarbe aktualisiert",
+  "settings.appearance.companyLogos": "Firmenlogos",
+  "settings.appearance.companyLogos.help": "Zeigt Logos neben deinen Positionen. Dein Server lädt jedes beim ersten Bedarf von logos.opennetworth.ai; dort ist nur das Tickersymbol sichtbar, nichts über dich oder deine Beträge. Aus: Es werden keine Logos angefragt.",
   "settings.appearance.saveFailed": "Speichern fehlgeschlagen (HTTP {status})",
   "settings.appearance.unreachable": "Server nicht erreichbar. Bitte versuche es erneut.",
   "settings.gateway.title": "Private-Cloud-Konto",
