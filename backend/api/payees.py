@@ -4,7 +4,8 @@ REST API for the payee registry (P4-PAYEE phase 1 + 2).
 Routes:
     GET  /api/payees
         First-class payee entities {payees, count} from PayeeStore — the payeeMap +
-        autocomplete source (id, name, aliases, default_categories, ...).
+        autocomplete source (id, name, aliases, default_categories, ...). With sort=name|used:
+        one ordered, filtered page plus the A–Z letter index (services/payee_listing.py).
 
     GET  /api/payees/report
         Derived spend report {payees, base_currency, count} — aggregate spend/count per
@@ -51,7 +52,7 @@ from pydantic import BaseModel
 
 from backend.core import audit_context
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
-from backend.services import payee_registry
+from backend.services import payee_listing, payee_registry
 from backend.services import payees as payees_service
 
 
@@ -124,11 +125,34 @@ def create_payee(body: CreatePayeeRequest):
 
 
 @router.get("/api/payees")
-def get_payees(usage: bool = False):
+def get_payees(
+    usage: bool = False,
+    sort: Optional[str] = None,
+    q: str = "",
+    hidden: Optional[bool] = None,
+    uncategorized: bool = False,
+    offset: int = 0,
+    limit: int = 100,
+):
     """First-class payee entities for the pickers + autocomplete — id, name, aliases,
     default_categories, etc., most-used first. ``usage=true`` adds each payee's live
     ``txn_count``/``last_used`` (the Manage-Payees editor). Rows label themselves via the
-    transaction's own ``payee_name``. For the derived spend report, see GET /api/payees/report."""
+    transaction's own ``payee_name``. For the derived spend report, see GET /api/payees/report.
+
+    ``sort=name|used`` answers one ordered page instead, narrowed by ``q`` / ``hidden`` /
+    ``uncategorized``, with ``total``, ``has_more`` and the A–Z ``letters`` index."""
+    if sort is not None:
+        try:
+            return payee_listing.page(
+                sort=sort,
+                q=q,
+                hidden=hidden,
+                uncategorized=uncategorized,
+                offset=offset,
+                limit=limit,
+            )
+        except ValidationError as e:
+            raise HTTPException(422, str(e))
     rows = payee_registry.list_registry(with_usage=usage)
     return {"payees": rows, "count": len(rows)}
 
