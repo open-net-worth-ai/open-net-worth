@@ -22,6 +22,9 @@ const RESPONSE_DETAIL_OPTIONS: readonly { value: ResponseDetail; labelKey: Messa
   { value: 'detailed', labelKey: 'settings.chat.detail.detailed' },
 ]
 
+// Off, or how many one reply gets: one control, since a count means nothing while they are off.
+type SuggestionCount = '0' | '1' | '2' | '3'
+
 export function ChatSection({ toast }: SectionProps) {
   const t = useT()
   const detailOptions = RESPONSE_DETAIL_OPTIONS.map((o) => ({
@@ -33,6 +36,7 @@ export function ChatSection({ toast }: SectionProps) {
   // all survived, so only the switch was missing.
   const suggestions = useCachedFetchState<{
     chat_suggestions_enabled?: boolean
+    chat_suggestions_count?: number
     chat_cost_visible?: boolean
     chat_multi_turn_enabled?: boolean
     chat_thinking_grouped?: boolean
@@ -43,6 +47,7 @@ export function ChatSection({ toast }: SectionProps) {
     () =>
       fetchJson<{
         chat_suggestions_enabled?: boolean
+        chat_suggestions_count?: number
         chat_cost_visible?: boolean
         chat_multi_turn_enabled?: boolean
         chat_thinking_grouped?: boolean
@@ -74,12 +79,17 @@ export function ChatSection({ toast }: SectionProps) {
     }
   }
 
-  async function putSuggestionsEnabled(enabled: boolean) {
+  async function putSuggestionCount(choice: SuggestionCount) {
+    const enabled = choice !== '0'
     try {
       const r = await authFetch(PROFILE_KEY, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_suggestions_enabled: enabled }),
+        body: JSON.stringify(
+          enabled
+            ? { chat_suggestions_enabled: true, chat_suggestions_count: Number(choice) }
+            : { chat_suggestions_enabled: false },
+        ),
       })
       if (!r.ok) {
         toast(t('settings.chat.saveFailed', { status: r.status }))
@@ -189,11 +199,20 @@ export function ChatSection({ toast }: SectionProps) {
             {t('settings.chat.suggestions.help')}
           </div>
         </div>
-        <Toggle
-          on={suggestions.data?.chat_suggestions_enabled === true}
-          disabled={!suggestions.data}
-          onChange={(v) => void putSuggestionsEnabled(v)}
-          label={t('settings.chat.suggestions')}
+        <SegTabs
+          options={[
+            { value: '0', label: t('settings.chat.suggestions.none') },
+            { value: '1', label: '1' },
+            { value: '2', label: '2' },
+            { value: '3', label: '3' },
+          ]}
+          value={
+            suggestions.data?.chat_suggestions_enabled === true
+              ? (String(suggestions.data.chat_suggestions_count ?? 1) as SuggestionCount)
+              : '0'
+          }
+          onChange={(v) => void putSuggestionCount(v)}
+          ariaLabel={t('settings.chat.suggestions')}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>

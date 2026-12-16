@@ -126,6 +126,8 @@ class ProfileBody(BaseModel):
     briefing_preferences: Optional[Dict[str, object]] = None
     # Human-only UI preference — show/hide the chat panel's AI suggestion chips.
     chat_suggestions_enabled: Optional[bool] = None
+    # How many AI follow-up suggestions a reply gets.
+    chat_suggestions_count: Optional[int] = Field(default=None, ge=1, le=3)
     chat_cost_visible: Optional[bool] = None
     chat_multi_turn_enabled: Optional[bool] = None
     # Human-only UI preference — merge reasoning into one block instead of per round.

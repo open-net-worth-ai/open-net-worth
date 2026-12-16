@@ -94,6 +94,8 @@ class Profile(ONBaseModel):
     # Default OFF (owner, 2026-08-10): the chips cost a model call per turn and most turns
     # do not want them. Opt in from Settings -> AI -> Chat.
     chat_suggestions_enabled: bool = False
+    # How many of them one reply gets (1-3). One by default: it is the next thing you would say.
+    chat_suggestions_count: int = Field(default=1, ge=1, le=3)
     # Default ON: the per-turn cost chip is how spend stays visible while you work.
     chat_cost_visible: bool = True
     # Default OFF ("one turn only") — see ADR docs/adr/2026-08-10-multi-turn-chat-defaults-off.md.
@@ -149,6 +151,7 @@ class ProfileUpdate(ONBaseModel):
     risk_stress_drop_pct: Optional[float] = None
     briefing_preferences: Optional[BriefingPreferences] = None
     chat_suggestions_enabled: Optional[bool] = None
+    chat_suggestions_count: Optional[int] = Field(default=None, ge=1, le=3)
     chat_cost_visible: Optional[bool] = None
     chat_multi_turn_enabled: Optional[bool] = None
     chat_thinking_grouped: Optional[bool] = None

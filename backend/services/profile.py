@@ -66,6 +66,7 @@ DEFAULT_PROFILE: dict = {
     # Default OFF (each chip set costs a model call): /api/chat/suggestions then calls no
     # model and returns only the onboarding skill's fixed first-menu chips.
     "chat_suggestions_enabled": False,
+    "chat_suggestions_count": 1,
     # Feature intros already shown, e.g. "assets" (UI state, never model-facing).
     "seen_intros": [],
     # Default OFF ("one turn only") — see ADR docs/adr/2026-08-10-multi-turn-chat-defaults-off.md.

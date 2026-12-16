@@ -526,6 +526,7 @@
   "settings.chat.title": "Trò chuyện",
   "settings.chat.sub": "Cách trợ lý hoạt động trong khung trò chuyện",
   "settings.chat.suggestions": "Gợi ý câu hỏi tiếp theo",
+  "settings.chat.suggestions.none": "Tắt",
   "settings.chat.suggestions.help": "Các câu hỏi tiếp theo được gợi ý bên dưới câu trả lời. Tắt nghĩa là không tạo gợi ý nào — đồng thời bỏ luôn lượt gọi mô hình để viết chúng.",
   "settings.chat.screen": "Luôn gửi ngữ cảnh màn hình",
   "settings.chat.screen.help": "Tắt (mặc định): màn hình của bạn không được gửi, nhưng Lucius vẫn có thể xem khi bạn yêu cầu. Bật: màn hình luôn được gửi kèm tin nhắn, có thể tốn nhiều token hơn. Công tắc phía trên ô nhập tin nhắn thay đổi cài đặt này trên thiết bị đó.",

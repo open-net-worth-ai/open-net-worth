@@ -526,6 +526,7 @@
   "settings.chat.title": "Chat",
   "settings.chat.sub": "Cómo se comporta el asistente en el panel de chat",
   "settings.chat.suggestions": "Sugerencias de seguimiento",
+  "settings.chat.suggestions.none": "No",
   "settings.chat.suggestions.help": "Las siguientes preguntas sugeridas bajo una respuesta. Desactivado significa que no se genera ninguna — lo que también evita la llamada al modelo que las escribe.",
   "settings.chat.screen": "Enviar siempre el contexto de pantalla",
   "settings.chat.screen.help": "Desactivado (predeterminado): tu pantalla no se envía, pero Lucius puede mirarla si se lo pides. Activado: tu pantalla se envía siempre con tu mensaje, lo que puede usar más tokens. El interruptor sobre el cuadro de mensaje lo cambia en ese dispositivo.",

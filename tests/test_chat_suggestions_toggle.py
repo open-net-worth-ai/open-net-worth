@@ -117,3 +117,55 @@ def test_enabled_reaches_generator(client, monkeypatch):
     assert r.status_code == 200
     assert r.json() == {"suggestions": ["s1", "s2"]}
     assert called == [1]
+
+
+# ── How many ─────────────────────────────────────────────────────────────────
+
+
+def _answering(monkeypatch, module, seen):
+    """A finished exchange, and a model that always offers four."""
+    history = [
+        {"role": "user", "content": "How is my budget?"},
+        {"role": "assistant", "content": "On track."},
+    ]
+
+    async def four(prompt, schema, *, system, **_k):
+        seen.append(system)
+        return schema(suggestions=["one", "two", "three", "four"])
+
+    monkeypatch.setattr(module.assistant, "_load_session", lambda _sid: history)
+    monkeypatch.setattr(module, "complete_model", four)
+
+
+def test_a_reply_gets_one_suggestion_until_asked_for_more(client, monkeypatch):
+    seen: list[str] = []
+    _answering(monkeypatch, cs, seen)
+    assert client.get("/api/profile").json()["chat_suggestions_count"] == 1
+    client.put("/api/profile", json={"chat_suggestions_enabled": True})
+
+    r = client.post("/api/chat/suggestions", json={"session_id": "s"})
+    assert r.json() == {"suggestions": ["one"]}
+    assert "exactly 1 short reply" in seen[-1]
+
+    client.put("/api/profile", json={"chat_suggestions_count": 3})
+    r = client.post("/api/chat/suggestions", json={"session_id": "s"})
+    assert r.json() == {"suggestions": ["one", "two", "three"]}
+    assert "exactly 3 short replies" in seen[-1]
+    assert "2-4" not in seen[-1]
+
+
+def test_the_count_is_one_to_three(client):
+    for count in (0, 4):
+        assert client.put("/api/profile", json={"chat_suggestions_count": count}).status_code == 422
+
+
+def test_a_chat_app_gets_the_same_number(client, monkeypatch):
+    import asyncio
+
+    from backend.ai import chat_suggestions as ai_cs
+
+    seen: list[str] = []
+    _answering(monkeypatch, ai_cs, seen)
+    assert asyncio.run(ai_cs.followup_suggestions("s")) == ["one"]
+    client.put("/api/profile", json={"chat_suggestions_count": 2})
+    assert asyncio.run(ai_cs.followup_suggestions("s")) == ["one", "two"]

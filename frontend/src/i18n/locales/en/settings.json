@@ -526,6 +526,7 @@
   "settings.chat.title": "Chat",
   "settings.chat.sub": "How the assistant behaves in the chat panel",
   "settings.chat.suggestions": "Follow-up suggestions",
+  "settings.chat.suggestions.none": "Off",
   "settings.chat.suggestions.help": "The suggested next questions under a reply. Off means none are generated — which also stops the model call that writes them.",
   "settings.chat.screen": "Always send screen context",
   "settings.chat.screen.help": "Off (the default): your screen isn't sent, but Lucius can still look when you ask. On: your screen is always sent with your message, which can use more tokens. The switch above the message box changes it on that device.",

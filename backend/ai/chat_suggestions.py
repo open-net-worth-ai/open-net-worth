@@ -1,4 +1,4 @@
-"""Follow-up chat suggestions for CONNECTORS — the 2-4 tappable replies a user would send next,
+"""Follow-up chat suggestions for CONNECTORS — the 1-3 tappable replies a user would send next,
 based on the last exchange. This is the connector-reachable twin of ``api/chat_suggestions.py``'s
 FOLLOW-UP mode: connectors import ``ai`` (never ``api``, per the dependency rule), so the generation
 lives here. Best-effort: any failure returns ``[]`` and the caller simply sends no suggestions.
@@ -39,7 +39,7 @@ B) Your reply did NOT ask the client anything (you answered/explained). Then pro
    follow-up QUESTIONS they'd naturally ask next — dig deeper, the next step, or an \
    adjacent angle. Do not repeat what you already answered.
 Rules for both:
-- 2-4 items. Short — under 10 words each. No numbering, no quotes.
+- Short — under 10 words each. No numbering, no quotes.
 - Each must be a COMPLETE, direct, sendable message — the button sends it VERBATIM the \
   instant it's tapped, with no chance to edit first. NEVER a sentence fragment, a \
   trailing ellipsis, or a fill-in-the-blank template ("My name is…", "I think…") — \
@@ -55,6 +55,33 @@ Rules for both:
   Singapore client, never Chase. Everything else with a small, sensible answer set \
   stays fair game to guess.
 """
+
+
+FOLLOWUP_MAX = 3
+
+
+def followup_count(profile: dict) -> int:
+    """How many AI-written follow-ups one reply gets (Settings → Chat); 1 unless raised. The
+    onboarding menu is a fixed list and is not counted."""
+    count = profile.get("chat_suggestions_count")
+    if not isinstance(count, int) or isinstance(count, bool):
+        return 1
+    return max(1, min(FOLLOWUP_MAX, count))
+
+
+def followup_count_rule(count: int) -> str:
+    """The count, in the prompt's words. Alone, a suggestion has to be the likeliest one, so
+    it says which that is instead of leaving the model to spread across options."""
+    if count == 1:
+        return (
+            "exactly 1 short reply in the client's first-person voice, the single thing they are "
+            "most likely to send next. In case A that is the answer you recommended, or the easy "
+            "default. This count wins over any rule above that asks for several."
+        )
+    return (
+        f"exactly {count} short replies in the client's first-person voice, most likely first. "
+        "This count wins over any rule above that asks for more."
+    )
 
 
 def home_currency_line() -> str:
@@ -221,7 +248,7 @@ def _spoken_on_a_call(history: list) -> bool:
 
 
 async def followup_suggestions(session_id: str) -> list[str]:
-    """2-4 tappable follow-up messages for the session's last exchange. ``[]`` if there's no
+    """The tappable follow-up messages for the session's last exchange. ``[]`` if there's no
     session/history or generation fails. The CALLER gates on the per-connector enable toggle."""
     if not session_id:
         return []
@@ -244,10 +271,13 @@ async def followup_suggestions(session_id: str) -> list[str]:
             f"{home_currency_line()}\n"
             "Decide case A or B, then propose what the client would tap to send next."
         )
+        from backend.services.profile import read_profile
+
+        count = followup_count(read_profile())
         json_system = (
             f"{_FOLLOWUP_SYSTEM}\n\nReturn ONLY a JSON object of the form "
-            '{"suggestions": ["...", "..."]} — 2-4 short replies in the client\'s '
-            "first-person voice. No prose, no code fence."
+            f'{{"suggestions": ["..."]}} — {followup_count_rule(count)} '
+            "No prose, no code fence."
         )
         result = await complete_model(
             prompt,
@@ -260,7 +290,7 @@ async def followup_suggestions(session_id: str) -> list[str]:
         )
         if result is None:
             return []
-        return [s.strip() for s in result.suggestions if s.strip()][:4]
+        return [s.strip() for s in result.suggestions if s.strip()][:count]
     except Exception as exc:  # noqa: BLE001 — suggestions are a nicety, never fail the turn
         logger.debug("followup_suggestions failed: %s", type(exc).__name__)
         return []

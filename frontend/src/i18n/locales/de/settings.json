@@ -526,6 +526,7 @@
   "settings.chat.title": "Chat",
   "settings.chat.sub": "Wie sich der Assistent im Chatbereich verhält",
   "settings.chat.suggestions": "Folgevorschläge",
+  "settings.chat.suggestions.none": "Aus",
   "settings.chat.suggestions.help": "Die vorgeschlagenen nächsten Fragen unter einer Antwort. Aus heißt: Es werden keine erzeugt – damit entfällt auch der Modellaufruf, der sie schreibt.",
   "settings.chat.screen": "Bildschirmkontext immer senden",
   "settings.chat.screen.help": "Aus (Standard): Dein Bildschirm wird nicht gesendet, aber Lucius kann trotzdem nachsehen, wenn du fragst. An: Dein Bildschirm wird immer mit deiner Nachricht gesendet, was mehr Tokens verbrauchen kann. Der Schalter über dem Eingabefeld ändert das für das jeweilige Gerät.",
