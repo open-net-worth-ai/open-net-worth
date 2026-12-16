@@ -247,3 +247,36 @@ async def test_recovered_residue_is_stored_under_its_client_id(monkeypatch):
     users = [m for m in assistant.rehydrate_messages(sid) or [] if m["role"] == "user"]
     residue = [m for m in users if m["text"] == "left over from a crashed turn"]
     assert residue and residue[0]["clientId"] == "c-residue"
+
+
+async def test_a_resend_before_the_turn_stored_the_message_is_a_duplicate(monkeypatch):
+    """The phone was paused mid-send and sends again while the first copy is still starting:
+    the transcript doesn't name it yet, and the resend was refused as "still working"."""
+    reached = asyncio.Event()
+    proceed = asyncio.Event()
+
+    async def fake_run(session_id, new_messages, system, model=None, effort="medium", **kw):
+        reached.set()
+        await proceed.wait()
+        yield {"type": "turn_done", "usage": {}}
+
+    monkeypatch.setattr(assistant, "run", fake_run)
+    sid = "cid-dup-starting"
+    _forget(sid)
+    req = ChatRequest(
+        session_id=sid,
+        messages=[{"role": "user", "content": "go"}],
+        client_message_id="c-starting",
+    )
+    try:
+        first = await chat_mod.chat(req, make_request())
+        await asyncio.wait_for(reached.wait(), timeout=1)
+        again = await chat_mod.chat(req, make_request())
+
+        assert json.loads(bytes(first.body))["accepted"] == "started"
+        assert json.loads(bytes(again.body))["accepted"] == "duplicate"
+    finally:
+        proceed.set()
+        assert await turns.adrain_for_tests(sid, timeout=1)
+        _forget(sid)
+    assert not chat_mod._already_received(sid, [], "c-starting"), "a finished one holds nothing"

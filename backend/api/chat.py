@@ -398,12 +398,28 @@ def _announce_user_message(session_id: str, turn_id: str, req: ChatRequest, text
     )
 
 
+# (conversation, client message id) → the task carrying it: the POST, then the turn it started.
+# The transcript names a message only once its turn has stored it, so a resend that arrives in
+# between is recognised here. A finished task holds nothing: a send that failed can be retried.
+_in_flight: dict[tuple[str, str], asyncio.Task] = {}
+
+
+def _hold(session_id: str, client_id: Optional[str], task: Optional[asyncio.Task]) -> None:
+    for key in [key for key, held in _in_flight.items() if held.done()]:
+        del _in_flight[key]
+    if client_id and task is not None:
+        _in_flight[(session_id, client_id)] = task
+
+
 def _already_received(session_id: str, history: list, client_id: Optional[str]) -> bool:
     """Does the server already have this message — in the transcript, or queued for a turn
     that is still running and will deliver it? A copy stranded in the queue with no turn left
     to drain it is taken back instead: this resend starts the turn that answers it."""
     if not client_id:
         return False
+    held = _in_flight.get((session_id, client_id))
+    if held is not None and not held.done() and held is not asyncio.current_task():
+        return True
     if client_id in assistant.client_ids_in(history):
         return True
     if not pending_injection.holds(session_id, client_id):
@@ -448,6 +464,7 @@ async def chat(req: ChatRequest, request: Request):
             },
             status_code=202,
         )
+    _hold(session_id, req.client_message_id, asyncio.current_task())
     # Read BEFORE the turn appends to the same list: an empty transcript means this POST
     # carries the conversation's opening message, the one its AI title is written from.
     _is_opening_message = not _history
@@ -749,6 +766,7 @@ async def chat(req: ChatRequest, request: Request):
         handle.task.add_done_callback(
             lambda _task, claimed=_residue_claim: pending_injection.nack(claimed)
         )
+    _hold(session_id, req.client_message_id, handle.task)
     _announce_user_message(session_id, handle.turn_id, req, _original_user_text)
     if _is_opening_message and automation_owned is None and not _residue:
         session_titles.schedule_title(session_id, _original_user_text)
