@@ -229,6 +229,23 @@ def _budget_operation_label(tool_input: Any) -> str:
     return f"{words} ({method})" if method else words
 
 
+_RUN_TASK_VERBS = {
+    "pending": "Reset",
+    "in_progress": "Start",
+    "completed": "Finish",
+    "failed": "Mark failed:",
+}
+
+
+def _run_task_label(tool_input: Any) -> str:
+    """ "Finish task 4" — a run marks each task twice, and six rows all reading "Update run task"
+    say nothing about which one moved or where to."""
+    args = tool_input if isinstance(tool_input, dict) else {}
+    verb = _RUN_TASK_VERBS.get(str(args.get("status") or ""))
+    task_id = str(args.get("task_id") or "").strip()
+    return f"{verb} task {task_id}" if verb and task_id else "Update run task"
+
+
 # Input fields worth showing after the label, most specific first. Only ONE is ever used —
 # a row is a sentence, not a record dump, and a money-bearing read must never be talked
 # into projecting more of itself into a place the model can read back.
@@ -543,6 +560,8 @@ def _describe(name: str, tool_input: Any) -> dict[str, Any]:
     override = _OVERRIDES.get(canonical)
     if canonical in _BUDGET_OPERATION_TOOLS:
         verb_class, label, noun = "update", _budget_operation_label(tool_input), "budget changes"
+    elif canonical == "update_run_task":
+        verb_class, label, noun = "update", _run_task_label(tool_input), "run tasks"
     elif override is not None:
         verb_class, label, noun = override
     else:

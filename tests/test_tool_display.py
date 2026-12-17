@@ -275,3 +275,15 @@ def test_every_tool_labels_itself_with_no_table_entry():
         assert not bad, f"these tools cannot label themselves without a table entry: {bad}"
     finally:
         mod._OVERRIDES, mod._ICON_HINTS = saved_overrides, saved_hints
+
+
+def test_a_run_task_update_says_which_task_and_where_it_moved():
+    def label(**args):
+        return describe_tool_call("update_run_task", args)["label"]
+
+    assert label(task_id="4", status="in_progress") == "Start task 4"
+    assert label(task_id="4", status="completed") == "Finish task 4"
+    assert label(task_id="4", status="failed") == "Mark failed: task 4"
+    assert label(task_id="4", status="pending") == "Reset task 4"
+    # Arguments still streaming, or malformed: the plain name, never a half sentence.
+    assert label(task_id="4") == label() == "Update run task"
