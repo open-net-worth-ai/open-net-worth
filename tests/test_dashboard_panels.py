@@ -125,6 +125,23 @@ def test_fx_takes_cross_rates_and_flips_on_the_server(fx_book):
     assert rows["EUR/JPY"]["held"] is False
 
 
+def test_fx_day_change_follows_the_pair_as_shown(fx_book, monkeypatch):
+    from backend.services import prices
+
+    live = {"fx": {"USD": 1.35, "EUR": 1.45, "JPY": 0.009}, "fx_prev": {"USD": 1.5, "EUR": 1.45}}
+    monkeypatch.setattr(prices, "fetch_live", lambda *_a, **_k: live)
+    rows = {r["key"]: r for r in panels.fx(pairs=["EUR/USD", "EUR/JPY"])["rows"]}
+    assert rows["USD/SGD"]["day_change_pct"] == pytest.approx(-10.0)
+    assert rows["EUR/SGD"]["day_change_pct"] == 0
+    # A cross moves by both of its currencies.
+    assert rows["EUR/USD"]["day_change_pct"] == pytest.approx((1.5 / 1.35 - 1) * 100)
+    # One side with no previous close: no move, though the rate still shows.
+    assert rows["EUR/JPY"]["rate"] and rows["EUR/JPY"]["day_change_pct"] is None
+
+    flipped = {r["key"]: r for r in panels.fx(flipped=["USD/SGD"])["rows"]}
+    assert flipped["USD/SGD"]["day_change_pct"] == pytest.approx((1.5 / 1.35 - 1) * 100)
+
+
 def test_fx_a_net_negative_currency_is_owed_not_held(fx_book):
     rows = {r["key"]: r for r in panels.fx()["rows"]}
     assert rows["USD/SGD"]["held_state"] == "held"
@@ -140,7 +157,7 @@ def test_fx_without_a_quote_has_no_rate(fx_book, monkeypatch):
 
     monkeypatch.setattr(prices, "fetch_live", _offline)
     out = panels.fx()
-    assert all(r["rate"] is None for r in out["rows"])
+    assert all(r["rate"] is None and r["day_change_pct"] is None for r in out["rows"])
     assert out["error"]
 
 

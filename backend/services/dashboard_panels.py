@@ -106,8 +106,8 @@ def _row(e: dict, kind: str, sub: str, days: int, sub_key: str | None = None) ->
 
 def fx(pairs: list[str] | None = None, flipped: list[str] | None = None) -> dict:
     """Each held currency against the base, then each watched `B/Q` pair, with its live cross
-    rate already taken (and turned round for a pair the user flipped). A rate with no live
-    quote is `None` — never a guess."""
+    rate already taken (and turned round for a pair the user flipped) and its move since the
+    previous close. A rate or a move with no live quote is `None` — never a guess."""
     from backend.core.fx import base_currency
     from backend.services import portfolio_analytics
     from backend.services.prices import fetch_live
@@ -127,10 +127,12 @@ def fx(pairs: list[str] | None = None, flipped: list[str] | None = None) -> dict
             chosen.append((b, q, is_held))
     wanted = sorted({c for b, q, _ in chosen for c in (b, q) if c != base})
     quotes: dict = {}
+    previous: dict = {}
     error = None
     if wanted:
         try:
-            quotes = fetch_live([], wanted, allow_stale=True).get("fx") or {}
+            live = fetch_live([], wanted, allow_stale=True)
+            quotes, previous = live.get("fx") or {}, live.get("fx_prev") or {}
         except Exception as exc:  # a dead price source is "no rate", not a failed panel
             error = str(exc) or "Couldn't fetch live rates"
     flip = set(flipped or [])
@@ -138,6 +140,7 @@ def fx(pairs: list[str] | None = None, flipped: list[str] | None = None) -> dict
     for b, q, is_held in chosen:
         key = f"{b}/{q}"
         frm, to = (q, b) if key in flip else (b, q)
+        rate, prev = _cross(frm, to, base, quotes), _cross(frm, to, base, previous)
         rows.append(
             {
                 "key": key,
@@ -145,7 +148,8 @@ def fx(pairs: list[str] | None = None, flipped: list[str] | None = None) -> dict
                 "to": to,
                 "held": is_held,
                 **_held(held.get(b) if is_held else None),
-                "rate": _cross(frm, to, base, quotes),
+                "rate": rate,
+                "day_change_pct": (rate / prev - 1) * 100 if rate and prev else None,
             }
         )
     return {"base_currency": base, "rows": rows, "error": error if not quotes else None}

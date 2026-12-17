@@ -203,6 +203,7 @@ yet, it shows the latest month that does and says so (*"September. Nothing yet i
   (**SGD / VND**). Each row remembers its own direction. The note beside a pair says what you
   hold in that currency, net of what you owe in it: **S$2,472 held**, or **S$362,660 owed** when
   the net is negative (an overdrawn wallet, say).
+  On an iPhone's Home Screen, the medium and large FX rates widgets also show each rate's move today.
 - **Cash on hand** is the total of your **Cash**-type accounts only (bank and wallet cash). Cash
   inside a brokerage or retirement account belongs to those, not to cash on hand, and hovering the
   figure says so ("Cash in investment accounts is under Investments.")

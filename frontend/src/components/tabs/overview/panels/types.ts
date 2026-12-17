@@ -42,6 +42,8 @@ export interface FxPanelRow {
   held_amount_base: number | null
   /** Units of `to` per one `from`; null with no live quote. */
   rate: number | null
+  /** The rate's move since the previous close, in percent; null with no previous close. */
+  day_change_pct: number | null
 }
 
 export interface FxPanel {

@@ -12,7 +12,7 @@ import logging
 
 import pytest
 
-from backend.services.prices import _FX_RECIPROCAL_TOLERANCE, _reconcile_fx_rate
+from backend.services.prices import _FX_RECIPROCAL_TOLERANCE, _fx_prev_rate, _reconcile_fx_rate
 
 # ── the incident ──────────────────────────────────────────────────────────────────
 
@@ -99,3 +99,27 @@ def test_unusable_input_writes_nothing(direct, inverse):
     """None means 'leave the cached rate alone' — never write a zero or a negative rate."""
     out = _reconcile_fx_rate("VND", direct=direct, inverse=inverse)
     assert out is None or out > 0
+
+
+# ── the previous close ────────────────────────────────────────────────────────────
+
+
+def test_the_previous_close_comes_from_the_leg_with_more_digits():
+    """VND/SGD is rounded to five digits; SGD/VND has the move's real size."""
+    rate = 5.0e-05
+    got = _fx_prev_rate(rate, direct=(5.0e-05, 5.0e-05), inverse=(20000.0, 19900.0))
+    assert got == pytest.approx(rate * 20000 / 19900)
+
+
+def test_a_leg_at_the_wrong_scale_still_gives_the_right_move():
+    rate = 1 / 20000.0
+    got = _fx_prev_rate(rate, direct=(0.05, 0.0505), inverse=(None, None))
+    assert got / rate == pytest.approx(1.01)
+
+
+def test_no_previous_close_on_either_leg_is_none():
+    assert _fx_prev_rate(1.35, direct=(1.35, None), inverse=(0.74, None)) is None
+
+
+def test_the_other_leg_answers_when_the_larger_has_no_previous_close():
+    assert _fx_prev_rate(1.25, direct=(1.25, None), inverse=(0.8, 0.4)) == pytest.approx(2.5)

@@ -3181,6 +3181,24 @@ def _reconcile_fx_rate(
     return None
 
 
+def _fx_prev_rate(
+    rate: float,
+    direct: tuple[float | None, float | None],
+    inverse: tuple[float | None, float | None],
+) -> float | None:
+    """The previous close of an accepted FX ``rate``, from its two ``(price, prev_close)`` quotes.
+
+    Only the day's RATIO is read off a quote, so a leg quoted at the wrong scale (see
+    ``_reconcile_fx_rate``) still yields the right move. The larger-valued leg is asked first:
+    SGD/VND at 19,991 keeps the digits that VND/SGD at 0.00005 has rounded away. None when
+    neither leg carries a previous close."""
+    legs = [(direct, False), (inverse, True)]
+    for (price, prev), inverted in sorted(legs, key=lambda leg: leg[0][0] or 0, reverse=True):
+        if price and prev:
+            return rate * (price / prev if inverted else prev / price)
+    return None
+
+
 # Single-flight: one in-flight network fetch per cache key. Without this, a tab that fires
 # portfolio + analytics + brief + returns at once had each independently call fetch_live and
 # hit Yahoo/CoinGecko simultaneously — N redundant multi-second round-trips (+ provider rate
@@ -3775,12 +3793,16 @@ def _fetch_live_uncached(
 
     fx = dict(load_fx_cache())
     fx[base] = 1.0
+    fx_prev: dict[str, float] = {}
     for c, sym in fx_map.items():
-        _, rate, _, _ = raw_yf.get(sym, (sym, None, None, None))
-        _, inverse, _, _ = raw_yf.get(fx_inverse_map[c], (None, None, None, None))
-        rate = _reconcile_fx_rate(c, rate, inverse, previous=fx.get(c))
+        _, direct, direct_prev, _ = raw_yf.get(sym, (sym, None, None, None))
+        _, inverse, inverse_prev, _ = raw_yf.get(fx_inverse_map[c], (None, None, None, None))
+        rate = _reconcile_fx_rate(c, direct, inverse, previous=fx.get(c))
         if rate is not None:
             fx[c] = rate
+            prev = _fx_prev_rate(rate, (direct, direct_prev), (inverse, inverse_prev))
+            if prev is not None:
+                fx_prev[c] = prev
 
     ms = (time.monotonic() - t0) * 1000
     _log.info(
@@ -3879,6 +3901,9 @@ def _fetch_live_uncached(
         "prices": prices,
         "prev_prices": prev_prices,
         "fx": fx,
+        # Each currency's previous close, only where THIS fetch quoted one: a rate kept from the
+        # cache has no day's move to report.
+        "fx_prev": fx_prev,
         "base_currency": base,
         "providers": providers,
         "states": states,
