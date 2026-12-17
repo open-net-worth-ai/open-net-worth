@@ -157,10 +157,19 @@ class AutomationRunStore(PayloadTableStore):
         return dict(updated), []
 
     def find_by_session_id(self, session_id: str) -> dict | None:
+        """The most recent run whose conversation is ``session_id``."""
         if not session_id:
             return None
-        rows = self.query(session_id=session_id)
-        return rows[-1] if rows else None  # base query() is ascending — last = most recent
+        # One row, matched in SQL. This runs on the event loop for every message sent: reading
+        # every run's steps and context to find one held up the whole server on a busy machine.
+        with self._eng().connect() as conn:
+            row = conn.execute(
+                select(self._table)
+                .where(self._table.c.payload["session_id"].as_string() == session_id)
+                .order_by(self._table.c.seq.desc())
+                .limit(1)
+            ).first()
+        return self._row_item(row) if row is not None else None
 
     def count_for_automation(self, automation_id: str) -> int:
         """How many runs this automation has — a SQL COUNT, not a materialised scan.

@@ -339,3 +339,24 @@ def test_count_for_automation_matches_a_materialised_count(db_isolated):
     assert store.count_for_automation("auto-a") == by_hand_a == 5
     assert store.count_for_automation("auto-b") == by_hand_b == 3
     assert store.count_for_automation("auto-missing") == 0
+
+
+def test_find_by_session_id_reads_the_newest_run_without_loading_the_table(
+    db_isolated, monkeypatch
+):
+    """Every chat message asks whose conversation it is, on the event loop: building every
+    run's payload to answer held up the whole server on a busy machine."""
+    store = AutomationRunStore()
+    store.start({"automation_id": "auto-a", "session_id": "s-1", "summary": "older"})
+    newest = store.start({"automation_id": "auto-a", "session_id": "s-1", "summary": "newer"})
+    store.start({"automation_id": "auto-b", "session_id": "s-2"})
+    store.start({"automation_id": "auto-b"})
+
+    def whole_table(*_args, **_kwargs):
+        raise AssertionError("read every run")
+
+    monkeypatch.setattr(AutomationRunStore, "_read_all", whole_table)
+
+    assert store.find_by_session_id("s-1") == newest
+    assert store.find_by_session_id("s-missing") is None
+    assert store.find_by_session_id("") is None
