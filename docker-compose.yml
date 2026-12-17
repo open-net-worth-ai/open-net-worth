@@ -53,6 +53,9 @@ services:
       - onw-codex:/home/onw/.codex
       - onw-claude:/home/onw/.claude
       - onw-opencode:/home/onw/.local/share/opencode
+      # Playwright MCP's browser profile (cookies, signed-in pages) lives here. Without this
+      # volume an update that recreates the container loses the browser's sign-ins.
+      - onw-playwright:/home/onw/.cache/ms-playwright
       # Or share a sign-in from the host instead:
       #   1. On the HOST: `claude setup-token` (one-time; needs a browser) if you
       #      haven't already got a `~/.claude/.credentials.json` — macOS normally
@@ -87,3 +90,5 @@ volumes:
     name: open-net-worth-claude
   onw-opencode:
     name: open-net-worth-opencode
+  onw-playwright:
+    name: open-net-worth-playwright

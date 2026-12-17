@@ -241,6 +241,8 @@ Good to know:
   [first-run guide](docs/product/getting-started/first-run.md#docker).
 - **Your data** lives in a named volume that survives `docker compose down`. Migrations run at
   boot.
+- **Playwright MCP works in the container:** the image includes Node.js (`npx`) and Google Chrome
+  with the libraries a browser needs, and its browser profile persists in a volume.
 - **The version** is the public image `ghcr.io/open-net-worth-ai/open-net-worth`, pinned by that
   Compose file to the release it came with. `ONW_VERSION=x.y.z` runs another.
 - **Working on the code?** From a checkout, add `-f compose.build.yml --build` to build the image

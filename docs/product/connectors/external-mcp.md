@@ -175,6 +175,14 @@ its row says **Finish setup**.
 A local command needs its runtime installed on the machine running Open Net Worth — Node.js for
 `npx`, [uv](https://docs.astral.sh/uv/) for `uvx`.
 
+In **Docker**, the image already has Node.js (`npx`) and Google Chrome with the system libraries
+a browser needs, so Playwright works with its ready-made command: add it from the directory and
+click **Connect**. The container has no screen, so its browser runs without a visible window
+(headless). The first connection downloads the server package, so the container needs internet
+and the test can take a minute. The browser profile — its cookies and signed-in pages — is kept
+in the `open-net-worth-playwright` volume, so it survives an update. Chrome is also there for
+any other local command that needs a browser.
+
 For a remote server, Open Net Worth fills in a readable name and icon from what the server says
 about itself, or else from its website, instead of its bare address. That's what the site says
 about itself, not a check of who runs the server, so the badge still reads **Unknown

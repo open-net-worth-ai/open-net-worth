@@ -1,7 +1,7 @@
 # Open Net Worth — multi-stage build.
 #   1) frontend-builder: builds the React/Vite SPA (frontend/dist/).
-#   2) cli-tools: installs the Claude Code / Codex / OpenCode CLI providers (no Node in the
-#      runtime image otherwise).
+#   2) cli-tools: installs the Claude Code / Codex / OpenCode CLI providers; their node, npm and
+#      npx are copied into the runtime image below.
 #   3) runtime: a slim Python image that serves the API and the built frontend
 #      from the SAME process (backend/main.py mounts frontend/dist/ when it's
 #      present) — no separate nginx/static container needed.
@@ -41,7 +41,8 @@ RUN npm run build:embed
 # ── Stage 2: Claude Code CLI + Codex CLI + OpenCode CLI ───────────────────────
 # All three are local-CLI AI providers (backend/ai/models/claude_cli_provider.py,
 # codex_cli_provider.py, opencode_cli_provider.py) — the runtime image has no Node of
-# its own, so they're installed into a throwaway node image and copied over below.
+# its own, so they're installed into a throwaway node image and copied over below. Its
+# node/npm/npx also run local stdio MCP servers (e.g. Playwright MCP's npx command).
 # Their SUBSCRIPTION auth (as opposed to an API key entered in Settings) lives in
 # host files this image can't see by itself — see docker-compose.yml for the
 # bind-mount that supplies it. opencode-ai pulls its platform binary in as an
@@ -106,24 +107,40 @@ COPY --from=frontend-builder /app/docs-site/dist-embed ./docs-site/dist-embed
 # — so `COPY --from=` the symlink FILE dereferences it into a flattened copy at
 # the wrong path and breaks that resolution (observed: codex then can't find
 # its own bundled platform binary). Copy node_modules, then recreate the
-# symlinks ourselves, matching npm's own targets exactly.
+# symlinks ourselves, matching npm's own targets exactly. npm and npx come from the same
+# copied node_modules/npm — local MCP servers that launch with `npx` need them, and the
+# runtime user `onw` runs them.
 COPY --from=cli-tools /usr/local/bin/node /usr/local/bin/node
 COPY --from=cli-tools /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude \
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && ln -s ../lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude \
     && ln -s ../lib/node_modules/@openai/codex/bin/codex.js /usr/local/bin/codex \
     && ln -s ../lib/node_modules/opencode-ai/bin/opencode.exe /usr/local/bin/opencode \
+    && test -e /usr/local/bin/npm && test -e /usr/local/bin/npx \
     && test -e /usr/local/bin/claude && test -e /usr/local/bin/codex \
     && test -e /usr/local/bin/opencode
+
+# Playwright MCP (Connectors → Playwright) runs `npx -y @playwright/mcp@latest` inside
+# this container, and its default browser is Google Chrome. Install Chrome and Chromium's
+# system libraries as root, system-wide, BEFORE switching to `onw` — the stock command
+# then works with no flags: on Linux without a display the MCP server goes headless by
+# itself. Playwright's installer handles both amd64 and arm64. Chrome itself stays under
+# /opt (readable by onw); only the browser profile is written to ~/.cache below.
+RUN npx -y @playwright/mcp@latest install-browser --with-deps chrome \
+    && rm -rf /root/.npm /root/.cache /var/lib/apt/lists/*
 
 # Pre-create the volume mount points, owned by onw, BEFORE they're ever mounted —
 # a fresh named volume (or bind mount) attached at a path with no prior image
 # content is otherwise created root-owned, which the non-root `onw` user can't
 # write to. .claude/.codex/.local/share/opencode are where each CLI's own subscription
 # login state lives (see docker-compose.yml) — this app never reads or writes them itself.
+# .cache/ms-playwright holds the Playwright MCP browser profile (its cookies and signed-in
+# pages); npx also writes its package cache under ~/.npm, so HOME must stay writable by onw.
 RUN mkdir -p /home/onw/.open-net-worth /home/onw/.claude /home/onw/.codex \
-       /home/onw/.local/share/opencode \
+       /home/onw/.local/share/opencode /home/onw/.cache/ms-playwright \
     && chown -R onw:onw /app /home/onw/.open-net-worth /home/onw/.claude /home/onw/.codex \
-       /home/onw/.local
+       /home/onw/.local /home/onw/.cache
 USER onw
 
 # Zero-config default HOST is 127.0.0.1 (correct for a bare local process, not
