@@ -196,6 +196,8 @@ What the Compose file does:
 - Keeps your data in a Docker volume named `open-net-worth-data`, which survives
   `docker compose down` (only `docker compose down -v` deletes it).
 - Restarts the app after a crash or reboot (`restart: unless-stopped`).
+- Runs the app under a small init process (`tini`) that cleans up finished helper processes, such
+  as the shells an AI provider's CLI starts, so they never pile up on the host.
 
 To update, download the new Compose file and run `docker compose pull && docker compose up -d` —
 see [Upgrading](../operations/upgrading.md). To use a Claude or ChatGPT subscription from inside
