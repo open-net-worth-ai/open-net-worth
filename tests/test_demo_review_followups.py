@@ -175,7 +175,7 @@ def test_suggestions_never_read_another_visitors_conversation(demo, monkeypatch)
     )
     prompts = []
 
-    async def fake_generate(system, tool, prompt):
+    async def fake_generate(system, tool, prompt, *, count=None):
         prompts.append(prompt)
         return ["follow-up"]
 
