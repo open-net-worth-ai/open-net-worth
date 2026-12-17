@@ -3,9 +3,11 @@
 The connector directory launches ``npx -y @playwright/mcp@latest``; its default browser on
 Linux is Google Chrome, and with no display it goes headless by itself. The runtime image
 used to copy only ``node`` (no ``npx``) and installed no browser, so the stock command could
-not start in Docker. The image now installs Chrome as root before switching to ``onw`` and
-leaves the browser-profile cache writable by that non-root user. The behavioural smoke lives
-in ``.github/workflows/docker.yml``; these checks pin the Dockerfile/compose contract.
+not start in Docker. The image now installs Chrome as root before switching to ``onw``,
+wraps Chrome to fall back to ``--no-sandbox`` on hosts that block user namespaces, and
+leaves the ``~/.cache/ms-playwright-mcp`` browser-profile directory writable by that
+non-root user. The behavioural smoke lives in ``.github/workflows/docker.yml``; these checks
+pin the Dockerfile/compose contract.
 """
 
 from __future__ import annotations
@@ -59,14 +61,39 @@ def test_chrome_is_installed_with_deps_as_root_before_switching_to_onw():
     assert instructions.index(install) < instructions.index("USER onw")
 
 
+def test_chrome_wrapper_keeps_sandbox_unless_host_blocks_user_namespaces():
+    instructions = _instructions(DOCKERFILE)
+    wrapper = next(
+        (
+            i
+            for i in _run_instructions(DOCKERFILE)
+            if "/opt/google/chrome/chrome.real" in i and "os.unshare(os.CLONE_NEWUSER)" in i
+        ),
+        None,
+    )
+    assert wrapper is not None, "Dockerfile no longer wraps Chrome with the sandbox fallback"
+    install = next(
+        i
+        for i in _run_instructions(DOCKERFILE)
+        if "@playwright/mcp@latest install-browser --with-deps chrome" in i
+    )
+    assert instructions.index(install) < instructions.index(wrapper)
+    assert instructions.index(wrapper) < instructions.index("USER onw")
+    assert 'exec /opt/google/chrome/chrome.real "$@"' in wrapper
+    assert 'exec /opt/google/chrome/chrome.real --no-sandbox "$@"' in wrapper
+
+
 def test_browser_profile_cache_is_created_owned_by_onw():
     runs = _run_instructions(DOCKERFILE)
-    assert any("mkdir -p" in run and "/home/onw/.cache/ms-playwright" in run for run in runs)
+    assert any("mkdir -p" in run and "/home/onw/.cache/ms-playwright-mcp" in run for run in runs)
     assert any("chown -R onw:onw" in run and "/home/onw/.cache" in run for run in runs)
 
 
 def test_compose_keeps_the_playwright_profile_in_a_named_volume():
     assert re.search(
+        r"^\s*- onw-playwright:/home/onw/\.cache/ms-playwright-mcp\s*$", COMPOSE, re.MULTILINE
+    )
+    assert not re.search(
         r"^\s*- onw-playwright:/home/onw/\.cache/ms-playwright\s*$", COMPOSE, re.MULTILINE
     )
     assert re.search(

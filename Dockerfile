@@ -126,19 +126,35 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # system libraries as root, system-wide, BEFORE switching to `onw` — the stock command
 # then works with no flags: on Linux without a display the MCP server goes headless by
 # itself. Playwright's installer handles both amd64 and arm64. Chrome itself stays under
-# /opt (readable by onw); only the browser profile is written to ~/.cache below.
+# /opt (readable by onw); only the browser profile is written to ~/.cache/ms-playwright-mcp below.
 RUN npx -y @playwright/mcp@latest install-browser --with-deps chrome \
     && rm -rf /root/.npm /root/.cache /var/lib/apt/lists/*
+
+# Playwright launches `/opt/google/chrome/chrome` directly. Replace it with a small wrapper:
+# Chrome's sandbox needs user namespaces, which some Docker hosts block (QNAP Container Station,
+# for example), and then Chrome exits before it opens a page. Check user namespaces with Python
+# at launch and pass --no-sandbox only when they are blocked; hosts that allow them keep
+# Chrome's sandbox. The wrapper runs as onw and stays readable and executable for that user.
+RUN mv /opt/google/chrome/chrome /opt/google/chrome/chrome.real \
+    && printf '%s\n' \
+         '#!/bin/sh' \
+         '# Chrome sandbox needs user namespaces; some hosts block them.' \
+         'if python3 -c "import os; os.unshare(os.CLONE_NEWUSER)" 2>/dev/null; then' \
+         '  exec /opt/google/chrome/chrome.real "$@"' \
+         'fi' \
+         'exec /opt/google/chrome/chrome.real --no-sandbox "$@"' \
+         > /opt/google/chrome/chrome \
+    && chmod 0755 /opt/google/chrome/chrome
 
 # Pre-create the volume mount points, owned by onw, BEFORE they're ever mounted —
 # a fresh named volume (or bind mount) attached at a path with no prior image
 # content is otherwise created root-owned, which the non-root `onw` user can't
 # write to. .claude/.codex/.local/share/opencode are where each CLI's own subscription
 # login state lives (see docker-compose.yml) — this app never reads or writes them itself.
-# .cache/ms-playwright holds the Playwright MCP browser profile (its cookies and signed-in
+# .cache/ms-playwright-mcp holds the Playwright MCP browser profile (its cookies and signed-in
 # pages); npx also writes its package cache under ~/.npm, so HOME must stay writable by onw.
 RUN mkdir -p /home/onw/.open-net-worth /home/onw/.claude /home/onw/.codex \
-       /home/onw/.local/share/opencode /home/onw/.cache/ms-playwright \
+       /home/onw/.local/share/opencode /home/onw/.cache/ms-playwright-mcp \
     && chown -R onw:onw /app /home/onw/.open-net-worth /home/onw/.claude /home/onw/.codex \
        /home/onw/.local /home/onw/.cache
 USER onw

@@ -197,7 +197,8 @@ What the Compose file does:
   `docker compose down` (only `docker compose down -v` deletes it).
 - Includes Node.js (`npx`) and Google Chrome with the libraries a browser needs, so the
   [Playwright MCP connector](../connectors/external-mcp.md) works in the container without extra
-  installs; its browser profile is kept in the `open-net-worth-playwright` volume.
+  installs; its browser profile is kept in the `open-net-worth-playwright` volume. On hosts
+  that block Chrome's sandbox (some NAS systems), Chrome starts with `--no-sandbox`.
 - Restarts the app after a crash or reboot (`restart: unless-stopped`).
 
 To update, download the new Compose file and run `docker compose pull && docker compose up -d` —
