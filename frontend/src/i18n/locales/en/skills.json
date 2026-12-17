@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "This skill is installed but <warn>DISABLED</warn>. Enable it with the toggle in its detail pane.",
   "skills.upload.installing": "Installing…",
   "skills.upload.intro": "Upload a <code>.zip</code> with a standard <code>SKILL.md</code> (frontmatter <code>name</code> + <code>description</code> + instructions). Skills use ordinary tool discovery and never alter tool policy. Add <code>references/*.md</code> for docs, or <code>scripts/*.py</code> for a script skill. Installs <b>disabled</b> — review, then enable it. <link>Download a template</link>.",
-  "skills.upload.zipOnly": "Only .zip files are accepted."
+  "skills.upload.zipOnly": "Only .zip files are accepted.",
+  "skills.error.notFound": "Skill not found",
+  "skills.error.unknownStarter": "Unknown starter skill",
+  "skills.error.notZip": "Not a valid .zip file",
+  "skills.error.zipTooManyFiles": "Too many files in the zip (>{max})",
+  "skills.error.zipSymlink": "Zip contains a symlink ({name}) — refused",
+  "skills.error.zipUnsafePath": "Unsafe path in zip: {name}",
+  "skills.error.zipDuplicatePath": "Duplicate path in zip: {name}",
+  "skills.error.zipFileTooLarge": "File {name} is too large (>{max} bytes)",
+  "skills.error.zipTotalTooLarge": "Zip contents exceed the total size limit",
+  "skills.error.notUtf8": "{name} must be UTF-8 text",
+  "skills.error.uploadTooLarge": "Upload exceeds the {max}-byte limit",
+  "skills.error.emptyUpload": "Empty upload",
+  "skills.error.zipNoSkillMd": "Zip must contain a SKILL.md (standard frontmatter + instructions)"
 }

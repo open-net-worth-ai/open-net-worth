@@ -150,5 +150,18 @@
   "skills.upload.installedDisabled": "Kỹ năng này đã được cài đặt nhưng đang <warn>TẮT</warn>. Hãy bật nó bằng công tắc trong khung chi tiết.",
   "skills.upload.installing": "Đang cài đặt…",
   "skills.upload.intro": "Tải lên một tệp <code>.zip</code> chứa <code>SKILL.md</code> chuẩn (frontmatter <code>name</code> + <code>description</code> + hướng dẫn). Kỹ năng dùng cơ chế tìm công cụ thông thường và không bao giờ thay đổi chính sách công cụ. Thêm <code>references/*.md</code> cho tài liệu, hoặc <code>scripts/*.py</code> cho kỹ năng dạng script. Kỹ năng được cài ở trạng thái <b>tắt</b> — hãy xem lại rồi bật lên. <link>Tải mẫu</link>.",
-  "skills.upload.zipOnly": "Chỉ chấp nhận tệp .zip."
+  "skills.upload.zipOnly": "Chỉ chấp nhận tệp .zip.",
+  "skills.error.notFound": "Không tìm thấy kỹ năng.",
+  "skills.error.unknownStarter": "Không rõ kỹ năng khởi đầu.",
+  "skills.error.notZip": "Không phải tệp .zip hợp lệ.",
+  "skills.error.zipTooManyFiles": "Tệp zip có quá nhiều tệp (hơn {max}).",
+  "skills.error.zipSymlink": "Tệp zip chứa liên kết tượng trưng ({name}) – đã từ chối.",
+  "skills.error.zipUnsafePath": "Tệp có vị trí không an toàn trong tệp zip: {name}",
+  "skills.error.zipDuplicatePath": "Tệp bị trùng trong tệp zip: {name}",
+  "skills.error.zipFileTooLarge": "Tệp {name} quá lớn (hơn {max} byte).",
+  "skills.error.zipTotalTooLarge": "Nội dung tệp zip vượt quá giới hạn tổng dung lượng.",
+  "skills.error.notUtf8": "{name} phải là văn bản UTF-8.",
+  "skills.error.uploadTooLarge": "Tệp tải lên vượt quá giới hạn {max} byte.",
+  "skills.error.emptyUpload": "Tệp tải lên trống.",
+  "skills.error.zipNoSkillMd": "Tệp zip phải có SKILL.md (frontmatter chuẩn + hướng dẫn)."
 }

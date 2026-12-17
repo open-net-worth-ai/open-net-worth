@@ -24,7 +24,9 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.import_batch_store import ImportBatchStore
 from backend.services import ledger as ledger_service
 from backend.services import match_review, rejected_identities
@@ -148,7 +150,11 @@ def swap_canonical(review_id: str, req: SwapCanonicalRequest):
 def undo(req: UndoRequest):
     restored = ledger_service.unmerge_transactions(req.absorbed_id)
     if restored is None:
-        raise HTTPException(404, "No merge recorded for that transaction")
+        raise ui_error(
+            404,
+            "No merge recorded for that transaction",
+            ui_msg("dedup.error.noMergeRecorded"),
+        )
     return {"ok": True, "canonical": restored}
 
 
@@ -176,7 +182,7 @@ def forget_decision(pair_key_or_signature: str):
     """Forget a decision so the engine re-evaluates that pair on next import."""
     ok = match_review.forget_decision(pair_key_or_signature)
     if not ok:
-        raise HTTPException(404, "Decision not found")
+        raise ui_error(404, "Decision not found", ui_msg("dedup.error.decisionNotFound"))
     return {"ok": True}
 
 
@@ -195,7 +201,7 @@ def get_rejected(limit: int = 50, offset: int = 0):
 def forget_rejected(rejection_id: str):
     """Forget a deletion so the same source event books normally next time."""
     if not rejected_identities.forget(rejection_id):
-        raise HTTPException(404, "Rejected identity not found")
+        raise ui_error(404, "Rejected identity not found", ui_msg("dedup.error.rejectedNotFound"))
     return {"ok": True}
 
 

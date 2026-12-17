@@ -23,6 +23,7 @@ from backend.core.errors import recovery_hint
 from backend.core.net_guard import UnsafeUrlError
 from backend.core.pinned_http import pinned_urlopen
 from backend.core.txn_sources import ext_ref_pairs, primary_pair
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,15 @@ class ImportError_(ValueError):
     """A user-correctable problem with the upload or its contents.
 
     (Named with a trailing underscore so it never shadows the builtin ``ImportError``;
-    the format modules re-export it under their own ``CsvImportError`` etc. aliases.)"""
+    the format modules re-export it under their own ``CsvImportError`` etc. aliases.)
+
+    ``ui`` is the message as interface text (``core.ui_text.ui_msg``) — the import routes
+    answer ``str(exc)`` and ``api/error_i18n`` finds it behind that."""
+
+    def __init__(self, message: str = "", *, ui: dict | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.ui = ui
 
 
 class ImportTooLarge(ImportError_):
@@ -70,7 +79,8 @@ def detect_format(declared: str | None, filename: str | None, content: bytes) ->
         fmt = _FORMAT_ALIASES.get(fmt, fmt)
         if fmt not in SUPPORTED_FORMATS:
             raise ImportError_(
-                f"unsupported format '{declared}' (use csv|ofx|qfx|qif|mt940|camt|xlsx|pdf)"
+                f"unsupported format '{declared}' (use csv|ofx|qfx|qif|mt940|camt|xlsx|pdf)",
+                ui=ui_msg("imports.error.unsupportedFormat", format=declared),
             )
         return fmt
 
@@ -147,9 +157,12 @@ def fetch_url_bytes(url: str) -> tuple[bytes, str]:
     which is the whole reason this function follows them (audit FINDING 12)."""
     clean = (url or "").strip()
     if not clean:
-        raise ImportError_("No URL provided.")
+        raise ImportError_("No URL provided.", ui=ui_msg("imports.error.urlMissing"))
     if not (clean.startswith("http://") or clean.startswith("https://")):
-        raise ImportError_("The URL must start with http:// or https://.")
+        raise ImportError_(
+            "The URL must start with http:// or https://.",
+            ui=ui_msg("imports.error.urlScheme"),
+        )
 
     try:
         with pinned_urlopen(
@@ -163,19 +176,36 @@ def fetch_url_bytes(url: str) -> tuple[bytes, str]:
             # silently truncated into a short, plausible-looking import.
             content = raw.read(MAX_FETCH_BYTES + 1)
     except UnsafeUrlError as exc:
-        raise ImportError_(f"Refusing to fetch that URL: {exc}")
+        raise ImportError_(
+            f"Refusing to fetch that URL: {exc}",
+            ui=ui_msg("imports.error.urlRefused", reason=str(exc)),
+        )
     except urllib.error.HTTPError as exc:
-        raise ImportError_(f"The URL returned HTTP {exc.code} — check it is published / public.")
+        raise ImportError_(
+            f"The URL returned HTTP {exc.code} — check it is published / public.",
+            ui=ui_msg("imports.error.urlHttpStatus", status=exc.code),
+        )
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise ImportError_(f"Could not fetch the URL: {exc}")
+        raise ImportError_(
+            f"Could not fetch the URL: {exc}",
+            ui=ui_msg("imports.error.urlFetchFailed", reason=str(exc)),
+        )
 
     if status >= 400:
-        raise ImportError_(f"The URL returned HTTP {status} — check it is published / public.")
+        raise ImportError_(
+            f"The URL returned HTTP {status} — check it is published / public.",
+            ui=ui_msg("imports.error.urlHttpStatus", status=status),
+        )
 
     if len(content) > MAX_FETCH_BYTES:
-        raise ImportTooLarge("The fetched file is too large.")
+        raise ImportTooLarge(
+            "The fetched file is too large.", ui=ui_msg("imports.error.fetchTooLarge")
+        )
     if not content.strip():
-        raise ImportError_("The URL returned no data — check it is published as CSV.")
+        raise ImportError_(
+            "The URL returned no data — check it is published as CSV.",
+            ui=ui_msg("imports.error.urlNoData"),
+        )
 
     # Filename hint for format detection: prefer the final (redirected) URL's last path
     # segment (a Google publish URL redirects to a path ending in the export name).
@@ -469,7 +499,10 @@ def resolve_account(account_id: str | None, account_name: str | None) -> str:
 
     ref: str = (account_id or "").strip() or (account_name or "").strip()
     if not ref:
-        raise ImportError_("No account chosen and the file names no account.")
+        raise ImportError_(
+            "No account chosen and the file names no account.",
+            ui=ui_msg("imports.error.noAccountChosen"),
+        )
     rows = ledger_service.accounts.all()  # ONE store identity, shared with the ledger's checks
     try:
         resolved = accounts_service.resolve_account_ref(ref, rows=rows)
@@ -478,6 +511,7 @@ def resolve_account(account_id: str | None, account_name: str | None) -> str:
     if resolved is None:
         names = [(a.get("name") or "").strip() for a in ledger_service.accounts.all()]
         raise ImportError_(
-            f"No account named '{ref}'." + recovery_hint(ref, names, tool_hint="list_accounts")
+            f"No account named '{ref}'." + recovery_hint(ref, names, tool_hint="list_accounts"),
+            ui=ui_msg("imports.error.noAccountNamed", name=ref),
         )
     return resolved

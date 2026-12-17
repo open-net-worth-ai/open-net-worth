@@ -20,6 +20,7 @@ from typing import Any, Awaitable, Callable, Literal
 
 from backend.core.config import get_settings
 from backend.core.process_tree import kill_tree, spawn_kwargs, terminate_tree
+from backend.core.ui_text import ui_msg
 from backend.db.model_config_store import ModelConfigStore
 
 EngineId = Literal["codex", "claude"]
@@ -358,7 +359,12 @@ def workspace_changes(root: Path | None = None) -> list[str]:
 
 
 class BuilderError(RuntimeError):
-    """Base class for expected Builder failures."""
+    """Base class for expected Builder failures. ``ui`` is the message as interface text
+    (``core.ui_text.ui_msg``) for the router to hand the screen."""
+
+    def __init__(self, message: str = "", *, ui: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.ui = ui
 
 
 class BuilderValidationError(BuilderError):
@@ -500,22 +506,31 @@ class BuilderManager:
             raise BuilderValidationError(f"Unknown Builder mode {mode!r}.")
         cleaned_prompt = (prompt or "").strip()
         if not cleaned_prompt:
-            raise BuilderValidationError("Describe the change you want Open Net Worth to make.")
+            raise BuilderValidationError(
+                "Describe the change you want Open Net Worth to make.",
+                ui=ui_msg("settings.error.builderPromptEmpty"),
+            )
         if len(cleaned_prompt) > MAX_PROMPT_LENGTH:
             raise BuilderValidationError(
-                f"Keep the request under {MAX_PROMPT_LENGTH:,} characters and attach detail in files."
+                f"Keep the request under {MAX_PROMPT_LENGTH:,} characters and attach detail in files.",
+                ui=ui_msg("settings.error.builderPromptLong", max=f"{MAX_PROMPT_LENGTH:,}"),
             )
         active = self._active_run_id()
         if active:
             raise ActiveRunError(
-                f"Builder run {active} is still active. Stop it before starting another."
+                f"Builder run {active} is still active. Stop it before starting another.",
+                ui=ui_msg("settings.error.builderActive", id=active),
             )
 
         statuses = {row.get("id"): row for row in self._engine_probe()}
         selected = statuses.get(engine)
         if not selected or not selected.get("installed"):
             raise EngineUnavailableError(
-                f"{('Codex' if engine == 'codex' else 'Claude Code')} is not installed or not on the configured PATH."
+                f"{('Codex' if engine == 'codex' else 'Claude Code')} is not installed or not on the configured PATH.",
+                ui=ui_msg(
+                    "settings.error.builderEngineMissing",
+                    engine="Codex" if engine == "codex" else "Claude Code",
+                ),
             )
 
         run = _Run(

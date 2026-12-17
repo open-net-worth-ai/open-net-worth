@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "Не удалось отметить платёж как оплаченный — попробуйте ещё раз",
   "commitments.toast.missFailed": "Не удалось установить статус «Не состоится» — попробуйте ещё раз",
   "commitments.toast.missed": "Установлен статус «Не состоится»",
-  "commitments.toast.missedFundingPulled": "Установлен статус «Не состоится» — выделенные средства отозваны, готовится план действий"
+  "commitments.toast.missedFundingPulled": "Установлен статус «Не состоится» — выделенные средства отозваны, готовится план действий",
+  "commitments.error.paidTxnMissing": "Транзакции «{id}» нет в учёте — привяжите транзакцию, которой это оплачено, или отметьте платёж как оплаченный без привязки.",
+  "commitments.error.notFound": "Обязательство не найдено",
+  "commitments.error.installmentNotFound": "Обязательство или взнос не найдены",
+  "commitments.error.fundingNotFound": "Обязательство или источник финансирования не найдены",
+  "commitments.error.actionNotFound": "Обязательство или действие не найдены"
 }

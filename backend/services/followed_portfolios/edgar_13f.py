@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 from backend.core.errors import ExternalServiceError, NotFoundError, ValidationError
 from backend.core.safe_xml import has_dtd
+from backend.core.ui_text import ui_msg
 from backend.core.untrusted import sanitize_untrusted
 from backend.services.followed_portfolios import figi, filing_store, sec_tickers
 from backend.services.followed_portfolios.http import fetch_bytes, fetch_json
@@ -81,7 +82,10 @@ FEATURED = (
 def normalize_cik(raw: str) -> str:
     digits = str(raw or "").strip().lstrip("0")
     if not digits.isdigit() or len(digits) > 10:
-        raise ValidationError("A fund is identified by its SEC number (CIK).")
+        raise ValidationError(
+            "A fund is identified by its SEC number (CIK).",
+            ui=ui_msg("intel.error.followCik"),
+        )
     return digits
 
 
@@ -480,7 +484,9 @@ def fetch(cik: str, known: dict | None = None, quarters: int = HISTORY_QUARTERS)
     # A card needs only the two quarters it compares; a portfolio's page reads the year.
     name, filings = _recent_filings(cik, max(2, quarters))
     if not filings:
-        raise NotFoundError("That filer has no 13F holdings report.")
+        raise NotFoundError(
+            "That filer has no 13F holdings report.", ui=ui_msg("intel.error.followNo13f")
+        )
     known = known or {}
     stored = known.get("current") or {}
     # A row stored before history and share classes were kept reads its filings once more.

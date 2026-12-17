@@ -21,9 +21,11 @@ seam so the Notifier picks up the new state live (mirrors ``reschedule_source``)
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
+from backend.api.error_i18n import ui_error
 from backend.core.channels import registered_channels, unregister_channel
+from backend.core.ui_text import ui_msg
 from backend.db import ChannelConfigStore
 from backend.models.channel_config import WebhookChannelPatch
 
@@ -75,7 +77,9 @@ def update_channel(name: str, body: dict):
     half-filled form never 422s the whole save.
     """
     if name != _CHANNEL:
-        raise HTTPException(404, f"unknown channel: {name}")
+        raise ui_error(
+            404, f"unknown channel: {name}", ui_msg("connectors.error.unknownChannel", name=name)
+        )
     changes = WebhookChannelPatch.model_validate(body).model_dump(exclude_none=True)
     store = ChannelConfigStore()
     store.update(changes)
@@ -93,9 +97,15 @@ async def test_channel(name: str):
     not yet configured (no URL).
     """
     if name != _CHANNEL:
-        raise HTTPException(404, f"unknown channel: {name}")
+        raise ui_error(
+            404, f"unknown channel: {name}", ui_msg("connectors.error.unknownChannel", name=name)
+        )
     if not ChannelConfigStore().is_configured():
-        raise HTTPException(400, f"{name} channel is not configured")
+        raise ui_error(
+            400,
+            f"{name} channel is not configured",
+            ui_msg("connectors.error.channelNotConfigured", name=name),
+        )
 
     from backend.connectors.webhook.channel import _send
 

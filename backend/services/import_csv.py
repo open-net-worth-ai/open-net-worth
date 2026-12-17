@@ -28,6 +28,7 @@ import logging
 import re
 import unicodedata
 
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 from backend.services.categories import all_category_rows, resolve_category_ref
 from backend.services.import_common import (
@@ -105,16 +106,22 @@ def parse_csv(content: bytes) -> tuple[list[str], list[dict]]:
     empty file or one with no detectable header row."""
     text = content.decode("utf-8-sig", errors="replace")
     if not text.strip():
-        raise CsvImportError("The file is empty.")
+        raise CsvImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
     try:
         reader = csv.DictReader(io.StringIO(text))
         columns = list(reader.fieldnames or [])
         rows = list(reader)
     except csv.Error as exc:
-        raise CsvImportError(f"Could not parse the CSV: {exc}")
+        raise CsvImportError(
+            f"Could not parse the CSV: {exc}",
+            ui=ui_msg("imports.error.csvParseFailed", reason=str(exc)),
+        )
     columns = [c.strip() for c in columns if c is not None]
     if not columns:
-        raise CsvImportError("No header row found — the first line must name the columns.")
+        raise CsvImportError(
+            "No header row found — the first line must name the columns.",
+            ui=ui_msg("imports.error.csvNoHeader"),
+        )
     return columns, rows
 
 
@@ -320,10 +327,17 @@ def validate_mapping(columns: list[str], mapping: dict, rows: list[dict] | None 
             if len(ambiguous) > 1:
                 raise CsvImportError(
                     f"Mapped column '{col}' is ambiguous — matches multiple columns: "
-                    f"{_col_list_repr(ambiguous)}. Available columns: {col_list}"
+                    f"{_col_list_repr(ambiguous)}. Available columns: {col_list}",
+                    ui=ui_msg(
+                        "imports.error.csvColumnAmbiguous",
+                        column=col,
+                        matches=_col_list_repr(ambiguous),
+                        columns=col_list,
+                    ),
                 )
             raise CsvImportError(
-                f"Mapped column '{col}' is not in the file. Available columns: {col_list}"
+                f"Mapped column '{col}' is not in the file. Available columns: {col_list}",
+                ui=ui_msg("imports.error.csvColumnMissing", column=col, columns=col_list),
             )
         cleaned[field_name] = resolved
 
@@ -331,20 +345,33 @@ def validate_mapping(columns: list[str], mapping: dict, rows: list[dict] | None 
     hint = f" Available columns: {col_list}" + (
         f"; first data row: {row_preview}" if row_preview else ""
     )
+    hint_ui = {
+        "columns": col_list,
+        "firstRow": ui_msg("imports.error.csvFirstRow", row=row_preview) if row_preview else "",
+    }
 
     if "date" not in cleaned:
-        raise CsvImportError(f"Map a column to 'date'.{hint}")
+        raise CsvImportError(
+            f"Map a column to 'date'.{hint}", ui=ui_msg("imports.error.csvMapDate", **hint_ui)
+        )
     if "description" not in cleaned:
-        raise CsvImportError(f"Map a column to 'description'.{hint}")
+        raise CsvImportError(
+            f"Map a column to 'description'.{hint}",
+            ui=ui_msg("imports.error.csvMapDescription", **hint_ui),
+        )
 
     has_amount = "amount" in cleaned
     has_split = "inflow" in cleaned or "outflow" in cleaned
     if has_amount and has_split:
         raise CsvImportError(
-            "Use EITHER a single 'amount' column OR 'inflow'/'outflow' — not both."
+            "Use EITHER a single 'amount' column OR 'inflow'/'outflow' — not both.",
+            ui=ui_msg("imports.error.csvAmountBoth"),
         )
     if not has_amount and not has_split:
-        raise CsvImportError(f"Map a column to 'amount' (or to 'inflow'/'outflow').{hint}")
+        raise CsvImportError(
+            f"Map a column to 'amount' (or to 'inflow'/'outflow').{hint}",
+            ui=ui_msg("imports.error.csvMapAmount", **hint_ui),
+        )
 
     return cleaned
 

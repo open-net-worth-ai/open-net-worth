@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.db.artifact_store import ArtifactStore
 from backend.db.attachment_store import AttachmentStore
 from backend.db.payee_store import PayeeStore
@@ -68,10 +69,16 @@ def clean_tags(tags: object) -> list[str]:
         if not tag or tag.casefold() in {t.casefold() for t in out}:
             continue
         if len(tag) > MAX_TAG:
-            raise ValidationError(f"A tag can be up to {MAX_TAG} characters.")
+            raise ValidationError(
+                f"A tag can be up to {MAX_TAG} characters.",
+                ui=ui_msg("vault.error.tagTooLong", max=MAX_TAG),
+            )
         out.append(tag)
     if len(out) > MAX_TAGS:
-        raise ValidationError(f"An item can have up to {MAX_TAGS} tags.")
+        raise ValidationError(
+            f"An item can have up to {MAX_TAGS} tags.",
+            ui=ui_msg("vault.error.tooManyTags", max=MAX_TAGS),
+        )
     return out
 
 
@@ -337,7 +344,9 @@ def get_item(vid: str) -> dict:
     kind, source_id = parse_item_id(vid)
     item = _ONE[kind](source_id)
     if item is None:
-        raise NotFoundError(f"no document {vid!r}")
+        raise NotFoundError(
+            f"no document {vid!r}", ui=ui_msg("vault.error.noDocument", id=repr(vid))
+        )
     return item
 
 

@@ -27,6 +27,7 @@ import threading
 from backend.core import request_memo
 from backend.core.errors import ValidationError
 from backend.core.instrument_display import display_name
+from backend.core.ui_text import ui_msg
 from backend.db import read_cache
 from backend.db.account_store import AccountStore
 from backend.db.instrument_store import InstrumentStore
@@ -156,10 +157,16 @@ def normalize_cost_currency(value: str) -> str:
     from backend.core.errors import ValidationError
 
     if not isinstance(value, str):
-        raise ValidationError("cost_currency must be a three-letter currency code")
+        raise ValidationError(
+            "cost_currency must be a three-letter currency code",
+            ui=ui_msg("investments.error.costCurrencyCode"),
+        )
     currency = value.strip().upper()
     if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
-        raise ValidationError("cost_currency must be a three-letter currency code")
+        raise ValidationError(
+            "cost_currency must be a three-letter currency code",
+            ui=ui_msg("investments.error.costCurrencyCode"),
+        )
     return currency
 
 
@@ -233,14 +240,18 @@ def _validated_position_update(
         raise ValidationError(
             f"this position is managed by equity grant {grant_id} — its units come from the "
             "grant's vesting schedule and vest records (update the grant, record or undo a "
-            "vest) and can't be edited directly"
+            "vest) and can't be edited directly",
+            ui=ui_msg("investments.error.positionGrantManaged"),
         )
     if protected & FIGURE_FIELDS:
-        raise ValidationError(_FIGURES_ARE_DERIVED)
+        raise ValidationError(
+            _FIGURES_ARE_DERIVED, ui=ui_msg("investments.error.positionFiguresDerived")
+        )
     if protected:
         raise ValidationError(
             "vesting state is set by the equity grant flow — unvested units belong to a grant "
-            "(create one with its vesting schedule) rather than to a hand-edited position"
+            "(create one with its vesting schedule) rather than to a hand-edited position",
+            ui=ui_msg("investments.error.positionVestingState"),
         )
 
     unknown = set(changes) - _UPDATABLE_FIELDS
@@ -254,7 +265,11 @@ def _validated_position_update(
     if "account_id" in clean:
         acc = AccountStore().find_by_id(clean["account_id"])
         if not acc:
-            raise NotFoundError("account not found", account_id=clean["account_id"])
+            raise NotFoundError(
+                "account not found",
+                account_id=clean["account_id"],
+                ui=ui_msg("investments.error.accountNotFound"),
+            )
         _refuse_move_onto_a_holding(position_id, acc)
     return clean
 
@@ -281,6 +296,10 @@ def _refuse_move_onto_a_holding(position_id: str, dest: dict) -> None:
             "position naming that account, and a transfer_in lot on the existing holding "
             "with the same cost basis.",
             existing_position_id=existing["id"],
+            ui=ui_msg(
+                "investments.error.positionMoveOntoHolding",
+                account=dest.get("name") or "that account",
+            ),
         )
 
 
@@ -366,7 +385,8 @@ def remove_position(position_id: str) -> bool:
             if 0 < remaining < original:
                 raise ValidationError(
                     "This position still holds units from a lot that was partly sold — sell or "
-                    "close the rest first, so removing it doesn't leave them counted as held."
+                    "close the rest first, so removing it doesn't leave them counted as held.",
+                    ui=ui_msg("investments.error.positionPartlySold"),
                 )
             if remaining >= original > 0:
                 unsold.append(lot)
@@ -404,6 +424,7 @@ def _release_grant_links(position_id: str, *, conn) -> None:
                 "This position holds an equity grant's units — cancel the grant (or move it "
                 "to another account) before removing the position.",
                 grant_id=grant.get("id"),
+                ui=ui_msg("investments.error.positionHoldsGrant"),
             )
         grants.update_by_id(grant["id"], {k: None for k in keys}, conn=conn)
 
@@ -484,6 +505,7 @@ def _validate_add_cost(change: dict, cost_currency: str) -> None:
         raise ValidationError(
             "funding_account_id needs cost_basis — without a cost nothing is debited",
             field="cost_basis",
+            ui=ui_msg("investments.error.fundingNeedsCost"),
         )
     try:
         quantity = float(change.get("quantity") or 0)
@@ -548,7 +570,10 @@ def apply_position_change(change: dict) -> dict:
                 change["position_id"], lambda: remove_position(change["position_id"])
             )
         except ValidationError as exc:
-            return {"error": exc.message or str(exc)}
+            return {
+                "error": exc.message or str(exc),
+                **({"error_ui": exc.ui} if exc.ui else {}),
+            }
         return (
             {"ok": True, "position_id": change["position_id"], **extra}
             if removed
@@ -615,7 +640,7 @@ def _apply_add(change: dict) -> dict:
         book = _book_add_lot if reopened else _book_add_lot_or_undo
         result.update(book(pos, change, quantity, acquired_at, cost_currency))
         if result.get("error"):
-            return {"error": result["error"]}
+            return {k: result[k] for k in ("error", "error_ui") if k in result}
     _after_add(inst)
     return result
 
@@ -635,7 +660,10 @@ def _refuse_add(change: dict, vesting: str, grant_managed: bool) -> dict | None:
     except (TypeError, ValueError):
         return {"error": "quantity must be a number"}
     if not grant_managed and (not math.isfinite(quantity) or quantity < 0):
-        return {"error": "quantity must be zero or a positive number of units"}
+        return {
+            "error": "quantity must be zero or a positive number of units",
+            "error_ui": ui_msg("investments.error.quantityNonNegative"),
+        }
     return None
 
 
@@ -670,6 +698,10 @@ def _duplicate_holding(inst: dict, account_id: str) -> dict | None:
                 f"qty={existing.get('quantity')}). To record a buy of an existing "
                 "holding call acquire_lots with that position_id — do NOT "
                 "create a duplicate position."
+            ),
+            "error_ui": ui_msg(
+                "investments.error.duplicateHolding",
+                symbol=inst.get("symbol") or "this instrument",
             ),
             "position_id": existing["id"],
         }
@@ -718,7 +750,7 @@ def _book_add_lot(
         }
     )
     if lot_res.get("error"):
-        return {"error": lot_res["error"]}
+        return {k: lot_res[k] for k in ("error", "error_ui") if k in lot_res}
     out = {"lot_id": lot_res.get("lot_id")}
     # A Brokerage total account's carve-out (ADR 2026-11-10) — what it booked, or why the total
     # is now off — reaches the caller, Lucius included (UAT TRADE-11, LUC-10).

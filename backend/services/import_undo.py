@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 
 from backend.core.errors import ConflictError, NotFoundError
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 
 logger = logging.getLogger(__name__)
@@ -25,9 +26,11 @@ logger = logging.getLogger(__name__)
 def undo_import(batch_id: str) -> dict:
     batch = ledger_service.import_batches.find_by_id(batch_id)
     if batch is None:
-        raise NotFoundError("Import batch not found")
+        raise NotFoundError("Import batch not found", ui=ui_msg("imports.error.batchNotFound"))
     if batch.get("status") == "rolled_back":
-        raise ConflictError("This import is already undone")
+        raise ConflictError(
+            "This import is already undone", ui=ui_msg("imports.error.alreadyUndone")
+        )
     txns = ledger_service.transactions.query_by_batch(batch_id, include_deleted=False)
     deleted, _ = ledger_service.transactions.bulk_soft_delete([t["id"] for t in txns])
     ledger_service.import_batches.set_status(batch_id, "rolled_back")

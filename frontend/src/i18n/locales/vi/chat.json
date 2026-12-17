@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "Đang kết nối lại…",
   "chat.voice.status.ringing": "Đang đổ chuông…",
   "chat.voice.status.working": "Đang xử lý…",
-  "chat.voice.unmute": "Bật tiếng"
+  "chat.voice.unmute": "Bật tiếng",
+  "chat.error.noConversation": "Không có cuộc trò chuyện này.",
+  "chat.error.stillWorking": "Lucius vẫn đang xử lý tin nhắn trước – hãy đợi xong rồi mới gửi tin khác.",
+  "chat.error.automationConversation": "Cuộc trò chuyện của lần chạy tự động hóa thuộc về tự động hóa đó và không thể xóa từ Chat. Hãy xóa tự động hóa để gỡ lịch sử chạy của nó.",
+  "chat.error.noToolCall": "Không có lệnh gọi công cụ này trong cuộc trò chuyện.",
+  "chat.error.tooManySkills": "Mỗi tin nhắn chỉ chọn được tối đa {max} kỹ năng.",
+  "chat.error.unknownSkill": "Không rõ kỹ năng có cấu trúc {id}.",
+  "chat.error.skillDisabled": "Kỹ năng có cấu trúc {id} đang tắt.",
+  "chat.error.skillModelOnly": "Kỹ năng có cấu trúc {id} chỉ dành cho mô hình.",
+  "chat.error.automationApprovalMode": "Cuộc trò chuyện này là một lần chạy tự động hóa – hãy đổi chế độ phê duyệt ngay trên tự động hóa."
 }

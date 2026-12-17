@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from backend.ai import checkpoint as ckpt
+from backend.api.error_i18n import ui_error
 from backend.core import audit_context
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_store import AutomationStore
 from backend.services.automations import rule_apply
@@ -188,7 +190,9 @@ async def _ui_audit_scope() -> None:
 def _checkpointed(label: str, work) -> dict:
     """Run a Rules write inside one checkpoint, so a single Undo reverts the whole batch."""
     if ckpt._session_turn_active("rules"):
-        raise HTTPException(409, "a Rules run is already in progress")
+        raise ui_error(
+            409, "a Rules run is already in progress", ui_msg("automations.error.rulesRunning")
+        )
     context, token = ckpt.begin_turn(
         session_id="rules", anchor_history_len=0, message_preview=label, kind="rules"
     )
@@ -302,7 +306,7 @@ def list_automation_runs(
     offset: int = Query(default=0, ge=0),
 ):
     if AutomationStore().find_by_id(automation_id) is None:
-        raise HTTPException(404, "automation not found")
+        raise ui_error(404, "automation not found", ui_msg("automations.error.notFoundPlain"))
     store = AutomationRunStore()
     total = store.count_for_automation(automation_id)
     runs = list_runs(automation_id, limit=limit, offset=offset)
@@ -316,5 +320,5 @@ def list_automation_runs(
 def get_automation_run(automation_id: str, run_id: str):
     run = get_run(automation_id, run_id)
     if run is None:
-        raise HTTPException(404, "automation run not found")
+        raise ui_error(404, "automation run not found", ui_msg("automations.error.runNotFound"))
     return {"run": run}

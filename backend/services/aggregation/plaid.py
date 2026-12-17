@@ -45,6 +45,7 @@ from typing import Optional
 import httpx
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.plaid_config_store import PlaidConfigStore, bank_key, bank_name
 from backend.models.account import AccountType
@@ -82,7 +83,10 @@ def _post(store: PlaidConfigStore, path: str, payload: dict) -> dict:
     client_id = store.client_id()
     secret = store.secret()
     if not client_id or not secret:
-        raise ValidationError("Plaid client_id / secret are not configured")
+        raise ValidationError(
+            "Plaid client_id / secret are not configured",
+            ui=ui_msg("connectors.error.plaidNotConfigured"),
+        )
     body = {"client_id": client_id, "secret": secret, **payload}
     try:
         resp = httpx.post(
@@ -92,7 +96,10 @@ def _post(store: PlaidConfigStore, path: str, payload: dict) -> dict:
         )
     except httpx.HTTPError as exc:
         # The class only, like the other banks: httpx's own message can carry the URL.
-        raise ValidationError(f"could not reach Plaid: {type(exc).__name__}") from None
+        raise ValidationError(
+            f"could not reach Plaid: {type(exc).__name__}",
+            ui=ui_msg("connectors.error.plaidUnreachable", reason=type(exc).__name__),
+        ) from None
     if len(getattr(resp, "content", b"")) > _MAX_RESPONSE_BYTES:
         raise ValidationError(f"could not reach Plaid: {path} answered too much; refused")
     if resp.status_code not in (200, 201):
@@ -106,6 +113,12 @@ def _post(store: PlaidConfigStore, path: str, payload: dict) -> dict:
             detail = ""
         raise ValidationError(
             f"Plaid {path} failed: HTTP {resp.status_code}" + (f" — {detail}" if detail else ""),
+            ui=ui_msg(
+                "connectors.error.plaidFailedDetail" if detail else "connectors.error.plaidFailed",
+                path=path,
+                status=resp.status_code,
+                detail=detail,
+            ),
             plaid_error_code=code,
             http_status=resp.status_code,
         )
@@ -145,7 +158,9 @@ def create_link_token(redirect: str = "", *, bank: str = "", add_accounts: bool 
     if bank:
         item = store.item_by_key(bank)
         if item is None:
-            raise ValidationError("That bank is not linked")
+            raise ValidationError(
+                "That bank is not linked", ui=ui_msg("connectors.error.plaidBankNotLinked")
+            )
         payload["access_token"] = item["access_token"]
         if add_accounts:
             payload["update"] = {"account_selection_enabled": True}
@@ -160,7 +175,9 @@ def create_link_token(redirect: str = "", *, bank: str = "", add_accounts: bool 
     link = (data.get("hosted_link_url") or "").strip()
     link_token = (data.get("link_token") or "").strip()
     if not link:
-        raise ValidationError("Plaid did not return a hosted-link URL")
+        raise ValidationError(
+            "Plaid did not return a hosted-link URL", ui=ui_msg("connectors.error.plaidNoLink")
+        )
     # Hosted Link ends on Plaid's own "you can close this window" page and never hands the
     # user a public token — ``complete_hosted_link`` reads it back with this token.
     store.update({"link_token": link_token})
@@ -194,7 +211,10 @@ def complete_hosted_link() -> dict:
     store = PlaidConfigStore()
     link_token = store.link_token()
     if not link_token:
-        raise ValidationError("No Plaid link is in progress — click Link bank first")
+        raise ValidationError(
+            "No Plaid link is in progress — click Link bank first",
+            ui=ui_msg("connectors.error.plaidNoLinkInProgress"),
+        )
     data = _post(store, "/link/token/get", {"link_token": link_token})
     renewing = store.pending_link_bank()
     if renewing:
@@ -221,7 +241,10 @@ def _complete_update_mode(store: PlaidConfigStore, bank: str, data: dict) -> dic
     store.set_pending_link_bank(None)
     if error:
         message = error.get("display_message") or error.get("error_message") or "Plaid ended it"
-        raise ValidationError(f"The bank wasn't reconnected: {message}")
+        raise ValidationError(
+            f"The bank wasn't reconnected: {message}",
+            ui=ui_msg("connectors.error.plaidNotReconnected", message=message),
+        )
     store.mark_reconnect(needed=set(), ok={bank})
     item = store.item_by_key(bank) or {}
     if item:
@@ -465,10 +488,15 @@ def rename_bank(key: str, name: str) -> dict:
     store = PlaidConfigStore()
     item = store.item_by_key(key)
     if item is None:
-        raise ValidationError("That bank is not linked")
+        raise ValidationError(
+            "That bank is not linked", ui=ui_msg("connectors.error.plaidBankNotLinked")
+        )
     label = (name or "").strip()
     if len(label) > 80:
-        raise ValidationError("Keep the bank's name under 80 characters")
+        raise ValidationError(
+            "Keep the bank's name under 80 characters",
+            ui=ui_msg("connectors.error.plaidNameTooLong"),
+        )
     updated = store.update_item(item.get("item_id") or "", {"custom_name": label or None})
     return {"key": key, "name": bank_name(updated or item), "renamed": bool(label)}
 
@@ -482,10 +510,13 @@ def remove_bank(key: str) -> dict:
     store = PlaidConfigStore()
     item = next((i for i in store.items() if bank_key(i.get("item_id") or "") == key), None)
     if item is None:
-        raise ValidationError("That bank is not linked")
+        raise ValidationError(
+            "That bank is not linked", ui=ui_msg("connectors.error.plaidBankNotLinked")
+        )
     if not _retire_item(store, item):
         raise ValidationError(
-            "Couldn't reach Plaid to remove that bank — nothing changed. Try again in a moment."
+            "Couldn't reach Plaid to remove that bank — nothing changed. Try again in a moment.",
+            ui=ui_msg("connectors.error.plaidRemoveFailed"),
         )
     return {"removed": True, "banks_left": len(store.items())}
 

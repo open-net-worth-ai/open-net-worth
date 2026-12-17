@@ -26,6 +26,7 @@ import math
 from typing import Optional
 
 from backend.core.fx import to_base
+from backend.core.ui_text import ui_msg
 
 _QTY_EPS = 1e-9
 _LOT_FIELDS = ("unit_cost", "fees", "acquired_at", "kind", "cost_currency", "note")
@@ -55,13 +56,17 @@ def plan_sold_lot_amend(
     if "quantity" in change:
         qty = float(change.get("quantity") or 0)
         if not math.isfinite(qty) or qty <= 0:
-            return {"error": "quantity must be a positive number"}
+            return {
+                "error": "quantity must be a positive number",
+                "error_ui": ui_msg("investments.error.lotQtyPositive"),
+            }
         if qty + _QTY_EPS < sold:
             return {
                 "error": (
                     f"{sold:g} units of this lot have already been sold, so it can't hold fewer "
                     f"than {sold:g} — edit or undo the sale first to sell fewer from it"
-                )
+                ),
+                "error_ui": ui_msg("investments.error.lotSoldBelow", sold=f"{sold:g}"),
             }
         updates["original_qty"] = qty
         updates["remaining_qty"] = round(qty - sold, 10)

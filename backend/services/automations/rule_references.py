@@ -11,6 +11,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 
 
 def resolve_execution_references(execution: dict, previous: object = None) -> dict:
@@ -26,7 +27,8 @@ def resolve_execution_references(execution: dict, previous: object = None) -> di
         if found is None:
             raise ValidationError(
                 f"rule category {ref!r} does not match an existing category — use "
-                "list_categories or create it first"
+                "list_categories or create it first",
+                ui=ui_msg("automations.error.ruleCategory", ref=repr(ref)),
             )
         return found
 
@@ -60,7 +62,10 @@ def _payee(ref: str, kept: set[str]) -> str:
         return ref
     found = payee_registry.resolve_payee_id_by_name(ref, create=False)
     if not found:
-        raise ValidationError(f"rule payee {ref!r} does not match an existing payee")
+        raise ValidationError(
+            f"rule payee {ref!r} does not match an existing payee",
+            ui=ui_msg("automations.error.rulePayee", ref=repr(ref)),
+        )
     return found
 
 
@@ -71,5 +76,8 @@ def _account(ref: str, kept: set[str]) -> str:
         return ref
     found = accounts.resolve_account_ref(ref)
     if not found:
-        raise ValidationError(f"rule account {ref!r} does not match an existing account")
+        raise ValidationError(
+            f"rule account {ref!r} does not match an existing account",
+            ui=ui_msg("automations.error.ruleAccount", ref=repr(ref)),
+        )
     return found

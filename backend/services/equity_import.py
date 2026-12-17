@@ -37,6 +37,8 @@ import re
 import threading
 from datetime import datetime
 
+from backend.core.ui_text import ui_msg
+
 logger = logging.getLogger(__name__)
 
 _MIN_CONFIDENCE = 0.6
@@ -47,7 +49,12 @@ _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class EightBImportError(Exception):
-    """A user-correctable problem with the Appendix 8B import."""
+    """A user-correctable problem with the Appendix 8B import. ``ui`` is the same sentence as
+    interface text (``core.ui_text.ui_msg``) for the screen to translate."""
+
+    def __init__(self, message: str, *, ui: dict | None = None) -> None:
+        super().__init__(message)
+        self.ui = ui
 
 
 # ── PDF text extraction (mirrors import_pdf._extract_text) ────────────────────────
@@ -61,11 +68,17 @@ def _extract_text(content: bytes) -> str:
     """Extract selectable text from the PDF via pypdf. Raises EightBImportError on
     an empty / non-PDF / image-only (unextractable) file."""
     if not content:
-        raise EightBImportError("The file is empty.")
+        raise EightBImportError("The file is empty.", ui=ui_msg("equity.error.importEmpty"))
     if len(content) > _MAX_UPLOAD_BYTES:
-        raise EightBImportError(f"File exceeds the {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.")
+        raise EightBImportError(
+            f"File exceeds the {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.",
+            ui=ui_msg("equity.error.importTooLarge", mb=_MAX_UPLOAD_BYTES // (1024 * 1024)),
+        )
     if not _looks_like_pdf(content):
-        raise EightBImportError("This does not look like a PDF (no %PDF- marker).")
+        raise EightBImportError(
+            "This does not look like a PDF (no %PDF- marker).",
+            ui=ui_msg("equity.error.importNotPdf"),
+        )
     try:
         import io
 
@@ -83,7 +96,8 @@ def _extract_text(content: bytes) -> str:
     if not text:
         raise EightBImportError(
             "No selectable text found in the PDF (it may be a scanned/image statement). "
-            "Export a text PDF or enter the vest events manually."
+            "Export a text PDF or enter the vest events manually.",
+            ui=ui_msg("equity.error.importNoText"),
         )
     return text
 

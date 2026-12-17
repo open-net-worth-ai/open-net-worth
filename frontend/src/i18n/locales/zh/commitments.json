@@ -330,5 +330,10 @@
   "commitments.toast.markPaidFailed": "无法标为已付——请重试",
   "commitments.toast.missFailed": "无法标为不会发生——请重试",
   "commitments.toast.missed": "已标为不会发生",
-  "commitments.toast.missedFundingPulled": "已标为不会发生——资金已撤回，正在规划解决方案"
+  "commitments.toast.missedFundingPulled": "已标为不会发生——资金已撤回，正在规划解决方案",
+  "commitments.error.paidTxnMissing": "账本中没有交易“{id}”——请关联已支付的交易，或在不关联的情况下标记为已付。",
+  "commitments.error.notFound": "未找到大额支出",
+  "commitments.error.installmentNotFound": "未找到大额支出或分期",
+  "commitments.error.fundingNotFound": "未找到大额支出或资金来源",
+  "commitments.error.actionNotFound": "未找到大额支出或操作"
 }

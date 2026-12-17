@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "Reconectando…",
   "chat.voice.status.ringing": "Sonando…",
   "chat.voice.status.working": "Trabajando…",
-  "chat.voice.unmute": "Activar sonido"
+  "chat.voice.unmute": "Activar sonido",
+  "chat.error.noConversation": "No existe esa conversación.",
+  "chat.error.stillWorking": "Lucius sigue trabajando en el mensaje anterior: espera a que termine antes de enviar otro.",
+  "chat.error.automationConversation": "Las conversaciones de las ejecuciones de una automatización pertenecen a su automatización y no se pueden eliminar desde el Chat. Elimina la automatización para borrar su historial de ejecuciones.",
+  "chat.error.noToolCall": "No existe esa llamada a herramienta en esta conversación.",
+  "chat.error.tooManySkills": "Se pueden seleccionar como máximo {max} habilidades en un mensaje.",
+  "chat.error.unknownSkill": "Habilidad estructurada desconocida {id}.",
+  "chat.error.skillDisabled": "La habilidad estructurada {id} está desactivada.",
+  "chat.error.skillModelOnly": "La habilidad estructurada {id} es solo para el modelo.",
+  "chat.error.automationApprovalMode": "Esta conversación es una ejecución de una automatización: cambia su modo de aprobación en la automatización."
 }

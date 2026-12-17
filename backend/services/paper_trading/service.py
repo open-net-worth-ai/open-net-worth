@@ -21,6 +21,7 @@ from sqlalchemy import Connection
 
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.engine import locked_unit_of_work
 from backend.db.paper_store import (
@@ -70,7 +71,9 @@ def _now() -> datetime:
 def portfolio(pid: str, *, conn: Connection | None = None) -> dict:
     row = PaperPortfolioStore().find_by_id(str(pid or ""), conn=conn)
     if not row:
-        raise NotFoundError(f"No paper portfolio '{pid}'.")
+        raise NotFoundError(
+            f"No paper portfolio '{pid}'.", ui=ui_msg("intel.error.paperNotFound", id=str(pid))
+        )
     return row
 
 
@@ -88,7 +91,10 @@ def derive(pid: str, *, conn: Connection | None = None) -> book_mod.Book:
 
 def _require_active(row: dict) -> None:
     if row.get("status") != "active":
-        raise ConflictError("That paper portfolio is archived. Start a new run to trade.")
+        raise ConflictError(
+            "That paper portfolio is archived. Start a new run to trade.",
+            ui=ui_msg("intel.error.paperArchived"),
+        )
 
 
 # ── event writing ──────────────────────────────────────────────────────────────────────
@@ -186,7 +192,8 @@ def _insert(row: dict, opening: dict, *, conn: Connection) -> None:
     if len(active) >= MAX_ACTIVE_PORTFOLIOS:
         raise ConflictError(
             f"You can have up to {MAX_ACTIVE_PORTFOLIOS} active paper portfolios. "
-            "Archive one first."
+            "Archive one first.",
+            ui=ui_msg("intel.error.paperMaxActive", max=MAX_ACTIVE_PORTFOLIOS),
         )
     PaperPortfolioStore().insert(row, conn=conn)
     for ctr in opening["contracts"]:
@@ -207,7 +214,9 @@ def _update(change: dict) -> dict:
     if "name" in change and change["name"] is not None:
         name = str(change["name"]).strip()
         if not name:
-            raise ValidationError("A paper portfolio needs a name.")
+            raise ValidationError(
+                "A paper portfolio needs a name.", ui=ui_msg("intel.error.paperNeedsName")
+            )
         patch["name"] = name[:80]
     if change.get("benchmark"):
         patch["benchmark"] = str(change["benchmark"]).strip()
@@ -262,7 +271,11 @@ def _start_over(change: dict) -> dict:
         raise ConflictError(
             f"{(old.get('origin') or {}).get('label') or 'This copy'}: you no longer follow that "
             "portfolio, so it can't be copied again. Follow it again in Copy Trading, or start a "
-            "new paper portfolio with cash."
+            "new paper portfolio with cash.",
+            ui=ui_msg(
+                "intel.error.paperCopyUnfollowed",
+                label=(old.get("origin") or {}).get("label") or "This copy",
+            ),
         ) from exc
     with locked_unit_of_work(*ALL_TABLES) as conn:
         current = portfolio(old["id"], conn=conn)
@@ -344,7 +357,10 @@ def _asset_for(change: dict) -> tuple[PaperAsset | None, dict | None]:
         name = str(spec.get("name") or "").strip()
         ccy = str(spec.get("currency") or "").upper()
         if not name or len(ccy) != 3:
-            raise ValidationError("A manual asset needs a name and a three-letter currency.")
+            raise ValidationError(
+                "A manual asset needs a name and a three-letter currency.",
+                ui=ui_msg("intel.error.paperManualAsset"),
+            )
         ctr = {
             "id": new_id("pctr"),
             "kind": "manual",
@@ -469,7 +485,8 @@ def _place(change: dict) -> dict:
         if len(open_orders) >= MAX_OPEN_ORDERS:
             raise ConflictError(
                 f"A paper portfolio can have up to {MAX_OPEN_ORDERS} open orders. "
-                "Cancel some first."
+                "Cancel some first.",
+                ui=ui_msg("intel.error.paperMaxOrders", max=MAX_OPEN_ORDERS),
             )
         p = orders.plan(
             portfolio=row,
@@ -518,11 +535,13 @@ def _refuse_triggered_stop(order: dict, quote) -> None:
     stop, last = float(order["stop_price"]), float(quote.last)
     if order["side"] == "buy" and last >= stop:
         raise ValidationError(
-            f"A buy stop goes above the price ({last:,.2f}). Use a market or limit order."
+            f"A buy stop goes above the price ({last:,.2f}). Use a market or limit order.",
+            ui=ui_msg("intel.error.paperBuyStop", last=f"{last:,.2f}"),
         )
     if order["side"] == "sell" and last <= stop:
         raise ValidationError(
-            f"A sell stop goes below the price ({last:,.2f}). Use a market or limit order."
+            f"A sell stop goes below the price ({last:,.2f}). Use a market or limit order.",
+            ui=ui_msg("intel.error.paperSellStop", last=f"{last:,.2f}"),
         )
 
 
@@ -576,7 +595,7 @@ def _cancel(change: dict) -> dict:
         store = PaperOrderStore()
         order = store.find_by_id(str(change.get("order_id") or ""), conn=conn)
         if not order:
-            raise NotFoundError("No such paper order.")
+            raise NotFoundError("No such paper order.", ui=ui_msg("intel.error.paperOrderNotFound"))
         if order.get("status") != "open":
             raise ConflictError(f"That order is already {order.get('status')}.")
         return store.update_by_id(
@@ -657,10 +676,13 @@ def retry_order(order: dict, quote, fxq, now: datetime) -> dict:
 def _mark(change: dict) -> dict:
     key = str(change.get("asset_key") or "")
     if not key.startswith("ctr:"):
-        raise ValidationError("Only an asset you price yourself takes a mark.")
+        raise ValidationError(
+            "Only an asset you price yourself takes a mark.",
+            ui=ui_msg("intel.error.paperMarkManual"),
+        )
     price = orders._positive(change.get("price"), "Price")
     if price is None:
-        raise ValidationError("Enter the price.")
+        raise ValidationError("Enter the price.", ui=ui_msg("intel.error.paperEnterPrice"))
     with locked_unit_of_work(*ALL_TABLES) as conn:
         row = portfolio(change.get("portfolio_id"), conn=conn)
         _require_active(row)

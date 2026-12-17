@@ -38,7 +38,9 @@ from fastapi import APIRouter, HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from backend.ai.permissions import engine
+from backend.api.error_i18n import ui_error
 from backend.core.errors import OpenNetWorthError, to_http_status
+from backend.core.ui_text import ui_msg
 from backend.models.connector import ConnectorPatch
 from backend.services import connectors as connectors_service
 
@@ -166,12 +168,13 @@ async def remove_connector(connector_id: str):
         stopped = await telegram_bot.stop()
         result["reloaded"] = stopped
         if not stopped:
-            raise HTTPException(
+            raise ui_error(
                 502,
                 "Could not confirm the Telegram bot stopped, so its credentials were NOT "
                 "cleared — removing them first would risk a still-live bot losing its "
                 "allowlist while it keeps running. Try again, or restart the app to force "
                 "a clean stop.",
+                ui_msg("connectors.error.telegramStopFailed"),
             )
     if connector_id == "voice":
         # Stop the worker before its LiveKit credentials are removed out from under it.

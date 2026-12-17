@@ -68,5 +68,13 @@
   "dedup.reason.exactId": "Exakte ID",
   "dedup.reason.uniquePairing": "Eindeutige Zuordnung in einem vollständigen Kontoauszugszeitraum",
   "dedup.reason.possibleMatch": "Mögliche Übereinstimmung mit einer bestehenden Buchung.",
-  "dedup.reason.withSuffix": "{reason} {suffix}"
+  "dedup.reason.withSuffix": "{reason} {suffix}",
+  "dedup.error.decisionNotFound": "Entscheidung nicht gefunden.",
+  "dedup.error.noMergeRecorded": "Für diese Buchung ist keine Zusammenführung gespeichert.",
+  "dedup.error.rejectedNotFound": "Abgelehnte Kennung nicht gefunden.",
+  "dedup.error.reviewResolved": "Prüfpunkt nicht gefunden oder bereits erledigt.",
+  "dedup.error.reviewSuperseded": "Eine oder beide Buchungen existieren nicht mehr – diese Prüfung wurde überholt, bevor sie bestätigt werden konnte.",
+  "dedup.error.swapIncomingGone": "Die eingehende Buchung existiert nicht mehr – diese Prüfung wurde überholt.",
+  "dedup.error.swapNotAlternative": "Diese Buchung ist weder der aktuelle Treffer noch eine gleichwertige Alternative.",
+  "dedup.error.swapTargetGone": "Die Zielbuchung existiert nicht mehr."
 }
