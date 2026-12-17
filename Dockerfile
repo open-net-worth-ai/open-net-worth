@@ -63,10 +63,11 @@ RUN groupadd --gid 1000 onw \
 WORKDIR /app
 
 # System deps: curl for the healthcheck, procps (ps) for the Codex CLI, which tracks its
-# background app-server with it and refuses to start without. Everything else in the lock ships
-# manylinux/musllinux wheels for this base image, so no build toolchain is needed.
+# background app-server with it and refuses to start without, and tini as PID 1 (see ENTRYPOINT).
+# Everything else in the lock ships manylinux/musllinux wheels for this base image, so no build
+# toolchain is needed.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl procps \
+    && apt-get install -y --no-install-recommends curl procps tini \
     && rm -rf /var/lib/apt/lists/*
 
 # Installed from the hash-pinned lock (the same one the desktop runtime uses, compiled from
@@ -147,4 +148,11 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -f http://127.0.0.1:${PORT}/api/health || exit 1
 
+# tini is PID 1, never the app. An orphan (a CLI provider's shell whose parent exited, a
+# healthcheck curl left behind by its timeout) is re-parented to PID 1, and Python never reaps a
+# child it did not spawn: as PID 1 the app collected them as zombies, one every few minutes, until
+# a restart (a NAS report, 2026-12-17: 1,341 in two days). tini reaps them and forwards SIGTERM, so
+# `docker stop` is still graceful. -s (subreaper) keeps reaping when the runtime adds its own init
+# (`docker run --init`, a NAS template), where tini is not PID 1 itself.
+ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
 CMD ["python3", "-m", "backend.main"]
