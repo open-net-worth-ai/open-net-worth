@@ -62,6 +62,18 @@ jobs:
           curl -fsS http://127.0.0.1:8080/api/health | grep -q '"version"'
           curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
           curl -fsS http://127.0.0.1:8080/docs/ | grep -qi '<html'
+      - name: Playwright MCP prerequisites work as the runtime user
+        run: |
+          test "$(docker exec onw id -u)" != "0"
+          docker exec onw npx --version
+          docker exec onw npm --version
+          docker exec onw google-chrome --version
+          docker exec onw sh -c 'test -w "$HOME/.cache/ms-playwright-mcp"'
+          docker exec onw sh -c 'test -w "$HOME"'
+          docker exec onw google-chrome --headless --disable-gpu --dump-dom about:blank | grep -qi '<html'
+          # Hosts that block user namespaces (QNAP Container Station, for example) need the
+          # --no-sandbox fallback; force that branch with a fake python3 and check Chrome renders.
+          docker exec onw sh -c 'mkdir -p /tmp/fakebin && printf "#!/bin/sh\nexit 1\n" > /tmp/fakebin/python3 && chmod +x /tmp/fakebin/python3 && PATH=/tmp/fakebin:$PATH google-chrome --headless --disable-gpu --dump-dom about:blank | grep -qi "<html"'
       - name: Container log (on failure)
         if: failure()
         run: docker logs onw || true

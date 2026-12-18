@@ -195,6 +195,10 @@ What the Compose file does:
   you change that line (the comment beside it explains the risk). `PORT=9000` picks another port.
 - Keeps your data in a Docker volume named `open-net-worth-data`, which survives
   `docker compose down` (only `docker compose down -v` deletes it).
+- Includes Node.js (`npx`) and Google Chrome with the libraries a browser needs, so the
+  [Playwright MCP connector](../connectors/external-mcp.md) works in the container without extra
+  installs; its browser profile is kept in the `open-net-worth-playwright` volume. On hosts
+  that block Chrome's sandbox (some NAS systems), Chrome starts with `--no-sandbox`.
 - Restarts the app after a crash or reboot (`restart: unless-stopped`).
 - Runs the app under a small init process (`tini`) that cleans up finished helper processes, such
   as the shells an AI provider's CLI starts, so they never pile up on the host.
