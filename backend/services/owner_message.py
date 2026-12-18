@@ -34,23 +34,30 @@ async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
         if not artifacts_service.claim_delivery(artifact_id, _OWNER_CLAIM):
             skipped = {"all": {"skipped": "already_sent_this_turn"}}
             return {"ok": True, "delivered": skipped, "in_app_only": False}
-    session_id = artifacts_service.current_session_id()
-    signal_id = _in_app_row(message, session_id, artifact_id)
+    files: list[str] = []
+    delivered: dict[str, dict] = {}
+    try:
+        session_id = artifacts_service.current_session_id()
+        signal_id = _in_app_row(message, session_id, artifact_id)
 
-    available = _available()
-    chosen = notify_routes.lucius_channels()
-    delivered: dict[str, dict] = {
-        cid: {"skipped": "not_set_up"} for cid in chosen if cid not in available
-    }
-    targets = [cid for cid in chosen if cid in available]
-    files = [cid for cid in targets if artifact_id and cid in registered_document_channels()]
-    texts = [cid for cid in targets if cid not in files]
-    if files:
-        delivered.update(await notify_document(str(artifact_id), message, files))
-    if texts:
-        target = _open_target(signal_id, session_id, artifact_id)
-        delivered.update(await notify(message, channels=texts, title=TITLE, open=target))
-    ok = _reached(delivered, targets)
+        available = _available()
+        chosen = notify_routes.lucius_channels()
+        delivered = {cid: {"skipped": "not_set_up"} for cid in chosen if cid not in available}
+        targets = [cid for cid in chosen if cid in available]
+        files = [cid for cid in targets if artifact_id and cid in registered_document_channels()]
+        texts = [cid for cid in targets if cid not in files]
+        if files:
+            delivered.update(await notify_document(str(artifact_id), message, files))
+        if texts:
+            target = _open_target(signal_id, session_id, artifact_id)
+            delivered.update(await notify(message, channels=texts, title=TITLE, open=target))
+        ok = _reached(delivered, targets)
+    except Exception:
+        # A failure after the claim must not leave it held, or a retry this turn would report
+        # "already sent" with nothing sent.
+        if artifact_id:
+            _release(artifact_id, files, delivered)
+        raise
     if artifact_id and not ok:
         _release(artifact_id, files, delivered)
     return {"ok": ok, "delivered": delivered, "in_app_only": not targets}

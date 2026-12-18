@@ -152,7 +152,9 @@ describe('Settings › Intelligence', () => {
     expect(
       (screen.getByLabelText('Lucius & Automations via iPhone') as HTMLInputElement).checked,
     ).toBe(false)
-    expect(screen.getByText('Briefings, reports, reminders and approval requests.')).toBeTruthy()
+    expect(
+      screen.getByText('Briefings, reports, reminders, approval requests and app connections.'),
+    ).toBeTruthy()
   })
 
   it('saves only the Lucius row when it changes', async () => {

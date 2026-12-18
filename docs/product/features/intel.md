@@ -114,8 +114,9 @@ Alerts always show in Intel. To get them on your phone or by email:
 
 *Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
 Experimental**), the same grid has a **Lucius & Automations** row: where Lucius's own messages,
-briefings, reminders and approval requests reach you, iPhone included. Until you tick anything it
-shows where they go now — every connected channel, and email only when nothing else is connected.
+briefings, reminders, approval requests and app connect/disconnect notices reach you, iPhone
+included. Until you tick anything it shows where they go now — every connected channel, and email
+only when nothing else is connected.
 See [Notifications on your iPhone](phone-notifications.md#what-reaches-the-phone).*
 
 **Check it worked:** open any alert's **Notifications** menu — your channels are listed there. A

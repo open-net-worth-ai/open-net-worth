@@ -39,8 +39,8 @@ our Apple developer account.
 *Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
 Experimental**, flag `notify_user`), you choose where Lucius reaches you on the **Lucius &
 Automations** row of **Settings → Intelligence → Alerts**. His messages, briefings and reports,
-Automation results, reminders and "Lucius needs your approval" notices go only to the channels
-ticked there, iPhone included. Until you tick anything, they go to every connected channel, and
+Automation results, reminders, "Lucius needs your approval" notices and notices that an app
+connected or disconnected go only to the channels ticked there, iPhone included. Until you tick anything, they go to every connected channel, and
 to email only when nothing else is connected. Unticking every channel keeps them in the app only.
 Price, watch and news alerts keep their own rows.*
 

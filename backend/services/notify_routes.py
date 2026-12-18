@@ -13,7 +13,11 @@ channel connected).
 
 from __future__ import annotations
 
+import logging
+
 from backend.core.errors import ValidationError
+
+logger = logging.getLogger(__name__)
 
 PRICE_ALERTS = "price_alerts"
 WATCH_ALERTS = "watch_alerts"
@@ -25,10 +29,16 @@ _ALERT_KINDS = (PRICE_ALERTS, WATCH_ALERTS, NEWS)
 
 
 def lucius_enabled() -> bool:
-    """Flag ``notify_user``: the one switch every ``lucius`` route path reads."""
+    """Flag ``notify_user``: the one switch every ``lucius`` route path reads. Never raises: an
+    unreadable flag counts as off (as in ``catalog.flag_hidden_tools``), so a notice is sent the
+    way it was before the flag existed rather than lost to a flag-store error."""
     from backend.services.feature_flags import enabled
 
-    return enabled("notify_user")
+    try:
+        return enabled("notify_user")
+    except Exception:
+        logger.warning("notify_user: could not read the flag; treating it as off", exc_info=True)
+        return False
 
 
 def default_routes() -> dict[str, list[str]]:

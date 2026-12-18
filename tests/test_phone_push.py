@@ -376,6 +376,14 @@ def test_markdown_becomes_plain_text(markdown, text):
     assert plain.to_text(markdown) == text
 
 
+@pytest.mark.parametrize("markdown", ["a \x000\x00 b", "`x` \x007\x00", "\x00\x00"])
+def test_a_nul_in_the_text_never_loses_the_push(markdown):
+    from backend.services.phone_push import plain
+
+    text = plain.to_text(markdown)
+    assert "\x00" not in text
+
+
 def test_the_body_does_not_repeat_the_title():
     from backend.services.phone_push import plain
 

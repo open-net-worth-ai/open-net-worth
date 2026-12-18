@@ -70,7 +70,9 @@ def _line(line: str) -> str | None:
 def to_text(markdown: str) -> str:
     out: list[str] = []
     fenced = False
-    for raw in (markdown or "").splitlines():
+    # NUL is the hold marker for code spans (``_HOLD``); a NUL in the input would be read back
+    # as one and lose the push, and a phone has no use for it anyway.
+    for raw in (markdown or "").replace("\x00", "").splitlines():
         if _FENCE.match(raw):
             fenced = not fenced
             continue

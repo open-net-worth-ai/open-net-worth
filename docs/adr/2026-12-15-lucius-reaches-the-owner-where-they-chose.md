@@ -54,7 +54,11 @@ including `notify_user`. Switching the flag off and on is therefore always safe.
 templates keep today's wording until then. **When the flag is removed**, one Alembic migration
 makes the read-time wording permanent, once, so a later edit or revoke is never undone:
 
-- an Automation whose instructions are exactly a shipped text gets the new text;
+- in every Automation's instructions, each shipped "message me" sentence is swapped for its new
+  wording by the same sentence-level substitution the run reads (`notify_wording.instructions`),
+  not by matching the whole text: the vest, coupon and commitment texts are built per item, and an
+  owner who edited other parts but kept the shipped sentence must not be flipped back to Telegram
+  when the flag goes;
 - a permission entry that is exactly the shipped "message me" one also gets `notify_user`, and
   keeps the Telegram and webhook tools so a user's own wording keeps working;
 - a commitment reminder still in its original wording moves from `notify` (a tool that no longer
@@ -79,7 +83,8 @@ The template copies in the web and iOS apps change at the same time.
 - An owner with Telegram and a webhook gets briefings on both until they choose (today: Telegram
   first).
 - While the flag lives, what an Automation does differs from what its stored text says; the
-  read-time mapping must stay exact-match so a user's own wording is never reinterpreted.
+  read-time mapping swaps only whole shipped sentences, word for word, so a user's own wording is
+  never reinterpreted.
 - The shipped "message me" permission covers `notify_user` even on Automations the owner edited.
   Accepted because it can only reach places they chose.
 - A plain-text push loses a table's layout: each row becomes a line.

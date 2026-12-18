@@ -365,3 +365,26 @@ def test_a_blank_message_without_a_report_is_refused(owner, message):
     assert "message" in json.loads(out)["error"]
     assert _rows() == []
     assert owner.phone.pushes == [] and owner.telegram.texts == []
+
+
+def test_a_failed_in_app_row_frees_the_report_for_a_retry(owner, report, monkeypatch):
+    from backend.db import NotificationLogStore
+
+    real_append = NotificationLogStore.append
+    calls = {"n": 0}
+
+    def flaky(self, row):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("notification log unwritable")
+        return real_append(self, row)
+
+    monkeypatch.setattr(NotificationLogStore, "append", flaky)
+    with pytest.raises(RuntimeError):
+        _send("Spending up 5.8%", report["id"])
+
+    second = _send("Spending up 5.8%", report["id"])
+
+    assert second["ok"] is True
+    assert "all" not in second["delivered"]
+    assert len(owner.telegram.docs) == 1 and len(owner.phone.pushes) == 1
