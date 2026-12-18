@@ -34,6 +34,34 @@ RETRY_DELAYS_SEC = (60, 300, 900)
 _MAX_DRAIN_PER_TICK = 20
 
 
+def story_target(story_id: str) -> dict[str, str] | None:
+    """What a tap on an alert about a story opens — ``None`` with flag ``notify_user`` off or
+    without a story, so a push sends exactly what it sent before the flag."""
+    from backend.services.notify_routes import lucius_enabled
+
+    if not (story_id or "").strip() or not lucius_enabled():
+        return None
+    return {"screen": "story", "story_id": story_id}
+
+
+def alert_title(title: str) -> str | None:
+    """An alert's push title — ``None`` with flag ``notify_user`` off (a titled push would change
+    what the phone shows today)."""
+    from backend.services.notify_routes import lucius_enabled
+
+    return title if title and lucius_enabled() else None
+
+
+def push_extras(open: dict | None, title: str | None) -> dict:
+    """The ``open``/``title`` keyword arguments for ``notify()``, only those that are set."""
+    extras: dict = {}
+    if open:
+        extras["open"] = open
+    if title:
+        extras["title"] = title
+    return extras
+
+
 def delivered_ok(delivered: dict) -> bool:
     """True if at least one channel actually delivered (``sent`` truthy).
 
@@ -89,6 +117,8 @@ async def handle_push_result(
     ticker: str = "",
     *,
     retry: bool = True,
+    open: dict | None = None,
+    title: str | None = None,
 ) -> None:
     """The one zero-delivery policy for both producers: delivered → nothing; every channel
     off or removed → tell the user now; otherwise queue a bounded retry (``retry=False`` for a
@@ -100,10 +130,17 @@ async def handle_push_result(
         await report_undelivered(channels, label, gave_up=False)
         return
     if retry:
-        enqueue_push_retry(message, channels, label, ticker)
+        enqueue_push_retry(message, channels, label, ticker, open=open, title=title)
 
 
-def enqueue_push_retry(message: str, channels: list[str], label: str, ticker: str = "") -> None:
+def enqueue_push_retry(
+    message: str,
+    channels: list[str],
+    label: str,
+    ticker: str = "",
+    open: dict | None = None,
+    title: str | None = None,
+) -> None:
     """Persist a zero-delivery push for bounded retry. Best-effort: never raises —
     a queueing failure must not make the caller's own push path raise."""
     try:
@@ -112,7 +149,9 @@ def enqueue_push_retry(message: str, channels: list[str], label: str, ticker: st
         next_attempt_at = (
             datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS_SEC[0])
         ).isoformat()
-        PendingPushStore().add(message, channels, label, ticker, next_attempt_at)
+        PendingPushStore().add(
+            message, channels, label, ticker, next_attempt_at, open=open, title=title
+        )
     except Exception as exc:
         logger.warning(
             "push_retry: failed to enqueue retry for %s: %s", ticker or label, type(exc).__name__
@@ -147,13 +186,24 @@ async def drain_pending_pushes(source: str) -> None:
             )
 
 
+def _stored_extras(row: dict) -> dict:
+    """The row's ``open``/``title`` (a row queued before they existed has neither), sent only
+    while flag ``notify_user`` is on."""
+    from backend.services.notify_routes import lucius_enabled
+
+    if not lucius_enabled():
+        return {}
+    return push_extras(row.get("open"), row.get("title"))
+
+
 async def _drain_one_row(store, source: str, row: dict, notify) -> None:
     """Process one due row: retry, then recover/reschedule/exhaust it."""
     row_id = row["id"]
     channels = row.get("channels") or []
     tag = row.get("ticker") or row.get("label") or "?"
     try:
-        delivered = await notify(row.get("message") or "", channels=channels)
+        extras = _stored_extras(row)
+        delivered = await notify(row.get("message") or "", channels=channels, **extras)
     except Exception as exc:
         logger.warning("%s: push retry errored for %s: %s", source, tag, type(exc).__name__)
         delivered = {}

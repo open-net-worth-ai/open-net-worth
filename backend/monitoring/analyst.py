@@ -2504,9 +2504,13 @@ async def _push_analysis(
         from backend.services.notify import notify
 
         message = _format_analysis(label, ticker, parsed, sources=_source_links(evidence or []))
-        delivered = await notify(message, channels=channels)
+        open = push_retry.story_target(story_id)
+        title = push_retry.alert_title(_analysis_header(label, ticker))
+        delivered = await notify(message, channels=channels, **push_retry.push_extras(open, title))
         logger.info("analyst: pushed analysis via Notifier to %s — %s", channels, delivered)
-        await push_retry.handle_push_result(delivered, message, channels, label, ticker)
+        await push_retry.handle_push_result(
+            delivered, message, channels, label, ticker, open=open, title=title
+        )
     except Exception as exc:
         logger.warning("analyst: push failed for %s: %s", ticker, type(exc).__name__)
 
@@ -3859,6 +3863,10 @@ def _real_line_breaks(text: str) -> str:
     return text.replace("\\r\\n", "\n").replace("\\n", "\n")
 
 
+def _analysis_header(label: str, ticker: str) -> str:
+    return f"Analysis — {label} ({ticker})" if ticker else f"Analysis — {label}"
+
+
 def _format_analysis(
     label: str, ticker: str, parsed: dict, sources: list[str] | None = None
 ) -> str:
@@ -3881,7 +3889,7 @@ def _format_analysis(
     the verified source links, and the length cap; the LLM never emits URLs. If `message` is blank
     (a placeholder echo the validator stripped, or a legacy row) we fall back to assembling the
     body from the structured fields, so nothing is ever empty."""
-    header = f"Analysis — {label} ({ticker})" if ticker else f"Analysis — {label}"
+    header = _analysis_header(label, ticker)
     body = _real_line_breaks(parsed.get("message") or "").strip()
     if not body:
         why, impact, actions = (
