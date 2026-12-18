@@ -323,7 +323,11 @@ def test_total_tool_schemas_size_under_budget(tool_schemas):
     # 2026-11-30: 507_800 -> 508_300. update_lots takes fx_rate (issue #238): the real rate a
     # lot was paid at, from the broker's conversion. 508,062 measured with a two-line
     # description (single + batch item). Not CORE.
-    budget = 508_300
+    # 2026-12-18: 508_300 -> 509_800. notify_user (flag notify_user, ai/tools/notifications.py):
+    # 711 chars, its description fixed by the design. The base of this branch (7e13f1be) already
+    # measured 508,532 and the lucius route on get_alert_channels added 289, so 509,532 in all.
+    # Flag-hidden while off. Not CORE.
+    budget = 509_800
     assert total < budget, (
         f"TOOL_SCHEMAS json.dumps size is {total:,} chars — over the {budget:,}-char budget. "
         "Shorten a tool description or raise the budget intentionally (with a comment)."

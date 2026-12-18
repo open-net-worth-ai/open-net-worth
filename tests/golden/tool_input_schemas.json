@@ -5376,6 +5376,23 @@
     ],
     "type": "object"
   },
+  "notify_user": {
+    "additionalProperties": false,
+    "properties": {
+      "message": {
+        "description": "The message, sent verbatim.",
+        "type": "string"
+      },
+      "artifact_id": {
+        "type": "string",
+        "description": "A report's artifact_id from create_artifact."
+      }
+    },
+    "required": [
+      "message"
+    ],
+    "type": "object"
+  },
   "get_options": {
     "additionalProperties": false,
     "properties": {},
