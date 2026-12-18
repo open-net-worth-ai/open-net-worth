@@ -136,7 +136,10 @@ def test_it_sends_with_notify_user_when_it_has_it_and_as_before_when_not(sid):
     deliver = _flat(_starter(sid)["body"].split("## Deliver", 1)[1])
     assert "If you have `notify_user`, send it once with it" in deliver
     assert "If the instructions name a channel, use that channel's own tool." in deliver
-    assert "Otherwise send it as today: on Telegram, or by webhook." in deliver
+    assert (
+        "Otherwise send it as today: on Telegram with `telegram_send_message`, or by webhook "
+        "with `webhook_send_message`." in deliver
+    )
     assert "`in_app_only`" in deliver
     assert "connect Telegram or the iPhone app" in deliver
     assert "`ok: false`" in deliver

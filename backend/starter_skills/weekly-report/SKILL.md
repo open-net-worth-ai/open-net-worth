@@ -124,7 +124,8 @@ If it fails, say so in one line and carry on to delivery.
 When nobody asked for it to be sent, add one friendly line, no recap. Otherwise send the note
 below with the report's `artifact_id` (the PDF only if they asked for one) and no `title`. If the
 instructions name a channel, use that channel's own tool. If you have `notify_user`, send it once
-with it (a report passes `artifact_id`). Otherwise send it as today: on Telegram, or by webhook.
+with it (a report passes `artifact_id`). Otherwise send it as
+today: on Telegram with `telegram_send_message`, or by webhook with `webhook_send_message`.
 
 The `message` is your note to someone you know. Start with "Hi <nickname>,": the greeting starts
 the first sentence, and that sentence is the point — what mattered most this week, not a line of

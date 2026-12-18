@@ -99,7 +99,7 @@ An example of the tone, not the content:
 When nobody asked for it to be sent, just reply with the briefing. Otherwise send it once, with
 no `title`. If the instructions name a channel, use that channel's own tool. If you have
 `notify_user`, send it once with it (a report passes `artifact_id`). Otherwise send it as today:
-on Telegram, or by webhook.
+on Telegram with `telegram_send_message`, or by webhook with `webhook_send_message`.
 
 If `notify_user` returns `in_app_only`, nothing outside the app is connected: write the full
 briefing as your reply, exactly as you would have sent it, then one short line saying they can
