@@ -106,3 +106,74 @@ def test_get_signals_enum_has_no_unmatchable_type():
 
     assert "price_alert" not in advertised
     assert advertised <= can_contain, f"advertised {advertised - can_contain} cannot match"
+
+
+# ── one notification by id, with its report (flag notify_user) ─────────────────────────────
+
+
+def _report() -> dict:
+    from backend.services import artifacts
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>ACME</text></svg>'
+    return artifacts.create_artifact("Weekly report", svg, artifact_type="svg")
+
+
+def test_one_notification_is_read_by_id_with_its_report(client):
+    from backend.db import NotificationLogStore
+
+    report = _report()
+    row = NotificationLogStore().append(
+        {
+            "type": "notification",
+            "title": "Lucius",
+            "summary": "Here.",
+            "session_id": "s1",
+            "artifact_id": report["id"],
+        }
+    )
+    resp = client.get(f"/api/notification-log/{row['id']}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["summary"] == "Here." and body["session_id"] == "s1"
+    assert body["artifact"] == {
+        "id": report["id"],
+        "title": "Weekly report",
+        "filename": report["filename"],
+        "artifact_type": "svg",
+    }
+
+
+def test_a_deleted_report_leaves_the_message_readable(client):
+    from backend.db import NotificationLogStore
+    from backend.db.artifact_store import ArtifactStore
+
+    report = _report()
+    row = NotificationLogStore().append({"title": "Lucius", "artifact_id": report["id"]})
+    ArtifactStore().delete_artifact(report["id"])
+    resp = client.get(f"/api/notification-log/{row['id']}")
+    assert resp.status_code == 200 and resp.json()["artifact"] is None
+
+
+def test_a_notification_that_is_gone_is_404(client):
+    assert client.get("/api/notification-log/sig_nope").status_code == 404
+
+
+def test_unread_count_is_not_read_as_an_id(client):
+    client.post("/api/notification-log", json={"title": "X"})
+    assert client.get("/api/notification-log/unread_count").json() == {"count": 1}
+
+
+def test_a_new_row_has_no_conversation_or_report_unless_told(client):
+    created = client.post("/api/notification-log", json={"title": "X"}).json()
+    assert created["session_id"] is None and created["artifact_id"] is None
+
+
+def test_the_running_turns_conversation_is_known():
+    from backend.services import artifacts
+
+    token = artifacts._turn_ctx.set({"session_id": "s9", "count": 0})
+    try:
+        assert artifacts.current_session_id() == "s9"
+    finally:
+        artifacts._turn_ctx.reset(token)
+    assert artifacts.current_session_id() is None

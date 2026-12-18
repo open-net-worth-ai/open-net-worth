@@ -48,6 +48,12 @@ def begin_turn(session_id: str | None) -> None:
     _turn_ctx.set({"session_id": session_id, "count": 0})
 
 
+def current_session_id() -> str | None:
+    """The chat session of the turn now running, or ``None`` outside a turn scope."""
+    ctx = _turn_ctx.get()
+    return ctx.get("session_id") if ctx is not None else None
+
+
 def claim_delivery(artifact_id: str, channel: str) -> bool:
     """True the FIRST time this turn delivers ``artifact_id`` to ``channel``; False after.
 

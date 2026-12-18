@@ -5,6 +5,7 @@ PATCH /api/notification-log/{id}    — mark read / update
 DELETE /api/notification-log/{id}   — delete one
 DELETE /api/notification-log        — clear all
 GET  /api/notification-log/unread_count
+GET  /api/notification-log/{id}    — one notification with its report (what a push tap opens)
 
 Thin router — all persistence + the notification schema live in NotificationLogStore
 (backend/db), so creates go through the checkpoint write-hook like every other
@@ -18,10 +19,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
+from backend.core.errors import NotFoundError
 from backend.db import NotificationLogStore
+from backend.services import notify as notify_service
 
 router = APIRouter()
 
@@ -61,6 +64,15 @@ def get_notification_log(
 @router.get("/api/notification-log/unread_count")
 def get_unread_count():
     return {"count": NotificationLogStore().unread_count()}
+
+
+# Declared after unread_count, so that path is never read as an id.
+@router.get("/api/notification-log/{signal_id}")
+def get_signal(signal_id: str):
+    try:
+        return notify_service.in_app_message(signal_id)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/api/notification-log", status_code=201)
