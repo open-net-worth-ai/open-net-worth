@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "Grandes movimientos en lo que tienes o vigilas.",
   "settings.intel.alerts.kind.news": "Análisis de noticias",
   "settings.intel.alerts.kind.news.sub": "Lucius sobre las noticias que mueven tus valores.",
+  "settings.intel.alerts.kind.lucius": "Lucius y automatizaciones",
+  "settings.intel.alerts.kind.lucius.sub": "Resúmenes, informes, recordatorios y solicitudes de aprobación.",
   "settings.intel.alerts.kindHeader": "Tipo de actualización",
   "settings.intel.alerts.inApp": "En la app",
   "settings.intel.alerts.channelOff": "{channel} está desactivado en Conectores, así que se omite hasta que lo vuelvas a activar.",

@@ -33,8 +33,20 @@ our Apple developer account.
 - **Automation results and "Lucius needs your approval" notices.** These go to every channel
   you have, so they reach a paired phone as soon as it's paired.
 - **Price, watch and news alerts.** These go only to the channels you pick for each kind. Once a
-  phone is paired, **iPhone** appears in that list (Intel → monitoring settings, and on each
+  phone is paired, **iPhone** appears in that list (Settings → Intelligence → Alerts, and on each
   price alert). Tick it to get those alerts on the phone.
+
+*Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
+Experimental**, flag `notify_user`), you choose where Lucius reaches you on the **Lucius &
+Automations** row of **Settings → Intelligence → Alerts**. His messages, briefings and reports,
+Automation results, reminders and "Lucius needs your approval" notices go only to the channels
+ticked there, iPhone included. Until you tick anything, they go to every connected channel, and
+to email only when nothing else is connected. Unticking every channel keeps them in the app only.
+Price, watch and news alerts keep their own rows.*
+
+*With it on, a notification on the phone is plain text, without markdown marks or raw links, and
+an alert is titled by what it is, e.g. "Price alert — ACME". A message from Lucius is titled
+"Lucius".*
 
 Each phone pairs on its own, up to ten. The same page lists every phone that gets notifications.
 
@@ -61,6 +73,21 @@ it from. Not what it says.
 
 Tapping one opens the app. Nothing is approved, booked or changed from a notification. If
 Lucius needs an answer, you give it in the app.
+
+*Experimental: with **Lucius reaches you where you choose** on, each notification also says what
+it's about. From the next iOS app update, a tap goes straight there:*
+
+| Notification | A tap opens |
+|---|---|
+| A report from Lucius | The report |
+| Any other message from Lucius | The full message, with **Open conversation** |
+| "Lucius needs your approval" | That conversation |
+| A price, watch or news alert | Its Intelligence story |
+| A roundup of several stories | Intelligence |
+| A commitment reminder | That commitment |
+| A card payment reminder | That card's page |
+
+*Anything else, and every tap in an older version of the app, just opens the app.*
 
 ## When notifications stop
 

@@ -3571,9 +3571,12 @@
   color: var(--faint);
   white-space: nowrap;
 }
-/* The grid's row in the card (the card pads direct children; a collapsed table ignores padding). */
+/* The grid's row in the card (the card pads direct children; a collapsed table ignores padding).
+   At phone width the channel columns don't fit, so the grid scrolls sideways instead of cutting
+   them off (its info bubbles are portalled, so the scroll box never clips them). */
 .onw-settings .rd-nroutes-wrap {
   position: relative;
+  overflow-x: auto;
 }
 .onw-settings .rd-nroutes th[scope='row'] {
   text-transform: none;

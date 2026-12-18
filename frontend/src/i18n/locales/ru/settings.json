@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "Оповещения о значительных изменениях цен активов в вашем портфеле или списке наблюдения.",
   "settings.intel.alerts.kind.news": "Анализ новостей",
   "settings.intel.alerts.kind.news.sub": "Lucius разбирает новости, которые влияют на цены отслеживаемых вами инструментов.",
+  "settings.intel.alerts.kind.lucius": "Lucius и автоматизации",
+  "settings.intel.alerts.kind.lucius.sub": "Сводки, отчёты, напоминания и запросы на подтверждение.",
   "settings.intel.alerts.kindHeader": "Тип оповещения",
   "settings.intel.alerts.inApp": "В приложении",
   "settings.intel.alerts.channelOff": "Канал {channel} отключён в разделе «Интеграции». Обновления не будут отправляться в этот канал, пока вы не включите его снова.",
