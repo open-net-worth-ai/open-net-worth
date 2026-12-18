@@ -1241,8 +1241,10 @@ class UpdateMonitoringConfigInput(ToolInput):
         description=(
             "Where each kind of Intel notification is ALSO sent (the in-app feed is always "
             "covered): {kind: [channel ids]} with kinds 'watch_alerts', 'news', "
-            "'price_alerts'. Only the kinds you pass change. Channel ids: 'telegram', "
-            "'webhook', 'email' — call get_alert_channels first. 'price_alerts' is only the "
+            "'price_alerts', and 'lucius' (Lucius's own messages, Automation results and "
+            "approval notices) when get_alert_channels reports a 'lucius' entry. Only the kinds "
+            "you pass change. Channel ids: 'telegram', 'phone_push' (iPhone), 'webhook', "
+            "'email' — call get_alert_channels first. 'price_alerts' is only the "
             "DEFAULT for new price alerts; an existing alert keeps its own channels "
             "(update_price_alerts changes those). [] = in-app only for that kind."
         ),
@@ -1448,7 +1450,9 @@ class GetAlertChannelsInput(ToolInput):
     "get_alert_channels",
     description=(
         "List the external channels a fired price/news alert can be routed to (Telegram, "
-        "webhook, email). Derived from the user's configured connectors — call this before "
+        "iPhone 'phone_push', webhook, email). Derived from the user's configured connectors; "
+        "when present, 'lucius' is {chosen, channels}: where Lucius's own messages, Automation "
+        "results and approval notices go now. Call this before "
         "update_monitoring_config(notify_routes=...) or set an alert's channels so you only "
         "offer/set channels that "
         "actually exist. Each channel reports whether it's 'available' (configured + enabled); "
@@ -1458,7 +1462,9 @@ class GetAlertChannelsInput(ToolInput):
 )
 async def get_alert_channels(input_data: dict):
     from backend.services import connectors as connectors_service
+    from backend.services import notify_routes
 
-    return json.dumps(
-        {"channels": connectors_service.notifiable_channels()}, ensure_ascii=False
-    ), None
+    body: dict = {"channels": connectors_service.notifiable_channels()}
+    if notify_routes.lucius_enabled():
+        body["lucius"] = notify_routes.lucius_route_summary()
+    return json.dumps(body, ensure_ascii=False), None

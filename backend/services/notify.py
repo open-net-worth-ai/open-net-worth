@@ -48,7 +48,10 @@ async def notify(message: str, channels: list[str] | None = None, title: str | N
     the title, so nothing is ever sent blank.
     """
     available = registered_channels()
-    targets = channels if channels is not None else list(available)
+    if channels is None:
+        targets = _default_targets(available)
+    else:
+        targets = channels
     subject = (title or "").strip()
     body = message if message.strip() else subject
     results: dict[str, dict] = {}
@@ -72,10 +75,26 @@ async def notify(message: str, channels: list[str] | None = None, title: str | N
     return results
 
 
+def _default_targets(available: dict) -> list[str]:
+    """Where a notice with no named channels goes: every registered channel, or under flag
+    ``notify_user`` the in-app feed plus the owner's ``lucius`` route."""
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        return list(available)
+    inside = ["in_app"] if "in_app" in available else []
+    return inside + notify_routes.lucius_channels()
+
+
 def external_channels() -> list[str]:
     """Every registered channel except the in-app one — for a caller that has already written
-    its own in-app row and must not have ``notify`` write a second."""
-    return [name for name in registered_channels() if name != "in_app"]
+    its own in-app row and must not have ``notify`` write a second. Under flag ``notify_user``
+    only the owner's ``lucius`` route."""
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        return [name for name in registered_channels() if name != "in_app"]
+    return notify_routes.lucius_channels()
 
 
 # Telegram's caption ceiling; a longer message travels as its own text ahead of the file.

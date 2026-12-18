@@ -363,8 +363,12 @@ def list_alert_channels():
     Telegram/webhook/email-send appear only when configured as connectors. Each item:
     ``{id, label, available}`` (``available`` = the connector is enabled + configured)."""
     from backend.services import connectors as connectors_service
+    from backend.services import notify_routes
 
-    return {"channels": connectors_service.notifiable_channels()}
+    channels = connectors_service.notifiable_channels()
+    if not notify_routes.lucius_enabled():
+        return {"channels": channels}
+    return {"channels": channels, "lucius": notify_routes.lucius_route_summary()}
 
 
 @router.post("/api/watchlist/sync")

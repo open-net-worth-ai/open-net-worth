@@ -29,6 +29,12 @@ def clean_registry(monkeypatch):
     saved = channels.registered_channels()
     # Empty the live dict in place so module-level references see it.
     channels._CHANNELS.clear()
+    # Under flag notify_user a notice reaches only connected channels; every stub here counts.
+    from backend.services import notify_routes
+
+    monkeypatch.setattr(
+        notify_routes, "available_channel_ids", lambda: set(channels.registered_channels())
+    )
     yield
     channels._CHANNELS.clear()
     channels._CHANNELS.update(saved)
