@@ -176,6 +176,14 @@ function withConfig(changes: Partial<MonitoringConfig>) {
   }
 }
 
+// A failed save puts back exactly the config it started from. Merging it back would keep any
+// `notify_routes` kind the snapshot lacked (an unchosen `lucius`), so the grid would show a
+// choice the server never stored.
+function restoreConfig(config: MonitoringConfig) {
+  return (prev: WatchlistPayload | undefined): WatchlistPayload =>
+    ({ ...(prev ?? {}), config }) as WatchlistPayload
+}
+
 interface AlertChannelsPayload {
   channels?: AlertChannel[]
   // Sent only while flag `notify_user` is on.
@@ -216,7 +224,7 @@ export function useMonitoringConfig() {
           invalidateQueryCache(CHANNELS_KEY)
         return true
       } catch {
-        if (before) setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, withConfig(before))
+        if (before) setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, restoreConfig(before))
         return false
       }
     },

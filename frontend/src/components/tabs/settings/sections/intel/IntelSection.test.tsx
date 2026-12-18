@@ -188,6 +188,34 @@ describe('Settings › Intelligence', () => {
     await waitFor(() => expect(patches).toEqual([{ notify_routes: { lucius: [] } }]))
   })
 
+  it('a failed Lucius save leaves the row showing the server default', async () => {
+    lucius = { chosen: false, channels: ['telegram'] }
+    failPatch = true
+    await mount()
+    fireEvent.click(await screen.findByLabelText('Lucius & Automations via iPhone'))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Could not save — try again'))
+    expect(
+      (screen.getByLabelText('Lucius & Automations via iPhone') as HTMLInputElement).checked,
+    ).toBe(false)
+    expect(
+      (screen.getByLabelText('Lucius & Automations via Telegram') as HTMLInputElement).checked,
+    ).toBe(true)
+  })
+
+  it('a failed save of another row restores it', async () => {
+    lucius = { chosen: false, channels: ['telegram'] }
+    failPatch = true
+    await mount()
+    fireEvent.click(await screen.findByLabelText('News analyses via Telegram'))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Could not save — try again'))
+    expect((screen.getByLabelText('News analyses via Telegram') as HTMLInputElement).checked).toBe(
+      false,
+    )
+    expect((screen.getByLabelText('Watch alerts via Telegram') as HTMLInputElement).checked).toBe(
+      true,
+    )
+  })
+
   it('shows no Lucius row when the server sends no lucius (flag off)', async () => {
     await mount()
     await screen.findByLabelText('News analyses via Telegram')
