@@ -4,6 +4,8 @@ import type { DesktopClientBridge, DesktopCommand, DesktopUpdateState } from './
 const client: DesktopClientBridge = {
   version: 1,
   getConnection: () => ipcRenderer.invoke('desktop-client:get-connection'),
+  getLocalePreference: () => ipcRenderer.invoke('desktop-client:get-locale'),
+  setLocalePreference: preference => ipcRenderer.invoke('desktop-client:set-locale', preference),
   changeConnection: (serverForm?: boolean) => ipcRenderer.invoke('desktop-client:change-connection', serverForm === true),
   openBrowser: () => ipcRenderer.invoke('desktop-client:open-browser'),
   requestFreshSignIn: (returnPath: string) => ipcRenderer.invoke('desktop-client:fresh-sign-in', returnPath),
