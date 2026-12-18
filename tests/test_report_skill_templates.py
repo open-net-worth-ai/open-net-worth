@@ -122,3 +122,50 @@ def test_a_file_the_starter_no_longer_ships_is_removed_from_an_unedited_copy(iso
     assert not stale.exists()
     assert (isolated / "monthly-report" / "references" / "slots.md").is_file()
     assert starter_skill_files.write_starter_files("monthly-report") is False
+
+
+_DELIVERING = ("daily-briefing", "weekly-report", "monthly-report")
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize("sid", _DELIVERING)
+def test_it_sends_with_notify_user_when_it_has_it_and_as_before_when_not(sid):
+    deliver = _flat(_starter(sid)["body"].split("## Deliver", 1)[1])
+    assert "If you have `notify_user`, send it once with it" in deliver
+    assert "If the instructions name a channel, use that channel's own tool." in deliver
+    assert "Otherwise send it as today: on Telegram, or by webhook." in deliver
+    assert "`in_app_only`" in deliver
+    assert "connect Telegram or the iPhone app" in deliver
+    assert "`ok: false`" in deliver
+
+
+@pytest.mark.parametrize("sid", ("weekly-report", "monthly-report"))
+def test_a_report_passes_its_artifact_to_notify_user(sid):
+    deliver = _flat(_starter(sid)["body"].split("## Deliver", 1)[1])
+    assert "(a report passes `artifact_id`)" in deliver
+
+
+@pytest.mark.parametrize("sid", (*_DELIVERING, "email-finance-digest"))
+def test_the_greeting_starts_the_first_sentence(sid):
+    body = _flat(_starter(sid)["body"])
+    assert "on its own line" not in body
+    assert "the greeting starts the first sentence" in body.lower()
+
+
+@pytest.mark.parametrize(
+    ("sid", "shipped"),
+    [
+        ("daily-briefing", "b29229ad493dcbdf5bad77dc881aca15771a49855eb5bf1e79df66203dc91854"),
+        ("weekly-report", "e417b1469fef52e65a2b1aaeaa5d0f5f4e44fc13cb68d94bfc963540bd1c2dd6"),
+        ("monthly-report", "a30af698bc7b83c0e567765d9bccd91ce7e05cd401d48a68a36231f2dd5f927e"),
+        (
+            "email-finance-digest",
+            "4e8f48f89b4e4f235ba6a7bbe96e28a3c1438337847da1262a847f9622ddcfcb",
+        ),
+    ],
+)
+def test_an_unedited_copy_of_the_body_before_notify_user_is_refreshed(sid, shipped):
+    assert shipped in skill_store._SUPERSEDED_STARTER_BODIES[sid]

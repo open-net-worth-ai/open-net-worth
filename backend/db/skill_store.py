@@ -1133,6 +1133,8 @@ _SUPERSEDED_STARTER_BODIES: dict[str, frozenset[str]] = {
             "e10f6be9ab6c0f96e720ad9278de6bf7731bd8d99a57923c259fe093ca6ef2a5",
             # 2026-10-11: "Facts about the data" after the framing; now the Gotchas lead.
             "1d2ef5b8e5a6d003ce90c08413a8741efea2636df466c4b801785f1897c0dd07",
+            # 2026-12-18: before notify_user, and a greeting on its own line (flag notify_user).
+            "e417b1469fef52e65a2b1aaeaa5d0f5f4e44fc13cb68d94bfc963540bd1c2dd6",
         }
     ),
     "monthly-report": frozenset(
@@ -1183,6 +1185,8 @@ _SUPERSEDED_STARTER_BODIES: dict[str, frozenset[str]] = {
             "681cf9c68183db5c22b1ec23617bc7f8f7cb12abe4772d590de1bee0fbe726a1",
             # 2026-10-11: "Facts about the data" after the framing; now the Gotchas lead.
             "62cf2698658914932ef97443ddab33dd72fd5b4e01d5fd7695a981bef988563c",
+            # 2026-12-18: before notify_user, and a greeting on its own line (flag notify_user).
+            "a30af698bc7b83c0e567765d9bccd91ce7e05cd401d48a68a36231f2dd5f927e",
         }
     ),
     # 2026-10-11: before the Gotchas section; the trade rules lived in the body (now
@@ -1262,6 +1266,8 @@ _SUPERSEDED_STARTER_BODIES: dict[str, frozenset[str]] = {
             # 2026-11-12: a card bill counted only within 3 days, so one due in 5 went unsaid
             # while the Dashboard flagged it. Now the same week the Dashboard uses.
             "be8d1c0f677e52cacdfc8af1c2b88dc65eaf4d0a47194a2a54e8a204013fc25e",
+            # 2026-12-18: before notify_user, and a greeting on its own line (flag notify_user).
+            "b29229ad493dcbdf5bad77dc881aca15771a49855eb5bf1e79df66203dc91854",
         }
     ),
     # 2026-11-05: before one money test for every email, and connecting each item to the books.
@@ -1280,6 +1286,8 @@ _SUPERSEDED_STARTER_BODIES: dict[str, frozenset[str]] = {
             "8c1ebb1af245d07ad6697f02135aead68ab65d749300f222a8cc351ddf9d245c",
             # 2026-11-06: before security notes were limited to finance apps.
             "d7c70868131e008f640a1fa61bb7370a15259954218acc1610d83390ffeb48fa",
+            # 2026-12-18: before notify_user, and a greeting on its own line (flag notify_user).
+            "4e8f48f89b4e4f235ba6a7bbe96e28a3c1438337847da1262a847f9622ddcfcb",
         }
     ),
     # 2026-11-13: also carry a foreign purchase's original amount and currency through.

@@ -177,13 +177,14 @@ def test_it_opens_with_a_greeting_and_never_announces_the_message():
     assert "`get_profile`" in BODY
     assert 'never announce the message ("several notices need you")' in BODY
     assert "never a name at the start of a sentence" in BODY
-    assert "> Good afternoon, Sam." in BODY
+    # The greeting shares a line with the point, so a Lock Screen preview shows the point.
+    assert "> Good afternoon, Sam — your wallet's password was changed" in BODY
 
 
 def test_it_says_what_period_it_went_through():
     # Without it the owner couldn't tell how far back a message looked.
     assert '"I went through your email since last night"' in BODY
-    assert "> I went through your email since last night." in BODY
+    assert "I went through your email since last night." in BODY
 
 
 def test_what_was_logged_says_what_to_correct_and_what_may_be_missing():

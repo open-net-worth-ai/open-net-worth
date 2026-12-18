@@ -121,17 +121,24 @@ If it fails, say so in one line and carry on to delivery.
 
 ## Deliver
 
-When neither Telegram nor a webhook is set up, the run itself is where they read it: write the
-note as your reply and link the report, then one short line saying they can connect Telegram in
-Connectors to get it on their phone. Never end a run with only "delivery is blocked".
+When nobody asked for it to be sent, add one friendly line, no recap. Otherwise send the note
+below with the report's `artifact_id` (the PDF only if they asked for one) and no `title`. If the
+instructions name a channel, use that channel's own tool. If you have `notify_user`, send it once
+with it (a report passes `artifact_id`). Otherwise send it as today: on Telegram, or by webhook.
 
-When the instructions ask for Telegram, call `telegram_send_message` once with `artifact_id` (the
-PDF only if they asked for one) and no `title`. The `message` is your note to someone you know:
-"Hi <nickname>," on its own line, a blank line, then a few short sentences on what mattered this
-week, rounded the way a person would ("about a quarter", "just over <CUR> 400"), with an offer to
-dig in only when something is worth it. No headings, lists, emoji or exclamation marks about
-money.
+The `message` is your note to someone you know. Start with "Hi <nickname>,": the greeting starts
+the first sentence, and that sentence is the point — what mattered most this week, not a line of
+its own ("Hi Sam, last week was an ordinary one apart from…"); a Lock Screen preview shows only
+the start of it. Then a few short sentences on what else mattered, rounded the way a person would
+("about a quarter", "just over <CUR> 400"), with an offer to dig in only when something is worth
+it. No headings, lists, emoji or exclamation marks about money.
 
-Never send a second, text-only copy. If the result shows `skipped`, `unsupported`, `error` or
-`sent: 0`, say plainly that the report was created but did not reach them. In a chat with no
-delivery asked, add one friendly line, no recap.
+Never send a second, text-only copy. If `notify_user` returns `in_app_only`, nothing outside the
+app is connected: write the note as your reply and link the report, then one short line saying
+they can connect Telegram or the iPhone app to get it on their phone. If it returns `ok: false`,
+or Telegram or the webhook shows `skipped`, `unsupported`, `error` or `sent: 0`, say plainly that
+the report was created but did not reach them.
+
+With no `notify_user`, Telegram or webhook set up, the run itself is where they read it: write
+the note as your reply and link the report, then one short line saying they can connect
+Telegram in Connectors to get it on their phone. Never end a run with only "delivery is blocked".
