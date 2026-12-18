@@ -198,7 +198,7 @@ describe('PropTable', () => {
     mockFetches()
     renderTable()
     fireEvent.click(await screen.findByRole('button', { name: 'Fun group options' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Exclude from the split' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out of your budget' }))
     await waitFor(() =>
       expect(verbCalls()).toContainEqual({
         engine_id: 'proportional',
@@ -702,11 +702,11 @@ describe('PropTable — spending the split leaves out, and spending no envelope 
     expect(within(outside).getByText('not planned, so it reduces your savings')).toBeTruthy()
   })
 
-  it('unticking "Count in the split" in the editor takes that envelope out', async () => {
+  it('unticking "Include in your budget" in the editor takes that envelope out', async () => {
     mockFetches()
     renderTable()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gifts' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Count in the split' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include in your budget' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(verbCalls()).toContainEqual({

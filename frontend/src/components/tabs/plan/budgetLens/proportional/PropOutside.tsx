@@ -1,6 +1,6 @@
 // budgetLens/proportional/PropOutside.tsx — the 50/30/20 table's two sections below the groups
 // (owner, 2026-09-28: "do all of them"): EXCLUDED — envelopes taken out of the split on their own
-// (still in their Zero-Based group; drag one here, or untick "Count in the split" in its editor) —
+// (still in their Zero-Based group; drag one here, or untick "Include in your budget" in its editor) —
 // and NOT IN AN ENVELOPE — spending no row owns, uncategorized or in a category no envelope holds.
 // That spend already comes out of savings; before this it had no row to be seen in.
 import type { DragEvent } from 'react'
