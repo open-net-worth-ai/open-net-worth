@@ -167,8 +167,11 @@ async def notify_user(input_data: dict):
     off = _notify_user_off()
     if off:
         return json.dumps({"error": off}), None
+    message = input_data.get("message") or ""
+    if not message.strip() and not (input_data.get("artifact_id") or "").strip():
+        return json.dumps({"error": "message is required: write what the user should read."}), None
     try:
-        result = await send_to_owner(input_data.get("message") or "", input_data.get("artifact_id"))
+        result = await send_to_owner(message, input_data.get("artifact_id"))
     except OpenNetWorthError as exc:
         return json.dumps({"error": exc.message or str(exc)}), None
     return json.dumps(result, ensure_ascii=False), None

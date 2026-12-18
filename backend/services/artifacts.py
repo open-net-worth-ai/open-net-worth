@@ -71,6 +71,14 @@ def claim_delivery(artifact_id: str, channel: str) -> bool:
     return True
 
 
+def release_delivery(artifact_id: str, channel: str) -> None:
+    """Undo ``claim_delivery`` for a delivery that did not get there, so a retry this turn
+    tries again instead of reading a lost report as already sent."""
+    ctx = _turn_ctx.get()
+    if ctx is not None:
+        ctx.get("delivered", set()).discard((artifact_id, channel))
+
+
 def _derive_filename(title: str, filename: str | None, artifact_type: str) -> str:
     """A safe, human download filename: basename only, forced extension.
 

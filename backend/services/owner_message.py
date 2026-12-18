@@ -37,7 +37,7 @@ async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
     session_id = artifacts_service.current_session_id()
     signal_id = _in_app_row(message, session_id, artifact_id)
 
-    available = notify_routes.available_channel_ids()
+    available = _available()
     chosen = notify_routes.lucius_channels()
     delivered: dict[str, dict] = {
         cid: {"skipped": "not_set_up"} for cid in chosen if cid not in available
@@ -50,7 +50,28 @@ async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
     if texts:
         target = _open_target(signal_id, session_id, artifact_id)
         delivered.update(await notify(message, channels=texts, title=TITLE, open=target))
-    return {"ok": _reached(delivered, targets), "delivered": delivered, "in_app_only": not targets}
+    ok = _reached(delivered, targets)
+    if artifact_id and not ok:
+        _release(artifact_id, files, delivered)
+    return {"ok": ok, "delivered": delivered, "in_app_only": not targets}
+
+
+def _available() -> set[str]:
+    """Channels connected now; an unreadable connector list counts as none, so the in-app row
+    already written stands and every chosen channel is reported not set up."""
+    try:
+        return notify_routes.available_channel_ids()
+    except Exception:
+        logger.warning("notify_user: could not read the connected channels", exc_info=True)
+        return set()
+
+
+def _release(artifact_id: str, files: list[str], delivered: dict[str, dict]) -> None:
+    """Nothing reached the owner: drop this turn's claims so a retry sends the report again."""
+    artifacts_service.release_delivery(artifact_id, _OWNER_CLAIM)
+    for cid in files:
+        if not delivered.get(cid, {}).get("sent"):
+            artifacts_service.release_delivery(artifact_id, cid)
 
 
 def _in_app_row(message: str, session_id: str | None, artifact_id: str | None) -> str:
@@ -108,8 +129,5 @@ def _reminded_commitment() -> str | None:
 
 def reached_channels() -> list[str]:
     """The channels a ``notify_user`` call would try now: chosen and available. Never raises."""
-    try:
-        available = notify_routes.available_channel_ids()
-    except Exception:
-        return []
+    available = _available()
     return [cid for cid in notify_routes.lucius_channels() if cid in available]

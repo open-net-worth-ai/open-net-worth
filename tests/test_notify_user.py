@@ -323,3 +323,45 @@ def test_a_run_records_each_chosen_available_channel(owner, monkeypatch):
         assert run_context.collected() == {"connectors": ["phone_push"]}
     finally:
         run_context.reset(token)
+
+
+def test_a_report_nobody_got_is_tried_again_in_the_same_turn(owner, report):
+    _choose(["telegram"])
+    owner.telegram.result = {"sent": 0}
+    first = _send("Spending up 5.8%", report["id"])
+    assert first["ok"] is False
+
+    owner.telegram.result = {"sent": 1}
+    second = _send("Spending up 5.8%", report["id"])
+
+    assert second["ok"] is True
+    assert second["delivered"] == {"telegram": {"sent": 1}}
+    assert len(owner.telegram.docs) == 2
+
+
+def test_an_unreadable_connector_list_keeps_the_in_app_row(owner, monkeypatch):
+    def boom():
+        raise RuntimeError("connectors unreadable")
+
+    monkeypatch.setattr(notify_routes, "available_channel_ids", boom)
+
+    result = _send("Hello")
+
+    assert result["delivered"] == {
+        "telegram": {"skipped": "not_set_up"},
+        "phone_push": {"skipped": "not_set_up"},
+    }
+    assert (result["ok"], result["in_app_only"]) == (True, True)
+    assert len(_rows()) == 1
+    assert owner.phone.pushes == [] and owner.telegram.texts == []
+
+
+@pytest.mark.parametrize("message", ["", "   \n"])
+def test_a_blank_message_without_a_report_is_refused(owner, message):
+    from backend.ai.tools.notifications import notify_user
+
+    out, _ = asyncio.run(notify_user({"message": message}))
+
+    assert "message" in json.loads(out)["error"]
+    assert _rows() == []
+    assert owner.phone.pushes == [] and owner.telegram.texts == []
