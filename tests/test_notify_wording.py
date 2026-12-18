@@ -221,3 +221,60 @@ def test_a_queued_run_opens_with_the_new_wording(db_isolated):
         session_id = adapter.materialize_automation_session(run, automation)
     opening = assistant.load_session_durable(session_id)[0]["content"][0]["text"]
     assert opening == f"Send me my daily briefing on yesterday. {NEW}"
+
+
+async def _continue(monkeypatch, automation):
+    from backend.ai import memory_idle
+    from backend.services.automations import runs
+
+    baseline = {"id": "run-resumed", "session_id": "automation-wording-resumed", "steps": []}
+    seen: dict = {}
+    monkeypatch.setattr(runs, "begin_automation_continuation", lambda _sid: (automation, baseline))
+    monkeypatch.setattr(runs, "reconcile_automation_continuation", lambda *_a: None)
+    monkeypatch.setattr(runs, "persist_automation_progress", lambda *_a: None)
+    monkeypatch.setattr(
+        assistant, "load_session_durable", lambda _sid: [{"role": "user", "content": "x"}]
+    )
+    monkeypatch.setattr(adapter, "_persist_automation_history", lambda *_a: None)
+    monkeypatch.setattr(memory_idle, "schedule_extraction", lambda *_a: None)
+    real_bind = adapter.bind_automation_approval
+
+    def bind(context):
+        seen["allowed"] = set(context.always_allowed_tools)
+        return real_bind(context)
+
+    monkeypatch.setattr(adapter, "bind_automation_approval", bind)
+
+    async def source_factory(request):
+        seen["text"] = request.instructions
+
+        async def events():
+            yield {"type": "turn_done", "usage": {}}
+
+        return events()
+
+    async for _event in adapter._stream_continuation(baseline["session_id"], source_factory):
+        pass
+    return seen
+
+
+@pytest.mark.asyncio
+async def test_a_run_resumed_after_approval_with_the_flag_on_is_offered_notify_user(
+    db_isolated, monkeypatch
+):
+    automation = _stored_automation()
+    with flags(notify_user=True):
+        seen = await _continue(monkeypatch, automation)
+    assert seen["text"] == f"Send me my daily briefing on yesterday. {NEW}"
+    assert "notify_user" in seen["allowed"]
+
+
+@pytest.mark.asyncio
+async def test_a_run_resumed_after_approval_with_the_flag_off_reads_what_is_stored(
+    db_isolated, monkeypatch
+):
+    automation = _stored_automation()
+    with flags(notify_user=False):
+        seen = await _continue(monkeypatch, automation)
+    assert seen["text"] == f"Send me my daily briefing on yesterday. {OLD}"
+    assert "notify_user" not in seen["allowed"]

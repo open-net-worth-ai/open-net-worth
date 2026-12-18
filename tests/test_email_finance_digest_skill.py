@@ -227,3 +227,10 @@ def test_with_no_period_it_looks_back_three_days_and_says_nothing_of_an_empty_lo
     # One day missed a failed payment by eleven minutes; a week led with six-day-old alerts.
     assert "Read the period you were given, or else the last 3 days." in BODY
     assert "When nothing was logged and every such email opened, leave logging out" in BODY
+
+
+def test_a_channel_the_owner_named_comes_before_notify_user():
+    deliver = " ".join(BODY.split("## Deliver", 1)[1].split())
+    assert "(with `notify_user` if you have it)" in deliver
+    named = deliver.index("If the instructions name a channel, use that channel's own tool.")
+    assert named < deliver.index("Otherwise use `notify_user` if you have it, or send it as today.")

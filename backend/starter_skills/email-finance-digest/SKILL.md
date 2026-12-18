@@ -60,7 +60,7 @@ An example of the tone, not the content:
 
 ## Deliver
 
-Send one message, to wherever you were told to send it (with `notify_user` if you have it), with no `title`. If the result shows `skipped`, `error` or `sent: 0`, say plainly that it did not reach them. When you weren't told where, the message is your reply.
+Send one message, to wherever you were told to send it (with `notify_user` if you have it), with no `title`. If the instructions name a channel, use that channel's own tool. Otherwise use `notify_user` if you have it, or send it as today. If the result shows `skipped`, `error` or `sent: 0`, say plainly that it did not reach them. When you weren't told where, the message is your reply.
 
 When nothing was logged and nothing made the cut, send nothing. If they asked you directly, say in one line that nothing needs them.
 
