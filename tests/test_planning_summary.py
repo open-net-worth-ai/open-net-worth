@@ -440,3 +440,24 @@ def test_ahead_of_pace_is_judged_on_the_server():
     assert _ahead_of_pace({"budgeted_total": 0, "pct_of_budget": 90}, 10) is False
     assert _ahead_of_pace({"budgeted_total": 500, "pct_of_budget": 60}, 50) is True
     assert _ahead_of_pace({"budgeted_total": 500, "pct_of_budget": 55}, 50) is False
+
+
+def test_home_spending_summary_ties_gross_spend_to_the_net_categories(env):
+    """Owner, 2026-12-18: a S$3,550 gap between "total spent" and the category table that
+    Lucius could not explain. The table is net of money paid back into a category; the total
+    is gross. The summary now says how one becomes the other, exactly."""
+    from backend.core.ids import new_id
+
+    _seed()
+    refund = {**_income("2026-06-20", 120), "category": _FOOD, "id": new_id("txn")}
+    svc.transactions.replace_all([*svc.transactions.all(), refund])
+
+    s = budget_lens.home_spending_summary(month=6, year=2026)
+
+    assert s["total_spent"] == s["paid_out"] == 1525.0
+    assert s["paid_back"] == 120.0
+    food = next(c for c in s["by_category"] if c["spent"] == 480.0)
+    assert food
+    assert s["net_spent"] == round(sum(c["spent"] for c in s["by_category"]), 2)
+    assert round(s["paid_out"] - s["paid_back"] - s["not_in_categories"], 2) == s["net_spent"]
+    assert s["not_in_categories"] == 0.0

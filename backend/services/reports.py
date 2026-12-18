@@ -680,6 +680,12 @@ def _render_spending(data: dict, base: str) -> str:
         '<table class="kv">'
         + _kv_row("Month", _esc(month_name))
         + _kv_row("Total spent", _money(s.get("total_spent"), base), strong=True)
+        + (
+            _kv_row("Paid back into categories", _money(s.get("paid_back"), base))
+            + _kv_row("Net of money paid back", _money(s.get("net_spent"), base))
+            if s.get("paid_back")
+            else ""
+        )
         + _kv_row("Total available (budget)", _money(s.get("total_available"), base))
         + _kv_row("Budget used", _pct(s.get("pct_budget_used")))
         + _kv_row("Daily burn rate", _money(s.get("daily_rate"), base))

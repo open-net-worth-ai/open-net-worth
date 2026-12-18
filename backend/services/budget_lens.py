@@ -243,6 +243,70 @@ def safe_to_spend_view(vm: ViewModel, table: dict, days_left: int) -> dict:
     }
 
 
+def _paid_back(txns: list[dict], ym: str, base: str, rates: dict) -> float:
+    """Money paid back into SPENDING categories this month: income filed under an expense
+    category (a refund, a friend settling up). Each category's ``spent`` is net of it, while
+    ``total_spent`` is every expense, gross — without this figure the two never tie."""
+    from backend.core.fx import txn_split_base_amount
+    from backend.services import categories as categories_service
+
+    kinds: dict[str, str] = {}
+
+    def spending(cat: str | None) -> bool:
+        if not cat:
+            return False
+        if cat not in kinds:
+            kinds[cat] = categories_service.kind_for(cat)
+        return kinds[cat] == "expense"
+
+    total = 0.0
+    for t in txns:
+        if (
+            t.get("deleted")
+            or t.get("kind") != "income"
+            or not (t.get("date") or "").startswith(ym)
+        ):
+            continue
+        if t.get("splits"):
+            total += sum(
+                txn_split_base_amount(t, sp, base, rates)
+                for sp in t["splits"]
+                if spending(sp.get("category"))
+            )
+        elif spending(t.get("category")):
+            total += ledger_service.txn_base_amount(t, base, rates)
+    return round(total, 2)
+
+
+def _spending_reconciliation(
+    *,
+    month_txns_all: list[dict],
+    ym: str,
+    base: str,
+    rates: dict,
+    total_spent: float,
+    categories: list[dict],
+) -> dict:
+    """How gross spending becomes the category table, so a reader (Lucius above all) never
+    has to guess at the gap: ``total_spent − paid_back − not_in_categories == net_spent``,
+    exactly. ``not_in_categories`` is spend the budget does not count against a category (an
+    account outside the plan, before its tracking start) plus categories paid back more than
+    was spent (they read 0, never negative)."""
+    paid_back = _paid_back(month_txns_all, ym, base, rates)
+    net_spent = round(sum(c["spent"] for c in categories), 2)
+    return {
+        "paid_out": total_spent,
+        "paid_back": paid_back,
+        "net_spent": net_spent,
+        "not_in_categories": round(total_spent - paid_back - net_spent, 2),
+        "totals_note": (
+            "total_spent (= paid_out) is every expense, gross. Each by_category row is net of "
+            "money paid back into it, so the rows add up to net_spent. "
+            "paid_out − paid_back − not_in_categories = net_spent."
+        ),
+    }
+
+
 def home_spending_summary(
     *,
     month: int | None = None,
@@ -339,6 +403,15 @@ def home_spending_summary(
         reverse=True,
     )
 
+    reconciliation = _spending_reconciliation(
+        month_txns_all=txns,
+        ym=ym,
+        base=base,
+        rates=rates,
+        total_spent=total_spent,
+        categories=category_summary,
+    )
+
     if total_available > 0:
         spend_frac = total_spent / total_available
         month_frac = days_elapsed / days_in_month
@@ -367,6 +440,7 @@ def home_spending_summary(
         "daily_rate": round(daily_rate, 2),
         "projected_total": round(daily_rate * days_in_month, 2),
         "by_category": category_summary,
+        **reconciliation,
         "by_source": source_summary,
         "transaction_count": len(month_txns),
         "base_currency": base,

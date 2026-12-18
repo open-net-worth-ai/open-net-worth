@@ -759,6 +759,9 @@ class GetSpendingSummaryInput(ToolInput):
     description=(
         "Get an expense-only spending summary: total spent vs budget, burn rate, "
         "category breakdown, and by-source breakdown. "
+        "total_spent is every expense, gross; each by_category row is net of money paid back "
+        "into it (refunds, people settling up), so the rows add to net_spent: "
+        "paid_out − paid_back − not_in_categories = net_spent. Quote these, never re-derive the gap. "
         "Use for 'how am I doing on spending?' or budget-vs-actual questions. "
         "For the full cash flow picture (income + expenses + investments), use get_ledger_summary."
     ),

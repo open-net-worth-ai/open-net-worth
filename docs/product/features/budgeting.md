@@ -235,7 +235,10 @@ see a change before it happens, such as a raise, ask Lucius to simulate it.
 
 **In** and **Out** are gross: a refund or reimbursement counts as money in, and the purchase it
 undoes still counts as money out. [Reports](dashboard.md) nets refunds against their categories
-instead, so the same month can look smaller there, by about the refunds on each side. A past
+instead, so the same month can look smaller there, by about the refunds on each side. The
+monthly spending summary (and Lucius, when you ask how your spending is going) shows both and the
+step between them: **total spent** is every purchase, **paid back** is money returned into a
+spending category, and the categories add up to what is left, so the gap is never a mystery. A past
 month before any of your cash accounts was tracked (before the first account's starting balance)
 shows its flow but **Before tracking** in place of a balance, because nothing was counted yet.
 
