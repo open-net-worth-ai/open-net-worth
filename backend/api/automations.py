@@ -146,6 +146,15 @@ def get_automation_activity():
     return automation_activity()
 
 
+@router.get("/api/automations/{automation_id}")
+def get_automation(automation_id: str):
+    """ONE Automation — a detail screen never has to page the list to find its own row."""
+    automation = AutomationStore().find_by_id(automation_id)
+    if automation is None:
+        raise HTTPException(404, "automation not found")
+    return automation
+
+
 @router.post("/api/automations", status_code=status.HTTP_201_CREATED)
 def create_automation(body: AutomationCreate):
     try:
