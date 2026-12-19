@@ -375,6 +375,7 @@ def test_bridge_registry_has_the_three_reference_stores_plus_the_money_six():
             "news_sources.json",
             "intel_stories.json",
             "dashboard_layout.json",
+            "account_arrangement.json",
             "artifacts.json",
             "attachments.json",  # was "uploads.json" — revision 0041, cross-channel-attachments RFC Phase 2
             "receipts.json",  # revision 0042, cross-channel-attachments RFC Phase 4

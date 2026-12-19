@@ -31,6 +31,7 @@ import { useSidebarPeek } from '../../../hooks/useSidebarPeek'
 import { localIso, fDate } from '../../../utils/format'
 import './accounts.css'
 
+import { useAccountArrangement } from './useAccountArrangement'
 import { useAccountsLedger, type CreatedTxn, AccountDeleteConflictError } from './useAccountsLedger'
 import {
   fromApiAccount,
@@ -520,6 +521,9 @@ export function AccountsTab({
   } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const showToast = useCallback((m: string) => setToast(m), [])
+  const arrangementState = useAccountArrangement(L.refreshAccounts, () =>
+    showToast(tr('accounts.arrange.saveFailed')),
+  )
   // A finished reconcile is the moment the book is proven against the bank — it earns the
   // same burst as clearing the review deck. Keyed so a second reconcile replays it.
   const [reconcileBurst, setReconcileBurst] = useState(0)
@@ -2197,6 +2201,7 @@ export function AccountsTab({
       >
         {!isMobile && !collapsed && (
           <Sidebar
+            arrangementState={arrangementState}
             accounts={accounts}
             groups={L.groups}
             totals={totals}
@@ -2218,6 +2223,7 @@ export function AccountsTab({
             onMouseLeave={peek.leave}
           >
             <Sidebar
+              arrangementState={arrangementState}
               accounts={accounts}
               groups={L.groups}
               totals={totals}
@@ -2464,6 +2470,7 @@ export function AccountsTab({
             className="acct-side-sheet"
           >
             <Sidebar
+              arrangementState={arrangementState}
               sheet
               accounts={accounts}
               groups={L.groups}

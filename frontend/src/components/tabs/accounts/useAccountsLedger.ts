@@ -240,6 +240,8 @@ export interface AccountsLedgerState {
   /** Returns a Promise so a caller that needs the refreshed data (e.g. a just-created category
    *  appearing in the categories list) can await it instead of racing a fire-and-forget reload. */
   refresh: () => Promise<void>
+  /** Re-read the accounts alone, e.g. after their order changed. */
+  refreshAccounts: () => Promise<void>
   refreshTxns: () => void
 }
 
@@ -1169,6 +1171,7 @@ export function useAccountsLedger(onMutate?: () => void): AccountsLedgerState {
     reconcile,
     confirmHeldTotal,
     refresh,
+    refreshAccounts,
     refreshTxns,
   }
 }

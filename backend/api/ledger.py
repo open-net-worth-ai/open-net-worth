@@ -32,6 +32,7 @@ from backend.core.errors import (
 from backend.core.txn_sources import display_source, ext_ref_pairs
 from backend.core.user_time import user_today
 from backend.models.transaction import TxnKind
+from backend.services import account_arrangement as arrangement_svc
 from backend.services import audit as audit_svc
 from backend.services import categories as cat_svc
 from backend.services import connector_snapshots, email_snapshots, payee_registry, transaction_links
@@ -480,7 +481,7 @@ def get_accounts(include_archived: bool = False):
     _t3 = _time.perf_counter()
     # account_with_balance adds balance/balance_base + cleared_balance/cleared_balance_base
     # (cleared/reconcile MVP) + the derived opening fields, over the shared txn list.
-    result = svc.accounts_with_balances(accts, txns, idx=idx)
+    result = arrangement_svc.arrange(svc.accounts_with_balances(accts, txns, idx=idx))
     _t4 = _time.perf_counter()
     _perf_log.info(
         "PERF get_accounts txns_all=%.1fms query_accounts=%.1fms opening_index=%.1fms "
@@ -525,6 +526,28 @@ def get_tracking_health():
     from backend.services import tracking_start
 
     return tracking_start.tracking_health()
+
+
+class AccountArrangementUpdate(BaseModel):
+    sort: Optional[Literal["order", "name", "balance"]] = None
+    group_by_institution: Optional[bool] = None
+    order: Optional[list[str]] = None
+
+
+@router.get("/api/accounts/arrangement")
+def get_account_arrangement():
+    """The owner's order of accounts, the sort in use, and whether institutions are grouped.
+    Registered before ``/{account_id}`` so the literal path wins."""
+    return arrangement_svc.get_arrangement()
+
+
+@router.put("/api/accounts/arrangement")
+def update_account_arrangement(body: AccountArrangementUpdate):
+    """Save any of the three; an omitted field keeps its value. ``GET /api/accounts`` then
+    returns accounts in that order."""
+    return arrangement_svc.update_arrangement(
+        sort=body.sort, group_by_institution=body.group_by_institution, order=body.order
+    )
 
 
 @router.get("/api/accounts/{account_id}")

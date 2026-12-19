@@ -154,6 +154,10 @@ DASHBOARD_LAYOUT_JSON = (
 )  # Overview widget-dashboard layout: named views, each a flat array of widget instances
 # (position/size/config/title/limit/alert only — never a derived figure). User-authored
 # planning config like PLAN_STATE_JSON — checkpoint-INCLUDED, portable.
+ACCOUNT_ARRANGEMENT_JSON = (
+    DATA_DIR / "account_arrangement.json"
+)  # the owner's order of accounts, its sort and institution grouping — a bundle file name only
+# (the data is the account_arrangements table); checkpoint-INCLUDED, portable.
 WATCHLIST_JSON = DATA_DIR / "watchlist.json"
 # Standalone ticker-keyed price alerts, decoupled from watchlist items (ADR 0014).
 # Durable user money-config like watchlist.json: checkpoint-INCLUDED and portable.

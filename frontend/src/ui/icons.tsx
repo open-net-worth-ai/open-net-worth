@@ -53,6 +53,8 @@ export {
   ArrowUp,
   ArrowDown,
   ArrowUpDown,
+  // ── Accounts sidebar: the drag handle in Reorder ──
+  GripVertical,
   // ── Connectors directory: the phone's category filter (beside Sort) ──
   ListFilter,
   // ── Accounts register: the Display picker (columns + hidden rows) ──

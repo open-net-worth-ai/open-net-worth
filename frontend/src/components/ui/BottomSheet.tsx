@@ -68,9 +68,17 @@ export function BottomSheet({
 
   return createPortal(
     <>
-      <div ref={scrimRef} className="kebab-sheet-scrim" onClick={onClose} aria-hidden="true" />
+      {/* Both are still part of a Modal they were opened from (Modal's isOutsideExempt). */}
+      <div
+        ref={scrimRef}
+        className="kebab-sheet-scrim"
+        data-portal-layer
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         className={'kebab-sheet' + (tall ? ' kebab-sheet--tall' : '')}
+        data-portal-layer
         role="dialog"
         aria-label={title}
         ref={sheetRef}

@@ -65,6 +65,7 @@ from pathlib import Path
 
 from backend.core.paths import statements_files_dir
 from backend.paths import (
+    ACCOUNT_ARRANGEMENT_JSON,
     ACCOUNTS_JSON,
     ACTIONS_JSON,
     AGENTS_JSON,
@@ -213,6 +214,8 @@ PORTABLE_FILES: list[Path] = [
     # Overview widget-dashboard layout (named views, each a flat widget-instance array) —
     # user-authored layout config, like PLAN_STATE_JSON above.
     DASHBOARD_LAYOUT_JSON,
+    # The owner's order of accounts — it names account ids, so it travels with ACCOUNTS_JSON.
+    ACCOUNT_ARRANGEMENT_JSON,
     # Envelope decoupling (envelope-not-category.md decision 8): the budget-axis entity +
     # its two adjacent stores were checkpoint-covered but NOT portable — a latent export gap
     # this RFC fixes. All three are user-authored planning config, like PLAN_STATE_JSON above.
@@ -299,6 +302,7 @@ _DICT_ROOT_FILENAMES: set[str] = {
     WATCHLIST_JSON.name,
     PLAN_STATE_JSON.name,
     DASHBOARD_LAYOUT_JSON.name,
+    ACCOUNT_ARRANGEMENT_JSON.name,
     # {YYYY-MM: {envelope_id: amount}} — a bare dict, not a list (db/budget_assignments_store.py).
     BUDGET_ASSIGNMENTS_JSON.name,
     # {engine_id: payload} — a bare dict, not a list (db/budget_engine_state_store.py).

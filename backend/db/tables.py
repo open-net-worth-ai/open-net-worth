@@ -913,6 +913,15 @@ dashboard_layouts = Table(
     Column("payload", JSON, nullable=False),
 )
 
+# account_arrangements: per-book singleton, the same shape as dashboard_layouts — how the
+# Accounts list is ordered, sorted and grouped (db/account_arrangement_store.py).
+account_arrangements = Table(
+    "account_arrangements",
+    metadata,
+    Column("book_id", Text, ForeignKey("books.id"), primary_key=True),
+    Column("payload", JSON, nullable=False),
+)
+
 # ── memory: user_id-scoped (spec:276), NOT book_id — plain payload_table today (single-user
 # install, no user_id column yet); family mode adds a user_id column in a LATER migration,
 # never book_id — a memory fact is a per-USER relationship with Lucius, not a per-book

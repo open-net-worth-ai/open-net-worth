@@ -398,6 +398,7 @@ from backend.db.attachment_store import is_attachment_id
 from backend.db.owned_assets_legacy import normalize_imported_asset
 from backend.db.tables import (
     DEFAULT_BOOK_ID,
+    account_arrangements,
     accounts,
     actions,
     actual_sync_baselines,
@@ -849,6 +850,10 @@ BRIDGED: dict[str, Bridge] = {
         export_fn=config_io.export_dashboard,
         import_fn=config_io.import_dashboard,
     ),
+    "account_arrangement.json": Bridge(
+        export_fn=config_io.export_account_arrangement,
+        import_fn=config_io.import_account_arrangement,
+    ),
     # Misc stores (plan 4e task 1) — THREE of the four: artifacts/attachments (HYBRID —
     # metadata only, document/parsed-payload bytes stay Tier-4 files) and email_snapshots
     # (FULL MIGRATE, id_field="message_id"). All three were ALREADY LIVE (in
@@ -1214,6 +1219,10 @@ def _wipe_dashboard_layouts(conn: Connection) -> list[Path]:
     return _capture_then_delete(conn, dashboard_layouts, "book_id")
 
 
+def _wipe_account_arrangements(conn: Connection) -> list[Path]:
+    return _capture_then_delete(conn, account_arrangements, "book_id")
+
+
 def _wipe_memory(conn: Connection) -> list[Path]:
     # A forgotten fact's fingerprint belongs to the memory it was forgotten from: a reset or a
     # whole-book import that replaces memory replaces it too (it is not exported on its own).
@@ -1473,6 +1482,7 @@ _WIPE_FNS: dict[str, Callable[[Connection], list[Path]]] = {
     "automations.json": _wipe_automations,
     "alerts.json": _wipe_alerts,
     "dashboard_layout.json": _wipe_dashboard_layouts,
+    "account_arrangement.json": _wipe_account_arrangements,
     "memory.json": _wipe_memory,
     "news_sources.json": _wipe_news_sources,
     # Intel stories (RFC intel-signals-data-model, migration 202608301500) — reached via
