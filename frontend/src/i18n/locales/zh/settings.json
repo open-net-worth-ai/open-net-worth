@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "你持有或关注的标的出现大幅波动。",
   "settings.intel.alerts.kind.news": "新闻分析",
   "settings.intel.alerts.kind.news.sub": "Lucius 解读影响你标的的新闻。",
+  "settings.intel.alerts.kind.lucius": "Lucius 与自动化",
+  "settings.intel.alerts.kind.lucius.sub": "简报、报告、提醒、审批请求和应用连接。",
   "settings.intel.alerts.kindHeader": "更新类型",
   "settings.intel.alerts.inApp": "应用内",
   "settings.intel.alerts.channelOff": "{channel} 已在连接器中关闭，重新开启前将跳过。",

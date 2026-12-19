@@ -156,7 +156,7 @@ def test_a_crash_watch_is_its_own_source(db_isolated):
 def test_the_watch_alert_sender(db_isolated, routes, monkeypatch):
     pushed: list[str] = []
 
-    async def fake_push(ticker, explained):
+    async def fake_push(ticker, explained, story_id=""):
         pushed.append(ticker)
 
     monkeypatch.setattr(watch_analyst, "_push", fake_push)

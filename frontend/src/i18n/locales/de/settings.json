@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "Große Bewegungen bei dem, was du hältst oder beobachtest.",
   "settings.intel.alerts.kind.news": "Nachrichtenanalysen",
   "settings.intel.alerts.kind.news.sub": "Lucius zu Nachrichten, die deine Werte bewegen.",
+  "settings.intel.alerts.kind.lucius": "Lucius & Automatisierungen",
+  "settings.intel.alerts.kind.lucius.sub": "Briefings, Berichte, Erinnerungen, Freigabeanfragen und App-Verbindungen.",
   "settings.intel.alerts.kindHeader": "Art der Meldung",
   "settings.intel.alerts.inApp": "In der App",
   "settings.intel.alerts.channelOff": "{channel} ist unter Anbindungen ausgeschaltet und wird übersprungen, bis du es wieder einschaltest.",

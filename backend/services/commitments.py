@@ -866,3 +866,15 @@ def update_action(commitment_id: str, action_id: str, changes: dict) -> dict | N
 
 def set_loan(commitment_id: str, loan: dict | None) -> dict | None:
     return CommitmentsStore().set_loan(commitment_id, loan)
+
+
+def commitment_for_reminder(automation_id: str) -> str | None:
+    """The commitment whose to-do this Automation reminds the owner of, or ``None``."""
+    wanted = (automation_id or "").strip()
+    if not wanted:
+        return None
+    for commitment in CommitmentsStore().all():
+        for action in commitment.get("actions") or []:
+            if action.get("reminder_automation_id") == wanted:
+                return commitment.get("id")
+    return None

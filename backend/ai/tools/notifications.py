@@ -56,41 +56,47 @@ class TelegramMessageInput(ChannelMessageInput):
     )
 
 
-def _send_result(delivered: dict[str, dict]) -> str:
+def _send_result(delivered: dict[str, dict], copied: bool = False) -> str:
     """``ok`` means the message got there. A channel swallows its own send failures and reports
     ``sent: 0``, so an unconditional ``ok: true`` let an unattended run read a lost message as a
-    success. A file the turn already sent has got there, so that skip still counts."""
+    success. A file the turn already sent has got there, so that skip still counts. A copy on
+    the iPhone is reported beside it, never as the named channel's own success."""
     reached = any(
         result.get("sent") or result.get("skipped") == "already_sent_this_turn"
         for result in delivered.values()
     )
-    return json.dumps({"ok": bool(reached), "delivered": delivered}, ensure_ascii=False)
+    payload: dict = {"ok": bool(reached), "delivered": delivered}
+    if copied:
+        payload["copied_to_iphone"] = True
+    return json.dumps(payload, ensure_ascii=False)
 
 
 async def _send_to_channel(channel: str, input_data: dict) -> tuple[str, None]:
     from backend.core.errors import OpenNetWorthError
     from backend.services.notify import notify as send_notification
     from backend.services.notify import notify_document
+    from backend.services.owner_message import copy_to_phone
 
+    message = input_data.get("message") or ""
     artifact_id = (input_data.get("artifact_id") or "").strip()
     if artifact_id:
         try:
             delivered = await notify_document(
                 artifact_id,
-                input_data.get("message") or "",
+                message,
                 channels=[channel],
                 title=input_data.get("title"),
             )
         except OpenNetWorthError as exc:
             return json.dumps({"error": exc.message or str(exc)}), None
-        return _send_result(delivered), None
+        return _send_result(delivered, await copy_to_phone(message, artifact_id)), None
 
     delivered = await send_notification(
-        input_data.get("message") or "",
+        message,
         channels=[channel],
         title=input_data.get("title"),
     )
-    return _send_result(delivered), None
+    return _send_result(delivered, await copy_to_phone(message)), None
 
 
 @tool(
@@ -124,3 +130,54 @@ async def telegram_send_message(input_data: dict):
 )
 async def webhook_send_message(input_data: dict):
     return await _send_to_channel("webhook", input_data)
+
+
+_NOTIFY_USER_OFF = (
+    "notify_user is switched off on this install. Use telegram_send_message or "
+    "webhook_send_message instead."
+)
+
+
+def _notify_user_off() -> Optional[str]:
+    """The refusal while flag ``notify_user`` is off (as the paper-trading tools refuse), else
+    ``None``. The flag also keeps the tool out of the offer (``catalog.FLAGGED_TOOLS``)."""
+    from backend.services.notify_routes import lucius_enabled
+
+    return None if lucius_enabled() else _NOTIFY_USER_OFF
+
+
+class NotifyUserInput(ToolInput):
+    message: str = Field(description="The message, sent verbatim.")
+    artifact_id: Optional[str] = Field(
+        default=None, description="A report's artifact_id from create_artifact."
+    )
+
+
+@tool(
+    "notify_user",
+    description=(
+        "Message the user where they chose to hear from you: their iPhone, Telegram, webhook "
+        "or email. Use this for every message, reminder, alert or report you send them, unless "
+        "they named a channel. Open with the point: a phone shows only the first lines. Pass "
+        "artifact_id to send a report you created; the message goes with it. in_app_only means "
+        "they have nothing connected outside the app."
+    ),
+    input_schema=schema_of(NotifyUserInput, tool_name="notify_user"),
+    mutates=("notification_log",),
+    external_effect=True,
+)
+async def notify_user(input_data: dict):
+    from backend.core.errors import OpenNetWorthError
+    from backend.services.owner_message import send_to_owner
+
+    off = _notify_user_off()
+    if off:
+        return json.dumps({"error": off}), None
+    message = input_data.get("message") or ""
+    if not message.strip() and not (input_data.get("artifact_id") or "").strip():
+        return json.dumps({"error": "message is required: write what the user should read."}), None
+    try:
+        result = await send_to_owner(message, input_data.get("artifact_id"))
+    except OpenNetWorthError as exc:
+        return json.dumps({"error": exc.message or str(exc)}), None
+    return json.dumps(result, ensure_ascii=False), None

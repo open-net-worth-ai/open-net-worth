@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "Biến động lớn ở những gì bạn nắm giữ hoặc theo dõi.",
   "settings.intel.alerts.kind.news": "Phân tích tin tức",
   "settings.intel.alerts.kind.news.sub": "Lucius bình luận tin tức tác động đến các mã của bạn.",
+  "settings.intel.alerts.kind.lucius": "Lucius & Tự động hóa",
+  "settings.intel.alerts.kind.lucius.sub": "Bản tin, báo cáo, lời nhắc, yêu cầu phê duyệt và kết nối ứng dụng.",
   "settings.intel.alerts.kindHeader": "Loại cập nhật",
   "settings.intel.alerts.inApp": "Trong ứng dụng",
   "settings.intel.alerts.channelOff": "{channel} đang tắt trong Kết nối, nên sẽ bị bỏ qua cho đến khi bạn bật lại.",

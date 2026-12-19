@@ -584,6 +584,8 @@
   "settings.intel.alerts.kind.watch.sub": "Big moves on what you hold or watch.",
   "settings.intel.alerts.kind.news": "News analyses",
   "settings.intel.alerts.kind.news.sub": "Lucius on news that moves your names.",
+  "settings.intel.alerts.kind.lucius": "Lucius & Automations",
+  "settings.intel.alerts.kind.lucius.sub": "Briefings, reports, reminders, approval requests and app connections.",
   "settings.intel.alerts.kindHeader": "Kind of update",
   "settings.intel.alerts.inApp": "In-app",
   "settings.intel.alerts.channelOff": "{channel} is turned off in Connectors, so it's skipped until you turn it back on.",
