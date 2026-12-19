@@ -745,6 +745,12 @@ was IDENTICAL before and after the restore, proving the exclusion holds under a 
 only by `_EXCLUDED_TABLES` membership. Full evidence:
 `.superpowers/sdd/2026-08-08-storage-plan4c-logs/task-4-report.md`.
 
+**`account_arrangements`** (ADR
+`2026-12-19-account-order-is-one-record-per-book`): one row per book, PK `book_id`, payload
+`{sort: order|name|balance, group_by_institution: bool, order: [account ids]}`. Presentation only:
+`GET /api/accounts` applies it; no total or report reads it. Portable as `account_arrangement.json`,
+checkpoint-included, wiped by `/api/reset`.
+
 **The 12 config stores — the last non-connector wave, absorbed (stage-4 cutover, plan 4d Wave
 D, tasks 1-6).** `payees`, `automations`, `alerts` (Tier-1, `book_id=DEFAULT_BOOK_ID`),
 `dashboard_layouts` (per-book singleton, PK is `book_id`), `memory` (Tier-1-adjacent but

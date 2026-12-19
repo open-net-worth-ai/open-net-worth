@@ -105,6 +105,7 @@ REVIEWED_SAFE = frozenset(
     PATCH /api/commitments/{commitment_id}/funding/{funding_id}
     PUT /api/commitments/{commitment_id}/installments
     PATCH /api/commitments/{commitment_id}/installments/{installment_id}
+    PUT /api/accounts/arrangement
     PUT /api/dashboard/layout
     PUT /api/investment-theses/{instrument_id}
     DELETE /api/investment-theses/{instrument_id}

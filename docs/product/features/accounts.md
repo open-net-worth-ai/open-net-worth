@@ -32,6 +32,23 @@ columns. If even that is too wide, it scrolls sideways — every column you chos
 amounts are always in view. While it scrolls, a row that needs review also shows a small dot
 beside its amount, in case the **Source** column is out of view.
 
+### Sort, group and reorder the list
+
+Click the sort icon (two arrows) beside your net worth, at the top of the list, to change:
+
+- **Sort by** — **My order**, **Name** (A to Z) or **Balance** (largest first; for cards and loans,
+  the most owed first). Sorting happens inside each type; the types keep their own order.
+- **Group by institution** — on, two or more accounts of one type at the same institution fold into
+  one row. Off, every account has its own row, with its institution written underneath.
+- **Reorder accounts** — drag a row by its handle, or focus the handle and press the up and down arrow
+  keys. An institution's row moves with all its accounts; open it to reorder them inside. An
+  account can't move to another type. Each move saves right away; **Done** closes the mode.
+
+Your own order is kept when you switch to **Name** or **Balance**: choose **My order** to get it back.
+New accounts go to the end of their type. The sort and the order are the same on every device,
+including the iPhone app, where the sort button is at the top of **Accounts**. The iPhone app
+doesn't fold accounts by institution.
+
 ## Add an account
 
 1. Open **Accounts** and click **Add account** (top right). On a brand-new book, click

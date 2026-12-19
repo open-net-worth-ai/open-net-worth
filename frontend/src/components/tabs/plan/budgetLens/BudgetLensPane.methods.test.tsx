@@ -188,7 +188,7 @@ describe('the method menu', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
     expect(await screen.findByText('How much should each group get?')).toBeTruthy()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Count Fun in the split' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Fun in your budget' }))
     fireEvent.click(screen.getByRole('button', { name: 'Start budgeting' }))
     await waitFor(() => expect(posts('/api/planning/home-engine')).toHaveLength(1))
     const [configure] = posts('/api/planning/verb')

@@ -13,6 +13,10 @@ import { EntityRow } from '../../../lucius/EntityRow'
 import type { Account, AccountGroup } from './types'
 import { accountValue, fBase, fCur } from './data'
 import { TYPE_ORDER, typeLabel } from './categories'
+import { arrangeType, DEFAULT_ARRANGEMENT, unitIds } from './accountArrangement'
+import { AccountsReorder } from './AccountsReorder'
+import { AccountsSortMenu } from './AccountsSortMenu'
+import type { ArrangementState } from './useAccountArrangement'
 import { ChevronRight, Link2 } from '../../../ui/icons'
 import { countNeedsReconciling, needReconcilingLabel, needsReconciling } from './reconcileDue'
 import { sidebarLine } from './valuation'
@@ -91,6 +95,8 @@ export interface SidebarProps {
   onSelect: (id: string | null) => void
   onAdd: () => void
   onManagePayees: () => void
+  /** The saved sort, grouping and order. Absent: accounts show as they come, with no sort menu. */
+  arrangementState?: ArrangementState
 }
 
 // ── AccountRow ───────────────────────────────────────────────────────────────
@@ -103,6 +109,8 @@ interface AccountRowProps {
   mark?: SyncMark
   /** The group's band color: tints the account's chip glyph in the Lucius picker. */
   color?: string
+  /** Names the institution on the row, when no institution row above it does. */
+  showInstitution?: boolean
 }
 
 const MARK_CLASS: Record<SyncTone, string> = {
@@ -111,7 +119,7 @@ const MARK_CLASS: Record<SyncTone, string> = {
   bad: 'acct-row-linked acct-sync-bad',
 }
 
-function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
+function AccountRow({ a, sel, onSelect, mark, color, showInstitution }: AccountRowProps) {
   const t = useT()
   const isSec = a.role === 'securities'
   const neg = a.balance < 0
@@ -123,6 +131,11 @@ function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
   // a linked one is kept by its connector, an unlinked one by the total the user enters.
   const due = needsReconciling(a)
   const valueLine = due ? null : sidebarLine(a)
+  const heldAt =
+    showInstitution && !a.name.toLowerCase().includes(a.institution.toLowerCase())
+      ? a.institution
+      : ''
+  const lead = [a.lastFour && '•••' + a.lastFour, heldAt].filter(Boolean).join(' · ')
   const linked = [...new Set((a.externalIds ?? []).map((e) => e.providerLabel))].join(', ')
   // Green only while every link is live — a paused or removed connector syncs nothing.
   const linkLive = (a.externalIds ?? []).every((e) => e.status === 'connected')
@@ -153,9 +166,9 @@ function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
       <span className="acct-row-id">
         <span className="acct-row-name">{a.name}</span>
         {/* No type: the group heading above already says it. */}
-        {(a.lastFour || due || linked || valueLine) && (
+        {(lead || due || linked || valueLine) && (
           <span className="acct-row-sub">
-            {a.lastFour && '•••' + a.lastFour}
+            {lead}
             {mark ? (
               <span className={MARK_CLASS[mark.tone]} title={mark.text}>
                 <Link2 size={11} aria-label={mark.text} />
@@ -177,11 +190,11 @@ function AccountRow({ a, sel, onSelect, mark, color }: AccountRowProps) {
                 </span>
               )
             )}
-            {a.lastFour && due && ' · '}
+            {lead && due && ' · '}
             {due && <span className="acct-due">{t('accounts.sidebar.needsReconciling')}</span>}
             {valueLine && (
               <span className={'acct-row-src' + (valueLine.warn ? ' acct-row-src--warn' : '')}>
-                {a.lastFour ? ' · ' : ''}
+                {lead ? ' · ' : ''}
                 {valueLine.text}
               </span>
             )}
@@ -222,10 +235,13 @@ export function Sidebar({
   onSelect,
   onAdd,
   onManagePayees,
+  arrangementState,
 }: SidebarProps) {
   const tr = useT()
   const marks = useBankSyncMarks()
   const [openVenues, setOpenVenues] = useState<Record<string, boolean>>({})
+  const [reordering, setReordering] = useState(false)
+  const arrangement = arrangementState?.arrangement ?? DEFAULT_ARRANGEMENT
 
   // `assets` is deliberately DEFINED from `netWorth` (assets − debts = net worth, rearranged),
   // never independently summed from `totals` — that re-sum is exactly the account-groups-only
@@ -250,6 +266,19 @@ export function Sidebar({
   const listed = TYPE_ORDER.flatMap((g) => groupMap[g] ?? [])
   const accountsCount = listed.length
   const dueCount = countNeedsReconciling(listed)
+  const types = TYPE_ORDER.flatMap((key) => {
+    const group = groups.find((g) => g.key === key)
+    if (!group?.accounts.length) return []
+    return [{ group, units: arrangeType(group.accounts, arrangement) }]
+  })
+
+  // Moving things only means something in the owner's own order, so Reorder switches to it, and
+  // waits for the list to come back in that order before anything can be picked up.
+  const startReorder = async () => {
+    if (!arrangementState) return
+    if (arrangement.sort !== 'order' && !(await arrangementState.save({ sort: 'order' }))) return
+    setReordering(true)
+  }
 
   return (
     <aside
@@ -280,170 +309,172 @@ export function Sidebar({
         </>
       )}
 
-      {/* net-worth header — also the singleton net_worth mention/drag target */}
-      <EntityRow
-        as="div"
-        type="net_worth"
-        id=""
-        label={tr('accounts.sidebar.netWorth')}
-        search="net worth assets liabilities"
-        item={{ netWorth, assets, liab }}
-        toFields={(it) => ({
-          net_worth: fBase(it.netWorth, { cents: true }),
-          assets: fBase(it.assets, { cents: true }),
-          liabilities: fBase(it.liab, { cents: true }),
-        })}
-        className="acct-side-nw"
-      >
-        <div className="acct-side-nw-k">{tr('accounts.sidebar.netWorth')}</div>
-        <div className={'acct-side-nw-v mask l' + (netWorth < 0 ? ' neg' : '')}>
-          {fBase(netWorth, { cents: true })}
-        </div>
-        <div className="acct-side-nw-bar">
-          <i style={{ width: (assets / denom) * 100 + '%', background: 'var(--good)' }} />
-          <i style={{ width: (liab / denom) * 100 + '%', background: 'var(--bad)' }} />
-        </div>
-        <div className="acct-side-nw-legend">
-          <span>
-            <i style={{ background: 'var(--good)' }} />
-            {tr('accounts.sidebar.assets')} <b className="mask">{fBaseCompact(assets)}</b>
-          </span>
-          <span>
-            <i style={{ background: 'var(--bad)' }} />
-            {tr('accounts.sidebar.debts')} <b className="mask">{fBaseCompact(liab)}</b>
-          </span>
-        </div>
-      </EntityRow>
+      <div className="acct-side-head">
+        {/* net-worth header — also the singleton net_worth mention/drag target */}
+        <EntityRow
+          as="div"
+          type="net_worth"
+          id=""
+          label={tr('accounts.sidebar.netWorth')}
+          search="net worth assets liabilities"
+          item={{ netWorth, assets, liab }}
+          toFields={(it) => ({
+            net_worth: fBase(it.netWorth, { cents: true }),
+            assets: fBase(it.assets, { cents: true }),
+            liabilities: fBase(it.liab, { cents: true }),
+          })}
+          className="acct-side-nw"
+        >
+          <div className="acct-side-nw-k">{tr('accounts.sidebar.netWorth')}</div>
+          <div className={'acct-side-nw-v mask l' + (netWorth < 0 ? ' neg' : '')}>
+            {fBase(netWorth, { cents: true })}
+          </div>
+          <div className="acct-side-nw-bar">
+            <i style={{ width: (assets / denom) * 100 + '%', background: 'var(--good)' }} />
+            <i style={{ width: (liab / denom) * 100 + '%', background: 'var(--bad)' }} />
+          </div>
+          <div className="acct-side-nw-legend">
+            <span>
+              <i style={{ background: 'var(--good)' }} />
+              {tr('accounts.sidebar.assets')} <b className="mask">{fBaseCompact(assets)}</b>
+            </span>
+            <span>
+              <i style={{ background: 'var(--bad)' }} />
+              {tr('accounts.sidebar.debts')} <b className="mask">{fBaseCompact(liab)}</b>
+            </span>
+          </div>
+        </EntityRow>
+        {/* Beside the header's row, not in it: that row is something to drag and mention. */}
+        {arrangementState?.ready && accountsCount > 1 && !reordering && (
+          <AccountsSortMenu state={arrangementState} onReorder={() => void startReorder()} />
+        )}
+      </div>
 
       {/* scrollable account list — the Lucius "nav" screen-context region */}
       <div className="acct-side-scroll" data-ctx-region="nav" data-ctx-region-label="Accounts">
-        {/* "All accounts" row */}
-        <div
-          className={'acct-all' + (selectedId === null ? ' sel' : '')}
-          onClick={() => onSelect(null)}
-          title={tr('accounts.sidebar.allAccountsHint')}
-        >
-          <span className="acct-all-name">
-            <span className="acct-all-id">
-              {tr('accounts.sidebar.allAccounts')}
-              <span className="acct-all-sub">
-                {tr('accounts.sidebar.accountCount', { count: accountsCount })}
+        {reordering && arrangementState ? (
+          <>
+            <div className="acct-sortbar">
+              <span className="acct-sortbar-title">{tr('accounts.arrange.dragToReorder')}</span>
+              <button
+                type="button"
+                className="acct-sortbar-done"
+                onClick={() => setReordering(false)}
+              >
+                {tr('accounts.arrange.done')}
+              </button>
+            </div>
+            <AccountsReorder
+              types={types}
+              onMove={(type, units) =>
+                void arrangementState.save({
+                  order: types.flatMap((x) => unitIds(x.group.key === type ? units : x.units)),
+                })
+              }
+            />
+          </>
+        ) : (
+          <>
+            {/* "All accounts" row */}
+            <div
+              className={'acct-all' + (selectedId === null ? ' sel' : '')}
+              onClick={() => onSelect(null)}
+              title={tr('accounts.sidebar.allAccountsHint')}
+            >
+              <span className="acct-all-name">
+                <span className="acct-all-id">
+                  {tr('accounts.sidebar.allAccounts')}
+                  <span className="acct-all-sub">
+                    {tr('accounts.sidebar.accountCount', { count: accountsCount })}
+                  </span>
+                  {/* Its own line: beside the count it ellipsized in a default-width sidebar. */}
+                  {dueCount > 0 && (
+                    <span className="acct-all-sub acct-due">{needReconcilingLabel(dueCount)}</span>
+                  )}
+                </span>
               </span>
-              {/* Its own line: beside the count it ellipsized in a default-width sidebar. */}
-              {dueCount > 0 && (
-                <span className="acct-all-sub acct-due">{needReconcilingLabel(dueCount)}</span>
-              )}
-            </span>
-          </span>
-          <span className={'acct-all-v mask' + (accountsTotal < 0 ? ' neg' : '')}>
-            {fBaseCompact(accountsTotal)}
-          </span>
-        </div>
+              <span className={'acct-all-v mask' + (accountsTotal < 0 ? ' neg' : '')}>
+                {fBaseCompact(accountsTotal)}
+              </span>
+            </div>
 
-        {TYPE_ORDER.map((g) => {
-          const items = groupMap[g] ?? []
-          if (!items.length) return null
-
-          const total = items.reduce((s, a) => s + accountValue(a), 0)
-
-          // Venue grouping: ≥2 accounts sharing the same institution
-          const byVenue: Record<string, Account[]> = {}
-          const flat: Account[] = []
-          items.forEach((a) => {
-            if (a.institution) {
-              ;(byVenue[a.institution] ??= []).push(a)
-            } else {
-              flat.push(a)
-            }
-          })
-          const venues: [string, Account[]][] = []
-          Object.entries(byVenue).forEach(([p, arr]) => {
-            if (arr.length >= 2) venues.push([p, arr])
-            else flat.push(...arr)
-          })
-
-          const group = groups.find((gr) => gr.key === g)
-
-          return (
-            <div className="acct-grp" key={g}>
-              <div className="acct-grp-h">
-                <span>{group?.label ?? g}</span>
-                {/* i18n-ignore */}
-                <span className={'t mask' + (total < 0 ? ' neg' : '')}>{fBaseCompact(total)}</span>
-              </div>
-
-              {flat.map((a) => (
+            {types.map(({ group, units }) => {
+              const total = group.accounts.reduce((s, a) => s + accountValue(a), 0)
+              const row = (a: Account, showInstitution = false) => (
                 <AccountRow
                   key={a.id}
                   a={a}
                   sel={selectedId === a.id}
                   onSelect={onSelect}
                   mark={marks.get(a.id)}
-                  color={group?.color}
+                  color={group.color}
+                  showInstitution={showInstitution}
                 />
-              ))}
-
-              {venues.map(([p, arr]) => {
-                const sub = arr.reduce((s, a) => s + accountValue(a), 0)
-                const venueDue = countNeedsReconciling(arr)
-                const open = !!openVenues[p]
-                return (
-                  <div key={p}>
-                    <div
-                      className="acct-row acct-row--venue"
-                      onClick={() => setOpenVenues((v) => ({ ...v, [p]: !v[p] }))}
-                    >
-                      <span className="acct-row-id">
-                        <span className="acct-row-name">
-                          <span className="acct-venue-nm">{p}</span>
-                          <span className="acct-venue-sub">• {arr.length}</span>
-                        </span>
-                        {venueDue > 0 && (
-                          <span className="acct-row-sub acct-due">
-                            {needReconcilingLabel(venueDue)}
-                          </span>
-                        )}
-                      </span>
-                      <span className="acct-row-v">
-                        <span className="acct-row-bal mask">
-                          {fBaseCompact(sub)}
-                          <span className={'acct-venue-caret' + (open ? ' open' : '')}>
-                            <ChevronRight size="1em" aria-hidden="true" />
-                          </span>
-                        </span>
-                      </span>
-                    </div>
-                    {open && (
-                      <div className="acct-venue-kids">
-                        {arr.map((a) => (
-                          <AccountRow
-                            key={a.id}
-                            a={a}
-                            sel={selectedId === a.id}
-                            onSelect={onSelect}
-                            mark={marks.get(a.id)}
-                            color={group?.color}
-                          />
-                        ))}
-                      </div>
-                    )}
+              )
+              return (
+                <div className="acct-grp" key={group.key}>
+                  <div className="acct-grp-h">
+                    <span>{group.label}</span>
+                    {/* i18n-ignore */}
+                    <span className={'t mask' + (total < 0 ? ' neg' : '')}>
+                      {fBaseCompact(total)}
+                    </span>
                   </div>
-                )
-              })}
-            </div>
-          )
-        })}
 
-        {accounts.length === 0 && (
-          <div className="acct-side-empty">{tr('accounts.sidebar.noAccounts')}</div>
+                  {units.map((u) => {
+                    if (u.kind === 'account')
+                      return row(u.account, !arrangement.group_by_institution)
+                    const p = u.name
+                    const arr = u.accounts
+                    const sub = arr.reduce((s, a) => s + accountValue(a), 0)
+                    const venueDue = countNeedsReconciling(arr)
+                    const open = !!openVenues[p]
+                    return (
+                      <div key={p}>
+                        <div
+                          className="acct-row acct-row--venue"
+                          onClick={() => setOpenVenues((v) => ({ ...v, [p]: !v[p] }))}
+                        >
+                          <span className="acct-row-id">
+                            <span className="acct-row-name">
+                              <span className="acct-venue-nm">{p}</span>
+                              <span className="acct-venue-sub">• {arr.length}</span>
+                            </span>
+                            {venueDue > 0 && (
+                              <span className="acct-row-sub acct-due">
+                                {needReconcilingLabel(venueDue)}
+                              </span>
+                            )}
+                          </span>
+                          <span className="acct-row-v">
+                            <span className="acct-row-bal mask">
+                              {fBaseCompact(sub)}
+                              <span className={'acct-venue-caret' + (open ? ' open' : '')}>
+                                <ChevronRight size="1em" aria-hidden="true" />
+                              </span>
+                            </span>
+                          </span>
+                        </div>
+                        {open && <div className="acct-venue-kids">{arr.map((a) => row(a))}</div>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+
+            {accounts.length === 0 && (
+              <div className="acct-side-empty">{tr('accounts.sidebar.noAccounts')}</div>
+            )}
+
+            <button className="acct-add" onClick={onAdd}>
+              <IconPlus /> {tr('accounts.sidebar.addAccount')}
+            </button>
+            <button className="acct-managepayees" onClick={onManagePayees}>
+              {tr('accounts.sidebar.managePayees')}
+            </button>
+          </>
         )}
-
-        <button className="acct-add" onClick={onAdd}>
-          <IconPlus /> {tr('accounts.sidebar.addAccount')}
-        </button>
-        <button className="acct-managepayees" onClick={onManagePayees}>
-          {tr('accounts.sidebar.managePayees')}
-        </button>
       </div>
     </aside>
   )

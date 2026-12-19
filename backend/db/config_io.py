@@ -66,6 +66,7 @@ from sqlalchemy import JSON, Column, Connection, Integer, MetaData, Table, Text,
 from backend.core.io import fire_db_write_hook
 from backend.db.tables import (
     DEFAULT_BOOK_ID,
+    account_arrangements,
     alerts,
     automations,
     dashboard_layouts,
@@ -164,6 +165,19 @@ def export_dashboard(conn: Connection) -> dict:
         select(dashboard_layouts).where(dashboard_layouts.c.book_id == DEFAULT_BOOK_ID)
     ).first()
     return row.payload if row else {"activeViewId": None, "views": []}
+
+
+def import_account_arrangement(conn: Connection, raw: dict) -> int:
+    fire_db_write_hook(account_arrangements.name, [(DEFAULT_BOOK_ID, None)], conn=conn)
+    conn.execute(insert(account_arrangements).values(book_id=DEFAULT_BOOK_ID, payload=raw))
+    return 1
+
+
+def export_account_arrangement(conn: Connection) -> dict:
+    row = conn.execute(
+        select(account_arrangements).where(account_arrangements.c.book_id == DEFAULT_BOOK_ID)
+    ).first()
+    return row.payload if row else {}
 
 
 # ── Filename/table/id_field/book_id/reverse specs — future-facing scaffolding (see

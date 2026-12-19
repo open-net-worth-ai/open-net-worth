@@ -323,6 +323,9 @@ def test_total_tool_schemas_size_under_budget(tool_schemas):
     # 2026-11-30: 507_800 -> 508_300. update_lots takes fx_rate (issue #238): the real rate a
     # lot was paid at, from the broker's conversion. 508,062 measured with a two-line
     # description (single + batch item). Not CORE.
+    # 2026-12-19: 508_300 -> 508_800. 508,532 measured: email_search_messages says what it searches
+    # and in what order (#236, +279), get_spending_summary ties its total to its categories (+255),
+    # email_get_messages got 64 shorter.
     # 2026-12-18: 508_300 -> 509_800. notify_user (flag notify_user, ai/tools/notifications.py):
     # 711 chars, its description fixed by the design. The base of this branch (7e13f1be) already
     # measured 508,532 and the lucius route on get_alert_channels added 289, so 509,532 in all.

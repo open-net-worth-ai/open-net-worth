@@ -167,13 +167,18 @@ carrying everything but does **not** restore assignments the fresh start cleared
    from your profile if you've set one. Click **Continue**.
 3. **How much should each group get?** — each budget group (Bills, Needs, Wants…) starts at
    what it spent over the last three months. Use **−** / **+** to change its share of income, or
-   untick it to leave it out of the split. Whatever isn't given to a group is **Savings**. A group
+   untick it to leave it out of your budget. Whatever isn't given to a group is **Savings**. A group
    left without a target reads **no target set**, and its spending reduces what you save. Spending
    in a category that is in no envelope is listed under **Not in an envelope**; it is not planned
    for, so it reduces your savings too.
 4. Click **Start budgeting**.
 
 Or click **Let Lucius set it up** in the same window.
+
+**Include in your budget** (in an envelope's editor): leave it on for ordinary spending. Turn it
+off for money you're paid back for, or a one-off you pay from savings: the envelope stays in its
+group, but its spending no longer counts in the group's total or comes out of your savings. It
+then shows under **Excluded**. Your transactions and net worth don't change either way.
 
 **Using it:** the top of the page shows how your month is tracking against your usual income
 (**On pace to spend** / **On pace to save** during the month, **You spent** / **You saved** for a
