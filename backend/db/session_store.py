@@ -37,12 +37,15 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Iterator, Optional
 
-from sqlalchemy import Connection, Engine, select
+from sqlalchemy import Connection, Engine, and_, or_, select, type_coerce
+from sqlalchemy import Text as SaText
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func as sa_func
 from sqlalchemy import insert as sa_insert
 from sqlalchemy import update as sa_update
 
+from backend.core import data_events
+from backend.core.chat_session import INTERNAL_SESSION_IDS, INTERNAL_SESSION_PREFIXES
 from backend.core.errors import DataIntegrityError
 from backend.db.engine import _lock_for_table
 from backend.db.tables import session_messages, sessions
@@ -103,6 +106,11 @@ def _json_value(raw):
     if isinstance(raw, (str, bytes, bytearray)):
         return json.loads(raw)
     return raw
+
+
+# Announced on ``/api/events`` whenever a conversation's listing row changes (new, retitled,
+# read, finished a turn, deleted), so a client refreshes its first page instead of polling.
+SESSIONS_DOMAIN = ("sessions",)
 
 
 class SessionStore:
@@ -410,7 +418,8 @@ class SessionStore:
                 )
                 conn.execute(sa_delete(self._table).where(self._table.c.id == session_id))
         except Exception:
-            pass
+            return
+        data_events.publish(SESSIONS_DOMAIN)
 
     # ── Context-fold sidecar (RFC D) ─────────────────────────────────────────────
 
@@ -534,6 +543,80 @@ class SessionStore:
                     )
             return out
 
+    def page_meta(
+        self,
+        *,
+        limit: int,
+        before: Optional[tuple[str, str]] = None,
+        q: str = "",
+        kind: str = "",
+    ) -> tuple[list[dict], bool, Optional[int]]:
+        """One page of the conversation list, newest-updated first, internal sessions
+        excluded: ``(metas, more, total)``. Filtering, ordering and the limit all run in SQL,
+        so a page costs the page, not the book.
+
+        Keyset order is ``(updated_at, id)`` descending and ``before`` is the last row's
+        ``(updated_at, id)``: unlike an offset, a conversation that gains a message between
+        two page fetches moves to the top instead of shifting every later row down one
+        (which would repeat a row, or skip one). ``q`` is a case-insensitive title search;
+        ``kind`` is ``chat``/``automation``/``capture``/``channel``, derived from the meta
+        exactly as the clients derive it. ``total`` is the filtered count, ignoring ``before``.
+
+        A row whose meta fails to parse is skipped, as in ``all_meta``; the ``kind`` filter
+        reads the JSON in SQL, so a corrupt row there makes the query itself fail."""
+        t = self._table
+        meta = t.c.meta
+        conds = [t.c.id.notin_(INTERNAL_SESSION_IDS)]
+        conds += [~t.c.id.startswith(p, autoescape=True) for p in INTERNAL_SESSION_PREFIXES]
+        if q:
+            conds.append(t.c.title.icontains(q, autoescape=True))
+        if kind:
+            source = sa_func.coalesce(meta["source"].as_string(), "")
+            channel, origin = (meta[k].as_string() for k in ("channel", "origin"))
+            is_automation = source == "automation"
+            is_channel = and_(source != "automation", channel.is_not(None))
+            is_capture = and_(
+                source != "automation", channel.is_(None), origin.is_not(None), origin != "chat"
+            )
+            conds.append(
+                {
+                    "automation": is_automation,
+                    "channel": is_channel,
+                    "capture": is_capture,
+                    "chat": ~or_(is_automation, is_channel, is_capture),
+                }[kind]
+            )
+        page_conds = list(conds)
+        if before is not None:
+            updated_at, session_id = before
+            page_conds.append(
+                or_(
+                    t.c.updated_at < updated_at,
+                    and_(t.c.updated_at == updated_at, t.c.id < session_id),
+                )
+            )
+        stmt = (
+            select(t.c.id, type_coerce(meta, SaText).label("meta"))
+            .where(*page_conds)
+            .order_by(t.c.updated_at.desc(), t.c.id.desc())
+            .limit(limit + 1)
+        )
+        with self._eng().connect() as conn:
+            rows = conn.execute(stmt).all()
+            total = conn.execute(select(sa_func.count()).select_from(t).where(*conds)).scalar_one()
+        more = len(rows) > limit
+        out: list[dict] = []
+        for session_id, meta_raw in rows[:limit]:
+            try:
+                out.append(json.loads(meta_raw))
+            except Exception:
+                logger.warning(
+                    "sessions page read: skipping session %r — meta failed to parse",
+                    session_id,
+                    exc_info=True,
+                )
+        return out, more, total
+
     def upsert_meta(self, session_id: str, patch: dict, *, fail_loud: bool = False) -> dict:
         """Merge ``patch`` onto the session's existing (or freshly-defaulted) meta dict
         and persist it — the store-level primitive behind ``assistant.upsert_session_meta``,
@@ -546,11 +629,13 @@ class SessionStore:
         either — ``upsert_session_meta`` returns ``None``)."""
         try:
             with self._use_conn(None) as conn:
-                return self._upsert(conn, session_id, meta_patch=patch)
+                meta = self._upsert(conn, session_id, meta_patch=patch)
         except Exception:
             if fail_loud:
                 raise
             return {}
+        data_events.publish(SESSIONS_DOMAIN)
+        return meta
 
     def mark_read(self, session_ids: list[str], *, at: str) -> dict[str, str]:
         """Record that a person has read these conversations up to ``at`` and return the
@@ -573,6 +658,7 @@ class SessionStore:
                 if stamp != current:
                     self._upsert(conn, session_id, meta_patch={"last_read_at": stamp})
                 stored[session_id] = stamp
+        data_events.publish(SESSIONS_DOMAIN)
         return stored
 
     def write_title(self, session_id: str, title: str, *, source: str) -> bool:
@@ -593,4 +679,5 @@ class SessionStore:
             if source == "auto" and owner in ("user", "ai"):
                 return False
             self._upsert(conn, session_id, meta_patch={"title": title, "title_source": source})
-            return True
+        data_events.publish(SESSIONS_DOMAIN)
+        return True
