@@ -34,15 +34,13 @@ class _Pending(NamespacedSettingsStore):
 
 
 def _unpriced(row: dict, currency: str) -> bool:
-    from backend.services import ledger as ledger_service
-
     if row.get("price"):
         return False
     try:
         qty = float(row.get("quantity") or 0)
     except (TypeError, ValueError):
         return False
-    return qty > 0 and not ledger_service.row_base_value(row, currency)
+    return qty > 0
 
 
 def note(account: dict, rows: list[dict]) -> None:
