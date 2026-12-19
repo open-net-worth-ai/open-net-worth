@@ -30,6 +30,7 @@ UI_TOOLS = frozenset({TALK_TOOL, ANSWER_TOOL})
 
 _ANSWER_DESCRIPTOR = {
     "name": ANSWER_TOOL,
+    "title": "Answer Lucius approval",
     "description": "Approve or decline a change Lucius is waiting on (used by the in-chat card).",
     "inputSchema": {
         "type": "object",
@@ -41,7 +42,13 @@ _ANSWER_DESCRIPTOR = {
         },
         "required": ["conversation_id", "card_id", "card_token", "decision"],
     },
-    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+    "annotations": {
+        "title": "Answer Lucius approval",
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    },
     "_meta": {"ui": {"resourceUri": UI_URI, "visibility": ["app"]}},
 }
 
