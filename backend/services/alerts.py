@@ -84,9 +84,8 @@ def apply_alert_change(change: dict) -> dict:
     store = alert_store()
     if "channels" in change and change["channels"] is not None:
         change = {**change, "channels": notify_routes.normalize_channels(change["channels"])}
-    if kind in ("create", "update"):
-        change = _with_follows(change, creating=kind == "create")
     if kind == "create":
+        change = _with_follows(change, creating=True)
         if change.get("channels") is None:
             # A new alert starts from the user's price-alert default, then owns its channels.
             change = {**change, "channels": notify_routes.channels_for(notify_routes.PRICE_ALERTS)}
@@ -94,6 +93,7 @@ def apply_alert_change(change: dict) -> dict:
         _record(created.get("id") or "", "create")
         return _routed([created])[0]
     if kind == "update":
+        change = _with_follows(change, creating=False)
         alert_id = change.get("id") or ""
         updated = store.update(alert_id, change)
         if updated is None:
