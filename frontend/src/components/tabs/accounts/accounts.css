@@ -1555,38 +1555,47 @@
   padding-inline-start: 8px;
 }
 /* ── sort, group and reorder accounts ──────────────────────────────────────── */
+.acct-side-head {
+  position: relative;
+  flex: none;
+}
+/* Left of the collapse button, and its twin; alone in the corner of the phone's sheet. */
+.acct-sort-btn {
+  position: absolute;
+  top: 4px;
+  right: 46px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.acct-sort-btn[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+@media (hover: hover) {
+  .acct-sort-btn:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+}
+.acct-side.is-sheet .acct-sort-btn {
+  top: 10px;
+  right: 14px;
+  width: var(--tap-min);
+  height: var(--tap-min);
+}
+/* Reorder's own bar stays in view while a long list scrolls under it: Done is the way out. */
 .acct-sortbar {
   display: flex;
   align-items: center;
-  padding: 0 4px 4px;
-}
-.acct-sortbar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.acct-sortbar-btn[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--ink);
-}
-@media (hover: hover) {
-  .acct-sortbar-btn:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-}
-/* Reorder's own bar stays in view while a long list scrolls under it: Done is the way out. */
-.acct-sortbar--reorder {
   position: sticky;
   top: -8px;
   z-index: 2;
@@ -1751,12 +1760,11 @@
   margin-left: auto;
 }
 @media (max-width: 640px) {
-  .acct-sortbar-btn,
   .acct-sortbar-done {
     min-height: var(--tap-min);
     font-size: var(--text-md);
   }
-  .acct-sortbar--reorder {
+  .acct-sortbar {
     padding-inline: 18px;
     background: var(--modal-bg);
   }

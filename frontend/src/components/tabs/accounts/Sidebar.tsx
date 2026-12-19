@@ -309,46 +309,52 @@ export function Sidebar({
         </>
       )}
 
-      {/* net-worth header — also the singleton net_worth mention/drag target */}
-      <EntityRow
-        as="div"
-        type="net_worth"
-        id=""
-        label={tr('accounts.sidebar.netWorth')}
-        search="net worth assets liabilities"
-        item={{ netWorth, assets, liab }}
-        toFields={(it) => ({
-          net_worth: fBase(it.netWorth, { cents: true }),
-          assets: fBase(it.assets, { cents: true }),
-          liabilities: fBase(it.liab, { cents: true }),
-        })}
-        className="acct-side-nw"
-      >
-        <div className="acct-side-nw-k">{tr('accounts.sidebar.netWorth')}</div>
-        <div className={'acct-side-nw-v mask l' + (netWorth < 0 ? ' neg' : '')}>
-          {fBase(netWorth, { cents: true })}
-        </div>
-        <div className="acct-side-nw-bar">
-          <i style={{ width: (assets / denom) * 100 + '%', background: 'var(--good)' }} />
-          <i style={{ width: (liab / denom) * 100 + '%', background: 'var(--bad)' }} />
-        </div>
-        <div className="acct-side-nw-legend">
-          <span>
-            <i style={{ background: 'var(--good)' }} />
-            {tr('accounts.sidebar.assets')} <b className="mask">{fBaseCompact(assets)}</b>
-          </span>
-          <span>
-            <i style={{ background: 'var(--bad)' }} />
-            {tr('accounts.sidebar.debts')} <b className="mask">{fBaseCompact(liab)}</b>
-          </span>
-        </div>
-      </EntityRow>
+      <div className="acct-side-head">
+        {/* net-worth header — also the singleton net_worth mention/drag target */}
+        <EntityRow
+          as="div"
+          type="net_worth"
+          id=""
+          label={tr('accounts.sidebar.netWorth')}
+          search="net worth assets liabilities"
+          item={{ netWorth, assets, liab }}
+          toFields={(it) => ({
+            net_worth: fBase(it.netWorth, { cents: true }),
+            assets: fBase(it.assets, { cents: true }),
+            liabilities: fBase(it.liab, { cents: true }),
+          })}
+          className="acct-side-nw"
+        >
+          <div className="acct-side-nw-k">{tr('accounts.sidebar.netWorth')}</div>
+          <div className={'acct-side-nw-v mask l' + (netWorth < 0 ? ' neg' : '')}>
+            {fBase(netWorth, { cents: true })}
+          </div>
+          <div className="acct-side-nw-bar">
+            <i style={{ width: (assets / denom) * 100 + '%', background: 'var(--good)' }} />
+            <i style={{ width: (liab / denom) * 100 + '%', background: 'var(--bad)' }} />
+          </div>
+          <div className="acct-side-nw-legend">
+            <span>
+              <i style={{ background: 'var(--good)' }} />
+              {tr('accounts.sidebar.assets')} <b className="mask">{fBaseCompact(assets)}</b>
+            </span>
+            <span>
+              <i style={{ background: 'var(--bad)' }} />
+              {tr('accounts.sidebar.debts')} <b className="mask">{fBaseCompact(liab)}</b>
+            </span>
+          </div>
+        </EntityRow>
+        {/* Beside the header's row, not in it: that row is something to drag and mention. */}
+        {arrangementState?.ready && accountsCount > 1 && !reordering && (
+          <AccountsSortMenu state={arrangementState} onReorder={() => void startReorder()} />
+        )}
+      </div>
 
       {/* scrollable account list — the Lucius "nav" screen-context region */}
       <div className="acct-side-scroll" data-ctx-region="nav" data-ctx-region-label="Accounts">
         {reordering && arrangementState ? (
           <>
-            <div className="acct-sortbar acct-sortbar--reorder">
+            <div className="acct-sortbar">
               <span className="acct-sortbar-title">{tr('accounts.arrange.dragToReorder')}</span>
               <button
                 type="button"
@@ -369,9 +375,6 @@ export function Sidebar({
           </>
         ) : (
           <>
-            {arrangementState?.ready && accountsCount > 1 && (
-              <AccountsSortMenu state={arrangementState} onReorder={() => void startReorder()} />
-            )}
             {/* "All accounts" row */}
             <div
               className={'acct-all' + (selectedId === null ? ' sel' : '')}
