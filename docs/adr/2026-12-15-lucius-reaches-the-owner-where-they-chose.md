@@ -113,6 +113,27 @@ message, titled "Lucius", with an in-app row for the tap to open.
 - **Never `email_send_message`**, which can write to other people.
 - Unticking Telegram does not stop an Automation whose own text names Telegram.
 
+## Amendment 2026-12-19: one main choice that every alert follows
+
+The owner asked why a per-kind setting was needed at all. Now `lucius` is the **main** choice, shown
+first as **Where to reach me**, and price, watch and news alerts follow it unless given their own
+channels. This replaces "shown as the Lucius & Automations row" above, and, with the flag on, the
+rule of ADR `2026-09-30-notification-channels-per-kind-and-per-alert` that a price alert never
+follows a setting.
+
+- **`[]` was ambiguous:** the untouched default and "in-app only" are stored the same. A kind set
+  while the flag is on is listed in `notify_routes.chosen`; patching it to `null` removes it. A
+  price alert stores `follows`.
+- **Accepted:** a kind or alert left with no channels before the flag follows, because a deliberate
+  "in-app only" can't be told from the default. Its owner starts getting it outside the app and can
+  set it back. Any channel already picked is kept exactly.
+- **Nothing stored is rewritten,** and following is worked out on read, so turning the flag off
+  restores today's routes. An alert created as a follower stores the channels it had that day.
+- An iOS build from before this sends every kind on each switch; the config route ignores the
+  untouched empty ones (`notify_routes.without_echoes`).
+- **Removing the per-kind rows** was rejected: with two channels connected everything arrives twice,
+  and one kind (news, say) could not be quieted without silencing the rest.
+
 ## Alternatives considered
 
 - **Add `push_send_message` beside the other send tools** — rejected: the smallest change, but

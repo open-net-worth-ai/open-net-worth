@@ -3613,6 +3613,24 @@
   margin-top: 2px;
   line-height: 1.45;
 }
+.onw-settings .rd-nroutes-follow {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.onw-settings .rd-nroutes-follow--btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+}
+.onw-settings .rd-nroutes-follow--btn:hover {
+  text-decoration: underline;
+}
 .onw-settings .rd-nroutes input[type='checkbox'] {
   width: 15px;
   height: 15px;

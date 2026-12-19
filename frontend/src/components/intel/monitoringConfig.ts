@@ -22,7 +22,7 @@ export interface MonitoringConfig {
   news_scan_interval_seconds: number
   auto_scan_holdings?: boolean
   enabled: boolean
-  notify_routes?: Partial<NotifyRoutes>
+  notify_routes?: StoredRoutes
   search_budget?: number
   last_scan_at?: string | null
   last_price_check_at?: string | null
@@ -67,6 +67,9 @@ export function visibleChannels(channels: AlertChannel[], inUse: string[] = []):
 // chosen, and until then follows the server's default. Mirrors backend/services/notify_routes.py.
 export type NotifyKind = 'price_alerts' | 'watch_alerts' | 'news' | 'lucius'
 export type NotifyRoutes = Record<NotifyKind, string[]>
+// As stored, plus `chosen`: the alert kinds set while `lucius` is the main choice. A kind with no
+// channels and not listed there follows `lucius`. Patching a kind to null makes it follow again.
+export type StoredRoutes = Partial<Record<NotifyKind, string[] | null>> & { chosen?: string[] }
 
 // The option lists below keep `label` / `sub` / `help` as GETTERS over i18n keys: read at
 // render, so they follow the interface language without changing what their readers see.
@@ -93,18 +96,29 @@ export const NOTIFY_KINDS = [
   ),
 ] as { id: NotifyKind; label: string; sub: string }[]
 
-/** The routes to show: each stored list, and for `lucius` the stored list once chosen, else
- *  `luciusDefault` (where the server's default reaches now). */
+/** Whether an alert kind has no channels of its own, so it goes where `lucius` goes. */
+export function followsMain(
+  cfg: Pick<MonitoringConfig, 'notify_routes'> | null,
+  kind: NotifyKind,
+): boolean {
+  const r = cfg?.notify_routes ?? {}
+  return kind !== 'lucius' && !r[kind]?.length && !r.chosen?.includes(kind)
+}
+
+/** The routes to show. `main` is where the server says `lucius` reaches now, or undefined while
+ *  flag `notify_user` is off: then each kind is just its stored list and nothing follows. */
 export function notifyRoutes(
   cfg: Pick<MonitoringConfig, 'notify_routes'> | null,
-  luciusDefault: string[] = [],
+  main?: string[],
 ): NotifyRoutes {
   const r = cfg?.notify_routes ?? {}
+  const lucius = r.lucius ?? main ?? []
+  const of = (kind: NotifyKind) => (main && followsMain(cfg, kind) ? lucius : (r[kind] ?? []))
   return {
-    price_alerts: r.price_alerts ?? [],
-    watch_alerts: r.watch_alerts ?? [],
-    news: r.news ?? [],
-    lucius: r.lucius ?? luciusDefault,
+    price_alerts: of('price_alerts'),
+    watch_alerts: of('watch_alerts'),
+    news: of('news'),
+    lucius,
   }
 }
 
@@ -170,16 +184,26 @@ async function getJson<T>(url: string): Promise<T> {
 function withConfig(changes: Partial<MonitoringConfig>) {
   return (prev: WatchlistPayload | undefined): WatchlistPayload => {
     const config = { ...(prev?.config ?? {}), ...changes } as MonitoringConfig
-    if (changes.notify_routes)
-      config.notify_routes = { ...(prev?.config?.notify_routes ?? {}), ...changes.notify_routes }
+    if (changes.notify_routes) {
+      const before = prev?.config?.notify_routes ?? {}
+      const kinds = Object.keys(changes.notify_routes) as NotifyKind[]
+      config.notify_routes = {
+        ...before,
+        ...changes.notify_routes,
+        chosen: [
+          ...(before.chosen ?? []).filter((k) => !kinds.includes(k as NotifyKind)),
+          ...kinds.filter((k) => k !== 'lucius' && changes.notify_routes?.[k]),
+        ],
+      }
+    }
     return { ...(prev ?? {}), config } as WatchlistPayload
   }
 }
 
-// A failed save puts back exactly the config it started from. Merging it back would keep any
+// What the server answers, or on a failed save exactly the config it started from. Merging it back would keep any
 // `notify_routes` kind the snapshot lacked (an unchosen `lucius`), so the grid would show a
 // choice the server never stored.
-function restoreConfig(config: MonitoringConfig) {
+function replaceConfig(config: MonitoringConfig) {
   return (prev: WatchlistPayload | undefined): WatchlistPayload =>
     ({ ...(prev ?? {}), config }) as WatchlistPayload
 }
@@ -219,12 +243,12 @@ export function useMonitoringConfig() {
         })
         if (!res.ok) throw new Error(String(res.status))
         const saved = (await res.json()) as MonitoringConfig
-        setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, withConfig(saved))
+        setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, replaceConfig(saved))
         if (changes.notify_routes && 'lucius' in changes.notify_routes)
           invalidateQueryCache(CHANNELS_KEY)
         return true
       } catch {
-        if (before) setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, restoreConfig(before))
+        if (before) setCachedQueryData<WatchlistPayload>(WATCHLIST_KEY, replaceConfig(before))
         return false
       }
     },

@@ -18,7 +18,9 @@ that cache key string stays stable across the migration.
 (unchanged — a price level) or ``"move"`` (a percent threshold on the one-day move vs. the
 previous close). ``channels`` is the alert's OWN external fan-out (channel ids, e.g.
 ``["telegram", "email"]``; ``[]`` = in-app only) — saved on the alert, never derived from any
-other setting (ADR 2026-09-30-notification-channels-per-kind-and-per-alert). Which ids EXIST
+other setting (ADR 2026-09-30-notification-channels-per-kind-and-per-alert). ``follows``, written
+only under flag ``notify_user``, is whether ``services.alerts`` replaces that list with Settings'
+price-alert channels on every read. Which ids EXIST
 is a services concern (``services.notify_routes.normalize_channels``); this store only keeps
 the list well-formed.
 
@@ -220,6 +222,8 @@ class AlertStore(BookPayloadTableStore):
             "last_fired_at": None,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
+        if "follows" in alert:
+            row["follows"] = bool(alert["follows"])
         return self.insert(row)
 
     def update(self, alert_id: str, changes: dict) -> dict | None:
@@ -243,6 +247,7 @@ class AlertStore(BookPayloadTableStore):
             "asset_class",
             "kind",
             "channels",
+            "follows",
             "on_trigger",
             "cooldown_minutes",
             "enabled",

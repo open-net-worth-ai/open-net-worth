@@ -817,7 +817,10 @@ whenever `kind` or `value` changes so a value that was fine as a price can't sur
 `"move"`); `channels` (the alert's OWN external fan-out — channel ids, `[]` = in-app only, on
 top of the always-on in-app story; a new alert without one starts from the monitoring config's
 `notify_routes.price_alerts` default and never follows it afterwards — ADR
-`2026-09-30-notification-channels-per-kind-and-per-alert`, which replaced the old `notify` enum).
+`2026-09-30-notification-channels-per-kind-and-per-alert`, which replaced the old `notify` enum). Under flag `notify_user`
+an alert also stores `follows`: true (or no channels and no `follows`) means `services.alerts`
+reads it with the price-alert kind's current channels, and `notify_routes` gains `lucius` (the main
+choice) and `chosen` (alert kinds set on purpose, so `[]` there is in-app only, not "follow").
 The monitoring config's `notify_routes` (`{price_alerts, watch_alerts, news, digests}` → channel
 ids) replaced the single `alert_channels` list. `alert_cache_key()` derives
 the monitor's rising-edge armed-state key per condition — unchanged (`f"{op}{value}"`) for a

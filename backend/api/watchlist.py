@@ -127,8 +127,9 @@ class ConfigPatch(BaseModel):
     enabled: Optional[bool] = None
     # External channels to ALSO push fired price alerts to (in-app always covered). Channel
     # ids validated against the live connector model in update_config (unknown ids dropped).
-    # Partial {kind: [channel ids]} — only the kinds sent are replaced.
-    notify_routes: Optional[dict[str, list[str]]] = None
+    # Partial {kind: [channel ids]} — only the kinds sent are replaced. Under flag notify_user,
+    # null makes a kind follow the main ("lucius") choice again.
+    notify_routes: Optional[dict[str, Optional[list[str]]]] = None
     search_budget: Optional[int] = None
     # RSS is the free, always-on news source; web search is the optional "comprehensive" layer.
     # Default (unset) → True, so behaviour is unchanged until a user turns paid search off.
@@ -338,9 +339,11 @@ def update_config(body: ConfigPatch):
     if "notify_routes" in changes:
         from backend.services import notify_routes
 
+        current = store.get_config().get("notify_routes")
         try:
+            # From the body, not the dump: exclude_none may drop a kind sent as null.
             changes["notify_routes"] = notify_routes.merge_routes(
-                store.get_config().get("notify_routes"), changes["notify_routes"]
+                current, notify_routes.without_echoes(current, body.notify_routes)
             )
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -368,7 +371,11 @@ def list_alert_channels():
     channels = connectors_service.notifiable_channels()
     if not notify_routes.lucius_enabled():
         return {"channels": channels}
-    return {"channels": channels, "lucius": notify_routes.lucius_route_summary()}
+    return {
+        "channels": channels,
+        "lucius": notify_routes.lucius_route_summary(),
+        "routes": notify_routes.alert_route_summary(wl_service.read_watchlist().get("config")),
+    }
 
 
 @router.post("/api/watchlist/sync")

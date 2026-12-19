@@ -113,10 +113,11 @@ Alerts always show in Intel. To get them on your phone or by email:
    and **News analyses**.
 
 *Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
-Experimental**), the same grid has a **Lucius & Automations** row: where Lucius's own messages,
-briefings, reminders, approval requests and app connect/disconnect notices reach you, iPhone
-included. Until you tick anything it shows where they go now — every connected channel, and email
-only when nothing else is connected.
+Experimental**), the grid starts with a main row, **Where to reach me**. Lucius's messages,
+Automation results and approval requests go there, and so does every kind of alert below it, iPhone
+included. Until you change it, it means every connected channel, and email only when nothing else is
+connected. Change a kind's own ticks and it stops following; **Use Where to reach me** puts it back.
+A price alert follows too, until you pick channels for it.
 See [Notifications on your iPhone](phone-notifications.md#what-reaches-the-phone).*
 
 **Check it worked:** open any alert's **Notifications** menu — your channels are listed there. A

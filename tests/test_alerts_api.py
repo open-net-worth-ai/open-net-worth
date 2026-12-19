@@ -142,6 +142,8 @@ def test_create_with_name_kind_channels_round_trips(client):
     assert body["channels"] == ["email"]
 
 
+# With notify_user on such an alert follows the setting instead (tests/test_lucius_route.py).
+@pytest.mark.flags(notify_user=False)
 def test_create_without_channels_starts_from_the_price_alert_default(db_isolated):
     from backend.api.alerts import router
     from backend.api.watchlist import router as watchlist_router

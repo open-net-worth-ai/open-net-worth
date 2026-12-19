@@ -2,13 +2,18 @@
 
 ``config.notify_routes`` maps a kind to the external channel ids it goes to. In-app is never
 listed: every kind always lands in the app. A price alert owns its OWN ``channels`` (saved on
-the alert); its row here is only the default a NEW alert starts with — nothing reads it at fire
-time. ADR 2026-09-30-notification-channels-per-kind-and-per-alert.
+the alert); with flag ``notify_user`` off its row here is only the default a NEW alert starts
+with. ADR 2026-09-30-notification-channels-per-kind-and-per-alert.
 
 Under flag ``notify_user`` one more kind, ``lucius``, says where Lucius himself reaches the owner:
 his messages, Automation results, approval notices and capture outcomes. It is stored only once
 chosen; until then it means every connected channel except email (email only when it is the one
 channel connected).
+
+With that flag on ``lucius`` is also the MAIN choice: an alert kind without channels of its own
+follows it (``follows``). ``[]`` alone cannot say "in-app only", because it is also the untouched
+default, so a kind the owner set is listed under the stored ``chosen`` key. A patch of ``None``
+returns a kind to following. Nothing already stored is rewritten.
 """
 
 from __future__ import annotations
@@ -26,6 +31,8 @@ LUCIUS = "lucius"
 NOTIFY_KINDS = (PRICE_ALERTS, WATCH_ALERTS, NEWS, LUCIUS)
 # The kinds that default to [] (in-app only); ``lucius`` has no stored default.
 _ALERT_KINDS = (PRICE_ALERTS, WATCH_ALERTS, NEWS)
+# Stored beside the kinds: the alert kinds set while the flag was on, so ``[]`` is a choice.
+_CHOSEN = "chosen"
 
 
 def lucius_enabled() -> bool:
@@ -46,13 +53,37 @@ def default_routes() -> dict[str, list[str]]:
 
 
 def routes_from_config(config: dict | None) -> dict[str, list[str]]:
+    """Where each kind goes: its own channels, or with the flag on, the main choice's when the
+    kind follows it. ``lucius`` is present only once chosen."""
     stored = (config or {}).get("notify_routes") or {}
+    routes = _own_routes(stored)
     if not lucius_enabled():
-        return {kind: list(stored.get(kind) or []) for kind in _ALERT_KINDS}
-    routes = {kind: list(stored.get(kind) or []) for kind in _ALERT_KINDS}
-    if isinstance(stored.get(LUCIUS), list):
-        routes[LUCIUS] = list(stored[LUCIUS])
+        return routes
+    main = stored.get(LUCIUS)
+    following = [kind for kind in _ALERT_KINDS if follows(stored, kind)]
+    if following:
+        channels = _main_channels(list(main) if isinstance(main, list) else None)
+        routes.update({kind: list(channels) for kind in following})
+    if isinstance(main, list):
+        routes[LUCIUS] = list(main)
     return routes
+
+
+def _own_routes(stored: dict) -> dict[str, list[str]]:
+    return {kind: list(stored.get(kind) or []) for kind in _ALERT_KINDS}
+
+
+def follows(stored: dict | None, kind: str) -> bool:
+    """Whether an alert kind has no channels of its own, so it goes where ``lucius`` goes."""
+    stored = stored or {}
+    return not stored.get(kind) and kind not in (stored.get(_CHOSEN) or [])
+
+
+def alert_route_summary(config: dict | None) -> dict[str, dict]:
+    """``{kind: {"follows", "channels"}}`` for ``GET /api/alert-channels`` (flag on)."""
+    stored = (config or {}).get("notify_routes") or {}
+    routes = routes_from_config(config)
+    return {k: {"follows": follows(stored, k), "channels": routes[k]} for k in _ALERT_KINDS}
 
 
 def lucius_choice() -> list[str] | None:
@@ -75,13 +106,22 @@ def available_channel_ids() -> set[str]:
 def lucius_channels() -> list[str]:
     """Where Lucius's own messages go now, outside the app. Never raises: an unreadable
     setting reaches every registered channel, so a notice is never lost to a config error."""
-    from backend.core.channels import registered_channels
-
-    registered = [name for name in registered_channels() if name != "in_app"]
     try:
         choice = lucius_choice()
     except Exception:
-        return registered
+        return _registered()
+    return _main_channels(choice)
+
+
+def _registered() -> list[str]:
+    from backend.core.channels import registered_channels
+
+    return [name for name in registered_channels() if name != "in_app"]
+
+
+def _main_channels(choice: list[str] | None) -> list[str]:
+    """The channels a stored ``lucius`` choice means; ``None`` is never chosen."""
+    registered = _registered()
     if choice is not None:
         return [cid for cid in choice if cid != "in_app"]
     try:
@@ -130,26 +170,53 @@ def normalize_channels(channels: object) -> list[str]:
     return out
 
 
+def without_echoes(current: dict | None, patch: object) -> object:
+    """Drop the kinds an iOS build from before the main choice only repeats. It sends every alert
+    kind on each switch, which would turn the untouched ones into in-app only. Flag on only."""
+    if not isinstance(patch, dict) or not lucius_enabled():
+        return patch
+    if not set(_ALERT_KINDS) <= set(patch):
+        return patch
+    stored = current or {}
+    return {
+        kind: channels
+        for kind, channels in patch.items()
+        if not (channels == [] and follows(stored, kind))
+    }
+
+
 def merge_routes(current: dict | None, patch: object) -> dict[str, list[str]]:
-    """Apply a partial ``{kind: [channel ids]}`` patch onto the stored routes."""
+    """Apply a partial ``{kind: [channel ids]}`` patch onto the stored routes. With the flag on,
+    ``None`` clears a kind: an alert kind follows ``lucius`` again, and ``lucius`` goes back to
+    every connected channel."""
     if not isinstance(patch, dict):
         raise ValidationError("notify_routes must be an object of {kind: [channel ids]}")
+    merged = _own_routes(current or {})
+    chosen = list((current or {}).get(_CHOSEN) or [])
+    stored_lucius = (current or {}).get(LUCIUS)
+    if isinstance(stored_lucius, list):
+        # With the flag off, a choice made while it was on is kept, never rewritten.
+        merged[LUCIUS] = list(stored_lucius)
     if not lucius_enabled():
-        merged = routes_from_config({"notify_routes": current or {}})
         for kind, channels in patch.items():
             if kind not in _ALERT_KINDS:
                 raise ValidationError(f"unknown notification kind {kind!r}; known: {_ALERT_KINDS}")
             merged[kind] = normalize_channels(channels)
-        stored_lucius = (current or {}).get(LUCIUS)
-        if isinstance(stored_lucius, list):
-            # A choice made while the flag was on is kept, never rewritten.
-            merged[LUCIUS] = list(stored_lucius)
+        if chosen:
+            merged[_CHOSEN] = chosen
         return merged
-    merged = routes_from_config({"notify_routes": current or {}})
     for kind, channels in patch.items():
         if kind not in NOTIFY_KINDS:
             raise ValidationError(f"unknown notification kind {kind!r}; known: {NOTIFY_KINDS}")
+        if kind == LUCIUS:
+            merged.pop(LUCIUS, None)
+            if channels is not None:
+                merged[LUCIUS] = normalize_channels(channels)
+            continue
         merged[kind] = normalize_channels(channels)
+        chosen = [k for k in chosen if k != kind] + ([kind] if channels is not None else [])
+    if chosen:
+        merged[_CHOSEN] = chosen
     return merged
 
 

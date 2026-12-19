@@ -185,3 +185,109 @@ def test_with_the_flag_off_a_stored_choice_is_kept_and_cannot_be_patched():
         assert merged["lucius"] == ["telegram"]
         with pytest.raises(ValidationError):
             notify_routes.merge_routes({}, {"lucius": []})
+
+
+# ── the main choice: alert kinds and price alerts follow it ──────────────────────
+
+
+def test_an_alert_kind_without_its_own_channels_follows_the_main_choice(
+    registry, available, stored
+):
+    stored({"news": [], "watch_alerts": ["webhook"]})
+    assert set(notify_routes.channels_for("news")) == {"telegram", "phone_push", "webhook"}
+    assert notify_routes.channels_for("watch_alerts") == ["webhook"]
+    stored({"lucius": ["phone_push"], "news": [], "watch_alerts": ["webhook"]})
+    assert notify_routes.channels_for("news") == ["phone_push"]
+    assert notify_routes.channels_for("watch_alerts") == ["webhook"]
+    stored({"lucius": [], "news": []})
+    assert notify_routes.channels_for("news") == []
+
+
+def test_in_app_only_is_a_choice_once_made_and_null_follows_again(registry, available, stored):
+    quiet = notify_routes.merge_routes({"lucius": ["telegram"]}, {"news": []})
+    stored(quiet)
+    assert notify_routes.channels_for("news") == []
+    assert notify_routes.channels_for("watch_alerts") == ["telegram"]
+    back = notify_routes.merge_routes(quiet, {"news": None})
+    assert "chosen" not in back
+    stored(back)
+    assert notify_routes.channels_for("news") == ["telegram"]
+
+
+def test_changing_one_kind_never_stores_the_main_choice_on_the_others(registry, available):
+    merged = notify_routes.merge_routes({"lucius": ["telegram"]}, {"news": ["email"]})
+    assert merged["watch_alerts"] == [] and merged["price_alerts"] == []
+    assert notify_routes.follows(merged, "watch_alerts")
+
+
+def test_clearing_the_main_choice_reaches_everything_connected_again():
+    assert "lucius" not in notify_routes.merge_routes({"lucius": ["email"]}, {"lucius": None})
+
+
+def test_the_flag_off_ignores_following_and_keeps_the_mark(registry, available, stored):
+    from tests.flags import flags
+
+    stored({"lucius": ["telegram"], "news": []})
+    with flags(notify_user=False):
+        assert notify_routes.channels_for("news") == []
+        merged = notify_routes.merge_routes({"news": [], "chosen": ["news"]}, {"watch_alerts": []})
+    assert merged["chosen"] == ["news"]
+
+
+def test_the_config_route_takes_null_and_ignores_an_older_apps_echo(registry, available, stored):
+    from backend.db import WatchlistStore
+
+    def patch(routes):
+        res = _client().patch("/api/watchlist/config", json={"notify_routes": routes})
+        assert res.status_code == 200, res.text
+        return WatchlistStore().get_config()["notify_routes"]
+
+    assert patch({"news": []})["chosen"] == ["news"]
+    assert "chosen" not in patch({"news": None})
+    # An older iOS build sends every kind with each switch; only the switched one is a choice.
+    echoed = patch({"price_alerts": [], "watch_alerts": ["telegram"], "news": []})
+    assert echoed["chosen"] == ["watch_alerts"]
+    routes = _client().get("/api/alert-channels").json()["routes"]
+    assert routes["watch_alerts"] == {"follows": False, "channels": ["telegram"]}
+    assert routes["news"]["follows"] is True
+
+
+def _alert(**extra):
+    from backend.services import alerts
+
+    return alerts.apply_alert_change(
+        {"type": "create", "ticker": "ACME", "op": ">=", "value": 10, **extra}
+    )
+
+
+def test_a_price_alert_follows_until_given_its_own_channels(registry, available, stored):
+    from backend.services import alerts
+
+    stored({"lucius": ["telegram"]})
+    follower, own, quiet = _alert(), _alert(channels=["email"]), _alert(channels=[])
+    stored({"lucius": ["phone_push"]})
+    by_id = {a["id"]: a for a in alerts.alerts_by_ticker()["ACME"]}
+    assert by_id[follower["id"]]["channels"] == ["phone_push"]
+    assert by_id[follower["id"]]["follows"] is True
+    assert by_id[own["id"]]["channels"] == ["email"]
+    assert by_id[quiet["id"]]["channels"] == [] and by_id[quiet["id"]]["follows"] is False
+
+    change = {"type": "update", "id": own["id"]}
+    assert alerts.apply_alert_change({**change, "note": "x"})["channels"] == ["email"]
+    assert alerts.apply_alert_change({**change, "follows": True})["channels"] == ["phone_push"]
+    assert alerts.apply_alert_change({**change, "channels": []})["follows"] is False
+
+
+def test_a_price_alert_from_before_the_flag(registry, available, stored):
+    from backend.services import alerts
+    from tests.flags import flags
+
+    stored({"lucius": ["phone_push"], "price_alerts": []})
+    with flags(notify_user=False):
+        silent, own = _alert(), _alert(channels=["telegram"])
+        assert "follows" not in silent and silent["channels"] == []
+    by_id = {a["id"]: a for a in alerts.list_alerts()}
+    assert by_id[silent["id"]]["channels"] == ["phone_push"]
+    assert by_id[own["id"]]["channels"] == ["telegram"]
+    with flags(notify_user=False):
+        assert alerts.list_alerts()[0].keys() == silent.keys()

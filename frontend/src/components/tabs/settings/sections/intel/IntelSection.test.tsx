@@ -31,6 +31,7 @@ const CONFIG = {
   watchlist_brief_verbosity: 3,
 }
 
+let config: typeof CONFIG & { notify_routes: { chosen?: string[] } } = CONFIG
 let patches: Record<string, unknown>[] = []
 let failPatch = false
 let deliveryOn = false
@@ -43,7 +44,16 @@ function respond(url: string, init?: { method?: string; body?: string }) {
     patches.push(body)
     return Promise.resolve({
       ok: !failPatch,
-      json: async () => ({ ...CONFIG, ...body }),
+      // Answers as the server does: the whole config, with the routes merged.
+      json: async () => {
+        const { chosen = [], ...routes } = { ...config.notify_routes, ...body.notify_routes }
+        const set = Object.keys(body.notify_routes ?? {}).filter((k) => body.notify_routes[k])
+        return {
+          ...config,
+          ...body,
+          notify_routes: { ...routes, chosen: lucius ? [...chosen, ...set] : chosen },
+        }
+      },
     })
   }
   if (url === '/api/feature-flags')
@@ -70,7 +80,7 @@ function respond(url: string, init?: { method?: string; body?: string }) {
   }
   return Promise.resolve({
     ok: true,
-    json: async () => ({ items: [], watchlists: [], config: CONFIG }),
+    json: async () => ({ items: [], watchlists: [], config }),
   })
 }
 
@@ -78,6 +88,7 @@ const toast = vi.fn()
 
 beforeEach(() => {
   clearQueryCache()
+  config = CONFIG
   patches = []
   failPatch = false
   deliveryOn = false
@@ -145,23 +156,19 @@ describe('Settings › Intelligence', () => {
   it('shows where Lucius reaches you before any choice was made', async () => {
     lucius = { chosen: false, channels: ['telegram'] }
     await mount()
-    const tg = (await screen.findByLabelText(
-      'Lucius & Automations via Telegram',
-    )) as HTMLInputElement
+    const tg = (await screen.findByLabelText('Where to reach me via Telegram')) as HTMLInputElement
     expect(tg.checked).toBe(true)
     expect(
-      (screen.getByLabelText('Lucius & Automations via iPhone') as HTMLInputElement).checked,
+      (screen.getByLabelText('Where to reach me via iPhone') as HTMLInputElement).checked,
     ).toBe(false)
-    expect(
-      screen.getByText('Briefings, reports, reminders, approval requests and app connections.'),
-    ).toBeTruthy()
+    expect(screen.getByText('Lucius, Automations and every alert below.')).toBeTruthy()
   })
 
   it('saves only the Lucius row when it changes', async () => {
     lucius = { chosen: false, channels: ['telegram'] }
     await mount()
     const before = channelFetches
-    fireEvent.click(await screen.findByLabelText('Lucius & Automations via iPhone'))
+    fireEvent.click(await screen.findByLabelText('Where to reach me via iPhone'))
     await waitFor(() =>
       expect(patches).toEqual([{ notify_routes: { lucius: ['telegram', 'phone_push'] } }]),
     )
@@ -171,22 +178,22 @@ describe('Settings › Intelligence', () => {
   it('does not choose for Lucius when another row changes', async () => {
     lucius = { chosen: false, channels: ['telegram'] }
     await mount()
-    fireEvent.click(await screen.findByLabelText('News analyses via Telegram'))
+    fireEvent.click(await screen.findByLabelText('News analyses via iPhone'))
     await waitFor(() => expect(patches).toHaveLength(1))
-    expect(patches[0]).toEqual({ notify_routes: { news: ['telegram'] } })
+    expect(patches[0]).toEqual({ notify_routes: { news: ['telegram', 'phone_push'] } })
     // The optimistic update merges: the other rows keep their ticks.
     expect((screen.getByLabelText('Watch alerts via Telegram') as HTMLInputElement).checked).toBe(
       true,
     )
     expect(
-      (screen.getByLabelText('Lucius & Automations via Telegram') as HTMLInputElement).checked,
+      (screen.getByLabelText('Where to reach me via Telegram') as HTMLInputElement).checked,
     ).toBe(true)
   })
 
   it('unticking the last channel saves an empty list', async () => {
     lucius = { chosen: true, channels: ['telegram'] }
     await mount()
-    fireEvent.click(await screen.findByLabelText('Lucius & Automations via Telegram'))
+    fireEvent.click(await screen.findByLabelText('Where to reach me via Telegram'))
     await waitFor(() => expect(patches).toEqual([{ notify_routes: { lucius: [] } }]))
   })
 
@@ -194,13 +201,13 @@ describe('Settings › Intelligence', () => {
     lucius = { chosen: false, channels: ['telegram'] }
     failPatch = true
     await mount()
-    fireEvent.click(await screen.findByLabelText('Lucius & Automations via iPhone'))
+    fireEvent.click(await screen.findByLabelText('Where to reach me via iPhone'))
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Could not save — try again'))
     expect(
-      (screen.getByLabelText('Lucius & Automations via iPhone') as HTMLInputElement).checked,
+      (screen.getByLabelText('Where to reach me via iPhone') as HTMLInputElement).checked,
     ).toBe(false)
     expect(
-      (screen.getByLabelText('Lucius & Automations via Telegram') as HTMLInputElement).checked,
+      (screen.getByLabelText('Where to reach me via Telegram') as HTMLInputElement).checked,
     ).toBe(true)
   })
 
@@ -208,9 +215,9 @@ describe('Settings › Intelligence', () => {
     lucius = { chosen: false, channels: ['telegram'] }
     failPatch = true
     await mount()
-    fireEvent.click(await screen.findByLabelText('News analyses via Telegram'))
+    fireEvent.click(await screen.findByLabelText('News analyses via iPhone'))
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Could not save — try again'))
-    expect((screen.getByLabelText('News analyses via Telegram') as HTMLInputElement).checked).toBe(
+    expect((screen.getByLabelText('News analyses via iPhone') as HTMLInputElement).checked).toBe(
       false,
     )
     expect((screen.getByLabelText('Watch alerts via Telegram') as HTMLInputElement).checked).toBe(
@@ -218,11 +225,26 @@ describe('Settings › Intelligence', () => {
     )
   })
 
+  it('an alert kind follows the main row until it is changed, and can follow again', async () => {
+    lucius = { chosen: true, channels: ['telegram'] }
+    await mount()
+    const news = (await screen.findByLabelText('News analyses via Telegram')) as HTMLInputElement
+    expect(news.checked).toBe(true)
+    // Price alerts and news follow; watch alerts keep the channel already chosen for them.
+    expect(screen.getAllByText('Same as Where to reach me')).toHaveLength(2)
+    fireEvent.click(news)
+    await waitFor(() => expect(patches).toEqual([{ notify_routes: { news: [] } }]))
+    await waitFor(() => expect(news.checked).toBe(false))
+    fireEvent.click(screen.getByLabelText('News analyses: use Where to reach me'))
+    await waitFor(() => expect(patches[1]).toEqual({ notify_routes: { news: null } }))
+    await waitFor(() => expect(news.checked).toBe(true))
+  })
+
   it('shows no Lucius row when the server sends no lucius (flag off)', async () => {
     await mount()
     await screen.findByLabelText('News analyses via Telegram')
-    expect(screen.queryByText('Lucius & Automations')).toBeNull()
-    expect(screen.queryByLabelText('Lucius & Automations via Telegram')).toBeNull()
+    expect(screen.queryByText('Where to reach me')).toBeNull()
+    expect(screen.queryByLabelText('Where to reach me via Telegram')).toBeNull()
   })
 
   it('saves the AI analysis toggles, and disables reads per day while reads are off', async () => {

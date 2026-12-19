@@ -1,6 +1,7 @@
 // Where one price alert goes when it fires. The alert SAVES its own channel ids (ADR
 // 2026-09-30-notification-channels-per-kind-and-per-alert) — nothing here follows another
-// setting. Settings' price-alert row is only the default a new alert starts from. The in-app
+// setting, except an alert that FOLLOWS Settings' price-alert row (flag `notify_user`); with the
+// flag off that row is only the default a new alert starts from. The in-app
 // Intel story is written for every alert, so it is never a choice here.
 import { authFetch } from '../../../api/client'
 import { t } from '../../../i18n'
@@ -12,7 +13,12 @@ export interface AlertRouting {
   channels: AlertChannel[]
   /** Settings' price-alert default: the channels a NEW alert starts with. */
   defaults: string[]
+  /** An alert can follow Settings instead of owning its channels (flag `notify_user`). */
+  canFollow?: boolean
 }
+
+/** The `<select>` value for "follow Settings": never a channel key. */
+export const FOLLOW = '__follow'
 
 export interface Route {
   /** Channels this alert will reach. */
@@ -73,6 +79,11 @@ export function notifyOptions(r: AlertRouting | undefined, saved: string[]): Not
     value: k,
     label: comboLabel(keyToChannels(k), r),
   }))
+  if (r?.canFollow)
+    opts.unshift({
+      value: FOLLOW,
+      label: t('intel.priceAlerts.route.follow', { route: comboLabel(r.defaults, r) }),
+    })
   const missing = visibleChannels(r?.channels ?? [], saved).filter((c) => !c.available)
   if (missing.length) {
     opts.push({
@@ -115,9 +126,16 @@ async function fetchRouting(): Promise<AlertRouting> {
     authFetch('/api/watchlist'),
   ])
   if (!ch.ok || !wl.ok) throw new Error('alert routing unavailable')
-  const channels = ((await ch.json()) as { channels?: AlertChannel[] }).channels ?? []
+  const sent = (await ch.json()) as {
+    channels?: AlertChannel[]
+    lucius?: { channels: string[] }
+  }
   const cfg = ((await wl.json()) as { config?: MonitoringConfig }).config ?? null
-  return { channels, defaults: notifyRoutes(cfg).price_alerts }
+  return {
+    channels: sent.channels ?? [],
+    defaults: notifyRoutes(cfg, sent.lucius?.channels).price_alerts,
+    canFollow: sent.lucius !== undefined,
+  }
 }
 
 export function useAlertRouting(): AlertRouting | undefined {

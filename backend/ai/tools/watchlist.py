@@ -1236,17 +1236,17 @@ class UpdateMonitoringConfigInput(ToolInput):
         default=None, description="How often to run the news intelligence scan (1–24 hrs)"
     )
     enabled: Optional[bool] = Field(default=None, description="Enable/disable all monitoring")
-    notify_routes: Optional[Dict[str, List[str]]] = Field(
+    notify_routes: Optional[Dict[str, Optional[List[str]]]] = Field(
         default=None,
         description=(
             "Where each kind of Intel notification is ALSO sent (the in-app feed is always "
             "covered): {kind: [channel ids]} with kinds 'watch_alerts', 'news', "
-            "'price_alerts', and 'lucius' (Lucius's own messages, Automation results and "
-            "approval notices) when get_alert_channels reports a 'lucius' entry. Only the kinds "
-            "you pass change. Channel ids: 'telegram', 'phone_push' (iPhone), 'webhook', "
-            "'email' — call get_alert_channels first. 'price_alerts' is only the "
-            "DEFAULT for new price alerts; an existing alert keeps its own channels "
-            "(update_price_alerts changes those). [] = in-app only for that kind."
+            "'price_alerts', and, when get_alert_channels reports it, 'lucius': the MAIN choice, "
+            "used by Lucius's own messages and by every kind that follows it (null = follow). To "
+            "change where everything goes, set only 'lucius'. Only the kinds you pass change. "
+            "Channel ids: 'telegram', 'phone_push' (iPhone), 'webhook', "
+            "'email' — call get_alert_channels first. A price alert with its own channels "
+            "keeps them (update_price_alerts changes those). [] = in-app only for that kind."
         ),
     )
     search_budget: Optional[int] = Field(
@@ -1451,8 +1451,8 @@ class GetAlertChannelsInput(ToolInput):
     description=(
         "List the external channels a fired price/news alert can be routed to (Telegram, "
         "iPhone 'phone_push', webhook, email). Derived from the user's configured connectors; "
-        "when present, 'lucius' is {chosen, channels}: where Lucius's own messages, Automation "
-        "results and approval notices go now. Call this before "
+        "when present, 'lucius' is {chosen, channels}: the main choice, and 'routes' says which "
+        "alert kinds follow it and where each goes now. Call this before "
         "update_monitoring_config(notify_routes=...) or set an alert's channels so you only "
         "offer/set channels that "
         "actually exist. Each channel reports whether it's 'available' (configured + enabled); "
@@ -1467,4 +1467,5 @@ async def get_alert_channels(input_data: dict):
     body: dict = {"channels": connectors_service.notifiable_channels()}
     if notify_routes.lucius_enabled():
         body["lucius"] = notify_routes.lucius_route_summary()
+        body["routes"] = notify_routes.alert_route_summary(_wl.watchlist_store().get_config())
     return json.dumps(body, ensure_ascii=False), None

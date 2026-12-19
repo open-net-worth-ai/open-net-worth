@@ -374,8 +374,9 @@ FLAGS: tuple[Flag, ...] = (
         description=(
             "You pick once where Lucius reaches you: iPhone, Telegram, webhook or email. His "
             "own messages, Automation results, approval notices and capture outcomes go only "
-            "there; until you choose, they go to every connected channel except email. Off: "
-            "these notices go to every registered channel, as they do today."
+            "there, and price, watch and news alerts follow unless you change them; until you "
+            "choose, everything goes to every connected channel except email. Off: notices go "
+            "to every registered channel and alerts only where ticked, as they do today."
         ),
         default=False,
         owner="owner",

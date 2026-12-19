@@ -1,8 +1,14 @@
 // Settings › Intelligence → Alerts: where each KIND of Intel update reaches you (one grid,
 // ADR 2026-09-30-notification-channels-per-kind-and-per-alert). The scheduled daily digest was
 // removed — a Daily briefing Automation does that job.
+import type { ReactNode } from 'react'
 import type { AlertChannel, NotifyKind, NotifyRoutes } from '../../../../intel/monitoringConfig'
-import { NOTIFY_KINDS, notifyRoutes, visibleChannels } from '../../../../intel/monitoringConfig'
+import {
+  NOTIFY_KINDS,
+  followsMain,
+  notifyRoutes,
+  visibleChannels,
+} from '../../../../intel/monitoringConfig'
 import { InfoPopover } from '../../../../ui/InfoPopover'
 import { Panel } from '../../ds'
 import type { PanelProps } from './fields'
@@ -28,11 +34,16 @@ function RoutesGrid({
   kinds,
   routes,
   channels,
+  subOf,
+  followNote,
   onChange,
 }: {
   kinds: NotifyKind[]
   routes: NotifyRoutes
   channels: AlertChannel[]
+  subOf: (kind: NotifyKind) => string
+  /** What stands under a kind: that it follows the main row, or the way back to following. */
+  followNote: (kind: NotifyKind) => ReactNode
   onChange: (kind: NotifyKind, next: string[]) => void
 }) {
   const t = useT()
@@ -69,7 +80,8 @@ function RoutesGrid({
             <tr key={kind}>
               <th scope="row">
                 <span className="rd-nroutes-kind">{t(KIND_KEYS[kind].label)}</span>
-                <span className="rd-nroutes-sub">{t(KIND_KEYS[kind].sub)}</span>
+                <span className="rd-nroutes-sub">{subOf(kind)}</span>
+                {followNote(kind)}
               </th>
               <td>
                 <input
@@ -129,18 +141,36 @@ export function AlertsPanel({
   luciusDefault = [],
 }: PanelProps & { channels: AlertChannel[]; luciusOn?: boolean; luciusDefault?: string[] }) {
   const t = useT()
-  const routes = notifyRoutes(cfg, luciusDefault)
-  // The Lucius row exists only while the server sends `lucius` (flag `notify_user`).
+  const routes = notifyRoutes(cfg, luciusOn ? luciusDefault : undefined)
+  // The main row exists only while the server sends `lucius` (flag `notify_user`). It comes
+  // first: every kind below follows it until that kind is changed.
   const kinds: NotifyKind[] = [
-    ...NOTIFY_KINDS.map((k) => k.id),
     ...(luciusOn ? ['lucius' as const] : []),
+    ...NOTIFY_KINDS.map((k) => k.id),
   ]
 
   // Only the changed kind is sent; the server merges it. Sending every row would store the
   // shown default for an unchosen `lucius` as if the owner had chosen it.
-  const setRoute = (kind: NotifyKind, next: string[]) => {
+  // `null` makes a kind follow the main row again.
+  const setRoute = (kind: NotifyKind, next: string[] | null) => {
     const label = t(KIND_KEYS[kind].label)
     save({ notify_routes: { [kind]: next } }, t('settings.intel.alerts.updated', { label }))
+  }
+
+  const followNote = (kind: NotifyKind) => {
+    if (!luciusOn || kind === 'lucius') return null
+    if (followsMain(cfg, kind))
+      return <span className="rd-nroutes-follow">{t('settings.intel.alerts.follows')}</span>
+    return (
+      <button
+        type="button"
+        className="rd-nroutes-follow rd-nroutes-follow--btn"
+        aria-label={t('settings.intel.alerts.followKind', { kind: t(KIND_KEYS[kind].label) })}
+        onClick={() => setRoute(kind, null)}
+      >
+        {t('settings.intel.alerts.follow')}
+      </button>
+    )
   }
 
   return (
@@ -152,6 +182,14 @@ export function AlertsPanel({
           channels,
           kinds.flatMap((kind) => routes[kind]),
         )}
+        subOf={(kind) =>
+          t(
+            luciusOn && kind === 'price_alerts'
+              ? 'settings.intel.alerts.kind.price.subFollow'
+              : KIND_KEYS[kind].sub,
+          )
+        }
+        followNote={followNote}
         onChange={setRoute}
       />
     </Panel>

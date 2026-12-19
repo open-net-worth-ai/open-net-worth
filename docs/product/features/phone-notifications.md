@@ -37,12 +37,14 @@ our Apple developer account.
   price alert). Tick it to get those alerts on the phone.
 
 *Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
-Experimental**, flag `notify_user`), you choose where Lucius reaches you on the **Lucius &
-Automations** row of **Settings → Intelligence → Alerts**. His messages, briefings and reports,
+Experimental**, flag `notify_user`), you choose once, on the **Where to reach me** row of
+**Settings → Intelligence → Alerts**. Lucius's messages, briefings and reports,
 Automation results, reminders, "Lucius needs your approval" notices and notices that an app
 connected or disconnected go only to the channels ticked there, iPhone included. Until you tick anything, they go to every connected channel, and
 to email only when nothing else is connected. Unticking every channel keeps them in the app only.
-Price, watch and news alerts keep their own rows.*
+Price, watch and news alerts go to the same places, so a paired phone gets them without ticking
+anything. A kind or a price alert you gave its own channels keeps them. One that had none ticked
+before now follows: to keep it in the app only, tick a channel on its row and untick it again.*
 
 *With it on, when Lucius sends a message to Telegram or a webhook because your Automation says so,
 your iPhone gets a copy too, as long as iPhone is one of the places he reaches you. The same message

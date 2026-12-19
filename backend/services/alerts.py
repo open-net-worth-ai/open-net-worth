@@ -27,12 +27,52 @@ def alert_store() -> AlertStore:
 
 def list_alerts(ticker: str | None = None) -> list[dict]:
     store = alert_store()
-    return store.for_ticker(ticker) if ticker else store.all()
+    return _routed(store.for_ticker(ticker) if ticker else store.all())
 
 
 def alerts_by_ticker() -> dict[str, list[dict]]:
     """{UPPER_ticker: [alert,...]} — the shape the monitor alert lane consumes."""
-    return alert_store().by_ticker()
+    grouped = alert_store().by_ticker()
+    routed = iter(_routed([row for rows in grouped.values() for row in rows]))
+    return {ticker: [next(routed) for _ in rows] for ticker, rows in grouped.items()}
+
+
+def _follows(row: dict) -> bool:
+    """Whether an alert goes where Settings' price-alert row goes now: it was never given
+    channels of its own. A row from before the flag with no channels counts as never given."""
+    return bool(row.get("follows", not row.get("channels")))
+
+
+def _routed(rows: list[dict]) -> list[dict]:
+    """With flag ``notify_user`` on, each alert as it would be sent now: ``follows``, and the
+    channels that means today. The stored rows are unchanged, and so is every read with it off."""
+    if not notify_routes.lucius_enabled() or not rows:
+        return rows
+    default: list[str] = []
+    if any(_follows(row) for row in rows):
+        default = notify_routes.channels_for(notify_routes.PRICE_ALERTS)
+    return [
+        {**row, "follows": True, "channels": list(default)}
+        if _follows(row)
+        else {**row, "follows": False}
+        for row in rows
+    ]
+
+
+def _with_follows(change: dict, *, creating: bool) -> dict:
+    """Settle ``follows`` on a write (flag on). Channels given = the alert's own; ``follows: true``,
+    or a new alert without channels, follows. A follower still stores today's channels, which is
+    what it uses if the flag is turned off."""
+    change = dict(change)
+    asked = change.pop("follows", None)
+    if not notify_routes.lucius_enabled():
+        return change
+    if asked or (creating and change.get("channels") is None):
+        channels = notify_routes.channels_for(notify_routes.PRICE_ALERTS)
+        return {**change, "channels": channels, "follows": True}
+    if change.get("channels") is not None:
+        return {**change, "follows": False}
+    return change
 
 
 # ── Write choke point ────────────────────────────────────────────────────────
@@ -44,20 +84,22 @@ def apply_alert_change(change: dict) -> dict:
     store = alert_store()
     if "channels" in change and change["channels"] is not None:
         change = {**change, "channels": notify_routes.normalize_channels(change["channels"])}
+    if kind in ("create", "update"):
+        change = _with_follows(change, creating=kind == "create")
     if kind == "create":
         if change.get("channels") is None:
             # A new alert starts from the user's price-alert default, then owns its channels.
             change = {**change, "channels": notify_routes.channels_for(notify_routes.PRICE_ALERTS)}
         created = store.create(change)
         _record(created.get("id") or "", "create")
-        return created
+        return _routed([created])[0]
     if kind == "update":
         alert_id = change.get("id") or ""
         updated = store.update(alert_id, change)
         if updated is None:
             raise NotFoundError(f"alert {alert_id!r} not found")
         _record(updated.get("id") or alert_id, "update")
-        return updated
+        return _routed([updated])[0]
     if kind == "delete":
         alert_id = change.get("id") or ""
         if not store.delete(alert_id):
