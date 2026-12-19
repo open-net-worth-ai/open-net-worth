@@ -323,7 +323,10 @@ def test_total_tool_schemas_size_under_budget(tool_schemas):
     # 2026-11-30: 507_800 -> 508_300. update_lots takes fx_rate (issue #238): the real rate a
     # lot was paid at, from the broker's conversion. 508,062 measured with a two-line
     # description (single + batch item). Not CORE.
-    budget = 508_300
+    # 2026-12-19: 508_300 -> 508_800. 508,532 measured: email_search_messages says what it searches
+    # and in what order (#236, +279), get_spending_summary ties its total to its categories (+255),
+    # email_get_messages got 64 shorter.
+    budget = 508_800
     assert total < budget, (
         f"TOOL_SCHEMAS json.dumps size is {total:,} chars — over the {budget:,}-char budget. "
         "Shorten a tool description or raise the budget intentionally (with a comment)."
