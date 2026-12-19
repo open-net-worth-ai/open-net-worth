@@ -56,41 +56,47 @@ class TelegramMessageInput(ChannelMessageInput):
     )
 
 
-def _send_result(delivered: dict[str, dict]) -> str:
+def _send_result(delivered: dict[str, dict], copied: bool = False) -> str:
     """``ok`` means the message got there. A channel swallows its own send failures and reports
     ``sent: 0``, so an unconditional ``ok: true`` let an unattended run read a lost message as a
-    success. A file the turn already sent has got there, so that skip still counts."""
+    success. A file the turn already sent has got there, so that skip still counts. A copy on
+    the iPhone is reported beside it, never as the named channel's own success."""
     reached = any(
         result.get("sent") or result.get("skipped") == "already_sent_this_turn"
         for result in delivered.values()
     )
-    return json.dumps({"ok": bool(reached), "delivered": delivered}, ensure_ascii=False)
+    payload: dict = {"ok": bool(reached), "delivered": delivered}
+    if copied:
+        payload["copied_to_iphone"] = True
+    return json.dumps(payload, ensure_ascii=False)
 
 
 async def _send_to_channel(channel: str, input_data: dict) -> tuple[str, None]:
     from backend.core.errors import OpenNetWorthError
     from backend.services.notify import notify as send_notification
     from backend.services.notify import notify_document
+    from backend.services.owner_message import copy_to_phone
 
+    message = input_data.get("message") or ""
     artifact_id = (input_data.get("artifact_id") or "").strip()
     if artifact_id:
         try:
             delivered = await notify_document(
                 artifact_id,
-                input_data.get("message") or "",
+                message,
                 channels=[channel],
                 title=input_data.get("title"),
             )
         except OpenNetWorthError as exc:
             return json.dumps({"error": exc.message or str(exc)}), None
-        return _send_result(delivered), None
+        return _send_result(delivered, await copy_to_phone(message, artifact_id)), None
 
     delivered = await send_notification(
-        input_data.get("message") or "",
+        message,
         channels=[channel],
         title=input_data.get("title"),
     )
-    return _send_result(delivered), None
+    return _send_result(delivered, await copy_to_phone(message)), None
 
 
 @tool(

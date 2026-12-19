@@ -388,3 +388,109 @@ def test_a_failed_in_app_row_frees_the_report_for_a_retry(owner, report, monkeyp
     assert second["ok"] is True
     assert "all" not in second["delivered"]
     assert len(owner.telegram.docs) == 1 and len(owner.phone.pushes) == 1
+
+
+# --- a message sent to a named channel is copied to the iPhone -------------------------------
+
+
+def _tool(name, **args):
+    from backend.ai.tools import notifications
+
+    body, _ = asyncio.run(getattr(notifications, name)(args))
+    return json.loads(body)
+
+
+@pytest.fixture
+def webhook(owner, monkeypatch):
+    sent: list[str] = []
+
+    async def _hook(message):
+        sent.append(message)
+        return {"sent": 1}
+
+    channels.register_channel("webhook", _hook)
+    monkeypatch.setattr(
+        notify_routes, "available_channel_ids", lambda: {"telegram", "webhook", "phone_push"}
+    )
+    return sent
+
+
+def test_a_telegram_message_is_copied_to_the_phone(owner):
+    result = _tool("telegram_send_message", message="Rent is due Friday.")
+    assert owner.telegram.texts == ["Rent is due Friday."]
+    [push] = owner.phone.pushes
+    [row] = _rows()
+    assert (push.message, push.title) == ("Rent is due Friday.", "Lucius")
+    assert push.open == {"screen": "message", "signal_id": row["id"], "session_id": "s1"}
+    assert result["ok"] is True and result["copied_to_iphone"] is True
+
+
+def test_the_same_message_to_telegram_and_webhook_is_one_push(owner, webhook):
+    _tool("telegram_send_message", message="Rent is due Friday.")
+    _tool("webhook_send_message", message="Rent is due Friday. ")
+    assert len(owner.telegram.texts) == len(webhook) == 1
+    assert len(owner.phone.pushes) == 1 and len(_rows()) == 1
+
+
+def test_two_different_messages_are_two_pushes(owner):
+    _tool("telegram_send_message", message="Rent is due Friday.")
+    _tool("telegram_send_message", message="ACME reports tomorrow.")
+    assert len(owner.phone.pushes) == 2
+
+
+def test_notify_user_then_telegram_is_one_push(owner):
+    _tool("notify_user", message="Rent is due Friday.")
+    _tool("telegram_send_message", message="Rent is due Friday.")
+    assert len(owner.phone.pushes) == 1
+
+
+def test_a_report_sent_on_telegram_is_copied_once_and_opens_from_its_row(owner, report):
+    _tool("telegram_send_message", message="Your report.", artifact_id=report["id"])
+    _tool("telegram_send_message", message="Your report, again.", artifact_id=report["id"])
+    assert len(owner.telegram.docs) == 1 and len(owner.phone.pushes) == 1
+    assert _rows()[0]["artifact_id"] == report["id"]
+
+
+def test_the_phone_unticked_gets_no_copy(owner):
+    _choose(["telegram"])
+    result = _tool("telegram_send_message", message="Rent is due Friday.")
+    assert owner.phone.pushes == [] and _rows() == []
+    assert "copied_to_iphone" not in result
+
+
+def test_a_phone_that_is_not_paired_gets_no_copy(owner, monkeypatch):
+    monkeypatch.setattr(notify_routes, "available_channel_ids", lambda: {"telegram"})
+    _tool("telegram_send_message", message="Rent is due Friday.")
+    assert owner.phone.pushes == [] and _rows() == []
+
+
+def test_a_failed_copy_never_fails_the_telegram_send(owner, monkeypatch):
+    from backend.services import owner_message
+
+    def _boom(*_args):
+        raise RuntimeError("locked")
+
+    monkeypatch.setattr(owner_message, "_in_app_row", _boom)
+    result = _tool("telegram_send_message", message="Rent is due Friday.")
+    assert owner.telegram.texts == ["Rent is due Friday."]
+    assert result["ok"] is True and "copied_to_iphone" not in result
+
+
+def test_telegram_down_still_reports_the_failure_but_the_phone_gets_it(owner):
+    owner.telegram.result = {"sent": 0}
+    result = _tool("telegram_send_message", message="Rent is due Friday.")
+    assert result["ok"] is False and result["copied_to_iphone"] is True
+    _tool("telegram_send_message", message="Rent is due Friday.")
+    assert len(owner.phone.pushes) == 1
+
+
+def test_an_unknown_report_is_not_copied(owner):
+    assert "error" in _tool("telegram_send_message", message="Hi", artifact_id="nope")
+    assert owner.phone.pushes == []
+
+
+def test_with_the_flag_off_telegram_is_not_copied(owner):
+    with flags(notify_user=False):
+        result = _tool("telegram_send_message", message="Rent is due Friday.")
+    assert owner.phone.pushes == [] and _rows() == []
+    assert result == {"ok": True, "delivered": {"telegram": {"sent": 1}}}

@@ -278,3 +278,87 @@ async def test_a_run_resumed_after_approval_with_the_flag_off_reads_what_is_stor
         seen = await _continue(monkeypatch, automation)
     assert seen["text"] == f"Send me my daily briefing on yesterday. {OLD}"
     assert "notify_user" not in seen["allowed"]
+
+
+# --- what the screens and Lucius read --------------------------------------------------------
+
+
+@pytest.fixture
+def starter(db_isolated):
+    from backend.services.automations.service import apply_automation_change
+
+    return apply_automation_change(
+        {
+            "op": "create",
+            "automation": {
+                "name": "Daily briefing",
+                "instructions": f"Run the briefing. {OLD}",
+                "trigger": {"kind": "manual"},
+                "execution": {"kind": "lucius"},
+            },
+        }
+    )
+
+
+@pytest.fixture
+def client():
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+
+    return TestClient(app)
+
+
+def _stored(automation_id):
+    from backend.db.automation_store import AutomationStore
+
+    return AutomationStore().find_by_id(automation_id)["instructions"]
+
+
+def _listed(client):
+    return client.get("/api/automations").json()["automations"][0]["instructions"]
+
+
+def test_the_list_shows_the_wording_a_run_uses(client, starter):
+    with flags(notify_user=True):
+        assert _listed(client) == f"Run the briefing. {NEW}"
+    with flags(notify_user=False):
+        assert _listed(client) == f"Run the briefing. {OLD}"
+
+
+async def test_lucius_reads_the_same_wording(starter):
+    import json
+
+    from backend.ai.tools.automations import list_automations
+
+    with flags(notify_user=True):
+        body, _ = await list_automations({})
+    assert json.loads(body)["automations"][0]["instructions"] == f"Run the briefing. {NEW}"
+
+
+def test_saving_another_field_keeps_the_stored_text(client, starter):
+    with flags(notify_user=True):
+        saved = client.patch(
+            f"/api/automations/{starter['id']}",
+            json={"name": "Morning", "instructions": f"Run the briefing. {NEW}"},
+        ).json()
+    assert (saved["name"], saved["instructions"]) == ("Morning", f"Run the briefing. {NEW}")
+    assert _stored(starter["id"]) == f"Run the briefing. {OLD}"
+
+
+def test_a_real_edit_is_saved_as_written(client, starter):
+    edited = f"Run the briefing in French. {NEW}"
+    with flags(notify_user=True):
+        client.patch(f"/api/automations/{starter['id']}", json={"instructions": edited})
+    assert _stored(starter["id"]) == edited
+
+
+def test_an_approval_card_compares_with_the_wording_on_screen(starter):
+    from backend.services.automations.service import preview_automation_updates
+
+    echo = {"id": starter["id"], "instructions": f"Run the briefing. {NEW}"}
+    with flags(notify_user=True):
+        [same] = preview_automation_updates([echo])
+        [changed] = preview_automation_updates([{**echo, "instructions": "Just the news."}])
+    assert same["changes"] == {}
+    assert changed["changes"]["instructions"]["old"] == f"Run the briefing. {NEW}"

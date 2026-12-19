@@ -2,7 +2,7 @@
 
 Nothing stored is rewritten: the adapter passes a run's instructions and Always allowed list
 through these on copies, so the shipped wording reads as notify_user and anything the owner
-wrote or changed reads exactly as written. When the flag is removed, the stored rows are
+wrote or changed reads exactly as written. Screens and Lucius read the same text (``shown``). When the flag is removed, the stored rows are
 rewritten once and this module goes (spec "Existing data, when the flag is removed").
 """
 
@@ -46,6 +46,33 @@ def instructions(text: str) -> str:
     for old, new in _SENTENCES:
         text = text.replace(old, new)
     return text
+
+
+def shown(automation: dict) -> dict:
+    """``automation`` as a screen or Lucius reads it: the instructions its run will follow, so
+    the text never says Telegram while the message goes where the owner chose. A copy; the
+    stored row keeps its text. Flag off: the row itself."""
+    if not _on() or not isinstance(automation.get("instructions"), str):
+        return automation
+    return {**automation, "instructions": instructions(automation["instructions"])}
+
+
+def keep_stored(changes: dict, existing: dict) -> dict:
+    """``changes`` without the new wording a caller only echoed back: an editor that shows
+    ``shown`` text and saves another field must not rewrite the stored instructions."""
+    stored, sent = existing.get("instructions"), changes.get("instructions")
+    if not isinstance(stored, str) or not isinstance(sent, str) or not _on():
+        return changes
+    read = instructions(stored)
+    if read == stored or sent.strip() != read.strip():
+        return changes
+    return {**changes, "instructions": stored}
+
+
+def _on() -> bool:
+    from backend.services.notify_routes import lucius_enabled
+
+    return lucius_enabled()
 
 
 def allowed(entries: list) -> list:

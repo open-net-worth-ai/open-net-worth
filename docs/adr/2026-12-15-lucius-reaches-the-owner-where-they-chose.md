@@ -50,7 +50,9 @@ remove by 2027-04-01):
 
 **Existing data.** While the flag lives, nothing stored is rewritten. Instead, an Automation's run
 *reads* a shipped instruction text as the new wording, and the shipped "message me" permission as
-including `notify_user`. Switching the flag off and on is therefore always safe. The web and iOS
+including `notify_user`. Every Automation read (web, iOS, `list_automations`) shows that same
+wording, and an editor that echoes it back unchanged stores nothing new. Switching the flag off and
+on is therefore always safe. The web and iOS
 templates keep today's wording until then. **When the flag is removed**, one Alembic migration
 makes the read-time wording permanent, once, so a later edit or revoke is never undone:
 
@@ -82,7 +84,7 @@ The template copies in the web and iOS apps change at the same time.
   notices by email until they tick it.
 - An owner with Telegram and a webhook gets briefings on both until they choose (today: Telegram
   first).
-- While the flag lives, what an Automation does differs from what its stored text says; the
+- While the flag lives, an Automation's stored text differs from what it does and shows; the
   read-time mapping swaps only whole shipped sentences, word for word, so a user's own wording is
   never reinterpreted.
 - The shipped "message me" permission covers `notify_user` even on Automations the owner edited.
@@ -95,12 +97,29 @@ The template copies in the web and iOS apps change at the same time.
 - At flag removal: the Alembic data migration above, the starter-skill superseded bodies, and the
   web/iOS template wording.
 
+## Amendment 2026-12-19: a message to a named channel is copied to the iPhone
+
+Owners wrote "message me on Telegram" because there was no other way to say "tell me". Read
+literally, those Automations would never reach the phone. So with the flag on, when Lucius calls
+`telegram_send_message` or `webhook_send_message`, `owner_message.copy_to_phone` also pushes the
+message, titled "Lucius", with an in-app row for the tap to open.
+
+- The copy follows the `lucius` route: no phone connected, or iPhone left unticked, means no copy.
+- The same words or the same report push once a turn, whichever tools sent them.
+- The named channel still gets its message, and its result alone decides `ok`; the copy is reported
+  as `copied_to_iphone` and can never fail the send.
+- **Accepted:** allowing Telegram or the webhook now also covers the owner's own phone. Neither tool
+  takes a recipient, so a copy reaches only the owner, in a place they chose.
+- **Never `email_send_message`**, which can write to other people.
+- Unticking Telegram does not stop an Automation whose own text names Telegram.
+
 ## Alternatives considered
 
 - **Add `push_send_message` beside the other send tools** — rejected: the smallest change, but
   every skill still has to choose a channel, and the same work repeats for each new channel.
-- **Make `telegram_send_message` also push** — rejected: no skill changes, but the name would lie,
-  and "always allow Telegram" would silently cover the phone.
+- **Make `telegram_send_message` also push, instead of a setting and `notify_user`** — rejected as
+  the whole answer: the name would lie, and every later channel would need the same trick. Adopted
+  beside them as a transition (amendment 2026-12-19).
 - **Bring back `notify(channels=[...])`** — rejected: allowing it for one channel allowed all of
   them, the reason it was retired.
 - **Email as a default channel** — rejected: anyone with email set up would start getting every

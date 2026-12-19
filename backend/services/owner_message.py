@@ -19,6 +19,9 @@ TITLE = "Lucius"
 # Claim key for "this report already went to the owner this turn" — beside the per-channel
 # claims notify_document makes, so a second notify_user of the same report sends nothing.
 _OWNER_CLAIM = "owner"
+_PHONE = "phone_push"
+# Claim key for "the phone already got these words (or this report) this turn".
+_PHONE_CLAIM = "phone_copy"
 
 
 async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
@@ -51,6 +54,9 @@ async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
         if texts:
             target = _open_target(signal_id, session_id, artifact_id)
             delivered.update(await notify(message, channels=texts, title=TITLE, open=target))
+            if delivered.get(_PHONE, {}).get("sent"):
+                for key in _copy_keys(message, artifact_id):
+                    artifacts_service.claim_delivery(key, _PHONE_CLAIM)
         ok = _reached(delivered, targets)
     except Exception:
         # A failure after the claim must not leave it held, or a retry this turn would report
@@ -61,6 +67,52 @@ async def send_to_owner(message: str, artifact_id: str | None = None) -> dict:
     if artifact_id and not ok:
         _release(artifact_id, files, delivered)
     return {"ok": ok, "delivered": delivered, "in_app_only": not targets}
+
+
+async def copy_to_phone(message: str, artifact_id: str | None = None) -> bool:
+    """Push a copy of a message Lucius sent to a channel the owner's text named (Telegram, a
+    webhook), when the iPhone is one of the places they hear from him. "Message me on Telegram"
+    was often the only way to say "tell me", so the phone must not miss it. The same words, or
+    the same report, push once a turn. True when the phone got it; never raises, because the
+    send it copies has already happened."""
+    from backend.services.notify import notify
+
+    if not notify_routes.lucius_enabled():
+        return False
+    artifact_id = (artifact_id or "").strip() or None
+    claimed: list[str] = []
+    sent = False
+    try:
+        if _PHONE not in reached_channels() or not (message.strip() or artifact_id):
+            return False
+        keys = _copy_keys(message, artifact_id)
+        claimed = [key for key in keys if artifacts_service.claim_delivery(key, _PHONE_CLAIM)]
+        if len(claimed) < len(keys):
+            # Already pushed this turn. What was just claimed stays claimed: it is the same
+            # message under new words, or the same words with the report attached.
+            sent = True
+            return False
+        body = message
+        if not body.strip() and artifact_id:
+            body = str(artifacts_service.get_meta(artifact_id).get("title") or TITLE)
+        session_id = artifacts_service.current_session_id()
+        signal_id = _in_app_row(body, session_id, artifact_id)
+        target = _open_target(signal_id, session_id, artifact_id)
+        result = await notify(body, channels=[_PHONE], title=TITLE, open=target)
+        sent = bool(result.get(_PHONE, {}).get("sent"))
+        return sent
+    except Exception:
+        logger.warning("could not copy a message to the phone", exc_info=True)
+        return False
+    finally:
+        if not sent:
+            for key in claimed:
+                artifacts_service.release_delivery(key, _PHONE_CLAIM)
+
+
+def _copy_keys(message: str, artifact_id: str | None) -> list[str]:
+    words = " ".join(message.split())
+    return [key for key in (artifact_id, f"text:{words}" if words else None) if key]
 
 
 def _available() -> set[str]:

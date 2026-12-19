@@ -44,6 +44,12 @@ connected or disconnected go only to the channels ticked there, iPhone included.
 to email only when nothing else is connected. Unticking every channel keeps them in the app only.
 Price, watch and news alerts keep their own rows.*
 
+*With it on, when Lucius sends a message to Telegram or a webhook because your Automation says so,
+your iPhone gets a copy too, as long as iPhone is one of the places he reaches you. The same message
+sent to both is one notification. Leave iPhone unticked to stop the copies. Unticking Telegram
+doesn't stop an Automation whose instructions name Telegram: change them to "message me" for that.
+Emails Lucius sends are never copied.*
+
 *With it on, a notification on the phone is plain text, without markdown marks or raw links, and
 an alert is titled by what it is, e.g. "Price alert — ACME". A message from Lucius is titled
 "Lucius".*
