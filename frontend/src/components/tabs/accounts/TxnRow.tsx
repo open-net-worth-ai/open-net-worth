@@ -28,6 +28,7 @@ import { Tooltip } from '../../ui/Tooltip'
 import { Check, Circle } from '../../../ui/icons'
 import { useT } from '../../../i18n'
 import { Trans } from '../../../i18n/Trans'
+import { MerchantLogo } from '../../shared/MerchantLogo'
 
 // The click that ends an inline edit (by landing outside the cell) only ends it: without this it
 // also reached a row's onClick and opened that transaction's drawer (owner report 2026-11-19).
@@ -414,12 +415,15 @@ export function TxnRow({
                 />
               </InlineField>
             ) : (
-              <div
-                className={'acct-payee-nm' + (payeeTransfer ? ' transfer' : '')}
-                title={payeeTitle}
-              >
-                {payeeMain}
-              </div>
+              <>
+                {!isTransfer && <MerchantLogo payeeId={t.payeeId} />}
+                <div
+                  className={'acct-payee-nm' + (payeeTransfer ? ' transfer' : '')}
+                  title={payeeTitle}
+                >
+                  {payeeMain}
+                </div>
+              </>
             )}
           </span>
         )}
