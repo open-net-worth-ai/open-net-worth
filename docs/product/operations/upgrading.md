@@ -143,7 +143,8 @@ starts, before it shows you anything:
 
 1. **It backs up your database** (on the standard SQLite setup) to
    `backups/db/pre-migrate-<date>.db` inside your data folder, and checks that the backup opens.
-   If the backup can't be verified, nothing changes.
+   If the backup can't be verified, or it would leave less than 10% of the disk free, nothing
+   changes and the app doesn't start.
 2. **It applies the change.**
 3. **If the change fails partway, it puts the backup back**, so you're left with the database you
    started with, never a half-updated one.
@@ -151,7 +152,8 @@ starts, before it shows you anything:
    The message says what failed and, if the automatic restore also couldn't finish, names the
    backup file to restore by hand.
 
-The five most recent of these backups are kept; older ones are deleted automatically.
+The two most recent of these backups are kept (only the newest when disk space is short); older
+ones are deleted automatically.
 
 **If the app won't start after an update**, read the error first — it almost always says what to
 do. See [Backend won't start](../troubleshooting/backend-wont-start.md).

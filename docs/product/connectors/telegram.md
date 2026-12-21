@@ -108,7 +108,7 @@ Talk to it like the in-app chat. Useful commands:
 | `/id` | Show this chat's ID |
 | `/status` | Model, response depth and today's AI cost |
 | `/cost` | Today's and the last 30 days' AI spend |
-| `/streaming`, `/suggestions`, `/toolstream` | Turn live-updating replies, follow-up suggestions, or "what I'm doing" progress on or off |
+| `/streaming`, `/suggestions`, `/toolstream` | Turn live-updating replies, follow-up suggestions, or "what I'm doing" progress on or off. **Settings → Chat → Follow-up suggestions** sets how many suggestions you get |
 | `/help` | Show the full list |
 
 You can also send photos (a receipt, a screenshot of a statement) and documents. If Telegram

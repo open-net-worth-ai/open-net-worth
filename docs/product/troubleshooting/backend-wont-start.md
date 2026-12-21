@@ -82,6 +82,16 @@ older one. The app refuses to touch it so nothing is lost — it hasn't changed 
   release).
 - Source checkout: `git pull`, then `make setup`.
 
+## Not enough disk space to update the database
+
+**Message:** `Not enough disk space for the pre-update database copy: it needs about … MB and only
+… MB of … MB is free (at least 10% must stay free). Free some space and retry. Refusing to migrate.`
+
+**Cause:** the app copies your database before it upgrades it, and that copy would leave less than
+a tenth of the disk free. It stopped before changing anything, so your book is untouched.
+
+**Fix:** free some disk space, then start again.
+
 ## An upgrade step failed
 
 **Message:** `schema migration failed (…). Database restored from the pre-migrate backup.
@@ -107,7 +117,8 @@ use. Restore it by hand:
 
 1. Stop the app.
 2. In your working folder (`~/.open-net-worth` by default), open `data/backups/db/`. The
-   safety copies are named `pre-migrate-<date>T<time>Z.db`; the newest five are kept.
+   safety copies are named `pre-migrate-<date>T<time>Z.db`; the newest two are kept
+   (only the newest when disk space is short).
 3. Copy the one the message names (or the newest) over `data/onw.db`. Delete `data/onw.db-wal`
    and `data/onw.db-shm` if they exist.
 4. Start the version you were using before.
