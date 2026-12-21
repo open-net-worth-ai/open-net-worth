@@ -21,6 +21,8 @@ export interface Watchlist {
   kind: string
   order: number
   muted?: boolean
+  /** The names in the order you put them; one that isn't here follows. */
+  ticker_order?: string[]
 }
 
 export interface PriceAlert {

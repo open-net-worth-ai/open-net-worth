@@ -95,8 +95,12 @@ export function WatchlistTab({ onNavigate, onAskLucius }: Props) {
     return c
   }, [rows])
   const visible = useMemo(
-    () => sortWatchRows(rowsForList(rows, listId, search), sort),
-    [rows, listId, search, sort],
+    () =>
+      sortWatchRows(
+        rowsForList(rows, listId, search, lists.find((l) => l.id === listId)?.ticker_order),
+        sort,
+      ),
+    [rows, lists, listId, search, sort],
   )
 
   const pickList = (id: string) => {

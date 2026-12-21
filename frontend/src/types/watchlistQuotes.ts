@@ -32,6 +32,11 @@ export interface WatchQuoteRow {
   volume: number | null
   avg_volume: number | null
   volume_ratio: number | null
+  // From the close 7 / 30 calendar days ago to the price; null when the history is shorter.
+  change_7d_pct?: number | null
+  change_30d_pct?: number | null
+  // The one thing worth a look today, or null (services/watch_reason.py).
+  reason?: { kind: string; text: string } | null
   market_cap: number | null
   week52_low: number | null
   week52_high: number | null
