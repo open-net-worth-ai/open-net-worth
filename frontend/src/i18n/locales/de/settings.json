@@ -320,7 +320,7 @@
   "settings.data.uploadDeleted": "Gelöscht – künftige Chat-Antworten können diese Datei nicht mehr lesen",
   "settings.data.resetFailed": "Zurücksetzen fehlgeschlagen.",
   "settings.data.failure.title": "Das hat nicht geklappt",
-  "settings.data.failure.row": "Wiederherstellen oder Import wurde nicht abgeschlossen",
+  "settings.data.failure.row": "Sicherung, Wiederherstellung oder Import wurde nicht abgeschlossen",
   "settings.data.failure.report": "Problem melden",
   "settings.data.backup.title": "Sicherung & Wiederherstellen",
   "settings.data.backup.sub": "Deine Daten gehören dir. Exportiere ein komplettes Paket – eine einzige .zip-Datei mit allem: Konten, Buchungen, Positionen, Verlauf, Gedächtnis und Chat-Sitzungen.",

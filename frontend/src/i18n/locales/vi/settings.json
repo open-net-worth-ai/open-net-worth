@@ -320,7 +320,7 @@
   "settings.data.uploadDeleted": "Đã xóa — các lượt trò chuyện sau sẽ không đọc được tệp này nữa",
   "settings.data.resetFailed": "Đặt lại thất bại.",
   "settings.data.failure.title": "Thao tác không thành công",
-  "settings.data.failure.row": "Quá trình khôi phục hoặc nhập chưa hoàn tất",
+  "settings.data.failure.row": "Quá trình sao lưu, khôi phục hoặc nhập chưa hoàn tất",
   "settings.data.failure.report": "Báo cáo sự cố này",
   "settings.data.backup.title": "Sao lưu & khôi phục",
   "settings.data.backup.sub": "Dữ liệu là của bạn. Xuất trọn gói — một tệp .zip duy nhất chứa mọi kho dữ liệu: tài khoản, giao dịch, vị thế, lịch sử, bộ nhớ và các phiên trò chuyện.",

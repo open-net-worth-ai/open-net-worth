@@ -320,7 +320,7 @@
   "settings.data.uploadDeleted": "已删除——之后的聊天轮次将无法再读取此文件",
   "settings.data.resetFailed": "重置失败。",
   "settings.data.failure.title": "操作未成功",
-  "settings.data.failure.row": "恢复或导入未完成",
+  "settings.data.failure.row": "备份、恢复或导入未完成",
   "settings.data.failure.report": "报告此问题",
   "settings.data.backup.title": "备份与恢复",
   "settings.data.backup.sub": "你的数据归你所有。导出完整数据包——一个包含所有存储的 .zip：账户、交易、持仓、历史、记忆和聊天会话。",
