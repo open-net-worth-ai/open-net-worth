@@ -5,7 +5,13 @@ from here."""
 from __future__ import annotations
 
 from backend.ai.assistant import _split_turn_context
-from backend.ai.prompts import CACHE_SPLIT_MARKER, TURN_SPLIT_MARKER, build_system_prompt
+from backend.ai.prompts import (
+    _RECOVERED_HEADING,
+    CACHE_SPLIT_MARKER,
+    TURN_SPLIT_MARKER,
+    build_system_prompt,
+    connector_recovery_note,
+)
 from backend.db.mcp_client_store import McpClientStore
 from backend.models.mcp_client import McpServerConfig
 from backend.services.mentions.descriptors import connector as descriptor
@@ -119,3 +125,42 @@ def test_the_list_and_each_name_are_bounded():
     assert len(rows) == 8
     assert all(len(row) <= 42 for row in rows)
     assert "- and 4 more" in per_turn
+
+
+def _turn(recovery_history: list[dict]) -> dict:
+    """One user turn as the assistant stores it, its context built against that history."""
+    _, ctx = _split_turn_context(
+        build_system_prompt(), "", connector_recovery_note(recovery_history)
+    )
+    return {
+        "role": "user",
+        "content": [{"type": "text", "text": "hi"}, {"type": "text", "text": ctx}],
+    }
+
+
+def test_a_connector_signed_in_again_is_said_to_work_once():
+    _server("acme", "Acme Broker", "auth_error", "401")
+    history = [_turn([])]
+    assert connector_recovery_note(history) == ""  # still down
+
+    McpClientStore().record_discovery("acme", [], status="ok", error=None)
+    history.append(_turn(history))
+
+    assert f"{_RECOVERED_HEADING}\n- Acme Broker\n" in history[-1]["content"][1]["text"]
+    assert connector_recovery_note(history) == ""  # said already
+
+    McpClientStore().record_discovery("acme", [], status="auth_error", error="401")
+    history.append(_turn(history))
+    McpClientStore().record_discovery("acme", [], status="ok", error=None)
+    assert "- Acme Broker" in connector_recovery_note(history)  # down and back a second time
+
+
+def test_a_connector_that_was_never_down_is_not_mentioned():
+    _server("acme", "Acme Broker", "ok")
+    assert connector_recovery_note([_turn([])]) == ""
+
+
+def test_words_you_typed_are_not_read_as_a_note():
+    _server("acme", "Acme Broker", "ok")
+    typed = {"role": "user", "content": [{"type": "text", "text": f"{_AUTH}\n- Acme Broker"}]}
+    assert connector_recovery_note([typed]) == ""

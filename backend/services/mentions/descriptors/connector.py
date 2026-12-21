@@ -87,6 +87,11 @@ def connector_problems() -> list[tuple[str, str]]:
     return problems
 
 
+def working_connectors() -> list[str]:
+    """The names of the connectors the page shows as Connected."""
+    return [r["name"] for r in _connector_rows() if _connector_sublabel(r) == "Connected"]
+
+
 register(
     EntityDescriptor(
         type="connector",
