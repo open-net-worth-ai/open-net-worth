@@ -70,3 +70,23 @@ def test_today_or_a_future_date_is_refused(book):
         svc.net_worth_on(date.today().isoformat())
     with pytest.raises(ValidationError):
         svc.net_worth_on("not-a-date")
+
+
+def test_the_daily_series_moves_on_the_day_and_agrees_with_the_month_ends(book):
+    """A month drawn from month-ends is two points, so a pay day in it was a straight slope."""
+    today = date.today()
+    start = today - timedelta(days=70)
+    _income(book, start, 1000.0)
+    paid = today - timedelta(days=5)
+    _income(book, paid, 250.0)
+
+    daily = svc.net_worth_history(daily_since=(today - timedelta(days=40)).isoformat())
+    by_day = {p["date"]: p["net_worth"] for p in daily}
+
+    assert len(daily) == 41
+    assert by_day[(paid - timedelta(days=1)).isoformat()] == 1000.0
+    assert by_day[paid.isoformat()] == 1250.0
+    monthly = {p["date"]: p["net_worth"] for p in svc.net_worth_history()}
+    shared = monthly.keys() & by_day.keys()
+    assert today.isoformat() in shared
+    assert all(monthly[d] == by_day[d] for d in shared)

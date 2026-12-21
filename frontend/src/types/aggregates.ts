@@ -190,6 +190,8 @@ export interface NetWorthStats {
   base_currency: string
   net_worth: number
   history: HistoryPoint[]
+  /** Every day since the 6M range opened: the line of any range that short. */
+  daily?: Pick<HistoryPoint, 'date' | 'net_worth' | 'classes' | 'liabilities' | 'market_tracked'>[]
   ranges: Record<string, RangeStats | null>
   comparison: RangeStats | null
   month_to_date: {

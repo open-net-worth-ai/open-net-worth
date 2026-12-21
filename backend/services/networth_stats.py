@@ -30,6 +30,9 @@ RANGE_MONTHS: dict[str, int | None] = {
     "All": None,
 }
 COMPARISON_MONTHS = 7
+# The longest range drawn day by day; every shorter one is a slice of the same points.
+DAILY_RANGE = "6M"
+_DAILY_FIELDS = ("date", "net_worth", "classes", "liabilities", "market_tracked")
 
 
 def _slice(history: list[dict], months: int | None) -> tuple[list[dict], bool]:
@@ -127,6 +130,17 @@ def _composition(history: list[dict]) -> dict:
     }
 
 
+def _daily(ranges: dict[str, dict | None]) -> list[dict]:
+    """Every day since `DAILY_RANGE` opened, for the line of a range that short: the monthly series
+    has two points in a month, which draws as a straight line. Lines only — each range's change
+    still comes from the monthly points, and the two agree wherever they share a date."""
+    window = ranges.get(DAILY_RANGE)
+    if window is None:
+        return []
+    points = ledger_service.net_worth_history(daily_since=window["from_date"])
+    return [{k: p.get(k) for k in _DAILY_FIELDS} for p in points]
+
+
 @read_cache.cached(lambda base=None: base)
 def networth_stats(base: str | None = None) -> dict:
     """The net-worth series plus every figure the Overview derives from it.
@@ -149,14 +163,16 @@ def networth_stats(base: str | None = None) -> dict:
     has_market = any(p.get("market_tracked") for p in history)
     comparable = [p for p in history if p.get("market_tracked")] if has_market else history
 
+    ranges = {
+        name: _range_stats(comparable, months, name=name) for name, months in RANGE_MONTHS.items()
+    }
+
     return {
         "base_currency": base,
         "net_worth": net_worth,
         "history": history,
-        "ranges": {
-            name: _range_stats(comparable, months, name=name)
-            for name, months in RANGE_MONTHS.items()
-        },
+        "daily": _daily(ranges),
+        "ranges": ranges,
         "comparison": _range_stats(history, COMPARISON_MONTHS - 1),
         "month_to_date": _month_to_date(history),
         "composition": _composition(history),

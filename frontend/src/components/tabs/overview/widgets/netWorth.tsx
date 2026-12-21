@@ -465,7 +465,13 @@ function NetWorthChartBody({ mode, range }: { mode: 'trend' | 'comp'; range: str
   const windowed = rangeStats
     ? comparable.filter((p) => p.date >= rangeStats.from_date && p.date <= rangeStats.to_date)
     : comparable
-  const slice = windowed.length >= 2 ? windowed : comparable
+  // A month has two month-ends, a straight line; the server sends a short range's days too.
+  const daily = networth?.daily ?? []
+  const days =
+    rangeStats && daily[0] && daily[0].date <= rangeStats.from_date
+      ? daily.filter((p) => p.date >= rangeStats.from_date && p.date <= rangeStats.to_date)
+      : []
+  const slice = days.length >= 2 ? days : windowed.length >= 2 ? windowed : comparable
   const pos = (rangeStats?.delta ?? 0) >= 0
   const color = resolveColor(pos ? 'var(--good)' : 'var(--bad)')
   const long = !SHORT_RANGES.has(rangeKey(range))

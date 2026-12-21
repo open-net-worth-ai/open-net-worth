@@ -21,7 +21,7 @@ import logging
 import math
 from calendar import monthrange
 from contextvars import ContextVar
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Callable, NamedTuple
 
 from sqlalchemy import Connection
@@ -4994,15 +4994,19 @@ def _compute_options_mark_base(base: str) -> float:
 
 
 @read_cache.cached(
-    lambda all_txns=None: None,
-    when=lambda all_txns=None: all_txns is None,
+    lambda all_txns=None, daily_since=None: daily_since,
+    when=lambda all_txns=None, daily_since=None: all_txns is None,
 )
-def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
+def net_worth_history(
+    all_txns: list[dict] | None = None, daily_since: str | None = None
+) -> list[dict]:
     """Reconstruct monthly net worth, decomposed by asset class — the stacked-area data.
 
     Returns [{date, classes, liabilities, accounts, net_worth, unvested_base, market_tracked,
     fx_approximate}] from the earliest relevant date to today (inclusive). Each entry uses the
     last day of the month, except the current month which uses today so the chart stays live.
+    `daily_since` (a date) charts every day from then to today instead, by the same rebuild — a
+    month drawn from month-ends is two points and a straight line.
     `unvested_base` is unvested equity (bucket="locked") — excluded from `net_worth`/`classes`,
     reported alongside (ADR 2026-07-31-unvested-equity-excluded-from-net-worth).
 
@@ -5124,6 +5128,12 @@ def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
         if m > 12:
             y, m = y + 1, 1
 
+    first_iso, grain = oldest_iso, "monthly"
+    if daily_since is not None:
+        first = max(oldest, date.fromisoformat(daily_since))
+        first_iso, grain = first.isoformat(), "daily"
+        as_ofs = [(first + timedelta(days=i)).isoformat() for i in range((today - first).days + 1)]
+
     # ONE ledger pass for every charted date's account balances — the same shape as the
     # portfolio primitive below, and for the same reason. Previously each _breakdown_as_of
     # rescanned the whole ledger per account per date (409,212 inner iterations on this book,
@@ -5134,7 +5144,7 @@ def net_worth_history(all_txns: list[dict] | None = None) -> list[dict]:
     # ONE primitive call for all month-end dates — O(events + months), not O(months × events).
     # Pass inception explicitly: the primitive already knows the oldest account/txn date (oldest_iso)
     # and we avoid an unnecessary AccountStore/TransactionStore read inside portfolio_value_series.
-    pv = ph.portfolio_value_series(oldest_iso, today.isoformat(), "monthly", inception=oldest_iso)
+    pv = ph.portfolio_value_series(first_iso, today.isoformat(), grain, inception=oldest_iso)
     overlays: dict[str, dict[str, float]] = {pt["date"]: pt["classes"] for pt in pv["series"]}
     # Whole-window flag from the primitive (it has no per-date currency breakdown to give a
     # tighter one) — same convention `returns.py`/`daily_total_value.py` already propagate.
