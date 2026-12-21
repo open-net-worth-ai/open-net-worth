@@ -80,6 +80,9 @@ test('a backend that dies during startup has its stderr reported, not discarded'
   const report = JSON.parse(written.find(line => line.includes('desktop.backend_start_failed'))!);
   assert.equal(report.exitCode, 3);
   assert.match(report.backendStderr, /synthetic import failure/);
+  // Named before the stderr tail: a report cuts each line short.
+  assert.equal(report.cause, 'synthetic import failure');
+  assert.ok(Object.keys(report).indexOf('cause') < Object.keys(report).indexOf('backendStderr'));
 });
 
 // A stand-in backend: records the startup message, answers the readiness check on the port it

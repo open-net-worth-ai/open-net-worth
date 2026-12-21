@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { bookFolderMissing, startupRecoveryKind } from '../src/main/startup-decision';
-import { BookInUseError, failureReason } from '../src/main/runtime';
+import { BookInUseError, failureReason, startupCause } from '../src/main/runtime';
 import { recoveryPage } from '../src/main/recovery-page';
 import { welcomePage } from '../src/main/welcome-page';
 import { InitialBookChoice } from '../src/main/initial-book-choice';
@@ -142,6 +142,22 @@ test('a retry that is refused is written into the page instead of being swallowe
     assert.match(html, /\.catch\(fail\)/);
     assert.match(html, /const fail=error=>\{document\.querySelector\('p'\)\.textContent=/);
   }
+});
+
+// What uvicorn prints when startup raises: the traceback, then its own closing line.
+const startupTraceback = (cause: string) => `ERROR:uvicorn.error:Traceback (most recent call last):\n  File "backend/main.py", line 402, in lifespan\n    ensure_migrated(allow_live_instance=True)\n${cause}\n\nERROR:uvicorn.error:Application startup failed. Exiting.\n`;
+
+test('failureReason names what stopped startup, not uvicorn’s closing line', () => {
+  const raised = startupTraceback('backend.core.errors.MigrationError: schema migration failed (OperationalError: disk I/O error).');
+  assert.equal(failureReason(raised), 'backend.core.errors.MigrationError: schema migration failed (OperationalError: disk I/O error).');
+  assert.equal(startupCause(startupTraceback('backend.x.Refused: folder is in use')), 'backend.x.Refused: folder is in use');
+  assert.equal(failureReason('ERROR:uvicorn.error:Application startup failed. Exiting.\n', 'The backend stopped.'), 'The backend stopped.');
+});
+
+test('a full disk is said plainly to the person, and with its numbers to the report', () => {
+  const full = startupTraceback('backend.core.errors.MigrationError: Not enough disk space for the pre-update database copy: it needs about 8 MB and only 500 MB of 471482 MB is free (1024 MB must stay free). Free some space and retry. Refusing to migrate.');
+  assert.match(failureReason(full), /Free some space on this computer, then try again/);
+  assert.match(startupCause(full), /only 500 MB of 471482 MB is free/);
 });
 
 test('failureReason says to update when the book is newer than the app, else the last stderr line', () => {

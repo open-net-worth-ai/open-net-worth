@@ -52,6 +52,14 @@ and a hosted disk is small.
 - A manual backup that is refused for space returns the error to the caller and does not mark
   the daily backup failing.
 
+## Amendment, 2026-12-21: the floor is at most 1 GB
+
+Point 3's floor is now 10% of the filesystem **or 1 GB, whichever is smaller**
+(`disk_space.free_floor`). A share of the disk is a poor measure on a large one: a 460 GB laptop
+with 34 GB free was refused an 8 MB pre-update copy, and the first release to carry a migration
+after this rule (0.1.90) would not start there. A 10 GB hosted disk keeps the same floor as before.
+The pruning thresholds in point 2 are unchanged.
+
 ## Alternatives considered
 
 - **Cap bytes only for hosted.** Rejected: any small disk fills the same way.

@@ -10,10 +10,19 @@ export class BookInUseError extends Error {
   }
 }
 
+// The line that names what stopped startup. uvicorn prints the traceback and then a closing line of
+// its own ("Application startup failed. Exiting."), which says nothing and used to be all a person
+// and their report were given.
+export function startupCause(stderrTail: string): string {
+  const lines = stderrTail.split('\n').map(line => line.trim()).filter(line => line && !/Application startup failed\. Exiting\.$/.test(line));
+  return lines.filter(line => /^[A-Za-z_][\w.]*(?:Error|Exception): /.test(line)).at(-1) ?? lines.at(-1) ?? '';
+}
+
 export function failureReason(stderrTail: string, startError = ''): string {
   if (/NEWER code/.test(stderrTail)) return 'This book was last opened by a newer version of Open Net Worth. Update the app to open it.';
   if (/this user cannot open the book folder's files/.test(stderrTail)) return 'Your user account on this computer can’t open the files in this book folder. A book belongs to the account that created it. You can still use it from this account in a browser, signed in with the book’s password; the desktop app help explains how.';
-  const last = stderrTail.split('\n').map(line => line.trim()).filter(Boolean).at(-1) ?? startError;
+  if (/Not enough disk space for the pre-update database copy/.test(stderrTail)) return 'There isn’t enough free disk space to update this book safely. Free some space on this computer, then try again. Nothing in the book was changed.';
+  const last = startupCause(stderrTail) || startError;
   return last.length > 240 ? `${last.slice(0, 240)}…` : last;
 }
 

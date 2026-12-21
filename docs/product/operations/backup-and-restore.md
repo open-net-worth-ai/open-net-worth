@@ -44,7 +44,8 @@ labelled **Automatic**).
 Days are not the only limit. When backups take more than a quarter of the disk, or less than a
 fifth of it is free, the oldest backups are deleted first, even inside the **Keep for** window.
 The newest three are always kept. Before each backup (and before a database update copies your
-book) the app checks the copy would leave at least 10% of the disk free; if not, it **refuses**
+book) the app checks the copy would leave at least 1 GB free (or 10% of the disk, on a disk smaller
+than 10 GB); if not, it **refuses**
 rather than half-write. A refused database update leaves your book untouched and the app does not
 start until you free space.
 

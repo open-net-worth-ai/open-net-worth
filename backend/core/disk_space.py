@@ -13,8 +13,11 @@ from pathlib import Path
 
 from backend.core.errors import InsufficientDiskSpaceError
 
-# A write may not leave less than this fraction of the filesystem free.
+# A write may not leave less than this fraction of the filesystem free ...
 MIN_FREE_AFTER_WRITE = 0.10
+# ... or less than this, whichever is smaller. The fraction alone asked a 460 GB laptop to keep
+# 46 GB free for an 8 MB copy, and 0.1.90's update then refused to start the app.
+MAX_FREE_FLOOR_BYTES = 1024 * 1024 * 1024
 # Backups of one kind may hold at most this fraction of the filesystem ...
 MAX_BACKUP_SHARE = 0.25
 # ... and are pruned (oldest first) whenever free space falls below this fraction.
@@ -38,17 +41,23 @@ def file_bytes(path: Path) -> int:
         return 0
 
 
+def free_floor(total_bytes: int) -> int:
+    """The free space a write must leave on a filesystem of ``total_bytes``."""
+    return min(int(total_bytes * MIN_FREE_AFTER_WRITE), MAX_FREE_FLOOR_BYTES)
+
+
 def require_room(path: Path, needed_bytes: int, *, what: str) -> None:
     """Raise ``InsufficientDiskSpaceError`` unless writing ``needed_bytes`` under ``path`` leaves
-    at least ``MIN_FREE_AFTER_WRITE`` of the filesystem free."""
+    at least ``free_floor`` bytes free."""
     total, free = usage(path)
     if total <= 0:
         return
-    if free - needed_bytes < total * MIN_FREE_AFTER_WRITE:
+    floor = free_floor(total)
+    if free - needed_bytes < floor:
         raise InsufficientDiskSpaceError(
             f"Not enough disk space for {what}: it needs about {_mb(needed_bytes)} MB and only "
-            f"{_mb(free)} MB of {_mb(total)} MB is free (at least "
-            f"{round(MIN_FREE_AFTER_WRITE * 100)}% must stay free). Free some space and retry."
+            f"{_mb(free)} MB of {_mb(total)} MB is free "
+            f"({_mb(floor)} MB must stay free). Free some space and retry."
         )
 
 

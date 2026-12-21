@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { desktopEvent } from './desktop-events';
-import { BookInUseError, childEnvironment, failureReason, parseReady, parseStartupError, type RuntimeConfig } from './runtime';
+import { BookInUseError, childEnvironment, failureReason, parseReady, parseStartupError, startupCause, type RuntimeConfig } from './runtime';
 import { SESSION_HEADER } from './security';
 import { WatchedFileReader } from './watched-files';
 import type { FolderLocator } from './preferences';
@@ -80,7 +80,7 @@ export class BackendSupervisor {
       if (status.protocol !== 1 || status.instance_id !== this.instanceId || status.version !== this.runtime.version) throw new Error('The backend readiness check failed.');
       if (this.port !== null && this.port !== preferred) void this.ports?.remember(root, this.port).catch(() => {});
     } catch (error) {
-      desktopEvent({ event: 'desktop.backend_start_failed', error: error instanceof Error ? error.message : 'Startup failed', exitCode: child.exitCode, signal: child.signalCode, backendStderr: this.stderrTail });
+      desktopEvent({ event: 'desktop.backend_start_failed', error: error instanceof Error ? error.message : 'Startup failed', cause: startupCause(this.stderrTail).slice(0, 240), exitCode: child.exitCode, signal: child.signalCode, backendStderr: this.stderrTail });
       this.startError = error instanceof Error ? error.message : '';
       await this.stop();
       throw error;

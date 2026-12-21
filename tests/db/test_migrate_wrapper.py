@@ -1331,7 +1331,7 @@ def test_unlink_with_sidecars_is_best_effort_for_a_missing_file(tmp_path):
     _migrate._unlink_with_sidecars(tmp_path / "does-not-exist.db")
 
 
-def test_pre_migrate_copy_refused_when_it_would_leave_under_10_percent_free(tmp_path, monkeypatch):
+def test_pre_migrate_copy_refused_when_it_would_leave_too_little_free(tmp_path, monkeypatch):
     """The copy is estimated from the database's size BEFORE a byte is written; refusing raises
     MigrationError, leaves no partial copy and leaves the live database untouched."""
     db = _boot(tmp_path, monkeypatch)

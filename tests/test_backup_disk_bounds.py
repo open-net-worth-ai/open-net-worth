@@ -21,6 +21,7 @@ from backend.db.app_config_store import (
 from backend.services import backup as backup_service
 
 MB = 1024 * 1024
+GB = 1024 * MB
 NOW = datetime(2026, 12, 11, 3, 30, tzinfo=timezone.utc)
 
 
@@ -97,7 +98,7 @@ def test_space_pruning_is_a_noop_when_the_disk_is_roomy(isolated):
     assert len(list(backups_dir.glob("*.zip"))) == 10
 
 
-def test_run_backup_refuses_before_writing_when_it_would_leave_under_10_percent(
+def test_run_backup_refuses_before_writing_when_it_would_leave_too_little_free(
     isolated, monkeypatch
 ):
     data_dir, backups_dir = isolated
@@ -110,13 +111,32 @@ def test_run_backup_refuses_before_writing_when_it_would_leave_under_10_percent(
 
     assert result["ok"] is False
     assert result["code"] == "insufficient_disk_space"
-    assert "10%" in result["error"]
+    assert "10 MB must stay free" in result["error"]
     assert list(backups_dir.iterdir()) == []  # nothing written, not even a partial
 
 
 def test_require_room_is_a_typed_error(tmp_path, monkeypatch):
     _disk(monkeypatch, total=100 * MB, free=15 * MB)
     disk_space.require_room(tmp_path, 5 * MB, what="x")  # leaves exactly 10%: allowed
+    with pytest.raises(InsufficientDiskSpaceError):
+        disk_space.require_room(tmp_path, 6 * MB, what="x")
+
+
+def test_a_big_disk_needs_a_gigabyte_spare_not_a_tenth_of_itself(tmp_path, monkeypatch):
+    """0.1.90: a Mac with 34 GB free of 460 GB refused an 8 MB pre-update copy, so the app would
+    not start after updating."""
+    _disk(monkeypatch, total=460 * GB, free=34 * GB)
+    disk_space.require_room(tmp_path, 8 * MB, what="x")
+
+    _disk(monkeypatch, total=460 * GB, free=GB + 8 * MB)
+    disk_space.require_room(tmp_path, 8 * MB, what="x")  # leaves exactly 1 GB: allowed
+    with pytest.raises(InsufficientDiskSpaceError, match="1024 MB must stay free"):
+        disk_space.require_room(tmp_path, 9 * MB, what="x")
+
+
+def test_a_hosted_10_gb_disk_keeps_its_floor(tmp_path, monkeypatch):
+    _disk(monkeypatch, total=10 * GB, free=GB + 5 * MB)
+    disk_space.require_room(tmp_path, 5 * MB, what="x")
     with pytest.raises(InsufficientDiskSpaceError):
         disk_space.require_room(tmp_path, 6 * MB, what="x")
 
