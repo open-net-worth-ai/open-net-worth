@@ -123,9 +123,9 @@ def test_search_transaction_no_match(txn_store):
     assert rows == []
 
 
-def test_search_transaction_sublabel_shows_payee_and_account(txn_store):
-    """Sublabel reads '{payee} • {account} • {date} • {signed amount}'. Payee AND account are
-    distinct fields — the account is always shown so a row never silently swaps payee↔account."""
+def test_search_transaction_is_titled_by_its_payee(txn_store):
+    """The label is the payee, the bank's text only its fallback; date and amount lead the
+    sublabel, since two charges from one payee differ by nothing else."""
     from backend.db.account_store import AccountStore
     from backend.db.payee_store import PayeeStore
     from backend.services.mentions.providers import search_transaction
@@ -143,7 +143,7 @@ def test_search_transaction_sublabel_shows_payee_and_account(txn_store):
         }
     )
     pay = PayeeStore()
-    payee = pay.create(name="Cabcharge Asia")
+    payee = pay.create(name="City Taxi")
     txn = TransactionStore()
     txn.insert(
         {
@@ -160,12 +160,22 @@ def test_search_transaction_sublabel_shows_payee_and_account(txn_store):
     )
     try:
         cab = next(r for r in search_transaction(_query(q="cabcharge")) if r["value"] == "txn-cab")
-        # both fields present, payee then account
-        assert cab["sublabel"].startswith("Cabcharge Asia • Amex • "), cab["sublabel"]
-        assert "-45.0 SGD" in cab["sublabel"]
-        # txn-rent (from the fixture) has no payee → the account leads (no silent fallback ambiguity).
+        assert cab["label"] == "City Taxi"
+        assert cab["sublabel"] == "2026-06-21 • -45.0 SGD • Amex • CABCHARGE ASIA PTE LTD"
+        assert cab["transaction"] == {
+            "kind": "expense",
+            "date": "2026-06-21",
+            "amount": -45.0,
+            "currency": "SGD",
+            "account": "Amex",
+        }
+        # No payee → the bank's text is the label, and is not said twice.
         rent = next(r for r in search_transaction(_query(q="rent")) if r["value"] == "txn-rent")
-        assert rent["sublabel"].startswith("Amex • "), rent["sublabel"]
+        assert rent["label"] == "Monthly rent"
+        assert rent["sublabel"] == "2026-05-01 • -2000.0 USD • Amex"
+        # The payee's own spelling finds the row even though the bank wrote it differently.
+        found = search_transaction(_query(q="city taxi"))
+        assert [r["value"] for r in found] == ["txn-cab"]
     finally:
         txn.delete("txn-cab")
         # from_account_id is now a real FK (plan 3 task 4) — delete every referencing
@@ -178,50 +188,41 @@ def test_search_transaction_sublabel_shows_payee_and_account(txn_store):
         pay.delete(payee["id"])
 
 
-def test_search_transaction_sublabel_shows_payee_even_when_it_repeats_description(txn_store):
-    """A payee minted from the description is still SHOWN (payee • account) — consistency beats
-    de-duping, and the visible repetition surfaces the junk payee instead of looking like missing
-    data. The account always follows."""
-    from backend.db.account_store import AccountStore
-    from backend.db.payee_store import PayeeStore
+def test_search_transaction_keeps_the_newest_when_the_list_is_capped(txn_store):
     from backend.services.mentions.providers import search_transaction
 
-    acct = AccountStore()
-    acct.insert(
-        {
-            "id": "acc-vantage",
-            "name": "Vantage Brokerage",
-            "kind": "asset",
-            "type": "investment",
-            "currency": "USD",
-        }
-    )
-    pay = PayeeStore()
-    dup = pay.create(name="ORCL BUY 5 @ 170 - Vantage Brokerage")  # payee name == description
-    txn = TransactionStore()
-    txn.insert(
-        {
-            "id": "txn-orcl",
-            "date": "2026-06-23",
-            "kind": "expense",
-            "description": "ORCL BUY 5 @ 170 - Vantage Brokerage",
-            "category": "investment",
-            "payee_id": dup["id"],
-            "from_account_id": "acc-vantage",
-            "from_amount": 850.0,
-            "from_currency": "USD",
-        }
-    )
-    try:
-        row = next(r for r in search_transaction(_query(q="orcl")) if r["value"] == "txn-orcl")
-        # payee shown (even though it equals the description), then the account
-        assert row["sublabel"].startswith(
-            "ORCL BUY 5 @ 170 - Vantage Brokerage • Vantage Brokerage • "
-        ), row["sublabel"]
-    finally:
-        txn.delete("txn-orcl")
-        acct.delete("acc-vantage")
-        pay.delete(dup["id"])
+    ids = [f"txn-cap-{i:02d}" for i in range(1, 31)]
+    for i, txn_id in enumerate(ids, start=1):
+        txn_store.insert(
+            {
+                "id": txn_id,
+                "date": f"2026-04-{i:02d}",
+                "kind": "expense",
+                "description": "ACME capped",
+                "from_account_id": "acc-1",
+                "from_amount": float(i),
+                "from_currency": "USD",
+            }
+        )
+    rows = search_transaction(_query(q="acme capped"))
+    assert [r["value"] for r in rows] == list(reversed(ids))[:25]
+
+
+def test_transfer_row_reads_as_its_route():
+    from backend.services.mentions.providers import _txn_account, _txn_figure, _txn_signed_amount
+
+    t = {
+        "kind": "transfer",
+        "from_account_id": "a",
+        "to_account_id": "b",
+        "from_amount": 50.0,
+        "from_currency": "USD",
+        "to_amount": 65.0,
+        "to_currency": "SGD",
+    }
+    assert _txn_account(t, {"a": "Checking", "b": "Card"}) == "Checking → Card"
+    assert _txn_figure(t) == (50.0, "USD")
+    assert _txn_signed_amount(t) == "50.0 USD"
 
 
 # ── account ────────────────────────────────────────────────────────────────────

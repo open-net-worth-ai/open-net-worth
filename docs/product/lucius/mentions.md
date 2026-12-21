@@ -29,6 +29,10 @@ The list is grouped:
   documents, connectors, Automations, skills and more. A payee whose name matches as well as a
   transaction's is listed before it.
 
+A transaction is listed by its payee, newest first, with its date, amount and account, so two
+charges from one shop are easy to tell apart. You can search for it by payee, by the bank's own
+wording, or by your note.
+
 Tabs along the top narrow the list: pick **Connector** (or any kind) to see only those — all of
 them, not just the few that fit in the mixed list — and **All** to see everything again. On a
 computer, ⌘← and ⌘→ step between tabs. Typing more starts again from **All**.

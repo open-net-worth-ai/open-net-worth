@@ -18,42 +18,47 @@ from backend.services.mentions.types import SearchQuery
 # ── transaction ───────────────────────────────────────────────────────────────
 
 
+def _txn_figure(t: dict) -> tuple[float, str]:
+    """``(signed native amount, currency)`` of a transaction: below zero when money left, above
+    when it came in, by its legs. A transfer has both legs, so its figure is unsigned."""
+    out, into = t.get("from_amount"), t.get("to_amount")
+    if t.get("kind") == "income":
+        return abs(float(into or out or 0)), t.get("to_currency") or t.get("from_currency") or ""
+    if t.get("kind") == "expense" or (t.get("kind") != "transfer" and not t.get("to_account_id")):
+        amount = -abs(float(out or into or 0))
+        return amount, t.get("from_currency") or t.get("to_currency") or ""
+    return abs(float(out or into or 0)), t.get("from_currency") or t.get("to_currency") or ""
+
+
 def _txn_signed_amount(t: dict) -> str:
-    """Signed native-leg amount for a transaction mention sublabel: '-' for expense (cash out),
-    '+' for income (cash in); transfers/adjustments carry no inflow/outflow sign."""
-    kind = t.get("kind")
-    if kind == "income":
-        amount = t.get("to_amount") or t.get("from_amount") or 0
-        currency = t.get("to_currency") or t.get("from_currency") or ""
-        sign = "+"
-    elif kind == "expense":
-        amount = t.get("from_amount") or t.get("to_amount") or 0
-        currency = t.get("from_currency") or t.get("to_currency") or ""
-        sign = "-"
-    else:  # transfer / adjustment — a movement between accounts, not an inflow/outflow
-        amount = t.get("from_amount") or t.get("to_amount") or 0
-        currency = t.get("from_currency") or t.get("to_currency") or ""
-        sign = ""
-    return f"{sign}{amount} {currency}".strip()
+    """The figure as text for the sublabel: '-' money out, '+' money in, none for a transfer."""
+    amount, currency = _txn_figure(t)
+    sign = "" if t.get("kind") == "transfer" else "-" if amount < 0 else "+"
+    return f"{sign}{abs(amount)} {currency}".strip()
 
 
 def _txn_payee(t: dict, payee_names: dict[str, str]) -> str:
-    """The transaction's payee NAME, or '' when it has none. Shown even when it repeats the
-    description (some imports mint a payee from the raw description, e.g. 'ORCL BUY 5 @ 170 - VNTG'):
-    consistency — every row that HAS a payee shows it — beats de-duping, and the visible repetition
-    surfaces the junk payee so it can be cleaned up rather than looking like missing data."""
+    """The transaction's payee NAME, or '' when it has none."""
     pid = t.get("payee_id")
     return payee_names.get(pid or "", "") if pid else ""
 
 
 def _txn_account(t: dict, account_names: dict[str, str]) -> str:
-    """The account the money moved through (from-leg, else to-leg) resolved to its NAME. Always
-    shown in the sublabel — it's the one consistently-present 'where' for any transaction."""
-    acct_id = t.get("from_account_id") or t.get("to_account_id")
-    return account_names.get(acct_id or "", "")
+    """The account the money moved through, by NAME; a transfer reads as its route, "A → B"."""
+    source = account_names.get(t.get("from_account_id") or "", "")
+    target = account_names.get(t.get("to_account_id") or "", "")
+    if t.get("kind") == "transfer" and source and target:
+        return f"{source} → {target}"
+    return source or target
 
 
 def search_transaction(query: SearchQuery) -> list[dict]:
+    """Transactions by payee, bank text, memo or category, NEWEST first (the page is capped, and
+    stored order would keep the oldest).
+
+    The payee is the label — the name the register shows; the bank's text is only the fallback
+    (owner, 2026-12-21). Date and amount lead the sublabel: two charges from one payee differ by
+    nothing else, and a narrow row cuts the end off."""
     from backend.db.account_store import AccountStore
     from backend.db.payee_store import PayeeStore
     from backend.db.transaction_store import TransactionStore
@@ -61,39 +66,42 @@ def search_transaction(query: SearchQuery) -> list[dict]:
     q = (query.q or "").strip().lower()
     # Check synonym match BEFORE the name-match filter so "spending"/"activity" etc. surface all rows.
     synonym_hint = _type_synonym_match("transaction", q) if q else None
-    store = TransactionStore()
-    txns = (
-        store.query_txns(q=q or None, include_deleted=False)
-        if (q and not synonym_hint)
-        else store.query_txns(include_deleted=False)
-    )
-    # Name maps for the sublabel "who". `.all()` includes archived accounts so an old txn that
-    # references a since-archived account still resolves to a readable name.
+    # `.all()` includes archived accounts so an old txn still resolves to a readable name.
     payee_names = {p["id"]: (p.get("name") or "") for p in PayeeStore().all()}
     account_names = {a["id"]: (a.get("name") or "") for a in AccountStore().all()}
+    txns = TransactionStore().query_txns(include_deleted=False)
     out: list[dict] = []
-    for t in txns:
-        if synonym_hint or not q or _matches(q, t.get("description"), t.get("category")):
-            # sublabel: "{payee} • {account} • {date} • {signed amount}" — empty parts dropped.
-            # Payee AND account are distinct fields, both shown when present, so a row never
-            # silently swaps fields (the account is the consistently-present 'where').
-            payee = _txn_payee(t, payee_names)
-            acct = _txn_account(t, account_names)
-            parts = [p for p in (payee, acct, t.get("date", ""), _txn_signed_amount(t)) if p]
-            sublabel = " • ".join(parts)
-            out.append(
-                _row(
-                    "transaction",
-                    t["id"],
-                    t.get("description") or t["id"],
-                    sublabel,
-                    t["id"],
-                    search=synonym_hint,
-                )
-            )
+    for t in sorted(reversed(txns), key=lambda t: t.get("date") or "", reverse=True):
+        payee = _txn_payee(t, payee_names)
+        description = (t.get("description") or "").strip()
+        if q and not synonym_hint:
+            if not _matches(q, payee, description, t.get("memo"), t.get("category")):
+                continue
+        out.append(_txn_row(t, payee, _txn_account(t, account_names), synonym_hint))
         if len(out) >= _ROW_CAP:
             break
     return out
+
+
+def _txn_row(t: dict, payee: str, account: str, search: str | None) -> dict:
+    description = (t.get("description") or "").strip()
+    label = payee or description or t["id"]
+    # The bank's text stays last: the web picker filters on what a row shows, so a search for it
+    # must still find the row.
+    bank_text = description if description != label else ""
+    parts = [t.get("date", ""), _txn_signed_amount(t), account, bank_text]
+    row = _row(
+        "transaction", t["id"], label, " • ".join(p for p in parts if p), t["id"], search=search
+    )
+    amount, currency = _txn_figure(t)
+    row["transaction"] = {
+        "kind": t.get("kind") or "",
+        "date": t.get("date") or "",
+        "amount": amount,
+        "currency": currency,
+        "account": account,
+    }
+    return row
 
 
 # ── account ────────────────────────────────────────────────────────────────────
