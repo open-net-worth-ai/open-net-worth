@@ -11,10 +11,11 @@ views can never disagree. Read-only.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from backend.services import watch_context
 from backend.services import watch_rules as rules
+from backend.services.watch_reason import reason_for
 
 logger = logging.getLogger(__name__)
 
@@ -84,28 +85,60 @@ def _r(v: float | None) -> float | None:
     return round(v, 2) if v is not None else None
 
 
-SPARK_POINTS = 30  # ~six weeks of trading days — the row's sparkline
+SPARK_DAYS = 30  # calendar days — the row's sparkline and the 30-day move beside it
+_BASE_SLACK_DAYS = 7  # a close this much older than the window still stands for its first day
 
 
-def _spark(item: dict, snap: dict, insts: dict, now: datetime) -> list[float] | None:
-    """The last SPARK_POINTS settled closes ending on today's price, from the stored history
-    (no network); None when fewer than two points are known."""
+def _change_since(closes: list[tuple[str, float]], price: float | None, now: datetime, days: int):
+    """``(% from the close `days` ago to price, that close's index)``: the last close on or before
+    that day, as a broker measures it. (None, None) when the history doesn't reach back that far."""
+    cutoff = (now - timedelta(days=days)).date()
+    oldest = (cutoff - timedelta(days=_BASE_SLACK_DAYS)).isoformat()
+    base = max((i for i, (d, _) in enumerate(closes) if d <= cutoff.isoformat()), default=None)
+    if base is None or closes[base][0] < oldest or not price or not closes[base][1]:
+        return None, None
+    return round((price / closes[base][1] - 1) * 100.0, 4), base
+
+
+def _trend(item: dict, snap: dict, insts: dict, now: datetime) -> dict:
+    """``{spark, change_7d_pct, change_30d_pct}`` from the stored history (no network). The line
+    starts at the close the 30-day move is measured from and ends on today's price, so the two
+    always agree; it is None when fewer than two points are known."""
     pid = watch_context.price_source_id_for(item, insts)
-    closes = [
-        c
-        for _, c in watch_context.settled(
-            watch_context.history_for(pid, now), snap.get("session_date")
-        )
-    ]
-    if snap.get("price"):
-        closes.append(snap["price"])
-    closes = closes[-SPARK_POINTS:]
-    return [round(c, 6) for c in closes] if len(closes) >= 2 else None
+    closes = watch_context.settled(watch_context.history_for(pid, now), snap.get("session_date"))
+    price = snap.get("price")
+    month, base = _change_since(closes, price, now, SPARK_DAYS)
+    week, _ = _change_since(closes, price, now, 7)
+    if base is None:
+        since = (now - timedelta(days=SPARK_DAYS)).date().isoformat()
+        line = [c for d, c in closes if d >= since]
+    else:
+        line = [c for _, c in closes[base:]]
+    if price:
+        line.append(price)
+    return {
+        "spark": [round(c, 6) for c in line] if len(line) >= 2 else None,
+        "change_7d_pct": week,
+        "change_30d_pct": month,
+    }
 
 
-def _row(
-    item: dict, snap: dict | None, position: dict | None, spark: list[float] | None = None
-) -> dict:
+def _alerts_and_intents(items: list[dict]) -> tuple[dict[str, list[dict]], dict[str, dict]]:
+    """Your price alerts and buy zones by ticker: what `reason_for` needs beyond the quote. Either
+    failing leaves the board without it, never without its prices."""
+    from backend.services import investment_theses
+    from backend.services.alerts import alerts_by_ticker
+
+    try:
+        alerts = {k.upper(): v for k, v in alerts_by_ticker().items()}
+        items = investment_theses.with_intents(items)
+    except Exception:
+        logger.warning("watchlist_quotes: alerts or theses unavailable", exc_info=True)
+        return {}, {}
+    return alerts, {i["value"].strip().upper(): i.get("intent") for i in items}
+
+
+def _row(item: dict, snap: dict | None, position: dict | None, trend: dict) -> dict:
     key = item["value"].strip().upper()
     snap = snap or {}
     price, prev = snap.get("price"), snap.get("prev_close")
@@ -138,13 +171,13 @@ def _row(
         "trailing_pe": snap.get("trailing_pe"),
         "earnings_at": snap.get("earnings_at"),
         "position": position,
-        "spark": spark,
+        **trend,
     }
 
 
 def build_watchlist_quotes(now: datetime | None = None) -> dict:
-    """``{generated_at, watchlists, rows}`` — rows in watchlist order; a ticker with no quote is
-    still listed (its market fields null) so a list never silently loses a name."""
+    """``{generated_at, watchlists, rows}`` — rows in the order added (each list's own order is
+    its `ticker_order`); a ticker with no quote is still listed (its market fields null) so a list never silently loses a name."""
     from backend.services.prices import fetch_quote_snapshots
     from backend.services.watchlist import read_watchlist
 
@@ -163,14 +196,23 @@ def build_watchlist_quotes(now: datetime | None = None) -> dict:
     except Exception:
         logger.warning("watchlist_quotes: position fold failed", exc_info=True)
         positions = {}
+    alerts, intents = _alerts_and_intents(items)
     rows: list[dict] = []
     missing: list[dict] = []
     for i in items:
-        snap = snaps.get(quotes[i["value"].strip().upper()])
-        spark = _spark(i, snap or {}, insts, now)
-        if spark is None:
+        key = i["value"].strip().upper()
+        snap = snaps.get(quotes[key])
+        trend = _trend(i, snap or {}, insts, now)
+        if trend["spark"] is None:
             missing.append(i)
-        rows.append(_row(i, snap, _position_for(i, positions), spark))
+        reason = reason_for(
+            snap,
+            asset_class=i.get("asset_class"),
+            alerts=alerts.get(key),
+            intent=intents.get(key),
+            now=now,
+        )
+        rows.append({**_row(i, snap, _position_for(i, positions), trend), "reason": reason})
     if missing:
         # No stored closes yet (a just-added name): fetch in the background for the next poll.
         from backend.services import watch_history

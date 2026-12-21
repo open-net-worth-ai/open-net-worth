@@ -156,7 +156,7 @@ describe('sorting and grouping', () => {
     expect(document.activeElement).toBe(current)
     fireEvent.keyDown(current, { key: 'Escape' })
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(document.activeElement?.className).toContain('acct-sortbar-btn')
+    expect(document.activeElement?.className).toContain('acct-sort-btn')
   })
 
   it('shows the plain list, with no menu, when the server does not know arrangements', async () => {

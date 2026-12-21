@@ -250,6 +250,8 @@ REVIEWED_SAFE = frozenset(
     POST /api/watchlists
     DELETE /api/watchlists/{watchlist_id}
     PATCH /api/watchlists/{watchlist_id}
+    PUT /api/watchlists/order
+    PUT /api/watchlists/{watchlist_id}/tickers/order
     """.split("\n")
 ) - {"", "    "}
 

@@ -1,4 +1,4 @@
-// The quiet button above "All accounts": how accounts are sorted, whether an institution's
+// The sort icon in the net worth header: how accounts are sorted, whether an institution's
 // accounts fold into one row, and the way into Reorder. A popover on the desktop, the app's
 // bottom sheet on a phone.
 
@@ -8,7 +8,7 @@ import { BottomSheet } from '../../ui/BottomSheet'
 import { Switch } from '../../ui/Switch'
 import { useIsMobile } from '../../../hooks/useIsMobile'
 import { useT } from '../../../i18n'
-import { ArrowUpDown, Check, ChevronDown, GripVertical } from '../../../ui/icons'
+import { ArrowUpDown, Check, GripVertical } from '../../../ui/icons'
 import type { AccountSort } from './accountArrangement'
 import type { ArrangementState } from './useAccountArrangement'
 
@@ -38,6 +38,7 @@ export function AccountsSortMenu({ state, onReorder }: AccountsSortMenuProps) {
     setOpen(false)
     triggerRef.current?.focus()
   }
+  const label = t('accounts.arrange.buttonLabel', { sort: labels[arrangement.sort] })
 
   const content = (
     <div className="acct-sortmenu">
@@ -86,19 +87,18 @@ export function AccountsSortMenu({ state, onReorder }: AccountsSortMenuProps) {
   )
 
   return (
-    <div className="acct-sortbar">
+    <>
       <button
         ref={triggerRef}
         type="button"
-        className="acct-sortbar-btn"
-        aria-label={t('accounts.arrange.buttonLabel', { sort: labels[arrangement.sort] })}
+        className="acct-sort-btn"
+        title={label}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <ArrowUpDown size={13} aria-hidden="true" />
-        {labels[arrangement.sort]}
-        <ChevronDown size={13} aria-hidden="true" />
+        <ArrowUpDown size={14} aria-hidden="true" />
       </button>
       {open && isMobile && (
         <BottomSheet title={t('accounts.arrange.title')} onClose={close}>
@@ -110,7 +110,7 @@ export function AccountsSortMenu({ state, onReorder }: AccountsSortMenuProps) {
           {content}
         </SortPopover>
       )}
-    </div>
+    </>
   )
 }
 
@@ -139,7 +139,8 @@ function SortPopover({
     const below = anchor.bottom + box.height + 8 <= window.innerHeight
     setPosition({
       top: below ? anchor.bottom + 4 : Math.max(8, anchor.top - box.height - 4),
-      left: anchor.left,
+      // Its right edge on the icon's, so it opens over the sidebar it changes.
+      left: Math.max(8, anchor.right - box.width),
     })
   }, [trigger])
   // Once it is placed: an element still hidden for measuring can not take focus.

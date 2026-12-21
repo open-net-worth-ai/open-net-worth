@@ -247,6 +247,14 @@ def update_watchlist(watchlist_id: str, changes: dict) -> dict:
     return watchlist_store().update_watchlist(watchlist_id, changes)
 
 
+def reorder_watchlists(ids: list[str]) -> list[dict]:
+    return watchlist_store().reorder_watchlists(ids)
+
+
+def reorder_tickers(watchlist_id: str, tickers: list[str]) -> dict:
+    return watchlist_store().reorder_tickers(watchlist_id, tickers)
+
+
 def delete_watchlist(watchlist_id: str) -> dict:
     return watchlist_store().delete_watchlist(watchlist_id)
 

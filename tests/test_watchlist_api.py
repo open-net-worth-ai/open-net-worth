@@ -696,3 +696,39 @@ def test_the_lucius_tool_sets_the_ai_settings(client):
     cfg = read_watchlist()["config"]
     assert (cfg["ai_opinion_level"], cfg["watch_reads_per_day"]) == ("lean", 5)
     assert cfg["holdings_brief_verbosity"] == 5
+
+
+# ── order ─────────────────────────────────────────────────────────────────────────
+
+
+def test_reorder_watchlists_keeps_my_holdings_first_and_unnamed_last(client):
+    a, b, c = (_make_user_watchlist(client, n) for n in ("Aa", "Bb", "Cc"))
+    res = client.put("/api/watchlists/order", json={"ids": [c, a]})
+    assert res.status_code == 200
+    assert [w["id"] for w in res.json()["watchlists"]] == [MY_HOLDINGS_ID, c, a, b]
+    assert client.put("/api/watchlists/order", json={"ids": ["gone"]}).status_code == 404
+
+
+def test_each_list_keeps_its_own_order_of_names(client):
+    a, b = _make_user_watchlist(client, "Aa"), _make_user_watchlist(client, "Bb")
+    for wid in (a, b):
+        for t in ("ACME", "BETA", "ZED"):
+            res = client.post("/api/watchlist/items", json={"value": t, "watchlist": wid})
+            assert res.status_code == 201
+    res = client.put(f"/api/watchlists/{a}/tickers/order", json={"tickers": ["zed", "ACME"]})
+    assert res.status_code == 200
+    lists = {w["id"]: w for w in client.get("/api/watchlists").json()["watchlists"]}
+    assert lists[a]["ticker_order"] == ["ZED", "ACME"]
+    assert "ticker_order" not in lists[b]
+
+
+def test_reorder_names_refuses_what_it_cannot_order(client):
+    a = _make_user_watchlist(client, "Aa")
+
+    def put(wid, names):
+        url = f"/api/watchlists/{wid}/tickers/order"
+        return client.put(url, json={"tickers": names}).status_code
+
+    assert put(a, ["NOPE"]) == 422
+    assert put("gone", []) == 404
+    assert put(MY_HOLDINGS_ID, []) == 409

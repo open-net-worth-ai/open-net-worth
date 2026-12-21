@@ -487,9 +487,13 @@ function ListDetailView({
   }
 
   // A watchlist holds tickers only — topics are followed in no list (ADR 2026-09-27).
-  const listItems = items.filter(
-    (i) => i.type === 'ticker' && (i.watchlist_ids ?? []).includes(list.id),
-  )
+  const place = (i: WatchlistItem) => {
+    const at = list.ticker_order?.indexOf(i.value.toUpperCase()) ?? -1
+    return at < 0 ? Infinity : at
+  }
+  const listItems = items
+    .filter((i) => i.type === 'ticker' && (i.watchlist_ids ?? []).includes(list.id))
+    .sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)))
   const assets = listItems
   const system = list.is_auto_sync
   const reviewItems: LuciusReviewItem[] = listItems.map((it) => ({

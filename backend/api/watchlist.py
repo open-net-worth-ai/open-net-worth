@@ -10,6 +10,8 @@ GET  /api/watchlist/quotes             — quote board for every watched ticker 
 GET  /api/watchlists                   — list all named watchlists
 POST /api/watchlists                   — create a watchlist
 PATCH /api/watchlists/{id}             — update a watchlist
+PUT /api/watchlists/order              — the order of the watchlists
+PUT /api/watchlists/{id}/tickers/order — the order of one watchlist's names
 DELETE /api/watchlists/{id}            — delete a watchlist (items exclusive to it are deleted; multi-watchlist items just lose this one)
 """
 
@@ -196,6 +198,14 @@ class WatchlistPatch(BaseModel):
     is_auto_sync: Optional[bool] = None
     order: Optional[int] = None
     muted: Optional[bool] = None
+
+
+class WatchlistsOrder(BaseModel):
+    ids: list[str]
+
+
+class TickersOrder(BaseModel):
+    tickers: list[str]
 
 
 # ---------- endpoints ----------
@@ -402,6 +412,26 @@ def update_watchlist(watchlist_id: str, body: WatchlistPatch):
     changes = body.model_dump(exclude_none=True)
     try:
         return wl_service.update_watchlist(watchlist_id, changes)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put("/api/watchlists/order")
+def reorder_watchlists(body: WatchlistsOrder):
+    try:
+        return {"watchlists": wl_service.reorder_watchlists(body.ids)}
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/api/watchlists/{watchlist_id}/tickers/order")
+def reorder_tickers(watchlist_id: str, body: TickersOrder):
+    try:
+        return wl_service.reorder_tickers(watchlist_id, body.tickers)
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ConflictError as exc:

@@ -58,6 +58,10 @@ _AUTH_GUIDANCE = (
     "user for authorization codes, tokens, or callback URLs."
 )
 _CONNECTOR_STATE_ORDER = ("failed", "error", "auth")
+_RECOVERED_HEADING = (
+    "These connectors are connected and working NOW; anything earlier in this conversation saying "
+    "otherwise is out of date:"
+)
 
 
 def _fmt_goals(ccy: str = "USD") -> str:
@@ -338,10 +342,7 @@ def _fmt_connector_problems() -> str:
         names = [name for name, s in shown if s == state]
         if not names:
             return []
-        return [heading] + [
-            f"- {' '.join(_unforgeable(n).replace('<', '').replace('>', '').split())[:_CONNECTOR_NAME_CHARS]}"
-            for n in names
-        ]
+        return [heading] + [f"- {_connector_name(n)}" for n in names]
 
     failed = group(_MCP_FAILED_HEADING, "failed") + group(_CONNECTOR_FAILED_HEADING, "error")
     auth = group(_AUTH_HEADING, "auth")
@@ -354,6 +355,48 @@ def _fmt_connector_problems() -> str:
     if hidden:
         blocks.append(f"- and {hidden} more")
     return "\n\n" + "\n\n".join(blocks)
+
+
+def _connector_name(name: str) -> str:
+    cleaned = _unforgeable(name).replace("<", "").replace(">", "")
+    return " ".join(cleaned.split())[:_CONNECTOR_NAME_CHARS]
+
+
+def connector_recovery_note(history: list[dict]) -> str:
+    """The connectors an earlier turn of this conversation was told are down and that work now, or
+    "". Earlier notes stay in history, and a note that just stops appearing says nothing: Lucius
+    kept refusing a broker the owner had signed in to again a minute before (2026-12-21)."""
+    down: set[str] = set()
+    headings = (_MCP_FAILED_HEADING, _CONNECTOR_FAILED_HEADING, _AUTH_HEADING)
+    for message in history:
+        content = message.get("content")
+        if message.get("role") != "user" or not isinstance(content, list):
+            continue
+        for block in content:
+            text = block.get("text") if isinstance(block, dict) else None
+            if not isinstance(text, str) or not text.startswith("<turn_context>"):
+                continue
+            heading = ""
+            for line in text.splitlines():
+                if line in headings or line == _RECOVERED_HEADING:
+                    heading = line
+                elif not line.startswith("- "):
+                    heading = ""
+                elif heading == _RECOVERED_HEADING:
+                    down.discard(line[2:])
+                elif heading:
+                    down.add(line[2:])
+    if not down:
+        return ""
+    try:
+        from backend.services.mentions.descriptors.connector import working_connectors
+
+        working = {_connector_name(name) for name in working_connectors()}
+    except Exception:
+        logger.warning("connector recovery unavailable for the prompt", exc_info=True)
+        return ""
+    back = sorted(down & working)
+    return "\n".join([_RECOVERED_HEADING, *(f"- {name}" for name in back)]) if back else ""
 
 
 def _unforgeable(text: str) -> str:

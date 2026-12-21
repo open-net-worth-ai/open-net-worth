@@ -375,6 +375,48 @@ class WatchlistStore:
             self._save_raw(raw)
             return wls[idx]
 
+    def reorder_watchlists(self, ids: list[str]) -> list[dict]:
+        """Put the lists in this order. The auto-managed list stays ahead of them, and a list the
+        caller didn't name (made on another screen meanwhile) follows in its old order."""
+        with self._write_lock:
+            raw, _ = self._get_raw()
+            by_id = {wl.get("id"): wl for wl in raw["watchlists"]}
+            unknown = [i for i in ids if i not in by_id]
+            if unknown:
+                raise NotFoundError(f"Watchlist {unknown[0]!r} not found")
+            locked = self._auto_sync_ids(raw)
+            named = [i for i in dict.fromkeys(ids) if i not in locked]
+            current = sorted(raw["watchlists"], key=lambda wl: wl.get("order") or 0)
+            first = [wl["id"] for wl in current if wl["id"] in locked]
+            rest = [wl["id"] for wl in current if wl["id"] not in locked and wl["id"] not in named]
+            for order, wid in enumerate([*first, *named, *rest]):
+                by_id[wid]["order"] = order
+            self._save_raw(raw)
+            return sorted(raw["watchlists"], key=lambda wl: wl["order"])
+
+    def reorder_tickers(self, watchlist_id: str, tickers: list[str]) -> dict:
+        """Save the order of one list's names, as `ticker_order` on the list: a name can be on
+        several lists, each with its own order. A name left out (or added later) follows."""
+        with self._write_lock:
+            raw, _ = self._get_raw()
+            wl = next((w for w in raw["watchlists"] if w.get("id") == watchlist_id), None)
+            if wl is None:
+                raise NotFoundError(f"Watchlist {watchlist_id!r} not found")
+            if watchlist_id in self._auto_sync_ids(raw):
+                raise ConflictError("My holdings is auto-managed, so its names can't be reordered")
+            order = list(dict.fromkeys((t or "").strip().upper() for t in tickers))
+            on_list = {
+                (i.get("value") or "").strip().upper()
+                for i in raw["items"]
+                if watchlist_id in (i.get("watchlist_ids") or [])
+            }
+            strangers = [t for t in order if t not in on_list]
+            if strangers:
+                raise ValidationError(f"{strangers[0]!r} is not on this watchlist")
+            wl["ticker_order"] = order
+            self._save_raw(raw)
+            return wl
+
     def delete_watchlist(self, watchlist_id: str) -> dict:
         """Delete a watchlist. REFUSES to delete 'default'.
 

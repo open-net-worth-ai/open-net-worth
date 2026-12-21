@@ -42,6 +42,12 @@ describe('watchlist board helpers', () => {
     row('ZZZZ', { change_pct: null }),
   ]
 
+  it("follows the list's own order, names added since last", () => {
+    const names = (order?: string[]) => rowsForList(rows, 'wl_a', '', order).map((r) => r.ticker)
+    expect(names()).toEqual(['AMD', 'AAPL', 'ZZZZ'])
+    expect(names(['ZZZZ', 'AMD'])).toEqual(['ZZZZ', 'AMD', 'AAPL'])
+  })
+
   it('keeps the list order until a column is picked', () => {
     expect(sortWatchRows(rows, { key: 'list', dir: 1 }).map((r) => r.ticker)).toEqual([
       'AMD',

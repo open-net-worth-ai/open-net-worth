@@ -162,3 +162,60 @@ def test_no_history_means_no_spark_and_a_background_fetch(stub):
     [row] = watchlist_quotes.build_watchlist_quotes(NOW)["rows"]
     assert row["spark"] is None
     assert [i["value"] for i in stub.requested] == ["NVDA"]
+
+
+def test_the_line_and_the_30_day_move_start_at_the_same_close(stub):
+    hist = {
+        "NVDA": [
+            ("2026-08-20", 50.0),
+            ("2026-08-28", 80.0),  # the last close on or before 31 August
+            ("2026-09-10", 90.0),
+            ("2026-09-22", 100.0),
+            ("2026-09-29", 110.0),
+        ]
+    }
+    stub(
+        _book([_item("NVDA", ["wl_a"])]), {"NVDA": {"price": 120.0, "prev_close": 110.0}}, hist=hist
+    )
+    [row] = watchlist_quotes.build_watchlist_quotes(NOW)["rows"]
+    assert row["spark"] == [80.0, 90.0, 100.0, 110.0, 120.0]
+    assert row["change_30d_pct"] == pytest.approx(50.0)
+    assert row["change_7d_pct"] == pytest.approx(20.0)
+
+
+def test_a_short_history_has_a_line_but_no_30_day_move(stub):
+    hist = {"NVDA": [("2026-09-22", 100.0), ("2026-09-29", 110.0)]}
+    stub(
+        _book([_item("NVDA", ["wl_a"])]), {"NVDA": {"price": 120.0, "prev_close": 110.0}}, hist=hist
+    )
+    [row] = watchlist_quotes.build_watchlist_quotes(NOW)["rows"]
+    assert row["spark"] == [100.0, 110.0, 120.0]
+    assert row["change_30d_pct"] is None
+    assert row["change_7d_pct"] == pytest.approx(20.0)
+
+
+@pytest.mark.parametrize(
+    "snap, alerts, intent, kind",
+    [
+        ({"price": 100.0, "earnings_at": "2026-10-02T20:00:00+00:00"}, [], None, "earnings"),
+        ({"price": 100.0, "earnings_at": "2026-10-20T20:00:00+00:00"}, [], None, None),
+        ({"price": 99.0, "week52_low": 50.0, "week52_high": 100.0}, [], None, "near_high"),
+        ({"price": 51.0, "week52_low": 50.0, "week52_high": 100.0}, [], None, "near_low"),
+        ({"price": 75.0, "week52_low": 50.0, "week52_high": 100.0}, [], None, None),
+        ({"price": 100.0, "volume": 300, "avg_volume": 100}, [], None, "volume"),
+        ({"price": 100.0}, [{"value": 101, "op": ">=", "enabled": True}], None, "alert_near"),
+        # What you asked for comes before what the market is doing.
+        (
+            {"price": 99.0, "week52_high": 100.0, "week52_low": 50.0},
+            [],
+            {"buy_below": 105},
+            "buy_zone",
+        ),
+        (None, [], None, None),
+    ],
+)
+def test_a_row_gives_one_reason_or_none(snap, alerts, intent, kind):
+    from backend.services.watch_reason import reason_for
+
+    got = reason_for(snap, asset_class="equity", alerts=alerts, intent=intent, now=NOW)
+    assert (got or {}).get("kind") == kind

@@ -34,7 +34,7 @@ beside its amount, in case the **Source** column is out of view.
 
 ### Sort, group and reorder the list
 
-The button above **All accounts** shows how the list is sorted. Click it to change:
+Click the sort icon (two arrows) beside your net worth, at the top of the list, to change:
 
 - **Sort by** — **My order**, **Name** (A to Z) or **Balance** (largest first; for cards and loans,
   the most owed first). Sorting happens inside each type; the types keep their own order.

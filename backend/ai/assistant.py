@@ -3030,7 +3030,7 @@ def _inject_turn_context(msg: dict, turn_context: str) -> dict:
     return msg
 
 
-def _split_turn_context(system: str, style: str) -> tuple[str, str]:
+def _split_turn_context(system: str, style: str, extra: str = "") -> tuple[str, str]:
     """Split the built system prompt into a cached system string and a per-turn context block.
 
     build_system_prompt() emits three parts joined by two markers:
@@ -3061,7 +3061,7 @@ def _split_turn_context(system: str, style: str) -> tuple[str, str]:
     # dial no longer shapes answer length (the model decides). For a normal turn style
     # is "" and no RESPONSE STYLE line is emitted at all.
     per_turn = per_turn.strip()
-    parts = [per_turn]
+    parts = [per_turn, extra]
     if style:
         parts.append(f"RESPONSE STYLE: {style}")
     parts = [p for p in parts if p]
@@ -4495,7 +4495,11 @@ async def _run_turn(
         # Split the system prompt: static+semi_stable → system param (provider caches it);
         # per_turn snapshot + optional style → a <turn_context> block persisted into this
         # turn's user message so its bytes stay byte-identical on every round-trip.
-        static_system, turn_context = _split_turn_context(system, style)
+        from backend.ai.prompts import connector_recovery_note
+
+        static_system, turn_context = _split_turn_context(
+            system, style, connector_recovery_note(history)
+        )
         turn_ctx_idx = _turn_user_idx
 
         # Persist the per-turn context block into the stored user message ONCE before the

@@ -78,11 +78,22 @@ export function sortWatchRows(rows: WatchQuoteRow[], sort: WatchSort): WatchQuot
   })
 }
 
-/** Rows on one watchlist, narrowed by a symbol/name search. */
-export function rowsForList(rows: WatchQuoteRow[], listId: string, search: string) {
+/** Rows on one watchlist, narrowed by a symbol/name search, in the list's own order
+ *  (`ticker_order`; a name added since follows). */
+export function rowsForList(
+  rows: WatchQuoteRow[],
+  listId: string,
+  search: string,
+  tickerOrder: string[] = [],
+) {
   const q = search.trim().toLowerCase()
-  return rows.filter(
-    (r) =>
-      r.watchlist_ids.includes(listId) && (!q || `${r.ticker} ${r.name}`.toLowerCase().includes(q)),
-  )
+  const place = new Map(tickerOrder.map((ticker, i) => [ticker, i]))
+  const at = (r: WatchQuoteRow) => place.get(r.ticker) ?? tickerOrder.length
+  return rows
+    .filter(
+      (r) =>
+        r.watchlist_ids.includes(listId) &&
+        (!q || `${r.ticker} ${r.name}`.toLowerCase().includes(q)),
+    )
+    .sort((a, b) => at(a) - at(b))
 }
