@@ -166,7 +166,7 @@ def _report_kwargs(p: dict) -> dict:
 def _month_spend_daily(p: dict) -> Any:
     from backend.services import month_spend
 
-    return month_spend.month_spend_daily()
+    return month_spend.month_spend_daily(p.get("ym"))
 
 
 def _cashflow_flow(p: dict) -> Any:
@@ -266,7 +266,7 @@ SOURCES: dict[str, Source] = {
     # GET /api/reports/rollup?months=&merchant_limit=&period=&tag=&category=
     "reports_rollup": Source(_reports_rollup, _REPORT_PARAMS),
     # No GET route: the phone's Transactions card is its only reader.
-    "month_spend_daily": Source(_month_spend_daily, {}),
+    "month_spend_daily": Source(_month_spend_daily, {"ym": _month}),
     # GET /api/cashflow/flow?month=&compact=&period=&tag=&category=
     "cashflow_flow": Source(
         _cashflow_flow,

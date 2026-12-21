@@ -1,4 +1,4 @@
-"""This month's spending, day by day, beside last month's by the same day.
+"""A month's spending, day by day, beside the month before it (this month: by the same day).
 
 Spend is exactly what the Reports Overview calls a month's spend (`reports_rollup.month_summary`'s
 `expense_total`): the same budget rows, the same history, payment envelopes left out, a row
@@ -57,24 +57,30 @@ def _previous(d: date) -> date:
     return date(d.year - 1, 12, 1) if d.month == 1 else date(d.year, d.month - 1, 1)
 
 
-def month_spend_daily() -> dict:
-    """The user's current month: each day's spend (0 after today), the month to date, and last
-    month's spend through the same day of the month (clamped to its length)."""
+def month_spend_daily(ym: str | None = None) -> dict:
+    """One month's spend by day beside the month before it: the user's current month, or `ym`.
+
+    The current month runs to today (a later day reads 0) and is compared with last month through
+    the same day, clamped to its length. A finished month is whole, compared with a whole month,
+    and has no `today`."""
     today = user_today()
-    ym = _ym(today)
-    length = calendar.monthrange(today.year, today.month)[1]
-    spent, _total = _daily(ym)
-    prev = _previous(today)
+    first = date.fromisoformat(f"{ym}-01") if ym else today.replace(day=1)
+    is_current = _ym(first) == _ym(today)
+    length = calendar.monthrange(first.year, first.month)[1]
+    counted = today.day if is_current else length if first < today else 0
+    spent, _total = _daily(_ym(first))
+    prev = _previous(first)
     prev_days, prev_total = _daily(_ym(prev))
-    through = min(today.day, calendar.monthrange(prev.year, prev.month)[1])
-    to_date = round(sum(v for d, v in spent.items() if d <= today.day), 2)
+    prev_length = calendar.monthrange(prev.year, prev.month)[1]
+    through = min(counted, prev_length) if is_current else prev_length
+    to_date = round(sum(v for d, v in spent.items() if d <= counted), 2)
     last_to_date = round(sum(v for d, v in prev_days.items() if d <= through), 2)
     return {
-        "month": ym,
+        "month": _ym(first),
         "base_currency": base_currency(),
-        "today": today.day,
+        "today": today.day if is_current else None,
         "days": [
-            {"day": d, "spent": spent.get(d, 0.0) if d <= today.day else 0.0}
+            {"day": d, "spent": spent.get(d, 0.0) if d <= counted else 0.0}
             for d in range(1, length + 1)
         ],
         "spent_to_date": to_date,

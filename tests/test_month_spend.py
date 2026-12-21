@@ -136,6 +136,43 @@ def test_a_stale_base_stamp_is_recomputed(book):
     assert _days(out) == {6: 42.0}
 
 
+def test_a_finished_month_is_whole_and_compared_with_a_whole_month(book, monkeypatch):
+    monkeypatch.setattr(month_spend, "user_today", lambda: _dt.date(2026, 3, 10))
+    _spend(book, "2026-01-05", 8.0, book["food"])
+    _spend(book, "2026-01-31", 32.0, book["food"])
+    _spend(book, "2026-02-04", 15.0, book["food"])
+    _spend(book, "2026-02-28", 60.0, book["food"])  # past the 10th: a finished month has no "today"
+    out = month_spend.month_spend_daily("2026-02")
+    assert out["month"] == "2026-02"
+    assert out["today"] is None
+    assert len(out["days"]) == 28
+    assert _days(out) == {4: 15.0, 28: 60.0}
+    total = reports_rollup.month_summary("2026-02")["expense_total"]
+    assert out["spent_to_date"] == pytest.approx(total) == 75.0
+    assert out["last_month"] == "2026-01"
+    assert out["last_month_to_date"] == out["last_month_total"] == 40.0
+    assert out["delta_to_date"] == 35.0
+
+
+def test_naming_the_current_month_reads_the_same_as_naming_none(book):
+    _spend(book, "2026-03-04", 15.0, book["food"])
+    assert month_spend.month_spend_daily("2026-03") == month_spend.month_spend_daily()
+
+
+@pytest.mark.parametrize("ym", ["2026-13", "abcd-ef"])
+def test_a_month_that_does_not_exist_is_refused_not_a_crash(book, ym):
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+
+    q = {"queries": [{"refId": "m", "source": "month_spend_daily", "params": {"ym": ym}}]}
+    res = TestClient(app).get("/api/query", params={"q": json.dumps(q)})
+    assert '"status": 500' not in res.text and '"status":500' not in res.text
+    assert res.status_code < 500
+
+
 def test_it_is_a_source_of_the_query_endpoint(book):
     import json
 
