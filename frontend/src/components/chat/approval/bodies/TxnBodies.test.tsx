@@ -64,12 +64,12 @@ describe('ledger cards', () => {
 
   it('shows an income into its account with the payee default tier, memo and tags', () => {
     const { container, fact } = card('txn_create · income')
-    expect(container.querySelector('.ac-lead')?.textContent).toBe('Income · July salaryS$4,200.00')
+    expect(container.querySelector('.ac-lead')?.textContent).toBe('Income · Acme Pte LtdS$4,200.00')
     expect(container.querySelector('.ac-meta')?.textContent).toBe(
       'Jul 25, 2026 · Memo: Net of CPF · Tags: payroll',
     )
     expect(fact('Category')?.textContent).toBe("Salary · Acme Pte Ltd's default")
-    expect(fact('Payee')?.textContent).toBe('Acme Pte Ltd')
+    expect(fact('Payee')).toBeUndefined()
     expect(fact('Account')?.textContent).toBe('Meridian Bank Checking')
   })
 

@@ -196,3 +196,38 @@ def test_a_turn_that_wrote_nothing_leaves_no_chip_to_rehydrate(tmp_path, monkeyp
     ctx.has_writes = True
     assert ctx.finalise() is not None
     assert ckpt.turn_receipts("sess_2") == {}
+
+
+# ── A transaction is called by its payee, never the bank's text ────────────────
+
+
+def _labels(writes):
+    return [i["mention"]["label"] for i in receipt.build_turn_receipt(writes)["items"]]
+
+
+def test_a_receipt_names_a_transaction_by_its_payee(env):
+    from backend.services import payee_registry
+
+    txn = svc.create_transaction({**_expense("CT tu A toi ACME REF123"), "payee": "Acme Diner"})
+    assert payee_registry.payee_name(txn["payee_id"]) == "Acme Diner"
+    assert _labels([{"type": "transaction", "op": "update", "id": txn["id"]}]) == ["Acme Diner"]
+
+
+def test_a_transfer_with_no_payee_is_named_by_where_it_went(env):
+    from backend.services.payee_registry import transaction_title
+
+    row = {"kind": "transfer", "to_account_id": "acc_chk", "description": "FAST REF 99"}
+    assert transaction_title(row) == "Transfer to Checking"
+    assert transaction_title({"kind": "expense", "description": "FAST REF 99"}) == "FAST REF 99"
+
+
+def test_a_stored_receipt_is_retitled_on_read_without_touching_the_stored_one(env):
+    txn = svc.create_transaction({**_expense("CT tu A toi ACME REF123"), "payee": "Acme Diner"})
+    old = {"type": "transaction", "id": txn["id"], "label": "CT tu A toi ACME REF123"}
+    gone = {"type": "transaction", "id": "txn_gone", "label": "Old name"}
+    stored = {"items": [{"op": "update", "mention": old}, {"op": "delete", "mention": gone}]}
+    messages = [{"blocks": [{"type": "text", "text": "x"}, {"type": "receipt", "receipt": stored}]}]
+    receipt.refresh_transaction_titles(messages)
+    shown = [i["mention"]["label"] for i in messages[0]["blocks"][1]["receipt"]["items"]]
+    assert shown == ["Acme Diner", "Old name"]
+    assert old["label"] == "CT tu A toi ACME REF123"

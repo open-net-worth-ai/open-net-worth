@@ -161,7 +161,7 @@ function LinkBox({
           .filter((t) => !linked.has(t.id as string))
           .map((t) => ({
             id: t.id as string,
-            desc: (t.description as string) || (t.memo as string) || '',
+            desc: (t.payee_name as string) || (t.description as string) || (t.memo as string) || '',
             date: t.date as string,
             account:
               accountNames.get(

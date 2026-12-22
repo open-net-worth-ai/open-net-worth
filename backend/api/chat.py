@@ -27,7 +27,7 @@ from backend.api import demo_visitor
 from backend.api._deps import _bearer_token
 from backend.core.errors import ConfigurationError, ValidationError
 from backend.models.screen import ScreenSnapshot
-from backend.services import conversation_approval, demo_quota, demo_visitors, onw_ai
+from backend.services import conversation_approval, demo_quota, demo_visitors, onw_ai, write_receipt
 from backend.services.mentions import (
     MAX_MENTIONS,
     format_mention_context,
@@ -1090,6 +1090,7 @@ def get_session_messages(
         messages = messages[: max(0, before - 1)]
     if tail is not None and tail > 0 and len(messages) > tail:
         messages = messages[-tail:]
+    write_receipt.refresh_transaction_titles(messages)
     if not full:
         messages = _elide_tool_payloads(messages)
     return {

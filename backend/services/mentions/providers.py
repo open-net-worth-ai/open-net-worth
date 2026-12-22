@@ -14,6 +14,7 @@ from backend.core.user_time import user_today
 from backend.services.mentions._common import _ROW_CAP, _matches, _row, _type_synonym_match
 from backend.services.mentions._corpus import corpus
 from backend.services.mentions.types import SearchQuery
+from backend.services.payee_registry import transaction_title
 
 # ── transaction ───────────────────────────────────────────────────────────────
 
@@ -77,15 +78,16 @@ def search_transaction(query: SearchQuery) -> list[dict]:
         if q and not synonym_hint:
             if not _matches(q, payee, description, t.get("memo"), t.get("category")):
                 continue
-        out.append(_txn_row(t, payee, _txn_account(t, account_names), synonym_hint))
+        title = transaction_title(t, payee_names)
+        out.append(_txn_row(t, title, _txn_account(t, account_names), synonym_hint))
         if len(out) >= _ROW_CAP:
             break
     return out
 
 
-def _txn_row(t: dict, payee: str, account: str, search: str | None) -> dict:
+def _txn_row(t: dict, title: str, account: str, search: str | None) -> dict:
     description = (t.get("description") or "").strip()
-    label = payee or description or t["id"]
+    label = title or t["id"]
     # The bank's text stays last: the web picker filters on what a row shows, so a search for it
     # must still find the row.
     bank_text = description if description != label else ""

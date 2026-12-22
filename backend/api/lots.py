@@ -88,7 +88,7 @@ def _refusal(exc: OpenNetWorthError) -> str:
     found = exc.context.get("existing") or {}
     amount = found.get("amount")
     parts = [
-        f"“{found['description']}”" if found.get("description") else "a transaction",
+        f"“{found['title']}”" if found.get("title") else "a transaction",
         f"on {found['date']}" if found.get("date") else "",
         f"for {abs(float(amount)):,.2f}" if amount is not None else "",
         f"in {found['account_name']}" if found.get("account_name") else "",

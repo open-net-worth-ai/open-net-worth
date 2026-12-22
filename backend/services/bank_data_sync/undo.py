@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 
 from backend.core import audit_context, data_events
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
-from backend.services import import_runs, import_undo
+from backend.services import import_runs, import_undo, payee_registry
 from backend.services import ledger as ledger_service
 from backend.services.bank_data_sync import booker, pending, reviews
 
@@ -221,7 +221,7 @@ def _revert_promotions(batch: dict) -> tuple[list[list[str]], list[str]]:
             continue
         changed = p["changed"]
         if any(live.get(k) != c["after"] for k, c in changed.items()):
-            name = live.get("description") or "A transaction"
+            name = payee_registry.transaction_title(live) or "A transaction"
             left.append(f"{name} was left as the transfer it became, because you changed it since.")
             continue
         ledger_service.transactions.upsert({**live, **{k: c["before"] for k, c in changed.items()}})
@@ -238,7 +238,7 @@ def _unmerge_pairs(batch: dict) -> list[str]:
             ledger_service.unmerge_transactions(absorbed_id)
         except ValidationError:
             row = ledger_service.transactions.find_by_id(absorbed_id) or {}
-            name = row.get("description") or "A card payment"
+            name = payee_registry.transaction_title(row) or "A card payment"
             left.append(f"{name} was left as the transfer it became, because you changed it since.")
     return left
 

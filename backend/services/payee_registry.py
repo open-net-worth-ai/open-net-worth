@@ -401,6 +401,25 @@ def payee_names() -> dict[str, str]:
     return {p["id"]: p.get("name", "") for p in _store.all()}
 
 
+def transaction_title(txn: dict, names: dict[str, str] | None = None) -> str:
+    """What to CALL a transaction wherever it is named: its payee, else where a transfer went,
+    else the bank's own text, else the memo ('' when it has none of them).
+
+    The bank's text is never the first choice (owner, 2026-12-23). Pass ``names``
+    (``payee_names()``) when naming many rows, so the payee table is read once."""
+    pid = txn.get("payee_id") or ""
+    name = names.get(pid, "") if names is not None else payee_name(pid)
+    if name.strip():
+        return name.strip()
+    if txn.get("kind") == "transfer" and txn.get("to_account_id"):
+        from backend.db.account_store import AccountStore
+
+        account = AccountStore().find_by_id(txn["to_account_id"]) or {}
+        if account.get("name"):
+            return f"Transfer to {account['name']}"
+    return str(txn.get("description") or txn.get("memo") or "").strip()
+
+
 def payee_name(payee_id: str | None) -> str:
     """One payee's display name ('' when unknown) — what a Rule's "payee contains" reads."""
     if not payee_id:

@@ -65,8 +65,8 @@ function AltCandidate({ alt, reviewId, accountNames, disabled, onSwapped }: AltC
     <Panel className="dedup-alt-candidate">
       <Cluster gap="--space-3" align="center" justify="between">
         <Stack gap="--space-1">
-          <Text size="sm" truncate title={alt.description}>
-            {alt.description}
+          <Text size="sm" truncate title={alt.title || alt.description}>
+            {alt.title || alt.description}
           </Text>
           <Text size="xs" tone="faint">
             {fDate(alt.date, 'numeric')} • {alt.amount} {alt.currency}
@@ -269,8 +269,8 @@ export function DeduplicationPairRow({
                 disabled={actionsDisabled}
                 onClick={() => void handleAccept()}
                 aria-label={t('dedup.row.acceptAria', {
-                  incoming: incoming.description,
-                  existing: canonical.description,
+                  incoming: incoming.title || incoming.description,
+                  existing: canonical.title || canonical.description,
                 })}
               >
                 {t('dedup.row.accept')}
@@ -282,8 +282,8 @@ export function DeduplicationPairRow({
                 disabled={actionsDisabled}
                 onClick={() => void handleDismiss()}
                 aria-label={t('dedup.row.dismissAria', {
-                  incoming: incoming.description,
-                  existing: canonical.description,
+                  incoming: incoming.title || incoming.description,
+                  existing: canonical.title || canonical.description,
                 })}
               >
                 {t('dedup.row.dismiss')}

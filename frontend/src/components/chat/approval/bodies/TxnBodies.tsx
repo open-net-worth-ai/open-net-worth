@@ -86,7 +86,7 @@ function TxnLead({ change }: { change: ProposedChange }) {
   const leg = primaryLeg(change)
   const kindKey = KIND_LABEL[change.txn_kind ?? '']
   const kind = kindKey ? t(kindKey) : t('chat.approval.txn.kind.transaction')
-  const subject = change.description || change.payee?.name
+  const subject = change.payee?.name || change.description
   return (
     <ApprovalLead figure={leg && fCurrency(leg.amount!, leg.currency || '')}>
       {subject ? `${kind} · ${subject}` : kind}
@@ -134,16 +134,15 @@ function CategoryFact({ change }: { change: ProposedChange }) {
   )
 }
 
-// Only worth a row when the payee is new (the write will mint it) or differs from the
-// description the lead already shows.
+// The lead already names the payee: a row only when the write will create it.
 function PayeeFact({ change }: { change: ProposedChange }) {
   const t = useT()
   const { payee } = change
-  if (!payee || (!payee.is_new && payee.name === change.description)) return null
+  if (!payee?.is_new) return null
   return (
     <ApprovalFact label={t('chat.approval.txn.payee')}>
       {payee.name}
-      {payee.is_new && t('chat.approval.txn.payeeNew')}
+      {t('chat.approval.txn.payeeNew')}
     </ApprovalFact>
   )
 }
@@ -305,7 +304,7 @@ function bulkCells(row: BulkRow, withAccount: boolean, t: TFunction): ReactNode[
   return [
     fDate(row.date, 'short'),
     <>
-      {row.description || '—'}
+      {row.title || row.description || '—'}
       <div className={uncategorized ? 'ac-tone-warn' : 'ac-tone-muted'}>
         {uncategorized
           ? row.category_label || t('chat.approval.txn.uncategorized')

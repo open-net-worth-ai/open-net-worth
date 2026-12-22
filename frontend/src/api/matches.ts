@@ -25,6 +25,8 @@ export interface MatchTxn {
    *  shape, so this mirrors `Transaction.description` exactly (never `note`, which no longer
    *  exists on the stored row). */
   description: string
+  /** What to call it: its payee, else the bank's text. */
+  title?: string
   /** Personal annotation — display-only, rides along for completeness. */
   memo?: string
   amount: number
@@ -128,6 +130,9 @@ export interface RecentMerge {
   canonical_id: string
   canonical_description: string
   absorbed_description: string
+  /** What to call each side: its payee, else the bank's text. */
+  canonical_title?: string
+  absorbed_title?: string
   canonical_amount: number | null
   absorbed_amount: number | null
   canonical_currency: string

@@ -31,6 +31,7 @@ from backend.models.account import ON_BUDGET_TYPES, SPENDABLE_TYPES
 from backend.services import ledger as svc
 from backend.services.budgets import is_spending_expense
 from backend.services.fx_cache import load_fx_cache
+from backend.services.payee_registry import payee_names, transaction_title
 
 logger = logging.getLogger(__name__)
 
@@ -619,9 +620,10 @@ def _historical_months(
         # tracked yet, not because the cash was 0, and the screen must not print it as one.
         balance_tracked = any(c is None or c <= date_to for c in _cutoffs.values())
 
+        names = payee_names()
         events = [
             {
-                "label": t.get("description") or "Income",
+                "label": transaction_title(t, names) or "Income",
                 "category": (
                     _category_label(t["category"], label_map) if t.get("category") else "Income"
                 ),
@@ -633,7 +635,7 @@ def _historical_months(
             for t in inc_txns
         ] + [
             {
-                "label": t.get("description") or "Expense",
+                "label": transaction_title(t, names) or "Expense",
                 "category": (
                     _category_label(t["category"], label_map) if t.get("category") else "Expenses"
                 ),
@@ -697,9 +699,10 @@ def _current_month_actuals(
         raw_exp = _filter_txns(all_txns, kind="expense", date_from=date_from, date_to=date_to)
     exp_txns = [t for t in raw_exp if is_spending_expense(t)]
 
+    names = payee_names()
     events = [
         {
-            "label": t.get("description") or "Income",
+            "label": transaction_title(t, names) or "Income",
             "category": (
                 _category_label(t["category"], label_map) if t.get("category") else "Income"
             ),
@@ -711,7 +714,7 @@ def _current_month_actuals(
         for t in inc_txns
     ] + [
         {
-            "label": t.get("description") or "Expense",
+            "label": transaction_title(t, names) or "Expense",
             "category": (
                 _category_label(t["category"], label_map) if t.get("category") else "Expenses"
             ),

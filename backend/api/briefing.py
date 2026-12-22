@@ -32,8 +32,8 @@ from backend.services import briefing_book_state as book_state
 from backend.services import briefing_context as facts
 from backend.services import investments_book as investments_book_service
 from backend.services import ledger as ledger_service
+from backend.services import payee_registry, thesis_judgment
 from backend.services import portfolio_rows as portfolio_rows_service
-from backend.services import thesis_judgment
 from backend.services.fx_cache import load_fx_cache
 
 router = APIRouter()
@@ -253,7 +253,7 @@ def _spending_block(profile: dict, base_ccy: str) -> list[str]:
                 "  Largest charges: "
                 + "; ".join(
                     f"{facts.money(amt(t), base_ccy)} "
-                    f"{(t.get('description') or t.get('category') or '').strip()}"
+                    f"{payee_registry.transaction_title(t) or t.get('category') or ''}"
                     for t in outliers
                 )
             )

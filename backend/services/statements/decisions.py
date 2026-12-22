@@ -2982,6 +2982,7 @@ def _apply_rows(
         # user the rest of the import — and never dropped.
         "refused_duplicates": [
             {
+                "title": r.get("payee_name") or r.get("payee") or r.get("description"),
                 "description": r.get("description"),
                 "date": r.get("date"),
                 "duplicate_of": r.get("_duplicate_of"),

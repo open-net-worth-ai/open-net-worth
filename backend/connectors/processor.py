@@ -370,7 +370,7 @@ def _format_txn_summary(ctype: str, change: dict) -> str:
         for row in rows[:5]:
             amount_text = _format_amount(row.get("amount"), row.get("currency", ""))
             lines.append(
-                f"• {row.get('date', '')} {row.get('description', '')} — "
+                f"• {row.get('date', '')} {row.get('title') or row.get('description', '')} — "
                 f"{row.get('category_label', 'Uncategorized')} • {row.get('account_name', '')} "
                 f"{amount_text}".rstrip()
             )
@@ -380,7 +380,11 @@ def _format_txn_summary(ctype: str, change: dict) -> str:
         return _finish(lines)
 
     if ctype == "txn_update":
-        desc = change.get("description") or "(no description)"
+        desc = (
+            (change.get("payee") or {}).get("name")
+            or change.get("description")
+            or "(no description)"
+        )
         lines = [f"Update transaction: {desc}"]
         for f in change.get("fields") or []:
             before = f.get("before")

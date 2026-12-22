@@ -172,12 +172,15 @@ def _hydrate_transactions(src: str, label: str) -> dict:
     txns = sorted(txns, key=lambda t: t.get("date") or "", reverse=True)[:25]
     if not txns:
         return {"content": "[no transactions]", "source": label}
+    from backend.services.payee_registry import payee_names, transaction_title
+
+    names = payee_names()
     lines = [f"{len(txns)} most-recent transactions:"]
     for t in txns:
         amt = t.get("from_amount") or t.get("to_amount") or 0
         cur = t.get("from_currency") or t.get("to_currency") or ""
         sign = "-" if t.get("kind") == "expense" else ("+" if t.get("kind") == "income" else "")
-        desc = (t.get("description") or "")[:60]
+        desc = transaction_title(t, names)[:60]
         lines.append(f"{t.get('date', '')} • {desc} • {sign}{amt} {cur}".strip())
     return {"content": "\n".join(lines), "source": label}
 

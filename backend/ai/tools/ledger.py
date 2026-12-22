@@ -25,7 +25,13 @@ from backend.core.errors import (
     PreviouslyDeletedError,
 )
 from backend.core.user_time import user_today
-from backend.services import labels, ledger_preview, review_approval, transaction_links
+from backend.services import (
+    labels,
+    ledger_preview,
+    payee_registry,
+    review_approval,
+    transaction_links,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +96,7 @@ def _unattended_add_summary(new: dict) -> str:
     amount = new.get("from_amount") if new.get("from_amount") is not None else new.get("to_amount")
     currency = new.get("from_currency") or new.get("to_currency") or ""
     category = new.get("category") or "Uncategorized"
-    desc = new.get("description") or ""
+    desc = payee_registry.transaction_title(new)
     head = (
         f"Booked {currency} {amount:,.2f}".strip() if amount is not None else "Booked a transaction"
     )
@@ -1298,6 +1304,9 @@ def _preview_bulk_update(items: list[dict]) -> dict:
                 {
                     "transaction_id": txn_id,
                     "date": change.get("date"),
+                    "title": (change.get("payee") or {}).get("name")
+                    or change.get("description")
+                    or "",
                     "description": change.get("description") or "",
                     "fields": change.get("fields", []),
                 }
@@ -1715,7 +1724,7 @@ class _DeleteTransactionsPreview:
         items = [
             {
                 "id": tid,
-                "name": f"{row.get('date', '')} {row.get('description', tid)}".strip(),
+                "name": f"{row.get('date', '')} {payee_registry.transaction_title(row) or tid}".strip(),
                 "changes": {"transaction": {"old": "In the ledger", "new": "Deleted"}},
             }
             for tid, row in rows

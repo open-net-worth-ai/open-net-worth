@@ -1265,6 +1265,8 @@ def _duplicate_error(cand, incoming: dict | None = None) -> DuplicateTransaction
         f"in {(acct or {}).get('name')!r}" if acct else "",
     ]
     head = f"Refused: this looks like a transaction already in your ledger. {cand.reasons[0]}"
+    from backend.services import payee_registry
+
     return DuplicateTransactionError(
         head.rstrip(".")
         + "."
@@ -1277,6 +1279,7 @@ def _duplicate_error(cand, incoming: dict | None = None) -> DuplicateTransaction
             "date": txn.get("date"),
             "amount": amount,
             "currency": txn.get("currency"),
+            "title": payee_registry.transaction_title(transactions.find_by_id(existing_id) or txn),
             "description": txn.get("description"),
             "account_id": acct_id,
             "account_name": (acct or {}).get("name"),
@@ -5297,10 +5300,11 @@ def uncategorized_summary(
                    0 = omit the list entirely).
 
     Returns:
-        {count, total_base, base_currency, recent: [{id, date, note, amount_base}]}
+        {count, total_base, base_currency, recent: [{id, date, title, description, amount_base}]}
         Note: ``total_base`` is the sum of absolute values (unsigned magnitudes via
         ``txn_base_amount``), so expense and income rows both add to the total.
     """
+    from backend.services import payee_registry
     from backend.services.fx_cache import load_fx_cache
 
     base = base_currency()
@@ -5326,6 +5330,7 @@ def uncategorized_summary(
                 {
                     "id": t.get("id"),
                     "date": t.get("date"),
+                    "title": payee_registry.transaction_title(t),
                     "description": t.get("description", ""),
                     "amount_base": txn_base_amount(t, base, rates),
                 }

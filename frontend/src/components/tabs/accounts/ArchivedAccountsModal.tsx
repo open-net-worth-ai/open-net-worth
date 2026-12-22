@@ -89,7 +89,10 @@ export function ArchivedAccountsModal({
                       {fDate(txn.date, 'short', 'always')}
                     </span>
                     <span className="acct-archived-txn-description">
-                      {txn.description || txn.memo || t('accounts.archived.transaction')}
+                      {txn.payeeName ||
+                        txn.description ||
+                        txn.memo ||
+                        t('accounts.archived.transaction')}
                     </span>
                     <strong className={'money ' + (amount !== null && amount < 0 ? 'neg' : 'pos')}>
                       {amount === null ? '—' : fCur(amount, selected.currency)}

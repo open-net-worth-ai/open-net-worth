@@ -204,3 +204,33 @@ def build_turn_receipt(writes: list[dict], *, since: str = "") -> Optional[dict]
         "groups": _groups(kept, order),
         "items": items,
     }
+
+
+def refresh_transaction_titles(messages: list[dict]) -> None:
+    """Re-title the transactions in stored receipts from the book as it is now, in place.
+
+    A receipt keeps the label it was written with, so one from before a transaction was titled
+    by its payee still says the bank's text, and a renamed payee keeps its old name. A row that
+    is gone keeps the label it had."""
+    from backend.services import ledger, payee_registry
+
+    names: dict[str, str] | None = None
+    for message in messages:
+        for block in message.get("blocks") or []:
+            if not isinstance(block, dict) or block.get("type") != "receipt":
+                continue
+            receipt = block.get("receipt") or {}
+            items = [dict(item) for item in receipt.get("items") or []]
+            for item in items:
+                mention = item.get("mention") or {}
+                if mention.get("type") != TXN or not mention.get("id"):
+                    continue
+                txn = ledger.transactions.find_by_id(mention["id"])
+                if not txn:
+                    continue
+                if names is None:
+                    names = payee_registry.payee_names()
+                title = payee_registry.transaction_title(txn, names)
+                if title:
+                    item["mention"] = {**mention, "label": title}
+            block["receipt"] = {**receipt, "items": items}

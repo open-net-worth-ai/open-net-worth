@@ -204,7 +204,7 @@ def uncategorized_lines(base: str) -> list[str]:
             "  Every transaction has a category: do NOT tell the client to label or sort anything."
         ]
     seen = "; ".join(
-        f"{(r['description'] or 'no description').strip()} {money(r['amount_base'], base)}"
+        f"{r['title'] or 'no description'} {money(r['amount_base'], base)}"
         for r in summary["recent"]
     )
     return [

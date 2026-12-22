@@ -41,6 +41,7 @@ from typing import Any, Callable, Iterable, Optional
 from backend.services.mentions._common import _row
 from backend.services.mentions.descriptor import EntityDescriptor
 from backend.services.mentions.types import SearchQuery
+from backend.services.payee_registry import transaction_title
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +53,7 @@ _LABEL_FALLBACKS = ("name", "title", "label", "symbol", "ticker")
 # Types whose rows carry no human name at all — the label has to be COMPOSED from the row.
 # Keyed by type so a new nameless type declares its own rule rather than degrading to an id.
 _COMPOSED_LABELS: dict[str, Callable[[dict], str]] = {
-    "transaction": lambda r: (
-        (r.get("description") or r.get("memo") or "").strip() or "(no description)"
-    ),
+    "transaction": lambda r: transaction_title(r) or "(no description)",
 }
 
 # Colour is set ONLY where the entity genuinely owns a display tint. Everything else is

@@ -205,6 +205,9 @@ function RecentMergeRow({ merge, undoMerge, onSuccess }: RecentMergeRowProps) {
   const t = useT()
   const [undoing, setUndoing] = useState(false)
   const [undoError, setUndoError] = useState<string | null>(null)
+  const from = merge.absorbed_title || merge.absorbed_description
+  const into = merge.canonical_title || merge.canonical_description
+  const title = from === into ? into : `${from} → ${into}`
 
   async function handleUndo() {
     setUndoing(true)
@@ -223,12 +226,8 @@ function RecentMergeRow({ merge, undoMerge, onSuccess }: RecentMergeRowProps) {
       <Panel className="dedup-recent-merge-row">
         <Cluster justify="between" align="center" gap="--space-3">
           <Stack gap="--space-1">
-            <Text
-              size="sm"
-              truncate
-              title={`${merge.absorbed_description} → ${merge.canonical_description}`}
-            >
-              {merge.absorbed_description} → {merge.canonical_description}
+            <Text size="sm" truncate title={title}>
+              {title}
             </Text>
             <Cluster gap="--space-2" align="center">
               <Text size="xs" tone="faint">

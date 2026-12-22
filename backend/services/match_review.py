@@ -40,7 +40,7 @@ from backend.db.match_decision_store import MatchDecisionStore
 from backend.db.match_review_store import MatchReviewStore
 from backend.services import audit as audit_service
 from backend.services import ledger as ledger_service
-from backend.services import matching
+from backend.services import matching, payee_registry
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,8 @@ def _enrich_txn(txn: dict | None) -> dict | None:
         return None
     amount = txn.get("from_amount") if txn.get("from_amount") is not None else txn.get("to_amount")
     currency = txn.get("from_currency") or txn.get("to_currency") or ""
-    return {**txn, "amount": amount, "currency": currency}
+    title = payee_registry.transaction_title(txn)
+    return {**txn, "title": title, "amount": amount, "currency": currency}
 
 
 def _sweep_zombies(
@@ -997,6 +998,7 @@ def recent_merges(days: int = 7, limit: int = 20) -> list[dict]:
         key=lambda e: e.get("created_at", ""),
         reverse=True,
     )
+    names = payee_registry.payee_names()
     out: list[dict] = []
     for e in entries:
         if (e.get("created_at") or "") < cutoff:
@@ -1014,6 +1016,8 @@ def recent_merges(days: int = 7, limit: int = 20) -> list[dict]:
             {
                 "absorbed_id": e.get("absorbed_id"),
                 "canonical_id": e.get("canonical_id"),
+                "canonical_title": payee_registry.transaction_title(cb, names),
+                "absorbed_title": payee_registry.transaction_title(ab, names),
                 "canonical_description": cb.get("description") or "",
                 "absorbed_description": ab.get("description") or "",
                 "canonical_amount": cb.get("base_amount"),

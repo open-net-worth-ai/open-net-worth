@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from backend.services import ledger
+from backend.services import ledger, payee_registry
 
 _log = logging.getLogger(__name__)
 
@@ -403,6 +403,8 @@ def preview_bulk(data_list: list[dict], *, import_description: str | None = None
         sample.append(
             {
                 "date": row.get("date"),
+                "title": (_payee_block(row, meta) or {}).get("name")
+                or payee_registry.transaction_title(row),
                 "description": row.get("description") or "",
                 "category_label": _category_label(row.get("category"), category_rows),
                 "category_source": meta.get("category_source", "none"),

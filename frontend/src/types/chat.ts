@@ -381,6 +381,8 @@ export interface TxnFieldDiff {
 // One row of a txn_bulk display sample (<= 12 of the batch — NOT necessarily all of it).
 export interface TxnBulkRow {
   date: string
+  /** The payee, else the bank's text. Absent on a card from an older server. */
+  title?: string
   description: string
   category_label: string
   category_source: string
