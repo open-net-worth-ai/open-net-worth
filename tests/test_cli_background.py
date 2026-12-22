@@ -676,7 +676,7 @@ def leaves_when_asked(holder) -> threading.Thread:
         deadline = time.monotonic() + 5
         while not path.exists() and time.monotonic() < deadline:
             time.sleep(0.001)
-        path.unlink(missing_ok=True)
+        upgrade_request.clear_patiently(path)  # Windows refuses while the CLI is reading it
         time.sleep(0.01)
         holder.handle.close()
 
