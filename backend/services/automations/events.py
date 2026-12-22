@@ -16,6 +16,7 @@ from typing import Sequence
 from backend.core import platform_fs
 from backend.core.file_lock import lock_fd, unlock_fd
 from backend.core.ids import new_id
+from backend.core.io import AUTOMATION_TRIGGER_LOCK
 from backend.core.paths import DATA_DIR
 from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_runtime_store import AutomationRuntimeStore
@@ -61,7 +62,7 @@ def trigger_state_change_guard():
         # file constant to derive a sibling path from) — this lock is a pure filesystem
         # primitive with no relationship to the store's OWN persistence beyond having always
         # lived alongside it in DATA_DIR, so it now anchors on DATA_DIR directly.
-        lock_path = DATA_DIR / ".automation-trigger.lock"
+        lock_path = DATA_DIR / AUTOMATION_TRIGGER_LOCK
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         flags = platform_fs.open_flags(os.O_RDWR, os.O_CREAT)
         descriptor = os.open(lock_path, flags, 0o600)

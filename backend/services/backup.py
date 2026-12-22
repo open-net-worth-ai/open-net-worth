@@ -46,7 +46,7 @@ from sqlalchemy import insert as sa_insert
 
 from backend.core import disk_space
 from backend.core.errors import DataIntegrityError, InsufficientDiskSpaceError
-from backend.core.io import _atomic_write_bytes
+from backend.core.io import DATA_DIR_LOCKS, _atomic_write_bytes
 from backend.core.paths import BACKUPS_DIR, DATA_DIR, DB_FILE, SESSIONS_DIR
 from backend.core.sensitive import (
     NON_RESTORABLE_TABLES,
@@ -112,15 +112,22 @@ def _is_legacy_trail_file(path: Path) -> bool:
     return name.startswith(f"{DB_FILE.name}.")
 
 
+def _is_app_lock(path: Path) -> bool:
+    """True for one of the running app's own lock files. Windows refuses to read (or replace) a
+    file whose bytes are locked, which failed every backup there; and on any OS a restore that
+    deleted or replaced a held lock would let a second process take it."""
+    return path.name in DATA_DIR_LOCKS and path.parent.resolve() == DATA_DIR.resolve()
+
+
 def _iter_backup_files():
-    """Every file under DATA_DIR, skipping the excluded directories at any depth and any
-    legacy trail file (see `_is_legacy_trail_file`)."""
+    """Every file under DATA_DIR, skipping the excluded directories at any depth, the app's own
+    lock files and any legacy trail file (see `_is_legacy_trail_file`)."""
     for path in DATA_DIR.rglob("*"):
         if not path.is_file():
             continue
         if _EXCLUDE_DIR_NAMES & set(path.relative_to(DATA_DIR).parts[:-1]):
             continue
-        if _is_legacy_trail_file(path):
+        if _is_app_lock(path) or _is_legacy_trail_file(path):
             continue
         yield path
 
@@ -767,7 +774,8 @@ def restore_backup(name: str) -> dict:
                         "ok": False,
                         "error": f"refused unsafe path in archive: {member.filename}",
                     }
-                if is_non_restorable(dest):
+                # Archives made before the locks were left out still carry them.
+                if is_non_restorable(dest) or _is_app_lock(dest):
                     continue
                 targets[dest] = member
 

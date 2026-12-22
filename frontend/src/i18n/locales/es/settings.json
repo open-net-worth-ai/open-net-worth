@@ -320,7 +320,7 @@
   "settings.data.uploadDeleted": "Eliminado — los próximos turnos del chat ya no podrán leer este archivo",
   "settings.data.resetFailed": "El restablecimiento falló.",
   "settings.data.failure.title": "Eso no funcionó",
-  "settings.data.failure.row": "La restauración o importación no terminó",
+  "settings.data.failure.row": "La copia de seguridad, restauración o importación no terminó",
   "settings.data.failure.report": "Informar de este problema",
   "settings.data.backup.title": "Copia de seguridad y restauración",
   "settings.data.backup.sub": "Tus datos son tuyos. Exporta un paquete completo — un único .zip de todos los almacenes: cuentas, transacciones, posiciones, historial, memoria y sesiones de chat.",

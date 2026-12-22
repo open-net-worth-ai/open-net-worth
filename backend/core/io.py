@@ -30,6 +30,10 @@ from backend.core.file_lock import lock_fd, unlock_fd
 _log = logging.getLogger(__name__)
 
 DATA_MAINTENANCE_LOCK = ".onw-data-maintenance.lock"
+SCHEDULER_LOCK = "scheduler.lock"
+AUTOMATION_TRIGGER_LOCK = ".automation-trigger.lock"
+# The app's own lock files at the top of DATA_DIR: no data in them, and a running app holds them.
+DATA_DIR_LOCKS = frozenset({DATA_MAINTENANCE_LOCK, SCHEDULER_LOCK, AUTOMATION_TRIGGER_LOCK})
 _held_maintenance_locks: ContextVar[tuple[tuple[str, bool, int], ...]] = ContextVar(
     "held_data_maintenance_locks", default=()
 )

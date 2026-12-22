@@ -166,10 +166,12 @@ export function DataSection({ toast }: SectionProps) {
 
   async function backupNow() {
     setBusy(true)
+    setDataFailure(null)
     try {
       const r = await authFetch('/api/backup/run-now', { method: 'POST' })
       if (!r.ok) {
-        toast(t('settings.data.backupFailed', { status: r.status }))
+        const body = (await r.json().catch(() => null)) as { detail?: string } | null
+        failed(body?.detail || t('settings.data.backupFailed', { status: r.status }))
         return
       }
       const data = (await r.json()) as { size_bytes?: number }

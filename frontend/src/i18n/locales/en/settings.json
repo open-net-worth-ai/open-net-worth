@@ -320,7 +320,7 @@
   "settings.data.uploadDeleted": "Deleted — future chat turns can no longer read this file",
   "settings.data.resetFailed": "Reset failed.",
   "settings.data.failure.title": "That didn’t work",
-  "settings.data.failure.row": "The restore or import did not finish",
+  "settings.data.failure.row": "The backup, restore or import did not finish",
   "settings.data.failure.report": "Report this problem",
   "settings.data.backup.title": "Backup & restore",
   "settings.data.backup.sub": "Your data is yours. Export a full bundle — a single .zip of every store: accounts, transactions, holdings, history, memory, and chat sessions.",

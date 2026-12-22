@@ -753,6 +753,7 @@ async def lifespan(app: FastAPI):
     # Scheduler in ONE worker only — the holder of scheduler.lock (backend/scheduler_owner.py).
     # A worker that loses the race keeps retrying, so a restart that overlaps the old process's
     # shutdown still ends up with a scheduler once the old one lets go.
+    from backend.core.io import SCHEDULER_LOCK
     from backend.core.paths import DATA_DIR
     from backend.scheduler_owner import SchedulerOwnership
 
@@ -771,7 +772,7 @@ async def lifespan(app: FastAPI):
             )
 
     global _SCHEDULER_OWNERSHIP
-    _SCHEDULER_OWNERSHIP = SchedulerOwnership(DATA_DIR / "scheduler.lock", _start_periodic_jobs)
+    _SCHEDULER_OWNERSHIP = SchedulerOwnership(DATA_DIR / SCHEDULER_LOCK, _start_periodic_jobs)
     _SCHEDULER_OWNERSHIP.claim()
     # Register the always-on in-app notification channel up front. It registers as a side
     # effect of importing services.notify (the bell-icon feed); without this it would only
