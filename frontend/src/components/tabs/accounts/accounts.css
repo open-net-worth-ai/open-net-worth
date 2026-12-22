@@ -3983,7 +3983,46 @@
   text-overflow: ellipsis;
 }
 .acct-td-payee {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
+}
+.acct-td-payee > .acct-payee-nm {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* A brand's logo beside its payee (MerchantLogo); a white tile on a white row needs an edge. */
+.merchant-logo {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.merchant-logo > img {
+  width: 100%;
+  height: 100%;
+}
+.merchant-logo::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: inherit;
+  content: '';
+}
+.acct-card-payee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.acct-card-payee > .merchant-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
 .acct-payee-nm {
   font-size: 12.5px;

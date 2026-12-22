@@ -63,6 +63,28 @@ until the version changes. The logos themselves are their companies' trademarks.
 - **Fund issuers' logos (Vanguard, iShares).** More third-party artwork, and every fund of one issuer
   would look the same.
 
+## Amendment 2026-12-18: merchant logos, and keeping the whole set
+
+- **Merchant logos come from the same host.** The set adds `merchants/<slug>.webp`, drawn from
+  Simple Icons (CC0), and `merchants.json`, every brand with the names it goes by. The server
+  fetches that one public file and matches payee NAMES to brands itself
+  (`services/merchant_logos.py`), so the host is asked only for the logo of a brand a payee
+  matched. A match is the whole normalized name, allowing only what a bank appends (a store number,
+  "pte ltd", a city); a brand word inside a longer name never matches ("Circle K" is not Circle).
+  A payee with no match shows no logo, not initials: a register row is dense and a coloured tile
+  on every row is noise.
+- **One host module.** `services/logo_host.py` owns the host, the cache, the miss and the pause;
+  `ticker_logos` and `merchant_logos` only decide which file to ask for.
+- **The owner can keep the whole set instead.** Settings → Appearance → Keep all logos on this
+  server downloads `pack.zip` (about 23 MB, every logo in both themes), checks its SHA-256 against
+  `pack.json`, extracts it into a fresh folder and swaps it in, and from then on reads ONLY from it:
+  nothing is fetched one at a time, and a missing logo stays missing rather than falling back to
+  the host. It checks `pack.json` once a day. This reverses the earlier rejection for this one
+  case: it is the owner's opt-in, for privacy, not the default.
+- **Limits to watch.** The set is 19,824 files and the pack 22 MB; Cloudflare's free plan allows
+  20,000 files per deployment and 25 MiB per file. Growing the set needs a paid plan or a set that
+  ships fewer files (for example the pack alone).
+
 ## Agent provenance
 
 - **Decided by:** repo owner and Claude agent

@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from '../../../../api/client'
 import { setCompanyLogos, useCompanyLogos } from '../../../../api/companyLogos'
+import { LogoSetField } from './LogoSetField'
 import {
   getTickerEnabled,
   getTickerMarketAlways,
@@ -252,6 +253,7 @@ export function AppearanceSection({ toast }: SectionProps) {
               label={t('settings.appearance.companyLogos')}
             />
           </Field>
+          <LogoSetField toast={toast} />
         </div>
       </Panel>
     </>

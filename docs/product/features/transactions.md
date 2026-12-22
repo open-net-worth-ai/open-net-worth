@@ -101,6 +101,11 @@ The Starting Balance transaction is always cleared.
 
 ## Find transactions
 
+Payees that are well-known brands, such as Grab, Spotify or Airbnb, show the brand's logo beside
+their name. Your server recognises them by the payee's name, so renaming a payee to the brand's
+usual name (for example **Grab** instead of **GRAB\*A-1234**) is enough to give it a logo. Other
+payees show just their name. Turn logos off under **Settings → Appearance → Logos**.
+
 Type in the search box above the register to search payee, description, memo, category and
 tags, then press Enter or pick a suggestion; the list closes and the register filters. To match
 only a tag, pick its `#tag` suggestion or type `#japan-trip`. Click into the
