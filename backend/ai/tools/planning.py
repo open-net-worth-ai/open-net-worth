@@ -313,7 +313,7 @@ class MoveMoneyInput(ToolInput):
 @tool(
     "move_money",
     description=(
-        "MOVE assigned money between two envelopes within a month. from/to must be DIFFERENT envelopes. Either end may be '__rta' (not "
+        "MOVE assigned money between two budget envelopes within a month. from/to must be DIFFERENT envelopes. Either end may be '__rta' (not "
         "both): to '__rta' releases money to Ready-to-Assign (capped at the source's "
         "available this month); from '__rta' funds FROM Ready-to-Assign (may go negative, "
         "like assign_budget).\n\n"

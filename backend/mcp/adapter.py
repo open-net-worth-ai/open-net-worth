@@ -16,9 +16,8 @@ What survives, and why it is not authorization:
     ``CheckpointContext`` (so it is undoable; there is no ``assistant.run`` turn to wrap it)
     and appends a row to ``McpWriteLogStore``. Recoverability and observability, not a gate:
     nothing here can refuse a call.
-  * **Annotations** (``_annotations_for``) — MCP ``readOnlyHint``/``destructiveHint``
-    presentation so a client (Claude Desktop) can group tools. Derived from each tool's own
-    ``mutates=(…)`` registry tag.
+  * **Annotations** (``annotations.annotations_for``) — a ``title`` and every MCP behaviour
+    hint, always explicit, so a client can group and confirm tools. Derived from registry tags.
   * **Resources** (``_RESOURCE_CATALOG``) — a curated read-only data surface. The catalog is
     still a closed set (an unlisted uri is refused) because it is a *catalog*, not a
     permission list: there is nothing to address outside it.
@@ -30,7 +29,10 @@ import json as _json
 from typing import Optional, Tuple
 
 from backend.ai.tools import TOOL_SCHEMAS, execute_tool
-from backend.ai.tools.registry import is_rest_send, may_change_something, mutated_domains
+from backend.ai.tools.registry import may_change_something, mutated_domains
+from backend.mcp.annotations import SIDE_EFFECT_NO_DOMAIN as _SIDE_EFFECT_NO_DOMAIN  # noqa: F401
+from backend.mcp.annotations import annotations_for as _annotations_for
+from backend.mcp.annotations import tool_title
 
 # Every scope a caller can hold. The static API token holds both; an OAuth grant (flag
 # mcp_oauth) holds ``("read",)`` or both.
@@ -62,76 +64,8 @@ def tool_allowed(name: str, scopes: tuple[str, ...]) -> bool:
     return _annotations_for(name).get("readOnlyHint") is True and not may_change_something(name)
 
 
-def _annotations_for(name: str) -> dict:
-    """The MCP ``annotations`` block for a tool — CLIENT PRESENTATION ONLY.
-
-    Derived from the tool's own ``mutates=(…)`` registry tag, which is complete and
-    test-enforced for every registered tool (``tests/test_tool_domains.py``): a tool that
-    declares no mutated data domain writes nothing persistent, so it is read-only.
-
-      * untagged (no ``mutates``) → ``readOnlyHint: true`` + ``idempotentHint: true``.
-      * tagged → ``readOnlyHint: false``; ``destructiveHint`` for the delete/remove/reset
-        verbs, which an MCP client renders with a stronger confirmation affordance.
-
-    The tag is a data-REFRESH signal, so a tool whose side effect leaves no local data
-    domain to refetch (outbound mail, sandboxed code execution) is untagged — see ``_SIDE_EFFECT_NO_DOMAIN``,
-    which keeps those from being advertised read-only.
-    """
-    if name in _SIDE_EFFECT_NO_DOMAIN or is_rest_send(name):
-        return {"readOnlyHint": False}
-    if not mutated_domains(name):
-        return {"readOnlyHint": True, "idempotentHint": True}
-    if name.startswith(_DESTRUCTIVE_PREFIXES) or name in _DESTRUCTIVE_TOOLS:
-        return {"readOnlyHint": False, "destructiveHint": True}
-    return {"readOnlyHint": False}
-
-
-# Tools with a REAL side effect but no local data domain a view could refetch, so they carry
-# no ``mutates`` tag: outbound mail, sandboxed execution, turn-ephemeral scope changes.
-# Annotating them read-only would lie to the client. This MIRRORS the repo's own reviewed
-# classification — ``NO_DOMAIN_WRITE_TOOLS`` in tests/test_tool_domains.py — and
-# ``test_side_effect_set_matches_the_repo_classification`` pins the two together so this
-# can't drift. (Deliberately NOT a guess: ``web_search``/``fetch_page`` are reviewed
-# READ_ONLY_TOOLS there and stay read-only here; ``telegram_send_message``/
-# ``webhook_send_message`` need no entry — both are tagged ``mutates=("notification_log",)``
-# and fall through to the write branch on their own.)
-_SIDE_EFFECT_NO_DOMAIN: frozenset[str] = frozenset(
-    {
-        "email_send_message",
-        "find_tools",
-        "activate_skill",
-        "run_script",
-        "run_code",
-        "run_screen_command",
-        # Writes a skill and its script file when no approval card can be shown (inbound MCP).
-        "save_code_as_skill",
-        # An Automation run's own task list — turn-ephemeral, like the scope changes above.
-        "add_run_tasks",
-        "update_run_task",
-        # Starts or continues a Lucius conversation; Lucius may change what the owner allows.
-        "talk_to_lucius",
-    }
-)
-
-# Verbs that REMOVE or overwrite data — surfaced to the client as ``destructiveHint``.
-_DESTRUCTIVE_PREFIXES: tuple[str, ...] = (
-    "delete_",
-    "remove_",
-    "cancel_",
-    "discard_",
-    "rollback_",
-    "reset_",
-    "bulk_delete_",
-)
-# Destructive without a destructive verb: a merge folds one row into another, and
-# correct_asset_value overwrites a stored value in place, keeping no before-image.
-_DESTRUCTIVE_TOOLS: frozenset[str] = frozenset(
-    {"merge_transactions", "merge_payees", "correct_asset_value"}
-)
-
-
 def mcp_tool_descriptors(scopes: tuple[str, ...] = ALL_SCOPES) -> list[dict]:
-    """The MCP ``tools/list`` payload: ``{name, description, inputSchema, annotations}`` per tool.
+    """The MCP ``tools/list`` payload: ``{name, title, description, inputSchema, annotations}`` per tool.
 
     The offered set is the WHOLE registry — a Bearer-authenticated caller is the operator, and
     there is no narrower surface to filter to. Names / descriptions / schemas come straight
@@ -143,6 +77,7 @@ def mcp_tool_descriptors(scopes: tuple[str, ...] = ALL_SCOPES) -> list[dict]:
     descriptors = [
         {
             "name": t["name"],
+            "title": tool_title(t["name"]),
             "description": t["description"],
             "inputSchema": t["input_schema"],
             "annotations": _annotations_for(t["name"]),

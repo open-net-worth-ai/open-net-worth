@@ -43,6 +43,12 @@ Code, Cursor, VS Code (Copilot), ChatGPT, Cline, Continue — can connect to you
 same tools Lucius has: look up balances, search transactions, add and categorize them, check the
 budget, and so on.
 
+Each tool tells the app a plain name ("Get net worth", "Delete transactions") and what kind of
+tool it is: whether it only reads, whether it can remove data or send something out of your book,
+and whether it reaches an outside service such as your bank, a price source or the web. Apps use
+this to group tools and to decide which calls to check with you first. It never changes what a
+tool is allowed to do.
+
 This is the opposite direction from [External MCP servers](../connectors/external-mcp.md), where
 Lucius uses someone else's server.
 
