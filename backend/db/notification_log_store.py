@@ -172,4 +172,7 @@ def _make_signal(data: dict) -> dict:
         "source_urls": [s.get("url", "") for s in sources if s.get("url")],
         "read": False,
         "trigger": data.get("trigger", "scheduled"),
+        # What a tap on the notification opens (flag notify_user): its conversation and report.
+        "session_id": data.get("session_id"),
+        "artifact_id": data.get("artifact_id"),
     }

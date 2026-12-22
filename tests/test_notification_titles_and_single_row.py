@@ -18,9 +18,13 @@ from backend.services.automations import executors
 
 
 @pytest.fixture
-def external(db_isolated):
+def external(db_isolated, monkeypatch):
     """The real in-app channel plus a recording stand-in for an external one."""
     import backend.services.notify  # noqa: F401  # registers the in-app channel at import
+    from backend.services import notify_routes
+
+    # Under flag notify_user a notice reaches only connected channels; the stand-in counts.
+    monkeypatch.setattr(notify_routes, "available_channel_ids", lambda: {"telegram"})
 
     saved = channels.registered_channels()
     sent: list[str] = []

@@ -1294,6 +1294,7 @@
   "intel.priceAlerts.modal.back": "Назад",
   "intel.priceAlerts.modal.saveFailed": "Не удалось сохранить. Попробуйте ещё раз.",
   "intel.priceAlerts.newAlert": "Новое оповещение",
+  "intel.priceAlerts.route.follow": "Как в настройках ({route})",
   "intel.priceAlerts.route.helpLive": "Оповещения отображаются в разделе «Обзор рынка» и отправляются через {names}.",
   "intel.priceAlerts.route.helpNone": "Оповещения отображаются в разделе «Обзор рынка». За пределы приложения ничего не отправляется.",
   "intel.priceAlerts.route.helpOnlyIntel": "Пока оповещения отображаются только в разделе «Обзор рынка».",

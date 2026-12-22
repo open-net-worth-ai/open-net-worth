@@ -11,6 +11,7 @@ from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_runtime_store import AutomationRuntimeStore
 from backend.db.automation_store import DELETING_STATUS, AutomationStore
 
+from . import notify_wording
 from .executors import validate_execution
 from .price_symbols import pin_price_instrument
 from .projections import describe_transaction_transform
@@ -279,7 +280,7 @@ def apply_automation_change(change: dict) -> dict:
             {"status": "active", "next_run_at": next_run, "updated_at": now.isoformat()},
         )
     if op == "update":
-        changes = dict(change.get("changes") or {})
+        changes = notify_wording.keep_stored(dict(change.get("changes") or {}), existing)
         unknown = set(changes) - _EDITABLE_FIELDS
         if unknown:
             raise ValidationError(f"unknown automation fields: {', '.join(sorted(unknown))}")
@@ -387,6 +388,7 @@ def preview_automation_updates(updates: list[dict]) -> list[dict]:
             raise NotFoundError(f"automation {automation_id!r} not found")
 
         changes_raw = {k: v for k, v in item.items() if k in _EDITABLE_FIELDS and k != "id"}
+        changes_raw = notify_wording.keep_stored(changes_raw, existing)
         unknown = set(item.keys()) - _EDITABLE_FIELDS - {"id"}
         if unknown:
             raise ValidationError(f"unknown automation fields: {', '.join(sorted(unknown))}")
@@ -398,6 +400,7 @@ def preview_automation_updates(updates: list[dict]) -> list[dict]:
             check_blocked="blocked" in changes_raw,
         )
         field_changes: dict[str, dict[str, object]] = {}
+        read = notify_wording.shown(existing)
 
         # Preserve update order from item keys
         for key in item:
@@ -406,7 +409,7 @@ def preview_automation_updates(updates: list[dict]) -> list[dict]:
                 new_val = merged.get(key)
                 if old_val != new_val:
                     field_changes[key] = {
-                        "old": old_val,
+                        "old": read.get(key),
                         "new": new_val,
                     }
 

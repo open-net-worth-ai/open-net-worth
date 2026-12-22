@@ -188,6 +188,7 @@ async def _transaction(automation: dict, execution: dict, payload: dict) -> dict
 async def _card_payment_guard(automation: dict, execution: dict, payload: dict) -> dict:
     from backend.services.card_statements import statement_summary
     from backend.services.notify import notify
+    from backend.services.notify_routes import lucius_enabled
 
     card_id = execution["card_account_id"]
     summary = statement_summary(card_id)
@@ -215,7 +216,8 @@ async def _card_payment_guard(automation: dict, execution: dict, payload: dict) 
     else:
         title = "Payment reminder"
         message = f"{name} ({summary.currency} {summary.last_statement_balance:,.2f}) is {due}. Pay now to avoid interest."
-    delivered = await notify(message, channels=execution.get("channels"), title=title)
+    extras = {"open": {"screen": "account", "account_id": card_id}} if lucius_enabled() else {}
+    delivered = await notify(message, channels=execution.get("channels"), title=title, **extras)
     return {"notified": True, "message": message, "delivered": delivered}
 
 

@@ -15,7 +15,7 @@ record.
 - **Money in and out leaves out transfers between their own accounts and card bill payments** —
   both only move money they already counted.
 - **Never mention an area just to say nothing happened in it** ("no trades", "no bills due"). A
-  quiet day is one sentence after the greeting.
+  quiet day is the one sentence the greeting starts.
 - **No disclaimers or caveats** ("recorded so far", "FX approximate"). That a bank posting may
   still arrive is yours to know, not theirs to read.
 - **Movers by money, not by percent.** A tiny holding that jumped 20% moved less of their money
@@ -34,8 +34,10 @@ if anything, needs them. It takes seconds to read. Say only what is worth knowin
 ## Writing it
 
 - Open with a greeting for the local time of the run — morning, afternoon or evening — and
-  their nickname or first name from `get_profile`, on its own line.
-- Then two or three short paragraphs, one per topic, at most two sentences each. Natural
+  their nickname or first name from `get_profile`. The greeting starts the first sentence, and
+  that sentence is the point: what matters most about yesterday, not a line of its own ("Good
+  morning, Sam — the portfolio fell…"). A Lock Screen preview shows only the start of it.
+- Two or three short paragraphs in all, one per topic, at most two sentences each. Natural
   sentences, not labelled fields; no headings, bullets, tables or emoji.
 - Lead with what matters most. Round like a person ("<CUR> 4.7k", "1.8%", "about <CUR> 13"),
   in their base currency. Bold only the one or two figures that matter most.
@@ -85,9 +87,7 @@ Load a tool with `find_tools` when it isn't to hand.
 
 An example of the tone, not the content:
 
-> Good morning, Sam.
->
-> The portfolio fell **<CUR> 4.7k (−1.8%)**, mostly two of the larger tech holdings, with crypto
+> Good morning, Sam — the portfolio fell **<CUR> 4.7k (−1.8%)**, mostly two of the larger tech holdings, with crypto
 > down across the board. Spending was light at about <CUR> 13 — a convenience-store run and a
 > food delivery.
 >
@@ -96,11 +96,17 @@ An example of the tone, not the content:
 
 ## Deliver
 
-Send the briefing once, where the instructions say — `telegram_send_message` when Telegram is
-set up, otherwise `webhook_send_message` — with no `title`. If the result shows `skipped`,
-`error` or `sent: 0`, say plainly that it did not reach them. In a chat with no delivery asked,
-just reply with the briefing.
+When nobody asked for it to be sent, just reply with the briefing. Otherwise send it once, with
+no `title`. If the instructions name a channel, use that channel's own tool. If you have
+`notify_user`, send it once with it (a report passes `artifact_id`). Otherwise send it as today:
+on Telegram with `telegram_send_message`, or by webhook with `webhook_send_message`.
 
-When neither Telegram nor a webhook is set up, the run itself is where they read it: write the
-full briefing as your reply, exactly as you would have sent it, then one short line saying they
-can connect Telegram in Connectors to get it on their phone.
+If `notify_user` returns `in_app_only`, nothing outside the app is connected: write the full
+briefing as your reply, exactly as you would have sent it, then one short line saying they can
+connect Telegram or the iPhone app to get it on their phone. If it returns `ok: false`, or
+Telegram or the webhook shows `skipped`, `error` or `sent: 0`, say plainly that it did not reach
+them.
+
+With no `notify_user`, Telegram or webhook set up, the run itself is where they read it: write
+the full briefing as your reply, then one short line saying they can connect Telegram in
+Connectors to get it on their phone.

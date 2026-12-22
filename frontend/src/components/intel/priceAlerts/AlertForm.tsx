@@ -17,6 +17,7 @@ import { ArrowDown, ArrowUp, ChevronDown } from '../../../ui/icons'
 import { AFTER, fmt, toFire } from './alertModel'
 import type { AfterFire, AlertDraft, AlertKind } from './alertModel'
 import {
+  FOLLOW,
   channelKey,
   keyToChannels,
   notifyOptions,
@@ -179,7 +180,9 @@ export function AlertForm({
                   value: mode === 'price' ? v : null,
                   move: mv,
                   after,
-                  channels: pickedChannels ?? routing?.defaults ?? null,
+                  // Null while it follows Settings: saving today's list would stop it following.
+                  channels:
+                    pickedChannels ?? (routing?.canFollow ? null : (routing?.defaults ?? null)),
                   note,
                   enabled,
                 })
@@ -323,8 +326,14 @@ export function AlertForm({
             <SelectWrap>
               <Select
                 id="pa-ch"
-                value={channelKey(channels, routing)}
-                onChange={(e) => setPickedChannels(keyToChannels(e.target.value))}
+                value={
+                  routing?.canFollow && !pickedChannels ? FOLLOW : channelKey(channels, routing)
+                }
+                onChange={(e) =>
+                  setPickedChannels(
+                    e.target.value === FOLLOW ? null : keyToChannels(e.target.value),
+                  )
+                }
                 options={notifyOptions(routing, channels)}
               />
             </SelectWrap>

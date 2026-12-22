@@ -13,6 +13,7 @@ import asyncio
 import inspect
 import json
 import logging
+from dataclasses import replace
 from typing import Any, AsyncGenerator, AsyncIterable, Callable, Optional, Sequence
 
 from backend.ai import (
@@ -116,6 +117,7 @@ async def automation_runner(
     ``turn_done`` event.
     """
 
+    request = _notify_worded(request)
     assistant.upsert_session_meta(
         request.session_id,
         title=request.title,
@@ -594,7 +596,7 @@ def materialize_automation_session(run: dict, automation: Optional[dict] = None)
             # request built by hand here told every run it had no last run and no rule.
             from backend.services.automations.runs import request_for_run
 
-            request = request_for_run(automation, {**run, "session_id": session_id})
+            request = _notify_worded(request_for_run(automation, {**run, "session_id": session_id}))
             history = [_automation_message(request)]
         else:
             facts = {
@@ -734,7 +736,7 @@ async def _stream_continuation(
         transcript = assistant.load_session_durable(session_id)
         if not transcript:
             raise RuntimeError("Automation conversation transcript is missing or empty")
-        request = request_for_run(automation, baseline)
+        request = _notify_worded(request_for_run(automation, baseline))
         projection = _EventProjection(request)
         approval_token = bind_automation_approval(
             AutomationApprovalContext(
@@ -1012,6 +1014,22 @@ class _EventProjection:
             working_dir=_working_dir(self.request.execution),
             **_usage_fields(self.usage),
         )
+
+
+def _notify_worded(request: AutomationRunnerRequest) -> AutomationRunnerRequest:
+    """Flag ``notify_user``: the run reads the shipped "message me" wording and permission as
+    notify_user, on a copy — the stored Automation is never written. Off: ``request`` itself."""
+    from backend.services.notify_routes import lucius_enabled
+
+    if not lucius_enabled():
+        return request
+    from backend.services.automations import notify_wording
+
+    return replace(
+        request,
+        instructions=notify_wording.instructions(request.instructions),
+        always_allowed=notify_wording.allowed(request.always_allowed),
+    )
 
 
 def _approval_tool_lists(request: AutomationRunnerRequest) -> dict[str, frozenset[str]]:

@@ -48,6 +48,12 @@ def begin_turn(session_id: str | None) -> None:
     _turn_ctx.set({"session_id": session_id, "count": 0})
 
 
+def current_session_id() -> str | None:
+    """The chat session of the turn now running, or ``None`` outside a turn scope."""
+    ctx = _turn_ctx.get()
+    return ctx.get("session_id") if ctx is not None else None
+
+
 def claim_delivery(artifact_id: str, channel: str) -> bool:
     """True the FIRST time this turn delivers ``artifact_id`` to ``channel``; False after.
 
@@ -63,6 +69,14 @@ def claim_delivery(artifact_id: str, channel: str) -> bool:
         return False
     delivered.add(key)
     return True
+
+
+def release_delivery(artifact_id: str, channel: str) -> None:
+    """Undo ``claim_delivery`` for a delivery that did not get there, so a retry this turn
+    tries again instead of reading a lost report as already sent."""
+    ctx = _turn_ctx.get()
+    if ctx is not None:
+        ctx.get("delivered", set()).discard((artifact_id, channel))
 
 
 def _derive_filename(title: str, filename: str | None, artifact_type: str) -> str:

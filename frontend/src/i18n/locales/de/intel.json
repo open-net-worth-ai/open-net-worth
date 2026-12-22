@@ -1294,6 +1294,7 @@
   "intel.priceAlerts.modal.back": "Zurück",
   "intel.priceAlerts.modal.saveFailed": "Speichern fehlgeschlagen – bitte versuche es erneut.",
   "intel.priceAlerts.newAlert": "Neuer Alarm",
+  "intel.priceAlerts.route.follow": "Wie in den Einstellungen ({route})",
   "intel.priceAlerts.route.helpLive": "Erscheint in der Marktlage und über {names}.",
   "intel.priceAlerts.route.helpNone": "Erscheint in der Marktlage. Nichts wird außerhalb der App gesendet.",
   "intel.priceAlerts.route.helpOnlyIntel": "Erscheint vorerst nur in der Marktlage.",

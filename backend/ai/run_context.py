@@ -102,6 +102,11 @@ def _observe(tool: str, args: dict) -> None:
         _add("connectors", _channel_label("telegram"))
     elif tool == "webhook_send_message":
         _add("connectors", _channel_label("webhook"))
+    elif tool == "notify_user":
+        from backend.services.owner_message import reached_channels
+
+        for channel in reached_channels():
+            _add("connectors", _channel_label(channel))
     elif tool in _FETCH_TOOL_NAMES:
         from backend.ai.tools.registry import tool_connector
 

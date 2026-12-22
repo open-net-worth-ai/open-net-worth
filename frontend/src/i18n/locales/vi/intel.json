@@ -1294,6 +1294,7 @@
   "intel.priceAlerts.modal.back": "Quay lại",
   "intel.priceAlerts.modal.saveFailed": "Không lưu được — vui lòng thử lại.",
   "intel.priceAlerts.newAlert": "Cảnh báo mới",
+  "intel.priceAlerts.route.follow": "Giống Cài đặt ({route})",
   "intel.priceAlerts.route.helpLive": "Hiển thị trong Tin thị trường và qua {names}.",
   "intel.priceAlerts.route.helpNone": "Hiển thị trong Tin thị trường. Không gửi gì ra ngoài ứng dụng.",
   "intel.priceAlerts.route.helpOnlyIntel": "Hiện chỉ hiển thị trong Tin thị trường.",

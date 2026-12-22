@@ -80,7 +80,7 @@ def test_zero_delivery_enqueues_then_recovers(db_isolated, monkeypatch, caplog):
     # Force the row due now (bypass the real 60s delay for the test).
     store.update_by_id(row["id"], {"next_attempt_at": _iso_now()})
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 1}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_ok)
@@ -107,7 +107,7 @@ def test_exhausted_after_three_retries_single_warning(db_isolated, monkeypatch, 
     import backend.monitoring.push_retry as pr_mod
     import backend.services.notify as notify_mod
 
-    async def _notify_fail(message, channels=None, title=None):
+    async def _notify_fail(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 0}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_fail)
@@ -155,7 +155,7 @@ def test_malformed_row_does_not_abort_the_rest_of_the_tick(db_isolated, monkeypa
     good_row_id = next(r["id"] for r in store.all() if "id" in r)
     store.update_by_id(good_row_id, {"next_attempt_at": _iso_now()})
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 1}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_ok)
@@ -194,7 +194,7 @@ def test_drain_caps_rows_per_tick(db_isolated, monkeypatch):
 
     calls: list = []
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         calls.append(message)
         return {"telegram": {"sent": 1}}
 
@@ -223,7 +223,7 @@ def test_persisted_retry_survives_restart(db_isolated, monkeypatch):
     assert len(rows) == 1
     fresh_store.update_by_id(rows[0]["id"], {"next_attempt_at": _iso_now()})
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 1}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_ok)
@@ -247,7 +247,7 @@ def test_analyst_push_zero_delivery_logs_and_enqueues(db_isolated, monkeypatch, 
         lambda: {"config": {"notify_routes": {"news": ["telegram"]}}},
     )
 
-    async def _notify_zero(message, channels=None, title=None):
+    async def _notify_zero(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 0}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_zero)
@@ -279,7 +279,7 @@ def test_analyst_push_full_delivery_no_retry_residue(db_isolated, monkeypatch):
         lambda: {"config": {"notify_routes": {"news": ["telegram"]}}},
     )
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 1}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_ok)
@@ -323,7 +323,7 @@ def test_price_monitor_push_zero_delivery_enqueues_retry(db_isolated, monkeypatc
     import backend.monitoring.price_monitor as pm_mod
     import backend.services.notify as notify_mod
 
-    async def _notify_zero(message, channels=None, title=None):
+    async def _notify_zero(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 0}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_zero)
@@ -347,7 +347,7 @@ def test_price_monitor_push_full_delivery_no_retry_residue(db_isolated, monkeypa
     import backend.monitoring.price_monitor as pm_mod
     import backend.services.notify as notify_mod
 
-    async def _notify_ok(message, channels=None, title=None):
+    async def _notify_ok(message, channels=None, title=None, open=None):
         return {"telegram": {"sent": 1}}
 
     monkeypatch.setattr(notify_mod, "notify", _notify_ok)
@@ -364,7 +364,7 @@ def _capture_notify(monkeypatch, result: dict) -> list[dict]:
 
     calls: list[dict] = []
 
-    async def _notify(message, channels=None, title=None):
+    async def _notify(message, channels=None, title=None, open=None):
         calls.append({"message": message, "channels": channels, "title": title})
         if channels == ["in_app"]:
             return {"in_app": {"sent": 1}}
