@@ -31,7 +31,8 @@ to a new machine.
 ## Backups
 
 The app makes a full backup of your data **every night**, automatically, and keeps 30 days of
-them. You can change that, back up on demand, or restore one in **Settings → Data**:
+them (7 on a hosted agent), or fewer when they take up too much of the disk. You can
+change that, back up on demand, or restore one in **Settings → Data**:
 
 - **Automatic backups** — **Back up daily** on or off, **Keep for (days)**, and **Back up now**.
 - **Restore from a backup** — pick any saved backup to go back to it.

@@ -66,7 +66,8 @@ are the most thoroughly tested parts.
 
 ## How do I back up my data?
 
-It's automatic: a full copy every day, kept for 30 days. Check or change it in
+It's automatic: a full copy every day, kept for 30 days (7 on a hosted agent), or
+less when backups take up too much of the disk. Check or change it in
 **Settings → Data → Automatic backups**. See [Backup and restore](../operations/backup-and-restore.md).
 
 ## I forgot my password
