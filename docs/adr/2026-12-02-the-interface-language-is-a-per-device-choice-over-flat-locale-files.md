@@ -36,10 +36,11 @@ English everywhere they clicked. Number, date and currency formatting already fo
    reviewer's suggestion), `<Trans>` for sentences with a link or bold part (`<link>…</link>`),
    and a `useSyncExternalStore` subscription. If a message ever needs more of ICU, adopting a
    library is an import change behind the same `t()`.
-5. **Per device, not per instance or per profile.** Stored in `localStorage` (`onw-locale`),
-   like the theme; no choice means the browser's first shipped language, else English. Several
-   people can share one book, each on their own device: a per-instance or per-profile language
-   would force one language on all of them. The choice stamps `<html lang>`.
+5. **Per device, not per instance or per profile.** Browsers store it in `localStorage`
+   (`onw-locale`). The desktop host stores it in device preferences because its local
+   book session is temporary. No choice means the browser's first shipped language,
+   else English. Several people can share one book and each choose their own language.
+   The choice stamps `<html lang>`.
 6. **The interface language does not change formatting.** Numbers and dates keep the
    **Currency & format** preference.
 7. **What stays English:** Lucius's screen context (`data-ctx-screen`), `TAB_LABELS`,

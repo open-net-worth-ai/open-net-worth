@@ -147,6 +147,12 @@ native exports, local provider execution and the desktop launch credential remai
 Use the server's ordinary document upload/download UI. Laptop CLI installations are not
 forwarded to a hosted server. Ordinary browser Settings has no native connection controls.
 
+The desktop app remembers the language chosen under **Settings → Appearance** across restarts
+and local books. Choose **Browser default** to follow the system language. In server mode,
+both the desktop app and the server's web interface must support desktop language preferences.
+If the language resets when you reconnect, update the server too. The app imports a previous
+Private Cloud language selection when the device has no saved choice.
+
 ## Private Cloud sign-in and moves
 
 Private Cloud is on in every build. One switch, `PRIVATE_CLOUD_ENABLED` (`main/feature-flags.ts`,

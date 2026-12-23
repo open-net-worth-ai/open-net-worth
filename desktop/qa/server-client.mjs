@@ -290,6 +290,33 @@ try {
     "browser and desktop share the server book while ordinary web has no connection controls",
   );
 
+  const appearance = `${serverA.origin}/settings?sub=appearance`;
+  await page.goto(appearance);
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("ru");
+  const russianLanguage = page.getByRole("combobox", {
+    name: "Язык",
+    exact: true,
+  });
+  await russianLanguage.waitFor();
+  assert.equal(
+    await page.evaluate(() => window.onwDesktopClient.getLocalePreference()),
+    "ru",
+  );
+  await browserPage.goto(appearance);
+  assert.equal(
+    await browserPage
+      .getByRole("combobox", { name: "Language", exact: true })
+      .inputValue(),
+    "system",
+  );
+  await russianLanguage.selectOption("en");
+  await page.getByRole("combobox", { name: "Language", exact: true }).waitFor();
+  check(
+    "server mode saves the desktop language independently of a browser on the same book",
+  );
+
   await menu("Connection…");
   await (
     await choice()
@@ -381,6 +408,11 @@ try {
     (await api(page, `/api/accounts/${account.id}`)).balance,
     1221.5,
   );
+  await page.goto(appearance);
+  assert.equal(
+    await page.getByRole("combobox", { name: "Language", exact: true }).inputValue(),
+    "en",
+  );
   check(
     "restart remembers server mode, preserves the local book and keeps server changes",
   );
@@ -395,12 +427,35 @@ try {
     check,
   });
 
-  await closeApp();
   const prefsPath = path.join(f.profile, "desktop-settings.json");
+  // Hold the last settings write until Quit starts, with no local backend to slow shutdown.
+  await app.evaluate(({ app }, file) => {
+    const fs = process.getBuiltinModule("node:fs/promises");
+    const rename = fs.rename;
+    fs.rename = async (from, to) => {
+      if (to === file) {
+        fs.rename = rename;
+        app.qaPendingLanguage = true;
+        await new Promise((resolve) => {
+          app.once("before-quit", () => setTimeout(resolve, 250));
+        });
+      }
+      return rename(from, to);
+    };
+  }, prefsPath);
+  await page.evaluate(() => {
+    void window.onwDesktopClient.setLocalePreference("de");
+  });
+  await poll(() => app.evaluate(({ app }) => app.qaPendingLanguage));
+  await app.close();
+  app = null;
+  const saved = JSON.parse(await readFile(prefsPath, "utf8"));
+  assert.equal(saved.localePreference, "de");
+  check("quit finishes a pending language write");
   await writeFile(
     prefsPath,
     JSON.stringify({
-      ...JSON.parse(await readFile(prefsPath)),
+      ...saved,
       background: true,
     }),
   );

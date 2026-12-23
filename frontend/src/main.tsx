@@ -44,7 +44,7 @@ wireDataSource(onwDataSource)
 // Re-stamp the pre-paint theme attribute (idempotent) and start following OS
 // scheme changes while the preference is 'system'. See src/theme.ts.
 initTheme()
-initLocale()
+const localeReady = initLocale()
 
 // Seed the entity descriptor registry (chip icons/labels/tones) from the copy the server
 // embedded in index.html — synchronous, so the first frame is right, and present even before
@@ -67,7 +67,7 @@ const showPhoneSetup = window.location.pathname === '/phone-setup'
 // (flag mcp_oauth). Also before the sign-in gate: the password typed on the page approves.
 const showOAuthConsent = window.location.pathname === '/oauth/consent'
 
-createRoot(document.getElementById('root')!).render(
+const app = (
   <StrictMode>
     {showGallery ? (
       galleryParam === 'cards' ? (
@@ -95,5 +95,7 @@ createRoot(document.getElementById('root')!).render(
         <ReportProblemHost />
       </ThemeProvider>
     )}
-  </StrictMode>,
+  </StrictMode>
 )
+
+void localeReady.then(() => createRoot(document.getElementById('root')!).render(app))
