@@ -40,6 +40,10 @@ show as stale.
 
 To remove the key, click **Clear saved key**, then **Save**.
 
+**How far back crypto history goes:** without a key or with a Demo key, CoinGecko gives only the
+last 365 days of prices, so a coin's chart on **5Y** or **Max** starts a year ago. A **Pro** key
+reaches the full range.
+
 ## Check that prices are flowing
 
 Open **Connectors**, click **Yahoo Finance** or **CoinGecko**, then **⋯ (More actions) → Edit
