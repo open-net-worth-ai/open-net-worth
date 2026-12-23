@@ -1,18 +1,6 @@
-/* The year wrap (components/tabs/overview/yearWrap). The story and the shared picture keep one
-   look in every theme, so a picture made in light mode is the same picture: deep pine, cream
-   ink, brass for a month or a part that rose, a clay outline for one that fell. */
-.yw-stage,
-.yw-share,
-.yw-invite {
-  --yw-pine: #12332c;
-  --yw-pine-deep: #0c251f;
-  --yw-cream: #f6f0e1;
-  --yw-soft: #b9c8bd;
-  --yw-line: rgba(246, 240, 225, 0.18);
-  --yw-brass: #e9b949;
-  --yw-clay: #ec9a78;
-  color: var(--yw-cream);
-}
+/* The year wrap (components/tabs/overview/yearWrap), in the app's own language: the page's colour,
+   ink for words, bars and actions, and green or red only on the change itself. A fall is an
+   outline as well, so it never rests on colour. The picture follows the theme it is made in. */
 
 /* ── The Dashboard invitation ── */
 .yw-invite {
@@ -21,8 +9,10 @@
   gap: var(--space-6);
   margin: 0 var(--space-3) var(--space-6);
   padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--line);
   border-radius: var(--radius-xl);
-  background: var(--yw-pine);
+  background: var(--surface);
+  color: var(--ink);
 }
 .yw-invite-text {
   flex: 1;
@@ -36,7 +26,7 @@
   font-size: var(--text-lg);
 }
 .yw-invite-text span {
-  color: var(--yw-soft);
+  color: var(--muted);
 }
 
 /* ── The ring ── */
@@ -58,7 +48,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgba(6, 14, 12, 0.72);
+  background: rgba(0, 0, 0, 0.55);
 }
 .yw-stage {
   position: fixed;
@@ -71,7 +61,10 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-2xl);
-  background: var(--yw-pine);
+  border: 1px solid var(--modal-border);
+  background: var(--modal-bg);
+  color: var(--ink);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
 .yw-stage:focus {
@@ -93,14 +86,14 @@
   flex: 1;
   height: 3px;
   border-radius: var(--radius-pill);
-  background: var(--yw-line);
+  background: var(--line);
 }
 .yw-tick--done {
-  background: var(--yw-cream);
+  background: var(--ink);
 }
 .yw-count {
   flex: 1;
-  color: var(--yw-soft);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .yw-body {
@@ -124,7 +117,7 @@
 }
 .yw-title {
   margin: 0 0 var(--space-8);
-  font-size: 28px;
+  font-size: var(--text-display-sm);
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -149,7 +142,7 @@
 }
 .yw-note {
   margin: var(--space-5) 0 0;
-  color: var(--yw-soft);
+  color: var(--muted);
   font-size: var(--text-base);
   line-height: 1.5;
 }
@@ -161,12 +154,22 @@
   line-height: 1.1;
 }
 .yw-figure--was {
-  color: var(--yw-soft);
+  color: var(--muted);
   font-size: var(--text-display-sm);
 }
 .yw-figure--big {
   margin-bottom: var(--space-5);
   font-size: clamp(36px, 12vw, 54px);
+}
+
+.yw-change {
+  font-weight: 600;
+}
+.yw-change--up {
+  color: var(--good);
+}
+.yw-change--down {
+  color: var(--bad);
 }
 
 /* ── Lists of figures ── */
@@ -199,7 +202,7 @@
   grid-column: 1 / -1;
   height: 8px;
   border-radius: var(--radius-xs);
-  background: var(--yw-pine-deep);
+  background: var(--bg-2);
 }
 .yw-bar {
   display: block;
@@ -207,10 +210,10 @@
   min-width: 3px;
   height: 100%;
   border-radius: var(--radius-xs);
-  background: var(--yw-brass);
+  background: var(--ink);
 }
 .yw-bar--down {
-  border: 2px solid var(--yw-clay);
+  border: 2px solid var(--bad);
   background: none;
 }
 .yw-total,
@@ -220,7 +223,7 @@
   gap: var(--space-5);
   margin: 0;
   padding: var(--space-5) 0;
-  border-top: 1px solid var(--yw-line);
+  border-top: 1px solid var(--line);
   font-size: var(--text-lg);
 }
 .yw-rows dd {
@@ -244,7 +247,7 @@
 }
 .yw-month-half--down {
   align-items: flex-start;
-  border-top: 1px solid var(--yw-soft);
+  border-top: 1px solid var(--muted);
 }
 .yw-month-up,
 .yw-month-down {
@@ -254,10 +257,10 @@
   border-radius: var(--radius-xs);
 }
 .yw-month-up {
-  background: var(--yw-brass);
+  background: var(--ink);
 }
 .yw-month-down {
-  border: 2px solid var(--yw-clay);
+  border: 2px solid var(--bad);
 }
 /* A figure's own words, then the rows under them. */
 .yw-lead + .yw-rows {
@@ -273,36 +276,21 @@
   line-height: 1.45;
 }
 .yw-facts strong {
-  color: var(--yw-brass);
   font-size: var(--text-display-md);
   line-height: 1.15;
 }
 .yw-next span {
-  color: var(--yw-soft);
+  color: var(--muted);
   font-size: var(--text-md);
 }
 
 /* ── Buttons ── */
-.yw-btn {
-  min-height: var(--tap-min);
-  padding: 0 var(--space-7);
-  border: 1px solid var(--yw-cream);
-  border-radius: var(--radius-pill);
-  background: var(--yw-cream);
-  color: var(--yw-pine-deep);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.yw-btn--quiet {
-  border-color: var(--yw-soft);
-  background: none;
-  color: var(--yw-cream);
-}
-.yw-btn--next {
+.yw-next-btn {
   min-width: 104px;
+}
+.yw-stage .ui-btn,
+.yw-invite .ui-btn {
+  min-height: var(--tap-min);
 }
 .yw-icon {
   display: grid;
@@ -320,15 +308,13 @@
   opacity: 0.35;
   cursor: default;
 }
-.yw-btn:focus-visible,
 .yw-icon:focus-visible {
-  outline: 2px solid var(--yw-brass);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  .yw-icon:hover:not(:disabled),
-  .yw-btn--quiet:hover {
-    background: var(--yw-line);
+  .yw-icon:hover:not(:disabled) {
+    background: var(--hover);
   }
 }
 
@@ -339,7 +325,7 @@
   margin: 0 auto;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  box-shadow: 0 0 0 1px var(--yw-line);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .yw-share-scale {
   width: 360px;
@@ -354,7 +340,8 @@
   display: flex;
   flex-direction: column;
   padding: 28px 28px 22px;
-  background: var(--yw-pine-deep);
+  background: var(--bg);
+  color: var(--ink);
   line-height: 1.3;
 }
 .yw-share p {
@@ -398,18 +385,18 @@
   justify-content: space-between;
   gap: var(--space-5);
   padding: 5px 0;
-  border-top: 1px solid var(--yw-line);
+  border-top: 1px solid var(--line);
 }
 .yw-share-parts strong {
   font-variant-numeric: tabular-nums;
 }
 .yw-share .yw-share-fact {
   margin-top: 12px;
-  color: var(--yw-soft);
+  color: var(--muted);
   font-size: var(--text-md);
 }
 .yw-share-fact strong {
-  color: var(--yw-brass);
+  color: var(--ink);
 }
 .yw-share .yw-share-foot {
   display: flex;
@@ -421,7 +408,7 @@
 }
 .yw-share-dates {
   margin-left: auto;
-  color: var(--yw-soft);
+  color: var(--muted);
   font-weight: 400;
 }
 .yw-card--share {
@@ -442,7 +429,7 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.yw-share-acts .yw-btn {
+.yw-share-acts .ui-btn {
   flex: 1;
 }
 .yw-sr {
@@ -462,11 +449,13 @@
     transform: none;
     width: auto;
     height: auto;
+    border: 0;
     border-radius: 0;
     padding: var(--safe-t) 0 var(--safe-b);
   }
   .yw-invite {
     flex-wrap: wrap;
+    margin-inline: 0;
     position: relative;
     padding-right: var(--space-9);
   }
@@ -475,7 +464,7 @@
     top: 0;
     right: 0;
   }
-  .yw-invite .yw-btn {
+  .yw-invite .ui-btn {
     width: 100%;
   }
 }

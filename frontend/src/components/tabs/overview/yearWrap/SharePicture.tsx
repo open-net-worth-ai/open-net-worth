@@ -1,4 +1,4 @@
-// The picture the owner shares: a fixed 360×640 frame, saved at 1080×1920. Out of the box it
+// The picture the owner shares: a fixed 360×640 frame in the app's own theme, saved at 1080×1920. Out of the box it
 // says how net worth changed and why in percentages only — no amount, no payee, no account.
 import { LuciusMark } from '../../../../ui/icons'
 import { useT } from '../../../../i18n'
@@ -28,7 +28,7 @@ export function SharePicture({ w, choices }: { w: YearWrap; choices: ShareChoice
         <YearRing year={w.year} months={w.months} />
         <span className="yw-share-year">{w.year}</span>
       </div>
-      {headline && <p className="yw-share-headline">{headline}</p>}
+      {headline && <p className={`yw-share-headline yw-change--${nw.direction}`}>{headline}</p>}
       <p className="yw-share-line">{t(`wrap.share.${nw.direction}`)}</p>
       <ul className="yw-share-parts">
         {parts.map((p) => (

@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useT } from '../../../../i18n'
 import { ChevronLeft, X } from '../../../../ui/icons'
+import { Button } from '../../../ui'
 import { sendNextPrefill } from '../../../../state/luciusSendIntent'
 import { ShareCard } from './ShareCard'
 import type { YearWrap } from './types'
@@ -101,13 +102,13 @@ export function YearWrapStory({ year, onClose, onAskLucius }: Props) {
               <span className="yw-count">
                 {t('wrap.position', { at: at + 1, of: cards.length })}
               </span>
-              <button
-                type="button"
-                className="yw-btn yw-btn--next"
+              <Button
+                variant="primary"
+                className="yw-next-btn"
                 onClick={() => (last ? onClose() : go(1))}
               >
                 {last ? t('wrap.done') : t('wrap.nextCard')}
-              </button>
+              </Button>
             </div>
           )}
         </Dialog.Content>

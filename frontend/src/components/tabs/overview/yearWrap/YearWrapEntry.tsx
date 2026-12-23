@@ -11,6 +11,7 @@ import {
   subscribeYearWrapOpen,
 } from '../../../../state/yearWrapOpen'
 import { X } from '../../../../ui/icons'
+import { Button } from '../../../ui'
 import { useSeenIntro } from '../../../intro/useSeenIntro'
 import type { YearWrapStatus } from './types'
 import { useYearWrapStatus, YEAR_WRAP_FLAG } from './useYearWrap'
@@ -46,9 +47,9 @@ function Invitation({ status, onAskLucius }: Props & { status: YearWrapStatus })
             <strong>{t('wrap.invite.title', { year })}</strong>
             <span>{status.final ? t('wrap.invite.final') : t('wrap.invite.soFar')}</span>
           </div>
-          <button type="button" className="yw-btn" onClick={() => setYearWrapOpen(true)}>
+          <Button variant="primary" onClick={() => setYearWrapOpen(true)}>
             {t('wrap.invite.open')}
-          </button>
+          </Button>
           <button
             type="button"
             className="yw-icon"

@@ -5,7 +5,7 @@ import { toPng } from 'html-to-image'
 import { useT } from '../../../../i18n'
 import { amountsHidden, subscribeAmountsHidden } from '../../../../utils/amountMask'
 import { copyImage, downloadImage, toBlob } from '../../../chat/visual/visualExport'
-import { Switch } from '../../../ui'
+import { Button, Switch } from '../../../ui'
 import { SharePicture } from './SharePicture'
 import type { ShareChoices } from './wrapStory'
 import type { YearWrap } from './types'
@@ -74,20 +74,19 @@ export function ShareCard({ w }: { w: YearWrap }) {
       </div>
       <div className="yw-share-acts">
         {canShareFiles() && (
-          <button type="button" className="yw-btn" onClick={() => run(share, null)}>
+          <Button variant="primary" onClick={() => run(share, null)}>
             {t('wrap.share.share')}
-          </button>
+          </Button>
         )}
-        <button type="button" className="yw-btn" onClick={() => run(save, 'saved')}>
-          {t('wrap.share.save')}
-        </button>
-        <button
-          type="button"
-          className="yw-btn yw-btn--quiet"
-          onClick={() => run(() => copyImage(picture), 'copied')}
+        <Button
+          variant={canShareFiles() ? 'secondary' : 'primary'}
+          onClick={() => run(save, 'saved')}
         >
+          {t('wrap.share.save')}
+        </Button>
+        <Button variant="secondary" onClick={() => run(() => copyImage(picture), 'copied')}>
           {t('wrap.share.copy')}
-        </button>
+        </Button>
       </div>
       <p className="yw-note" role="status">
         {status ? t(`wrap.share.${status}`) : t('wrap.share.private')}

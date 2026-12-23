@@ -312,7 +312,8 @@ starts there and says so. The percentage is left out when you started the year n
 
 The last card makes a picture you can share. It shows percentages and one fun fact, and leaves out
 amounts, account names and the places you spend. You can switch on amounts, or the name of the
-place you visit most, before you save it. The picture is made on your device and is not uploaded.
+place you visit most, before you save it. The picture is made on your device and is not uploaded. It is light or dark, like
+your app.
 It can't be made while **Hide amounts** is on.
 
 To turn the wrap off, switch off **Year-end wrap** in Settings → Developer →

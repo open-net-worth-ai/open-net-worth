@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { useT } from '../../../../i18n'
 import { fBaseWhole, fDate, fMonth } from '../../../../utils/format'
-import { Money } from '../../../ui'
+import { Button, Money } from '../../../ui'
 import { MaskedText } from '../../../ui/MaskedText'
 import type { YearWrap } from './types'
 import { driverLine, factText, signedMoney, suggestionText, wrapPct } from './wrapCopy'
@@ -54,11 +54,14 @@ export function NetWorthCard({ w }: { w: YearWrap }) {
           t('wrap.netWorth.flat')
         ) : (
           <>
-            {t(`wrap.netWorth.${nw.direction}`)} <Money>{change}</Money>
+            {t(`wrap.netWorth.${nw.direction}`)}{' '}
+            <Money className={`yw-change yw-change--${nw.direction}`}>{change}</Money>
             {nw.pct != null && (
               <>
                 {' · '}
-                <Money>{wrapPct(nw.pct, true)}</Money>
+                <Money className={`yw-change yw-change--${nw.direction}`}>
+                  {wrapPct(nw.pct, true)}
+                </Money>
               </>
             )}
           </>
@@ -246,9 +249,9 @@ export function NextCard({ w, onAskLucius }: { w: YearWrap; onAskLucius?: () => 
         })}
       </ol>
       {onAskLucius && (
-        <button type="button" className="yw-btn yw-btn--quiet" onClick={onAskLucius}>
+        <Button variant="secondary" onClick={onAskLucius}>
           {t('wrap.next.ask')}
-        </button>
+        </Button>
       )}
     </Card>
   )

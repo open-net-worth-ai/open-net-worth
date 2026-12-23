@@ -11,12 +11,12 @@ const REACH = 40
 const WIDTH = 15
 const MARK = [90, 40, 65, 30]
 
-// Attributes, not CSS: `html-to-image` drops stylesheet rules from the inside of an SVG, and
-// a picture saved from the page came out with a black ring.
+// Ink, like the rest of the app. Attributes and `currentColor`, not CSS rules: `html-to-image`
+// drops stylesheet rules from the inside of an SVG, so a saved picture lost its ring.
 const PAINT = {
-  up: { fill: '#e9b949' },
-  down: { fill: 'none', stroke: '#ec9a78', strokeWidth: 2 },
-  none: { fill: '#f6f0e1', fillOpacity: 0.18 },
+  up: { fill: 'currentColor' },
+  down: { fill: 'none', stroke: 'currentColor', strokeWidth: 2 },
+  none: { fill: 'currentColor', fillOpacity: 0.16 },
 }
 
 export function YearRing({
