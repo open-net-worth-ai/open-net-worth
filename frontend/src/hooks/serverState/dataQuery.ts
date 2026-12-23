@@ -42,6 +42,8 @@ export type DataSource =
   | 'panel_fire'
   | 'panel_spending_pace'
   | 'month_spend_daily'
+  | 'year_wrap_status'
+  | 'year_wrap'
 
 export type QueryParams = Record<string, string | number | boolean | string[] | undefined>
 type Params = QueryParams

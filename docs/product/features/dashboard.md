@@ -286,6 +286,38 @@ yet, it shows the latest month that does and says so (*"September. Nothing yet i
   widgets work as before. **Load a screen's figures in one request** (on by default) can be
   switched off if the Dashboard ever loads worse; every figure is then fetched on its own.
 
+## Your year wrap
+
+From December 28 to January 31 the Dashboard offers **Your year wrap**: a short story of how your
+net worth changed over the calendar year, and why. Select **See your year** to open it. Move with
+**Next**, the arrow keys, or a tap on either side of the card.
+
+Until December 31 the numbers run up to today. From January 1 they cover the full year that ended,
+and anything you add or correct later is included the next time you open it. Close the invitation
+if you don't want it. You can still open the wrap from Search: look for "Open your year wrap".
+
+**What moved your net worth** splits the change into parts that always add up to it:
+
+| Part | What it is |
+|---|---|
+| Saving | Income minus spending. Buying an investment is not spending, so it doesn't lower this. |
+| Markets | Gains and losses on what you hold, leaving out money you moved in or out. |
+| Property and belongings | Changes in the value of the assets you own. |
+| Vested shares | Company shares, at their value on the day they vested. |
+| Accounts you added | The opening balance of accounts you started tracking during the year. |
+| Everything else | What the parts above don't explain, such as exchange rates and balance corrections. |
+
+A card with too little data behind it is left out. If your records start during the year, the wrap
+starts there and says so. The percentage is left out when you started the year near or below zero.
+
+The last card makes a picture you can share. It shows percentages and one fun fact, and leaves out
+amounts, account names and the places you spend. You can switch on amounts, or the name of the
+place you visit most, before you save it. The picture is made on your device and is not uploaded.
+It can't be made while **Hide amounts** is on.
+
+To turn the wrap off, switch off **Year-end wrap** in Settings → Developer →
+[Experimental](settings.md#experimental-features).
+
 ## What Lucius can do here
 
 - Answer "what's my net worth?" or "how am I doing?" with the same figures, over 1M, 3M, 6M, 1Y

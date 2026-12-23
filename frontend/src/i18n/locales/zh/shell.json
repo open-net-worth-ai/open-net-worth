@@ -152,6 +152,8 @@
   "shell.palette.addTransactionHint": "打开账户",
   "shell.palette.newGoal": "新建目标",
   "shell.palette.newGoalHint": "打开规划",
+  "shell.palette.yearWrap": "打开年度总结",
+  "shell.palette.yearWrapHint": "净资产如何变化，以及原因",
   "shell.palette.uncategorized": "未分类",
   "shell.palette.viewTransactions": "查看交易",
   "shell.palette.placeholder": "搜索或询问 Lucius…",

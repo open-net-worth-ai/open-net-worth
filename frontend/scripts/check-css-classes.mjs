@@ -92,6 +92,7 @@ const CSS_FILES = [
   join(ROOT, 'frontend/src/components/tabs/overview/widgets/reports.css'),
   join(ROOT, 'frontend/src/components/tabs/overview/widgets/content.css'),
   join(ROOT, 'frontend/src/components/tabs/overview/widgets/spendingPace.css'),
+  join(ROOT, 'frontend/src/components/tabs/overview/yearWrap/yearWrap.css'),
   // Lucius home tab shell + persistent history sidebar (lucius-home-* classes)
   join(ROOT, 'frontend/src/components/tabs/lucius/lucius-home.css'),
   // Lucius mobile tab shell (lucius-mobile-* classes)

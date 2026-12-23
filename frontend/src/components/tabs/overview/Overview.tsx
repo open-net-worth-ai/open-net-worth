@@ -17,6 +17,7 @@ import { AddWidgetPicker } from './AddWidgetPicker'
 import { DashboardGrid } from './DashboardGrid'
 import { OvToast } from './OvToast'
 import { ViewTabs } from './ViewTabs'
+import { YearWrapEntry } from './yearWrap/YearWrapEntry'
 import { DataInHero } from '../../dataIn/DataInHero'
 import { installOvTooltip } from './tooltip'
 import { useDashboardLayout } from './useDashboardLayout'
@@ -262,6 +263,8 @@ export function Overview({
               {layout.error}
             </Text>
           )}
+
+          {!editing && <YearWrapEntry onAskLucius={onAskLucius} />}
 
           {!layout.loading && !hasWidgets && (
             <div className="overview-empty">

@@ -152,6 +152,8 @@
   "shell.palette.addTransactionHint": "Mở Tài khoản",
   "shell.palette.newGoal": "Mục tiêu mới",
   "shell.palette.newGoalHint": "Mở Kế hoạch",
+  "shell.palette.yearWrap": "Mở tổng kết năm",
+  "shell.palette.yearWrapHint": "Tài sản ròng thay đổi thế nào, vì sao",
   "shell.palette.uncategorized": "Chưa phân loại",
   "shell.palette.viewTransactions": "Xem giao dịch",
   "shell.palette.placeholder": "Tìm kiếm hoặc hỏi Lucius…",

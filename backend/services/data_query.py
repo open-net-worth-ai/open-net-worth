@@ -232,6 +232,18 @@ def _panel_spending_pace(p: dict) -> Any:
     return dashboard_panels.spending_pace(p.get("categories"))
 
 
+def _year_wrap_status(p: dict) -> Any:
+    from backend.services import year_wrap
+
+    return year_wrap.year_wrap_status()
+
+
+def _year_wrap(p: dict) -> Any:
+    from backend.services import year_wrap
+
+    return year_wrap.year_wrap(p.get("year"))
+
+
 _REPORT_PARAMS: dict[str, Callable[[Any], Any]] = {
     "months": _int_in(1, 120),
     "merchant_limit": _int_in(0, 10_000),
@@ -267,6 +279,9 @@ SOURCES: dict[str, Source] = {
     "reports_rollup": Source(_reports_rollup, _REPORT_PARAMS),
     # No GET route: the phone's Transactions card is its only reader.
     "month_spend_daily": Source(_month_spend_daily, {"ym": _month}),
+    # No GET routes: the Dashboard's year-end wrap (flag year_wrap) is their only reader.
+    "year_wrap_status": Source(_year_wrap_status, {}),
+    "year_wrap": Source(_year_wrap, {"year": _int_in(2000, 2100)}),
     # GET /api/cashflow/flow?month=&compact=&period=&tag=&category=
     "cashflow_flow": Source(
         _cashflow_flow,

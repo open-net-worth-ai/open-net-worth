@@ -8,6 +8,8 @@ import { ACCOUNTS_KEY, CATEGORIES_KEY, fetchJson } from '../hooks/serverState'
 import type { ComputedRow } from '../types/portfolio'
 import { gateAndRankLocalIds, orderGroups } from './cmdkAssemble'
 import { translate, useT, type MessageKey } from '../i18n'
+import { useFlag } from '../hooks/useFlag'
+import { setYearWrapOpen } from '../state/yearWrapOpen'
 
 // Every sidebar destination the palette can jump to. Kept here (not imported from
 // App) so the palette stays a self-contained leaf — the labels mirror App.TAB_LABELS.
@@ -247,6 +249,7 @@ export function CommandPalette({
   onOpenAsset,
 }: CommandPaletteProps) {
   const t = useT()
+  const yearWrapOn = useFlag('year_wrap')
   const [query, setQuery] = useState('')
   // The active item's stable id (a Command.id, ASK_LUCIUS_ID, or null for "no explicit
   // selection yet" — resolved to a render index by the `activeIdx` memo below).
@@ -416,6 +419,19 @@ export function CommandPalette({
       keywords: 'new goal target savings plan',
       run: () => go('plan'),
     })
+    if (yearWrapOn) {
+      out.push({
+        id: 'qa-year-wrap',
+        group: 'Quick actions',
+        label: t('shell.palette.yearWrap'),
+        hint: t('shell.palette.yearWrapHint'),
+        keywords: 'year wrap wrapped review recap annual net worth share',
+        run: () => {
+          setYearWrapOpen(true)
+          go('dashboard')
+        },
+      })
+    }
 
     // Tabs.
     for (const d of TAB_DESTINATIONS) {
@@ -495,6 +511,7 @@ export function CommandPalette({
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    yearWrapOn,
     accounts,
     categories,
     rows,

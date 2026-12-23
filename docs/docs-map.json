@@ -47,6 +47,8 @@
     { "glob": "backend/connectors/voice/**", "docs": ["docs/product/connectors/voice-calls.md"] },
     { "glob": "backend/services/demo_calls.py", "docs": ["docs/product/connectors/voice-calls.md"] },
     { "glob": "frontend/src/components/chat/lucius/VoiceCallButton*", "docs": ["docs/product/connectors/voice-calls.md"] },
+    { "glob": "backend/services/year_wrap*", "docs": ["docs/product/features/dashboard.md"] },
+    { "glob": "frontend/src/components/tabs/overview/yearWrap/**", "docs": ["docs/product/features/dashboard.md"] },
     { "glob": "backend/*/feature_flags.py", "docs": ["docs/product/features/settings.md"] },
     { "glob": "backend/*/ticker_logos.py", "docs": ["docs/product/features/investments.md", "docs/product/operations/security-and-privacy.md"] },
     { "glob": "frontend/src/components/shared/TickerLogo*", "docs": ["docs/product/features/investments.md"] },

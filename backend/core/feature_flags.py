@@ -307,6 +307,21 @@ FLAGS: tuple[Flag, ...] = (
         remove_by=date(2027, 5, 15),
     ),
     Flag(
+        name="year_wrap",
+        title="Year-end wrap",
+        description=(
+            "From December 28 to January 31 the Dashboard offers a short story of your year: "
+            "how your net worth changed and why, your months, your spending, a few fun facts "
+            "and ideas for next year, ending in a picture you can share. The picture leaves "
+            "out amounts and names unless you add them. Off: the Dashboard never offers it."
+        ),
+        default=True,
+        owner="owner",
+        added=date(2026, 12, 23),
+        remove_by=date(2027, 3, 31),
+        kind="release",
+    ),
+    Flag(
         name="dashboard_server_panels",
         title="Dashboard figures worked out on the server",
         description=(

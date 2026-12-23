@@ -152,6 +152,8 @@
   "shell.palette.addTransactionHint": "Открывает раздел «Счета»",
   "shell.palette.newGoal": "Новая цель",
   "shell.palette.newGoalHint": "Открывает раздел «Планирование»",
+  "shell.palette.yearWrap": "Открыть итоги года",
+  "shell.palette.yearWrapHint": "Как изменился чистый капитал и почему",
   "shell.palette.uncategorized": "Без категории",
   "shell.palette.viewTransactions": "Посмотреть операции",
   "shell.palette.placeholder": "Поиск или вопрос к Lucius…",

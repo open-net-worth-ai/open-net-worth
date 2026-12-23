@@ -152,6 +152,8 @@
   "shell.palette.addTransactionHint": "Abre Cuentas",
   "shell.palette.newGoal": "Nuevo objetivo / meta",
   "shell.palette.newGoalHint": "Abre Planificación",
+  "shell.palette.yearWrap": "Abrir tu resumen del año",
+  "shell.palette.yearWrapHint": "Cómo cambió tu patrimonio neto y por qué",
   "shell.palette.uncategorized": "Sin categoría",
   "shell.palette.viewTransactions": "Ver transacciones",
   "shell.palette.placeholder": "Busca o pregunta a Lucius…",
