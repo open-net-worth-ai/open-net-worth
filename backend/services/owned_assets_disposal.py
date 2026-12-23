@@ -9,6 +9,7 @@ from __future__ import annotations
 from sqlalchemy import Connection
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.account_store import AccountStore
 from backend.db.engine import locked_unit_of_work
@@ -57,14 +58,22 @@ def _proceeds_account(asset: dict, account_id: str | None) -> dict:
     base = ledger_service.base_currency()
     account = AccountStore().find_by_id(account_id) if account_id else None
     if account is None or not _takes_proceeds(account, base):
-        raise ValidationError(f"Pick a cash account in {base}.", field="account_id")
+        raise ValidationError(
+            f"Pick a cash account in {base}.",
+            ui=ui_msg("assets.error.pickCashAccount", currency=base),
+            field="account_id",
+        )
     # M1: the picker already excludes a foreign-currency account, but this asks again, by the
     # asset's OWN currency rather than the book's current base — the honest check for what
     # dispose is actually about to do (relabel `proceeds`, a bare number, as this account's
     # currency). Defense in depth against a stale link or a direct (non-picker) caller.
     currency = (asset.get("currency") or "").upper()
     if (account.get("currency") or "").upper() != currency:
-        raise ValidationError(f"Pick a cash account in {currency}.", field="account_id")
+        raise ValidationError(
+            f"Pick a cash account in {currency}.",
+            ui=ui_msg("assets.error.pickCashAccount", currency=currency),
+            field="account_id",
+        )
     return account
 
 
@@ -138,7 +147,12 @@ def _repeat_sale(asset: dict, proceeds: float, account_id: str, disposed_on: str
         return asset
     sold_on = asset.get("disposed_on")
     when = f" on {rules.day_label(sold_on)}" if sold_on else ""
-    raise ValidationError(f"This asset was already sold{when} — a sale can't be recorded twice.")
+    raise ValidationError(
+        f"This asset was already sold{when} — a sale can't be recorded twice.",
+        ui=ui_msg("assets.error.alreadySoldOn", date=rules.day_label(sold_on))
+        if sold_on
+        else ui_msg("assets.error.alreadySold"),
+    )
 
 
 def dispose(store: OwnedAssetsStore, asset_id: str, change: dict) -> dict | None:

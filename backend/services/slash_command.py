@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from backend.core.errors import ValidationError
+from backend.core.ui_text import ui_msg
 
 # Pattern: message starts with "/" followed by a valid slug (lowercase, digits, hyphens),
 # optionally followed by whitespace and additional text.
@@ -66,15 +67,25 @@ def resolve_slash_skills(
             continue
         if len(selected_structured) >= _MAX_STACKED_SKILLS:
             raise ValidationError(
-                f"At most {_MAX_STACKED_SKILLS} skills can be selected in one message."
+                f"At most {_MAX_STACKED_SKILLS} skills can be selected in one message.",
+                ui=ui_msg("chat.error.tooManySkills", max=_MAX_STACKED_SKILLS),
             )
         skill = store.find_by_id(skill_id)
         if skill is None:
-            raise ValidationError(f"Unknown structured skill '{raw_skill_id}'.")
+            raise ValidationError(
+                f"Unknown structured skill '{raw_skill_id}'.",
+                ui=ui_msg("chat.error.unknownSkill", id=f"'{raw_skill_id}'"),
+            )
         if not skill.get("enabled", True):
-            raise ValidationError(f"Structured skill '{skill_id}' is disabled.")
+            raise ValidationError(
+                f"Structured skill '{skill_id}' is disabled.",
+                ui=ui_msg("chat.error.skillDisabled", id=f"'{skill_id}'"),
+            )
         if not allows_user_invocation(skill.get("claude")):
-            raise ValidationError(f"Structured skill '{skill_id}' is model-only.")
+            raise ValidationError(
+                f"Structured skill '{skill_id}' is model-only.",
+                ui=ui_msg("chat.error.skillModelOnly", id=f"'{skill_id}'"),
+            )
         selected_structured.append(str(skill["id"]))
     if selected_structured:
         return DirectSkillResolution(

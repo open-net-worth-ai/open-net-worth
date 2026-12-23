@@ -22,9 +22,11 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
+from backend.api.error_i18n import ui_error
+from backend.core.ui_text import ui_msg
 from backend.db.pairing_store import PairingStore
 
 log = logging.getLogger("backend.api.chat_pairing")
@@ -88,10 +90,18 @@ async def approve_pairing(body: PairingActionBody):
     double-approve is a clean not-found, not a silent allowlist add of an arbitrary id)."""
     adapter = _resolve_adapter(body.connector)
     if adapter is None:
-        raise HTTPException(status_code=404, detail=f"unknown chat connector: {body.connector}")
+        raise ui_error(
+            404,
+            f"unknown chat connector: {body.connector}",
+            ui_msg("connectors.error.unknownChatConnector", name=body.connector),
+        )
     store = PairingStore()
     if store.get(body.connector, body.sender_id) is None:
-        raise HTTPException(status_code=404, detail="no pending pairing request for that sender")
+        raise ui_error(
+            404,
+            "no pending pairing request for that sender",
+            ui_msg("connectors.error.noPendingPairing"),
+        )
     added = adapter.add_allowed_sender(body.sender_id)
     store.remove(body.connector, body.sender_id)
     log.info("approved pairing %s sender=%s (added=%s)", body.connector, body.sender_id, added)

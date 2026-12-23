@@ -12,6 +12,7 @@ from typing import Callable, Optional
 
 from backend.core.errors import InsufficientLots, InvalidLotSelection
 from backend.core.fx import base_currency, to_base
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 
 # Lots may be split/consumed at floating-point granularity; treat sub-dust as zero so a
@@ -36,13 +37,18 @@ def select_lots_fifo(open_lots: list[dict], qty: float) -> list[tuple[dict, floa
     """
     remaining = float(qty)
     if remaining <= 0:
-        raise InvalidLotSelection("disposal quantity must be positive", qty=qty)
+        raise InvalidLotSelection(
+            "disposal quantity must be positive",
+            qty=qty,
+            ui=ui_msg("investments.error.disposalQtyPositive"),
+        )
     available = sum(float(lot.get("remaining_qty") or 0) for lot in open_lots)
     if remaining - available > _QTY_EPS:
         raise InsufficientLots(
             "not enough open lot quantity to cover the disposal",
             requested=qty,
             available=available,
+            ui=ui_msg("investments.error.notEnoughLots"),
         )
     plan: list[tuple[dict, float]] = []
     for lot in open_lots:
@@ -75,9 +81,17 @@ def select_lots_specific(open_lots: list[dict], selection: list[dict]) -> list[t
         lot_id = sel.get("lot_id")
         take = float(sel.get("qty") or 0)
         if take <= 0:
-            raise InvalidLotSelection("lot selection qty must be positive", lot_id=lot_id)
+            raise InvalidLotSelection(
+                "lot selection qty must be positive",
+                lot_id=lot_id,
+                ui=ui_msg("investments.error.lotSelectionQtyPositive"),
+            )
         if lot_id not in by_id:
-            raise InvalidLotSelection("lot not found among the position's open lots", lot_id=lot_id)
+            raise InvalidLotSelection(
+                "lot not found among the position's open lots",
+                lot_id=lot_id,
+                ui=ui_msg("investments.error.lotNotInPosition"),
+            )
         if lot_id not in asks:
             order.append(lot_id)
         asks[lot_id] = asks.get(lot_id, 0.0) + take
@@ -91,6 +105,7 @@ def select_lots_specific(open_lots: list[dict], selection: list[dict]) -> list[t
                 lot_id=lot_id,
                 requested=take,
                 remaining=lot_remaining,
+                ui=ui_msg("investments.error.lotQtyExceeds"),
             )
         plan.append((lot, take))
     return plan
@@ -226,7 +241,11 @@ def compute_disposal(
     base = (base or base_currency()).upper()
     qty = float(disposal.get("quantity") or 0)
     if qty <= 0:
-        raise InvalidLotSelection("disposal quantity must be positive", qty=qty)
+        raise InvalidLotSelection(
+            "disposal quantity must be positive",
+            qty=qty,
+            ui=ui_msg("investments.error.disposalQtyPositive"),
+        )
 
     method = disposal.get("method") or "fifo"
     proceeds_ccy = (
@@ -253,6 +272,7 @@ def compute_disposal(
             "no value received, mark it a transfer-out (is_taxable=false)",
             proceeds_per_unit=proceeds_per_unit,
             disposal_fees=disposal_fees,
+            ui=ui_msg("investments.error.taxableNeedsProceeds"),
         )
 
     # A destination turns the non-taxable disposal into a move between the user's own
@@ -266,12 +286,16 @@ def compute_disposal(
             "a transfer moves shares, not money — transfer_to_account_id needs "
             "is_taxable=false, proceeds_per_unit=0 and no proceeds_account_id",
             transfer_to_account_id=transfer_to,
+            ui=ui_msg("investments.error.transferMovesShares"),
         )
 
     if method == "specific_id":
         selection = disposal.get("lot_selection") or []
         if not selection:
-            raise InvalidLotSelection("specific_id disposal requires a lot_selection")
+            raise InvalidLotSelection(
+                "specific_id disposal requires a lot_selection",
+                ui=ui_msg("investments.error.specificNeedsSelection"),
+            )
         plan = select_lots_specific(open_lots, selection)
         # The selected qty must equal the disposal qty — no silent under/over fill.
         selected_qty = sum(take for _, take in plan)
@@ -280,6 +304,7 @@ def compute_disposal(
                 "lot_selection quantities must sum to the disposal quantity",
                 selected=selected_qty,
                 requested=qty,
+                ui=ui_msg("investments.error.selectionSum"),
             )
     elif method == "fifo":
         plan = select_lots_fifo(open_lots, qty)

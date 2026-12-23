@@ -661,5 +661,14 @@
   "chat.voice.status.reconnecting": "Повторное подключение…",
   "chat.voice.status.ringing": "Идут гудки…",
   "chat.voice.status.working": "Работаю…",
-  "chat.voice.unmute": "Включить звук"
+  "chat.voice.unmute": "Включить звук",
+  "chat.error.noConversation": "Такого разговора нет.",
+  "chat.error.stillWorking": "Lucius ещё работает над предыдущим сообщением — дождитесь его завершения, прежде чем отправлять следующее.",
+  "chat.error.automationConversation": "Разговоры запусков автоматизаций принадлежат своим автоматизациям и не удаляются из чата. Удалите автоматизацию, чтобы стереть историю её запусков.",
+  "chat.error.noToolCall": "В этом разговоре нет такого вызова инструмента.",
+  "chat.error.tooManySkills": "В одном сообщении можно выбрать не более {max} навыков.",
+  "chat.error.unknownSkill": "Неизвестный структурированный навык {id}.",
+  "chat.error.skillDisabled": "Структурированный навык {id} отключён.",
+  "chat.error.skillModelOnly": "Структурированный навык {id} предназначен только для модели.",
+  "chat.error.automationApprovalMode": "Этот разговор — запуск автоматизации; режим подтверждения меняется в самой автоматизации."
 }

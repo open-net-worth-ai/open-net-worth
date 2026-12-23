@@ -25,6 +25,7 @@ import time
 from collections.abc import Callable
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.engine import locked_unit_of_work
 from backend.db.owned_assets_store import (
@@ -160,7 +161,9 @@ def _require_category(key: str | None) -> dict:
     cat = _category_by_key(key)
     if cat is None:
         raise ValidationError(
-            f"Unknown category '{key}' — pick one from the list.", field="category"
+            f"Unknown category '{key}' — pick one from the list.",
+            ui=ui_msg("assets.error.unknownCategory", category=key),
+            field="category",
         )
     return cat
 
@@ -168,7 +171,11 @@ def _require_category(key: str | None) -> dict:
 def create_category(label: str) -> dict:
     label = str(label or "").strip()
     if not label:
-        raise ValidationError("Give the category a name (up to 60 characters).", field="label")
+        raise ValidationError(
+            "Give the category a name (up to 60 characters).",
+            ui=ui_msg("assets.error.categoryNameRequired"),
+            field="label",
+        )
     label = rules.bounded_text(label, MAX_CATEGORY_LABEL, "label")
     # Idempotent against the WHOLE category set (builtins included) — re-adding "Property"
     # returns the builtin rather than shadowing it with a duplicate custom row.
@@ -457,5 +464,7 @@ def apply_owned_asset_change(change: dict) -> dict:
         raise ValidationError(f"Unknown asset change '{op}'.")
     written = handler(store, asset_id, change)
     if written is None:
-        raise NotFoundError(f"That asset ('{asset_id}') no longer exists.")
+        raise NotFoundError(
+            f"That asset ('{asset_id}') no longer exists.", ui=ui_msg("assets.error.assetGone")
+        )
     return project(written)

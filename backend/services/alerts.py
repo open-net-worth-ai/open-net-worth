@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from backend.core.errors import NotFoundError, ValidationError
+from backend.core.ui_text import ui_msg
 from backend.core.write_receipt import record_write
 from backend.db.alert_store import AlertStore, norm_op, norm_value
 from backend.services import notify_routes
@@ -55,13 +56,19 @@ def apply_alert_change(change: dict) -> dict:
         alert_id = change.get("id") or ""
         updated = store.update(alert_id, change)
         if updated is None:
-            raise NotFoundError(f"alert {alert_id!r} not found")
+            raise NotFoundError(
+                f"alert {alert_id!r} not found",
+                ui=ui_msg("intel.error.alertNotFound", id=repr(alert_id)),
+            )
         _record(updated.get("id") or alert_id, "update")
         return updated
     if kind == "delete":
         alert_id = change.get("id") or ""
         if not store.delete(alert_id):
-            raise NotFoundError(f"alert {alert_id!r} not found")
+            raise NotFoundError(
+                f"alert {alert_id!r} not found",
+                ui=ui_msg("intel.error.alertNotFound", id=repr(alert_id)),
+            )
         _record(alert_id, "delete")
         return {"id": alert_id, "deleted": True}
     raise ValidationError(f"unknown alert change type {kind!r}")

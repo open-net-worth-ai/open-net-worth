@@ -226,7 +226,7 @@ class TestPhantomWalletFailClosed:
                 "premium_account_id": "acc_phantom",
             }
         )
-        assert result == {"error": "premium account not found"}
+        assert result["error"] == "premium account not found"
         from backend.db.option_contract_store import OptionContractStore
         from backend.db.transaction_store import TransactionStore
 
@@ -243,6 +243,6 @@ class TestPhantomWalletFailClosed:
                 "premium_account_id": "acc_phantom",
             }
         )
-        assert result == {"error": "premium account not found"}
+        assert result["error"] == "premium account not found"
         assert opt_svc.get_contract(cid)["status"] == "open"
         assert _close_txns(full_stores) == []

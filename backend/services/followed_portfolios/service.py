@@ -20,6 +20,7 @@ from backend.core.errors import (
     ValidationError,
 )
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_today
 from backend.db.engine import locked_unit_of_work
 from backend.db.followed_portfolio_store import KINDS, MAX_FOLLOWS, FollowedPortfolioStore
@@ -173,7 +174,10 @@ def list_follows(top_n: int = DEFAULT_TOP_N) -> dict:
 def _row(follow_id: str, *, conn=None) -> dict:
     row = FollowedPortfolioStore().find_by_id(str(follow_id or "").strip(), conn=conn)
     if row is None:
-        raise NotFoundError("That followed portfolio no longer exists.")
+        raise NotFoundError(
+            "That followed portfolio no longer exists.",
+            ui=ui_msg("intel.error.followNotFound"),
+        )
     return row
 
 
@@ -357,7 +361,7 @@ def price_history(symbol: str) -> dict:
 
     clean = normalize_symbol(symbol)
     if not clean:
-        raise ValidationError("That is not a ticker.")
+        raise ValidationError("That is not a ticker.", ui=ui_msg("intel.error.notATicker"))
     points = [{"date": d, "price": round(c, 4)} for d, c in performance.closes(clean).items()]
     return {"symbol": clean, "points": points}
 
@@ -465,12 +469,20 @@ def _follow(change: dict) -> dict:
     source_ref = _NORMALIZE[kind](change.get("source_ref"))
     store = FollowedPortfolioStore()
     if store.find_by_source(kind, source_ref):
-        raise ConflictError("You already follow that portfolio.")
+        raise ConflictError(
+            "You already follow that portfolio.", ui=ui_msg("intel.error.alreadyFollowPortfolio")
+        )
     if len(store.all()) >= MAX_FOLLOWS:
-        raise ConflictError(f"You can follow up to {MAX_FOLLOWS} portfolios. Unfollow one first.")
+        raise ConflictError(
+            f"You can follow up to {MAX_FOLLOWS} portfolios. Unfollow one first.",
+            ui=ui_msg("intel.error.followLimit", max=MAX_FOLLOWS),
+        )
     fetched = source.fetch(source_ref)
     if not _has_positions(fetched.get("current")):
-        raise ValidationError("That portfolio has no holdings that could be read.")
+        raise ValidationError(
+            "That portfolio has no holdings that could be read.",
+            ui=ui_msg("intel.error.followNoHoldings"),
+        )
     if kind == "fund_13f":
         fetched = {**fetched, **form4.refresh_activity(source_ref)}
     now = _now()
@@ -489,7 +501,10 @@ def _follow(change: dict) -> dict:
     }
     with locked_unit_of_work(followed_portfolios) as conn:
         if store.find_by_source(kind, source_ref, conn=conn):
-            raise ConflictError("You already follow that portfolio.")
+            raise ConflictError(
+                "You already follow that portfolio.",
+                ui=ui_msg("intel.error.alreadyFollowPortfolio"),
+            )
         return store.insert(row, conn=conn)
 
 
@@ -534,7 +549,10 @@ def _refresh(change: dict) -> tuple[dict, bool]:
 def _set_ticker(change: dict) -> dict:
     symbol = str(change.get("symbol") or "")
     if symbol.strip() and not price_history(symbol)["points"]:
-        raise ValidationError(f"No price found for {symbol.strip().upper()}: check the ticker.")
+        raise ValidationError(
+            f"No price found for {symbol.strip().upper()}: check the ticker.",
+            ui=ui_msg("intel.error.followNoPrice", symbol=symbol.strip().upper()),
+        )
     with locked_unit_of_work(followed_portfolios) as conn:
         row = _row(change.get("id"), conn=conn)
         patch = corrections.ticker_patch(row, str(change.get("key") or ""), symbol)

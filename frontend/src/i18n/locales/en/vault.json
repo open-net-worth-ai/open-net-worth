@@ -123,5 +123,16 @@
   "vault.table.rowsLoading": "Rows 1–{shown} — loading more…",
   "vault.table.rowsMore": "Rows 1–{shown} — scroll for more",
   "vault.table.moreColumns": "Showing the first {columns} columns — download it for the rest.",
-  "vault.table.sheets": "Sheets"
+  "vault.table.sheets": "Sheets",
+  "vault.error.tagTooLong": "A tag can be up to {max} characters.",
+  "vault.error.tooManyTags": "An item can have up to {max} tags.",
+  "vault.error.noDocument": "no document {id}",
+  "vault.error.noteTooLong": "A note can be up to {max} characters.",
+  "vault.error.yearNotNumber": "year must be a whole number, e.g. 2025",
+  "vault.error.yearRange": "year must be between {min} and {max}",
+  "vault.error.nameEmpty": "the name can't be empty",
+  "vault.error.artifactNotFound": "artifact not found: {id}",
+  "vault.error.onlyOwnFilesDelete": "only your own files can be deleted here",
+  "vault.error.onlyOwnFilesEdit": "only your own files have editable details",
+  "vault.error.fileTooLarge": "file too large"
 }

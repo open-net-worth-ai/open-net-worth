@@ -293,7 +293,8 @@ def require_not_past_month(month: str, current_month: str) -> None:
     if month < current_month:
         raise ValidationError(
             f"Can't set a cap for {month} — it's before the current month ({current_month}); "
-            "past months are history."
+            "past months are history.",
+            ui=ui_msg("plan.error.capPastMonth", month=month, current=current_month),
         )
 
 

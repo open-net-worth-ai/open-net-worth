@@ -57,3 +57,25 @@ Conventions and the de/vi finance glossary: `docs/TRANSLATING.md`.
 - The `de` and `vi` texts are a first pass written with a glossary; native speakers review them
   area by area through ordinary PRs to the catalog files.
 - Server-written text is not covered; translating it needs its own decision.
+
+## Amendment 2026-12-05 — server-written interface text carries a catalog key
+
+The "needs its own decision" above, decided. Text the server builds for a screen, and the
+error details a screen shows, keep their English (Lucius, MCP, API clients and logs read it)
+and add the catalog key that rebuilds them in the interface language:
+
+- A read puts `"i18n": {"<field>": ui_msg("area.x", **vars)}` beside the English field
+  (`backend/core/ui_text.py`); the screen renders `tServer(text, msg)`. A var may itself be a
+  message, so a sentence's parts translate too.
+- An error is raised with `ui=ui_msg(...)` on the domain error, or `ui_error(...)` in a router.
+  One app-wide handler (`backend/api/error_i18n.py`) adds `detail_i18n` beside `detail` — also
+  when the router wrapped the domain error with `HTTPException(..., detail=str(exc)) from exc`,
+  as long as it passed the same message on. `authFetch` replaces `detail` with the translation,
+  so no caller that reads `detail` changes.
+- Keys live in the frontend catalogs, never a second catalog on the server; an unknown key
+  (a server newer than the client) shows the English. `tests/test_ui_text_keys.py` fails when a
+  `ui_msg` key is missing from any language.
+
+Rejected: translating on the server from an `Accept-Language` header — it needs the catalogs
+inside the wheel and a second loader, and every non-browser caller would have to opt out.
+Text a model writes (Lucius's answers, Intel stories) is not covered: it is not a template.

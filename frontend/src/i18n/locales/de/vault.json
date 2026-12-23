@@ -123,5 +123,16 @@
   "vault.table.rowsLoading": "Zeilen 1–{shown} – weitere werden geladen …",
   "vault.table.rowsMore": "Zeilen 1–{shown} – scrolle für mehr",
   "vault.table.moreColumns": "Die ersten {columns} Spalten werden angezeigt – lade die Datei für den Rest herunter.",
-  "vault.table.sheets": "Tabellenblätter"
+  "vault.table.sheets": "Tabellenblätter",
+  "vault.error.tagTooLong": "Ein Tag darf höchstens {max} Zeichen lang sein.",
+  "vault.error.tooManyTags": "Ein Element darf höchstens {max} Tags haben.",
+  "vault.error.noDocument": "Kein Dokument {id}.",
+  "vault.error.noteTooLong": "Eine Notiz darf höchstens {max} Zeichen lang sein.",
+  "vault.error.yearNotNumber": "Das Jahr muss eine ganze Zahl sein, z. B. 2025.",
+  "vault.error.yearRange": "Das Jahr muss zwischen {min} und {max} liegen.",
+  "vault.error.nameEmpty": "Der Name darf nicht leer sein.",
+  "vault.error.artifactNotFound": "Artefakt nicht gefunden: {id}",
+  "vault.error.onlyOwnFilesDelete": "Hier können nur deine eigenen Dateien gelöscht werden.",
+  "vault.error.onlyOwnFilesEdit": "Nur deine eigenen Dateien haben bearbeitbare Details.",
+  "vault.error.fileTooLarge": "Die Datei ist zu groß."
 }

@@ -35,6 +35,7 @@ import httpx
 
 from backend.core.errors import ExternalServiceError, ValidationError
 from backend.core.net_guard import UnsafeUrlError, assert_public_url
+from backend.core.ui_text import ui_msg
 from backend.core.user_time import user_zone
 from backend.db.simplefin_config_store import SimpleFinConfigStore
 from backend.services.aggregation import simplefin_feed as sf_feed
@@ -137,13 +138,20 @@ def claim_setup_token(setup_token: str) -> str:
     """
     token = (setup_token or "").strip()
     if not token:
-        raise ValidationError("setup token is empty")
+        raise ValidationError(
+            "setup token is empty", ui=ui_msg("connectors.error.simplefinTokenEmpty")
+        )
     try:
         claim_url = base64.b64decode(token, validate=True).decode("utf-8").strip()
     except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
-        raise ValidationError("setup token is not valid base64") from exc
+        raise ValidationError(
+            "setup token is not valid base64", ui=ui_msg("connectors.error.simplefinTokenInvalid")
+        ) from exc
     if not claim_url.lower().startswith(("http://", "https://")):
-        raise ValidationError("setup token does not decode to a claim URL")
+        raise ValidationError(
+            "setup token does not decode to a claim URL",
+            ui=ui_msg("connectors.error.simplefinTokenNoUrl"),
+        )
     try:
         claim_url = assert_public_url(claim_url)
     except UnsafeUrlError as exc:
@@ -162,11 +170,22 @@ def claim_setup_token(setup_token: str) -> str:
     if resp.status_code != 200:
         # 403 is the classic "already claimed" (setup tokens are single-use).
         hint = " (already claimed? setup tokens are one-time)" if resp.status_code == 403 else ""
-        raise ValidationError(f"claiming the setup token failed: HTTP {resp.status_code}{hint}")
+        raise ValidationError(
+            f"claiming the setup token failed: HTTP {resp.status_code}{hint}",
+            ui=ui_msg(
+                "connectors.error.simplefinClaimFailedUsed"
+                if resp.status_code == 403
+                else "connectors.error.simplefinClaimFailed",
+                status=resp.status_code,
+            ),
+        )
 
     access_url = (resp.text or "").strip()
     if not access_url.lower().startswith(("http://", "https://")):
-        raise ValidationError("claim did not return a valid access URL")
+        raise ValidationError(
+            "claim did not return a valid access URL",
+            ui=ui_msg("connectors.error.simplefinNoAccessUrl"),
+        )
     _wake_sync()
     return access_url
 

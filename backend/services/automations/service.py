@@ -7,6 +7,7 @@ from typing import Any, Callable, Optional
 
 from backend.core.errors import ConflictError, NotFoundError, ValidationError
 from backend.core.ids import new_id
+from backend.core.ui_text import ui_msg
 from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_runtime_store import AutomationRuntimeStore
 from backend.db.automation_store import DELETING_STATUS, AutomationStore
@@ -83,7 +84,9 @@ def validate_automation(
     name = str(clean.get("name") or "").strip()
     instructions = str(clean.get("instructions") or "").strip()
     if not name:
-        raise ValidationError("automation name is required")
+        raise ValidationError(
+            "automation name is required", ui=ui_msg("automations.error.nameRequired")
+        )
     execution = _validate_execution(clean.get("execution"), previous_execution)
     is_rule = execution["kind"] == "transaction_transform"
     raw_trigger = rule_trigger(clean.get("trigger")) if is_rule else clean.get("trigger")
@@ -91,7 +94,10 @@ def validate_automation(
     if is_rule:
         instructions = describe_transaction_transform({"trigger": trigger, "execution": execution})
     if not instructions:
-        raise ValidationError("automation instructions are required")
+        raise ValidationError(
+            "automation instructions are required",
+            ui=ui_msg("automations.error.instructionsRequired"),
+        )
     permission_mode = str(clean.get("permission_mode") or DEFAULT_PERMISSION_MODE).strip()
     if permission_mode not in {"manual", "auto", "skip"}:
         raise ValidationError("automation permission_mode must be manual, auto, or skip")
@@ -201,7 +207,8 @@ def _validate_blocked(value: object, always_allowed: list[dict]) -> list[str]:
     both = sorted(allowed.intersection(blocked))
     if both:
         raise ValidationError(
-            f"a tool cannot be both always allowed and blocked in one Automation: {', '.join(both)}"
+            f"a tool cannot be both always allowed and blocked in one Automation: {', '.join(both)}",
+            ui=ui_msg("automations.error.allowedAndBlocked", tools=", ".join(both)),
         )
     return blocked
 
@@ -260,11 +267,17 @@ def apply_automation_change(change: dict) -> dict:
     automation_id = change.get("id")
     existing = store.find_persisted_by_id(automation_id) if automation_id else None
     if existing is None:
-        raise NotFoundError(f"automation {automation_id!r} not found")
+        raise NotFoundError(
+            f"automation {automation_id!r} not found",
+            ui=ui_msg("automations.error.notFound", id=repr(automation_id)),
+        )
     if existing.get("status") == DELETING_STATUS:
         if op == "delete":
             return _resume_hard_delete(store, existing)
-        raise NotFoundError(f"automation {automation_id!r} not found")
+        raise NotFoundError(
+            f"automation {automation_id!r} not found",
+            ui=ui_msg("automations.error.notFound", id=repr(automation_id)),
+        )
     if op == "pause":
         return store.update_by_id(
             automation_id,
@@ -303,7 +316,10 @@ def apply_automation_change(change: dict) -> dict:
             check_blocked="blocked" in changes,
         )
         if (merged["execution"].get("kind")) != (existing.get("execution") or {}).get("kind"):
-            raise ValidationError("an Automation cannot change between a Rule and Lucius")
+            raise ValidationError(
+                "an Automation cannot change between a Rule and Lucius",
+                ui=ui_msg("automations.error.kindSwitch"),
+            )
         if merged["execution"].get("kind") == "transaction_transform":
             changes["instructions"] = merged["instructions"]
         if "trigger" in changes:
@@ -359,7 +375,8 @@ def _refuse_rearming_without_a_run(existing: dict, trigger: dict, next_run: str 
     """A finished schedule re-armed as-is would sit ``active`` and never run again."""
     if existing.get("status") == "completed" and trigger.get("kind") == "schedule" and not next_run:
         raise ValidationError(
-            "this automation has no future run — give it a new date or schedule to run it again"
+            "this automation has no future run — give it a new date or schedule to run it again",
+            ui=ui_msg("automations.error.noFutureRun"),
         )
 
 
@@ -384,7 +401,10 @@ def preview_automation_updates(updates: list[dict]) -> list[dict]:
             raise NotFoundError("automation '' not found")
         existing = store.find_by_id(str(automation_id))
         if existing is None:
-            raise NotFoundError(f"automation {automation_id!r} not found")
+            raise NotFoundError(
+                f"automation {automation_id!r} not found",
+                ui=ui_msg("automations.error.notFound", id=repr(automation_id)),
+            )
 
         changes_raw = {k: v for k, v in item.items() if k in _EDITABLE_FIELDS and k != "id"}
         unknown = set(item.keys()) - _EDITABLE_FIELDS - {"id"}
@@ -431,20 +451,30 @@ def _hard_delete(store: AutomationStore, automation: dict) -> dict:
     claimed_run_id = runtime.get("running_run_id")
     if claimed_run_id and runs_store.find_by_id(str(claimed_run_id)) is None:
         raise ConflictError(
-            "automation is currently starting; wait for the run to be recorded before deleting it"
+            "automation is currently starting; wait for the run to be recorded before deleting it",
+            ui=ui_msg("automations.error.deleteWhileStarting"),
         )
     runs = runs_store.for_automation(automation_id, limit=1_000_000, offset=0)
     session_ids = sorted({str(row["session_id"]) for row in runs if row.get("session_id")})
     if session_ids:
         if _cleanup_handler is None:
-            raise ConflictError("automation cleanup ownership could not be proved")
+            raise ConflictError(
+                "automation cleanup ownership could not be proved",
+                ui=ui_msg("automations.error.cleanupOwnership"),
+            )
         context = {"automation": dict(automation), "runs": [dict(row) for row in runs]}
         proof = _cleanup_handler(context, phase="prove")
         if not isinstance(proof, dict) or proof.get("ok") is not True:
-            raise ConflictError("automation cleanup ownership could not be proved")
+            raise ConflictError(
+                "automation cleanup ownership could not be proved",
+                ui=ui_msg("automations.error.cleanupOwnership"),
+            )
         owned = sorted({str(value) for value in proof.get("owned_session_ids") or []})
         if owned != session_ids:
-            raise ConflictError("automation cleanup ownership could not be proved")
+            raise ConflictError(
+                "automation cleanup ownership could not be proved",
+                ui=ui_msg("automations.error.cleanupOwnership"),
+            )
 
     deletion = {
         "version": 1,
@@ -466,7 +496,10 @@ def _hard_delete(store: AutomationStore, automation: dict) -> dict:
         },
     )
     if tombstone is None:
-        raise ConflictError(f"automation {automation_id!r} changed during delete")
+        raise ConflictError(
+            f"automation {automation_id!r} changed during delete",
+            ui=ui_msg("automations.error.changedDuringDelete", id=repr(automation_id)),
+        )
     return _resume_hard_delete(store, tombstone)
 
 
@@ -490,21 +523,34 @@ def _resume_hard_delete(store: AutomationStore, automation: dict) -> dict:
     context = {"automation": dict(automation), "runs": runs}
     if session_ids:
         if _cleanup_handler is None:
-            raise ConflictError("automation dependency cleanup failed")
+            raise ConflictError(
+                "automation dependency cleanup failed",
+                ui=ui_msg("automations.error.dependencyCleanup"),
+            )
         cleaned = _cleanup_handler(context, phase="delete")
         if not isinstance(cleaned, dict) or cleaned.get("ok") is not True:
-            raise ConflictError("automation dependency cleanup failed")
+            raise ConflictError(
+                "automation dependency cleanup failed",
+                ui=ui_msg("automations.error.dependencyCleanup"),
+            )
 
     runtime_store = AutomationRuntimeStore()
     runs_store = AutomationRunStore()
     runtime_store.delete_for_automation(automation_id)
     if runtime_store.get_for_automation(automation_id) is not None:
-        raise ConflictError("automation runtime cleanup failed")
+        raise ConflictError(
+            "automation runtime cleanup failed", ui=ui_msg("automations.error.runtimeCleanup")
+        )
     runs_store.delete_for_automation(automation_id)
     if runs_store.for_automation(automation_id, limit=1, offset=0):
-        raise ConflictError("automation run cleanup failed")
+        raise ConflictError(
+            "automation run cleanup failed", ui=ui_msg("automations.error.runCleanup")
+        )
     if not store.delete(automation_id):
-        raise ConflictError(f"automation {automation_id!r} changed during delete")
+        raise ConflictError(
+            f"automation {automation_id!r} changed during delete",
+            ui=ui_msg("automations.error.changedDuringDelete", id=repr(automation_id)),
+        )
     return {"ok": True, "id": automation_id}
 
 

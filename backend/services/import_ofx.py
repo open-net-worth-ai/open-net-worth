@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 
+from backend.core.ui_text import ui_msg
 from backend.services import ledger as ledger_service
 from backend.services.import_common import (
     ImportError_,
@@ -103,9 +104,12 @@ def parse_ofx(content: bytes) -> tuple[str, list[dict]]:
     file. Pure — no ledger access."""
     text = content.decode("utf-8-sig", errors="replace")
     if not text.strip():
-        raise OfxImportError("The file is empty.")
+        raise OfxImportError("The file is empty.", ui=ui_msg("imports.error.fileEmpty"))
     if not _looks_like_ofx(content):
-        raise OfxImportError("This does not look like an OFX file (no <OFX> root found).")
+        raise OfxImportError(
+            "This does not look like an OFX file (no <OFX> root found).",
+            ui=ui_msg("imports.error.ofxNotOfx"),
+        )
 
     acct = _account_id(text)
     raw: list[dict] = []
