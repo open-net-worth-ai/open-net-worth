@@ -16,7 +16,7 @@ keywords: [port, url, localhost, "8080", "5174", address, lan, health check]
 | How you run it | Open | Notes |
 |---|---|---|
 | `make start`, `onw start`, or Docker | `http://localhost:8080` | One port serves the whole app. |
-| The desktop app | — | Nothing to open. The app runs its own private server on `127.0.0.1`, on a new random port each launch, so 8080 stays free. |
+| The desktop app | — | Nothing to open. The app runs its own private server on `127.0.0.1`, on a port of its own, so 8080 stays free. Each book keeps the same port every time it starts (it moves only if another program took it), so **File → Open in browser** gives an address you can bookmark. |
 | Developer mode (`cd frontend && npm run dev`) | `http://localhost:5174` | Only when you're changing the app's code. It forwards requests to the backend on `8080`, so run that too. |
 
 `onw start --open` opens your browser at the right address once the app is up.
