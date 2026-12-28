@@ -30,8 +30,9 @@ The list is grouped:
   transaction's is listed before it.
 
 A transaction is listed by its payee, newest first, with its date, amount and account, so two
-charges from one shop are easy to tell apart. You can search for it by payee, by the bank's own
-wording, or by your note.
+charges from one shop are easy to tell apart. One without a payee is listed by the bank's own
+wording, or, for a transfer, by the account the money went to. You can search for it by payee or by
+the bank's own wording.
 
 Tabs along the top narrow the list: pick **Connector** (or any kind) to see only those — all of
 them, not just the few that fit in the mixed list — and **All** to see everything again. On a

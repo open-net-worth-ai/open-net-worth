@@ -20,6 +20,7 @@ desktop app — on a page titled **Open Net Worth could not start** or **Book al
 | `address already in use` | [The port is already in use](#the-port-is-already-in-use) |
 | `is already in use by pid …` / **Book already open** / `another process holds` | [Another copy is already using the folder](#another-copy-is-already-using-the-folder) |
 | `migrated by NEWER code than this build` / "last opened by a newer version" | [The book is from a newer version](#the-book-is-from-a-newer-version) |
+| `Not enough disk space for the pre-update database copy` / "There isn't enough free disk space to update this book safely" | [Not enough disk space to update](#not-enough-disk-space-to-update) |
 | `schema migration failed` | [An upgrade step failed](#an-upgrade-step-failed) |
 | `has no alembic_version stamp` | [The database isn't one the app recognizes](#the-database-isnt-one-the-app-recognizes) |
 | `ONW_GATEWAY_TOKEN must be at least 32 characters` | [A setting is invalid](#a-setting-is-invalid) |
@@ -81,6 +82,19 @@ older one. The app refuses to touch it so nothing is lost — it hasn't changed 
 - Docker: `docker compose pull && docker compose up -d` (or set `ONW_VERSION` to the newer
   release).
 - Source checkout: `git pull`, then `make setup`.
+
+## Not enough disk space to update
+
+**Message:** `Not enough disk space for the pre-update database copy: it needs about … MB and only
+… MB of … MB is free (… MB must stay free). Free some space and retry. Refusing to migrate.` In the
+desktop app: "There isn't enough free disk space to update this book safely. Free some space on this
+computer, then try again. Nothing in the book was changed."
+
+**Cause:** the app copies your database before it upgrades it, and that copy would leave less than
+1 GB free (or less than 10% of the disk, on a disk smaller than 10 GB). It stopped before changing
+anything, so your book is untouched.
+
+**Fix:** free some disk space, then start again. In the desktop app, click **Try again**.
 
 ## An upgrade step failed
 

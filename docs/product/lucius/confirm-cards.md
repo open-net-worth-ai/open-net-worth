@@ -82,8 +82,9 @@ On Telegram and other chat channels, cards come with buttons too.
   gets the error straight away and corrects it, so you aren't asked to approve something that
   can't work.
 
-Cards and replies name a transaction by its **payee**. A transfer without one is named by where the
-money went, and the bank's own text shows only when there is nothing better.
+Cards and replies name a transaction by its **payee**. Without one, a reply names a transfer by where
+the money went, and anything else by the bank's own text. A card for a single transfer without a
+payee shows the bank's text, beside the two accounts.
 
 Every change can still be undone with the **Restore** button on the reply — see
 [Undoing a change](permissions.md#undoing-a-change).
