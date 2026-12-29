@@ -342,9 +342,16 @@ def home_spending_summary(
     _, days_in_month = monthrange(y, m)
     days_elapsed = today.day if (y == today.year and m == today.month) else days_in_month
 
+    acct_map = {a["id"]: a for a in ledger_service.accounts.query_accounts(include_archived=True)}
+    payment_keys = {
+        a["payment_envelope_id"] for a in acct_map.values() if a.get("payment_envelope_id")
+    }
     category_summary = []
     total_available = 0.0
     for pair in engine_progress_rows(vm):
+        # Card purchases already count in their own categories. Paying the bill is a transfer.
+        if pair["key"] in payment_keys:
+            continue
         spent = round(pair["spent"], 2)
         available = round(pair["assigned"], 2)
         total_available += available
@@ -384,7 +391,6 @@ def home_spending_summary(
     for t in month_txns:
         sid = t.get("from_account_id") or "__none__"
         by_src[sid] = by_src.get(sid, 0.0) + ledger_service.txn_base_amount(t, base, rates)
-    acct_map = {a["id"]: a for a in ledger_service.accounts.query_accounts(include_archived=True)}
     source_summary = sorted(
         [
             {

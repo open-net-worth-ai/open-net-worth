@@ -120,6 +120,8 @@ Every Credit account gets its own envelope in **Credit Card Payments**, created 
 you buy something on the card from a funded envelope — say $50 of groceries — $50 moves from
 Groceries into the card's payment envelope. By the time the bill comes, the money to pay it is
 already set aside. Paying the card (a transfer from Cash to the card) spends from that envelope.
+The spending summary counts purchases in their original categories and leaves out the card
+payment envelope so the bill payment doesn't count as spending a second time.
 
 Card spending never changes Ready to Assign. Spending in a category without a funded envelope,
 or debt you already had before you started, isn't covered automatically — the card's row shows
