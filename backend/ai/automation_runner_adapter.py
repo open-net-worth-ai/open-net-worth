@@ -638,6 +638,49 @@ def materialize_automation_session(run: dict, automation: Optional[dict] = None)
     return session_id
 
 
+_EMPTY_TRANSCRIPT = "Automation conversation transcript is missing or empty"
+
+
+def _rebuild_opening(session_id: str, automation: dict, run: dict) -> list[dict]:
+    """Put the run's own request back into a conversation a Retry had emptied."""
+    from backend.services.automations.runs import request_for_run
+
+    request = request_for_run(automation, {**run, "session_id": session_id})
+    history = [_automation_message(request)]
+    assistant.save_session_durable(session_id, history)
+    assistant.SESSIONS[session_id] = history
+    return history
+
+
+def restore_emptied_runs() -> int:
+    """Give every run a Retry had emptied its opening back; returns how many.
+
+    The phone resends the last message it can see, so on an empty conversation its Retry
+    button does nothing and the server never hears of it: the repair cannot wait for a tap.
+    Only runs that failed with that exact error are read, so a boot never loads every
+    run's transcript.
+    """
+    from backend.db.automation_run_store import AutomationRunStore
+    from backend.db.automation_store import AutomationStore
+
+    automations = {row["id"]: row for row in AutomationStore().all()}
+    restored = 0
+    for run in AutomationRunStore().all():
+        if run.get("status") != "failed" or run.get("error") != _EMPTY_TRANSCRIPT:
+            continue
+        session_id = run.get("session_id")
+        automation = automations.get(run.get("automation_id"))
+        if not session_id or automation is None:
+            continue
+        try:
+            if assistant.load_session_durable(session_id) == []:
+                _rebuild_opening(session_id, automation, run)
+                restored += 1
+        except Exception:
+            logger.exception("could not restore the opening of automation run %s", run.get("id"))
+    return restored
+
+
 def reopen_failed_run(session_id: str, text: str, automation: dict, run: dict) -> bool:
     """Ready a Retry whose failed turn was the run's OPENING; True when it was.
 
@@ -649,13 +692,8 @@ def reopen_failed_run(session_id: str, text: str, automation: dict, run: dict) -
     history = assistant.SESSIONS.get(session_id)
     if not history:
         # Emptied by a Retry before this was fixed: the run row still says what it was asked.
-        from backend.services.automations.runs import request_for_run
-
-        request = request_for_run(automation, {**run, "session_id": session_id})
-        history = [_automation_message(request)]
-        assistant.save_session_durable(session_id, history)
-        assistant.SESSIONS[session_id] = history
-        reopened = text.strip() == request.instructions.strip()
+        history = _rebuild_opening(session_id, automation, run)
+        reopened = assistant.is_entry_text(history[0], text)
     else:
         assistant.discard_failed_turn(session_id, text, keep_opening=True)
         reopened = len(history) == 1 and assistant.is_entry_text(history[0], text)
@@ -759,7 +797,7 @@ async def _stream_continuation(
     try:
         transcript = assistant.load_session_durable(session_id)
         if not transcript:
-            raise RuntimeError("Automation conversation transcript is missing or empty")
+            raise RuntimeError(_EMPTY_TRANSCRIPT)
         request = request_for_run(automation, baseline)
         projection = _EventProjection(request)
         approval_token = bind_automation_approval(
@@ -864,6 +902,9 @@ def register_automation_adapters() -> None:
     )
     if outcome["backfilled"] or outcome["recovered"]:
         logger.info("automation runtime recovery: %s", outcome)
+    restored = restore_emptied_runs()
+    if restored:
+        logger.info("automation runtime recovery: restored %d emptied conversations", restored)
 
 
 def unregister_automation_adapters() -> None:

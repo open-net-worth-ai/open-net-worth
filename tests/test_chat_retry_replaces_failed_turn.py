@@ -248,3 +248,23 @@ def test_retrying_a_follow_up_in_a_run_still_replaces_only_that_message(failed_r
     new, seen = calls[0]
     assert [m["content"] for m in new] == ["and my cards?"]
     assert len(seen) == 3
+
+
+def test_startup_gives_an_emptied_run_its_opening_back_so_retry_has_words_to_send(failed_run):
+    from backend.ai.automation_runner_adapter import restore_emptied_runs
+    from backend.db.automation_run_store import AutomationRunStore
+
+    run, calls, tap_retry = failed_run
+    assert restore_emptied_runs() == 0  # a run that failed for another reason is not touched
+    error = "Automation conversation transcript is missing or empty"
+    AutomationRunStore().patch(run["id"], {"failed"}, {"error": error})
+    assistant.SESSIONS[SID] = []
+    assistant.save_session_durable(SID, [])
+
+    assert restore_emptied_runs() == 1
+    assert restore_emptied_runs() == 0
+    shown = [m for m in assistant.rehydrate_messages(SID) if m["role"] == "user"]
+    assert len(shown) == 1
+    tap_retry()
+    assert calls[0][0] == [] and len(calls[0][1]) == 1
+    assert _run_status(run) == "completed"
