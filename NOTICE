@@ -121,6 +121,13 @@ Ticker logos, gathered by NVSTly and contributors
   Served from logos.opennetworth.ai. This artwork is NOT covered by the AGPL.
   Logos are trademarks of their respective owners.
 
+Merchant logos, from Simple Icons
+  https://simpleicons.org
+  Icons: CC0 1.0 (public domain dedication).
+  Changes: drawn in the brand's colour (or black or white where that colour would be lost) on a
+  light or dark 96x96 tile, converted to WebP (the open-net-worth-logos repository).
+  Served from logos.opennetworth.ai. Logos are trademarks of their respective owners.
+
 ================================================================================
 DEVELOPMENT / BUILD TOOLING ONLY — not imported by the shipped application,
 not distributed to an end user (backend/requirements-dev.txt,

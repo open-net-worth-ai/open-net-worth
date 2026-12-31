@@ -26,6 +26,7 @@ import { useT } from '../../../i18n'
 import { SourceIcon, IconCheck } from './pickers'
 import { Check, Circle } from '../../../ui/icons'
 import { SplitChip, SplitLines } from './SplitView'
+import { MerchantLogo } from '../../shared/MerchantLogo'
 
 export interface TxnCardProps {
   t: Txn
@@ -130,7 +131,10 @@ export function TxnCard({
         </span>
         <span className="acct-card-body">
           <span className="acct-card-top">
-            <span className={'acct-payee-nm' + (isTransfer ? ' transfer' : '')}>{payeeMain}</span>
+            <span className="acct-card-payee">
+              {!isTransfer && <MerchantLogo payeeId={t.payeeId} />}
+              <span className={'acct-payee-nm' + (isTransfer ? ' transfer' : '')}>{payeeMain}</span>
+            </span>
             <span
               className={
                 'acct-card-amt mask ' + amtTone + (t.kind === 'investment' ? ' invest' : '')

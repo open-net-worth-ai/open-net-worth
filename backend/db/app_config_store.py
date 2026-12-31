@@ -138,9 +138,11 @@ TURN_TIME_LIMIT_KEY = "turn_time_limit_s"
 # computer rather than travelling in a book export.
 KEEP_AWAKE_FLAG = "keep_awake_enabled"
 
-# Company logos beside holdings (services/ticker_logos.py). Default True; off also stops the
-# server from asking the logo host for anything.
+# Logos beside holdings and transactions (services/logo_host.py). Default True; off also stops
+# the server from asking the logo host for anything. The stored name predates merchant logos.
 COMPANY_LOGOS_FLAG = "company_logos_enabled"
+# Keep the whole logo set on this server instead of asking for one logo at a time. Default False.
+LOGOS_KEEP_ALL_FLAG = "logos_keep_all"
 
 
 # Feature flags (core/feature_flags.py): the owner's stored choices, ``{name: bool}`` under ONE

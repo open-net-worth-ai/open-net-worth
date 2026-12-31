@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from backend.db.instrument_store import InstrumentStore
 from backend.main import app
+from backend.services import logo_host
 from backend.services import ticker_logos as logos
 
 _WEBP = b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"\x00" * 16
@@ -49,9 +50,11 @@ def host(tmp_path, monkeypatch):
 
     stub = Host()
     stub.urls = []
-    monkeypatch.setattr(logos, "_DIR", tmp_path / "logos")
-    monkeypatch.setattr(logos, "_retry_after", 0.0)
-    monkeypatch.setattr(logos, "pinned_urlopen", stub.open)
+    monkeypatch.setattr(logo_host, "_DIR", tmp_path / "logos")
+    monkeypatch.setattr(logo_host, "_PACK_ROOT", tmp_path / "pack")
+    monkeypatch.setattr(logo_host, "_PACK_DIR", tmp_path / "pack" / "v2")
+    monkeypatch.setattr(logo_host, "_retry_after", 0.0)
+    monkeypatch.setattr(logo_host, "pinned_urlopen", stub.open)
     return stub
 
 
@@ -112,8 +115,8 @@ def test_a_missing_logo_is_remembered_then_asked_about_again(host):
     assert logos.get_logo(instrument["id"]) is None
     assert logos.get_logo(instrument["id"]) is None
     assert len(host.urls) == 1
-    old = time.time() - logos._MISS_TTL - 1
-    os.utime(logos._DIR / "light" / "stocks" / "ACME.miss", (old, old))
+    old = time.time() - logo_host._MISS_TTL - 1
+    os.utime(logo_host._DIR / "light" / "stocks" / "ACME.miss", (old, old))
     host.answer = _WEBP
     assert logos.get_logo(instrument["id"]) == _WEBP
 
@@ -126,12 +129,12 @@ def test_a_failing_host_pauses_every_fetch_and_marks_nothing_missing(host, failu
     assert logos.get_logo(first["id"]) is None
     assert logos.get_logo(second["id"]) is None
     assert len(host.urls) == 1
-    monkeypatch.setattr(logos, "_retry_after", 0.0)
+    monkeypatch.setattr(logo_host, "_retry_after", 0.0)
     host.answer = _WEBP
     assert logos.get_logo(first["id"]) == _WEBP
 
 
-@pytest.mark.parametrize("body", [b"<html>nope</html>", _WEBP + b"\x00" * logos._MAX_BYTES])
+@pytest.mark.parametrize("body", [b"<html>nope</html>", _WEBP + b"\x00" * logo_host._MAX_BYTES])
 def test_anything_but_a_small_webp_is_refused(host, body):
     instrument = InstrumentStore().create(_stock())
     host.answer = body
