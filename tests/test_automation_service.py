@@ -341,6 +341,40 @@ async def test_run_now_persists_running_before_dispatch(
 
 
 @pytest.mark.asyncio
+async def test_a_run_starting_and_ending_each_tell_every_open_screen(isolated_automation_paths):
+    from backend.core import data_events
+    from backend.core.automation_runner import (
+        AutomationRunnerResult,
+        register_automation_runner,
+    )
+
+    automation = apply_automation_change({"op": "create", "automation": _manual()})
+    release = asyncio.Event()
+
+    async def runner(request, event_sink):
+        await release.wait()
+        return AutomationRunnerResult(
+            status="completed", session_id=request.session_id, summary="ok"
+        )
+
+    register_automation_runner(runner)
+    try:
+        with data_events.subscribe() as queue:
+            await run_automation(automation["id"], trigger="manual")
+            await asyncio.sleep(0)
+            assert queue.get_nowait()["domains"] == ["automations"]
+            release.set()
+            for _ in range(50):
+                await asyncio.sleep(0.01)
+                if not queue.empty():
+                    break
+            assert queue.get_nowait()["domains"] == ["automations"]
+    finally:
+        release.set()
+        register_automation_runner(None)
+
+
+@pytest.mark.asyncio
 async def test_second_start_is_refused_while_the_persisted_run_is_live(
     isolated_automation_paths,
 ):

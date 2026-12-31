@@ -8,6 +8,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
+from backend.core import data_events
 from backend.core.automation_runner import (
     AutomationRunnerRequest,
     AutomationRunnerResult,
@@ -127,6 +128,7 @@ async def run_automation(
     except BaseException:
         _release_runtime(automation_id, run_id)
         raise
+    data_events.publish(("automations",))
     try:
         _trim_runs_to_cap(automation_id)
     except Exception:
@@ -545,6 +547,8 @@ def _rollback_runtime_claim(automation_id: str, run_id: str, *, acquired: bool) 
 
 def _release_runtime(automation_id: str, run_id: str) -> None:
     AutomationRuntimeStore().release_run(automation_id, run_id)
+    # A run ending is the one moment "running now" stops being true; nothing else tells a screen.
+    data_events.publish(("automations",))
 
 
 def _sweep_orphan_runtime_owners(run_store: AutomationRunStore) -> None:
