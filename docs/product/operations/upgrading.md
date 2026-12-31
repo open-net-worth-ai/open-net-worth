@@ -143,7 +143,8 @@ starts, before it shows you anything:
 
 1. **It backs up your database** (on the standard SQLite setup) to
    `backups/db/pre-migrate-<date>.db` inside your data folder, and checks that the backup opens.
-   If the backup can't be verified, nothing changes.
+   If the backup can't be verified, or it would leave too little free disk space (less than 1 GB, or
+   less than 10% of a disk smaller than 10 GB), nothing changes and the app doesn't start.
 2. **It applies the change.**
 3. **If the change fails partway, it puts the backup back**, so you're left with the database you
    started with, never a half-updated one.

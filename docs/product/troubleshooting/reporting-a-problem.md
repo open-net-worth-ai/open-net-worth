@@ -26,8 +26,8 @@ closes it too.
 1. Open the **Send feedback** window — any of these works:
    - **Next to an error:** click **Report this problem**. The error is filled in for you. It
      appears on the "Something went wrong" panel (beside **Try again** and **Reload app**), the
-     "Can't reach Open Net Worth" screen, a failed restore or import, a failed AI provider
-     connection test, and the desktop app's error pages.
+     "Can't reach Open Net Worth" screen, a failed backup, restore or import, a failed AI
+     provider connection test, and the desktop app's error pages.
    - **Sidebar:** **Send feedback** (the bug icon at the bottom, below Search and Hide amounts).
    - **Settings → Help → Send feedback…**
    - **On a phone:** **More → Send feedback**.

@@ -31,6 +31,7 @@ Daily backups are **on by default**. To check or change them:
      runs.
 3. Click **Back up now** to take one immediately. The line underneath shows **Last backup** and
    how many are kept, and the new backup appears in the **Restore from a backup** list.
+   If it fails, **That didn't work** says why and stays up, with **Report this problem** beside it.
 
 **Only runs while the app is running.** If Open Net Worth isn't running at 3:30 am (or within an
 hour after), that day's backup is skipped. On a laptop that sleeps overnight, either keep it
