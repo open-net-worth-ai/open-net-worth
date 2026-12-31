@@ -43,7 +43,7 @@ from backend.core import mcp_external
 from backend.core.chat_context_markers import is_model_context_block
 from backend.core.chat_session import INTERNAL_SESSION_IDS as _INTERNAL_SESSION_IDS  # noqa: F401
 from backend.core.chat_session import is_internal_session as _is_internal_session
-from backend.core.errors import DataIntegrityError
+from backend.core.errors import DataIntegrityError, ValidationError
 from backend.core.redact import redact_secrets, redact_summary
 from backend.core.tool_use_context import set_tool_use_id
 from backend.core.untrusted import (
@@ -1181,6 +1181,75 @@ def list_sessions(*, with_run_status: bool = False) -> list[dict]:
             for e in visible
         ]
     return visible
+
+
+SESSION_KINDS = ("chat", "automation", "capture", "channel")
+
+
+def session_cursor(row: dict) -> str:
+    """The opaque cursor that resumes ``list_sessions_page`` after ``row``."""
+    return f"{row.get('updated_at') or ''}|{row['id']}"
+
+
+def _parse_session_cursor(cursor: Optional[str]) -> Optional[tuple[str, str]]:
+    if not cursor:
+        return None
+    updated_at, sep, session_id = cursor.partition("|")
+    if not sep or not session_id:
+        raise ValidationError("Invalid conversation cursor.")
+    return updated_at, session_id
+
+
+def list_sessions_page(
+    *,
+    limit: int,
+    before: Optional[str] = None,
+    q: str = "",
+    kind: str = "",
+    keep: Optional[Callable[[dict], bool]] = None,
+) -> tuple[list[dict], Optional[str], Optional[int]]:
+    """One page of ``list_sessions(with_run_status=True)``: ``(rows, next_cursor, total)``.
+
+    Same order and row shape, but ordering, ``q``/``kind`` filtering and the limit run in the
+    store, and the run status is looked up for the returned rows only. ``before`` is a previous
+    page's ``next_cursor``. ``keep`` hides rows after the query (a demo's per-visitor view): the
+    store is then read again until the page fills, and ``total`` is ``None`` because a count of
+    the unfiltered book would disclose what ``keep`` hides."""
+    if kind and kind not in SESSION_KINDS:
+        raise ValidationError(f"Unknown conversation kind {kind!r}.")
+    cursor = _parse_session_cursor(before)
+    out: list[dict] = []
+    total: Optional[int] = None
+    while True:
+        batch, more, count = _store().page_meta(limit=limit, before=cursor, q=q.strip(), kind=kind)
+        total = None if keep is not None else count
+        for row in batch:
+            if keep is not None and not keep(row):
+                continue
+            if len(out) == limit:
+                return _with_run_status(out), session_cursor(out[-1]), total
+            out.append(row)
+        if not more:
+            return _with_run_status(out), None, total
+        if len(out) == limit:
+            return _with_run_status(out), session_cursor(out[-1]), total
+        cursor = (batch[-1].get("updated_at") or "", batch[-1]["id"])
+
+
+def session_summary(session_id: str) -> Optional[dict]:
+    """One conversation's listing row (as ``list_sessions`` shapes it), or ``None`` when it is
+    unknown or internal."""
+    if _is_internal_session(session_id):
+        return None
+    meta = _session_meta_entry(session_id)
+    return _with_run_status([meta])[0] if meta else None
+
+
+def _with_run_status(rows: list[dict]) -> list[dict]:
+    from backend.services.automations.activity import run_status_by_session
+
+    statuses = run_status_by_session([r["id"] for r in rows])
+    return [{**r, "run_status": statuses[r["id"]]} if r["id"] in statuses else r for r in rows]
 
 
 @dataclass(frozen=True)

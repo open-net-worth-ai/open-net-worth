@@ -30,6 +30,8 @@ import logging
 import time
 from typing import AsyncIterator
 
+from backend.core import data_events
+
 logger = logging.getLogger(__name__)
 
 # Per-watcher queue depth. A fast turn emits a text_delta per token; this is a couple of
@@ -105,6 +107,7 @@ def begin(session_id: str, turn_id: str) -> None:
     if not open_ids:
         _replay[session_id] = []
         _replay_closed_at.pop(session_id, None)
+        data_events.publish(("sessions",))
     open_ids.add(turn_id)
 
 
@@ -127,6 +130,7 @@ def end(session_id: str, turn_id: str) -> None:
         return
     _episodes.pop(session_id, None)
     _replay_closed_at[session_id] = time.monotonic()
+    data_events.publish(("sessions",))
     for queue in list(_subscribers.get(session_id) or ()):
         try:
             queue.put_nowait({"type": "stream_end"})
