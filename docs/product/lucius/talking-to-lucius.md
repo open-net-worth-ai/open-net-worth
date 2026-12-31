@@ -204,7 +204,8 @@ that attempt and quietly tries once more on his own. If that also fails, the rep
 error as the model's app reported it (for example *Claude Code CLI timed out after 300s*). Press
 **Retry** under it: your message is sent again in place,
 so it appears once in the conversation, not twice. (If the failed attempt had already changed
-something, the retry adds your message again so Lucius still knows what was done.)
+something, the retry adds your message again so Lucius still knows what was done.
+In an Automation run that failed before doing anything, **Retry** runs its instructions again.)
 
 ## Chat settings
 

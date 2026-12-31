@@ -145,3 +145,106 @@ def test_retrying_words_that_are_not_the_newest_message_drops_nothing():
     _seed([first, second])
     assert assistant.discard_failed_turn(SID, "first try") is False
     assert _kept(SID) == [first, second]
+
+
+# ── An Automation run's own opening ──────────────────────────────────────────
+
+
+@pytest.fixture
+def failed_run(db_isolated, monkeypatch):
+    """A run whose first turn failed before any reply, with a fake model that then answers.
+    Returns the run, what the model was given, and a function that taps Retry."""
+    from backend.ai.automation_runner_adapter import materialize_automation_session
+    from backend.db.automation_run_store import AutomationRunStore
+    from backend.db.automation_store import AutomationStore
+
+    automation = AutomationStore().create(
+        {
+            "name": "Daily briefing",
+            "instructions": "Brief me on my money",
+            "trigger": {"kind": "manual"},
+            "execution": {"kind": "lucius"},
+        }
+    )
+    run = AutomationRunStore().start(
+        {
+            "automation_id": automation["id"],
+            "session_id": SID,
+            "stats": {"lifecycle_finalized": True},
+        }
+    )
+    # A run's opening is written before its row says it started; with it, this reads as legacy.
+    unstarted = {key: value for key, value in run.items() if key != "started_at"}
+    materialize_automation_session(unstarted, automation)
+    AutomationRunStore().transition(run["id"], {"running"}, "failed", {"error": "boom"})
+    assistant.upsert_session_meta(SID, last_turn_status="error", last_turn_error="boom")
+    calls: list[tuple[list, list]] = []
+
+    async def fake_run(session_id, new_messages, system, **kw):
+        history = assistant.SESSIONS[session_id]
+        history.extend(new_messages)
+        calls.append((list(new_messages), [dict(m) for m in history]))
+        history.append({"role": "assistant", "content": [{"type": "text", "text": "Done"}]})
+        yield {"type": "text_delta", "text": "Done"}
+        yield {"type": "turn_done", "usage": {}}
+
+    monkeypatch.setattr(assistant, "run", fake_run)
+    app = FastAPI()
+    app.include_router(chat_mod.router)
+
+    def tap_retry(text: str = "Brief me on my money") -> None:
+        res = TestClient(app).post(
+            "/api/chat",
+            json={
+                "session_id": SID,
+                "messages": [{"role": "user", "content": text}],
+                "retry": True,
+                "client_message_id": "m1",
+            },
+        )
+        assert res.status_code == 202
+
+    return run, calls, tap_retry
+
+
+def _run_status(run: dict) -> str:
+    from backend.db.automation_run_store import AutomationRunStore
+
+    return AutomationRunStore().find_by_id(run["id"])["status"]
+
+
+def test_retrying_a_failed_run_answers_its_own_opening_again(failed_run):
+    run, calls, tap_retry = failed_run
+    opening = assistant.SESSIONS[SID][0]["content"]
+    tap_retry()
+    assert [(new, [m["content"] for m in seen]) for new, seen in calls] == [([], [opening])]
+    assert _run_status(run) == "completed"
+
+
+def test_a_partial_reply_of_the_failed_run_is_dropped_but_the_opening_stays(failed_run):
+    _run, calls, tap_retry = failed_run
+    partial = {"role": "assistant", "content": [{"type": "text", "text": "Let me"}]}
+    assistant.SESSIONS[SID].append(partial)
+    tap_retry()
+    assert len(calls[0][1]) == 1
+
+
+def test_a_run_an_earlier_retry_emptied_can_be_retried(failed_run):
+    run, calls, tap_retry = failed_run
+    assistant.SESSIONS[SID] = []
+    assistant.save_session_durable(SID, [])
+    tap_retry()
+    new, seen = calls[0]
+    assert new == [] and len(seen) == 1
+    assert "<turn_context>" in str(seen[0]["content"])
+    assert _run_status(run) == "completed"
+
+
+def test_retrying_a_follow_up_in_a_run_still_replaces_only_that_message(failed_run):
+    _run, calls, tap_retry = failed_run
+    answered = {"role": "assistant", "content": [{"type": "text", "text": "All good"}]}
+    assistant.SESSIONS[SID] += [answered, {"role": "user", "content": "and my cards?"}]
+    tap_retry("and my cards?")
+    new, seen = calls[0]
+    assert [m["content"] for m in new] == ["and my cards?"]
+    assert len(seen) == 3

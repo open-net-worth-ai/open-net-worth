@@ -544,12 +544,18 @@ async def chat(req: ChatRequest, request: Request):
                 status_code=202,
             )
 
-    if req.retry:
-        assistant.discard_failed_turn(session_id, _original_user_text)
-
     from backend.services.automations.runs import automation_run_for_session
 
     automation_owned = automation_run_for_session(session_id)
+
+    # A retried Automation run answers the opening already in its transcript: nothing to append.
+    _reopened_run = False
+    if req.retry and automation_owned is not None:
+        from backend.ai.automation_runner_adapter import reopen_failed_run
+
+        _reopened_run = reopen_failed_run(session_id, _original_user_text, *automation_owned)
+    elif req.retry:
+        assistant.discard_failed_turn(session_id, _original_user_text)
 
     # Resolve the per-conversation model: explicit request → session-stored → (for an
     # Automation-owned conversation only) the Automation's own configured model → the
@@ -577,7 +583,7 @@ async def chat(req: ChatRequest, request: Request):
 
     # Build the last user message with any attachments
     new_messages = []
-    for i, msg in enumerate(req.messages):
+    for i, msg in enumerate([] if _reopened_run else req.messages):
         if msg.role == "user" and i == len(req.messages) - 1 and req.attachments:
             content = await build_user_content(
                 msg.content if isinstance(msg.content, str) else json.dumps(msg.content),

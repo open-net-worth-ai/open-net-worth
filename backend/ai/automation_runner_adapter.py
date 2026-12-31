@@ -638,6 +638,32 @@ def materialize_automation_session(run: dict, automation: Optional[dict] = None)
     return session_id
 
 
+def reopen_failed_run(session_id: str, text: str, automation: dict, run: dict) -> bool:
+    """Ready a Retry whose failed turn was the run's OPENING; True when it was.
+
+    The opening is the run's own request (the instructions plus its hidden trigger context),
+    not words a person typed, so it stays and is answered again with no new message, exactly
+    as ``automation_runner`` first ran it. Dropping it as a chat's failed message is dropped
+    left an empty transcript, which every later turn in the conversation then refused.
+    """
+    history = assistant.SESSIONS.get(session_id)
+    if not history:
+        # Emptied by a Retry before this was fixed: the run row still says what it was asked.
+        from backend.services.automations.runs import request_for_run
+
+        request = request_for_run(automation, {**run, "session_id": session_id})
+        history = [_automation_message(request)]
+        assistant.save_session_durable(session_id, history)
+        assistant.SESSIONS[session_id] = history
+        reopened = text.strip() == request.instructions.strip()
+    else:
+        assistant.discard_failed_turn(session_id, text, keep_opening=True)
+        reopened = len(history) == 1 and assistant.is_entry_text(history[0], text)
+    if reopened:
+        _load_plan_tool(session_id)
+    return reopened
+
+
 async def stream_automation_followup(
     session_id: str,
     new_messages: list[dict],
