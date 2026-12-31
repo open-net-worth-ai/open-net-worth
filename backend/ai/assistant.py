@@ -1416,7 +1416,12 @@ def _entry_user_text(entry: dict) -> str:
     return ""
 
 
-def discard_failed_turn(session_id: str, text: str) -> bool:
+def is_entry_text(entry: dict, text: str) -> bool:
+    """Whether ``text`` is exactly what the person typed in this user entry."""
+    return entry.get("role") == "user" and _entry_user_text(entry).strip() == text.strip()
+
+
+def discard_failed_turn(session_id: str, text: str, *, keep_opening: bool = False) -> bool:
     """Drop the last message's failed attempt so a Retry REPLACES it instead of repeating it.
 
     Retry re-sends the failed message; appending it again persisted the same user message
@@ -1425,6 +1430,9 @@ def discard_failed_turn(session_id: str, text: str) -> bool:
     did no tool work, so there is nothing the model must still remember having done. A turn
     that already ran tools keeps its history (the retry then appends, as it always did) —
     forgetting a write it made would invite doing it twice.
+
+    ``keep_opening`` keeps the conversation's first message and drops only its failed reply:
+    an Automation run's opening is the run's own request, which the retry answers again.
     """
     if (_session_meta_entry(session_id) or {}).get("last_turn_status") not in _FAILED_TURN_STATUSES:
         return False
@@ -1453,7 +1461,7 @@ def discard_failed_turn(session_id: str, text: str) -> bool:
             isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result") for b in content
         ):
             return False
-    del history[start:]
+    del history[1 if keep_opening and start == 0 else start :]
     _save_session(session_id, history)
     return True
 
