@@ -228,7 +228,7 @@ def _stub(
 
     notify_calls: list = []
 
-    async def _notify(message, channels=None, title=None):
+    async def _notify(message, channels=None, title=None, open=None):
         notify_calls.append({"message": message, "channels": channels})
         return {}
 

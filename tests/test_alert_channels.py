@@ -171,7 +171,7 @@ def _stub_price_monitor(monkeypatch, *, alert_channels, default_channels=("email
 
     calls: list = []
 
-    async def _fake_notify(message, channels=None, title=None):
+    async def _fake_notify(message, channels=None, **_extras):
         calls.append({"message": message, "channels": channels})
         return {}
 
@@ -320,7 +320,7 @@ def test_price_monitor_survives_real_watchlist_write(monkeypatch, isolate):
 
     calls: list = []
 
-    async def _fake_notify(message, channels=None, title=None):
+    async def _fake_notify(message, channels=None, **_extras):
         calls.append(channels)
         return {}
 
@@ -361,3 +361,17 @@ def test_get_alert_channels_tool_lists_channels(isolate):
     assert proposed is None
     ids = {c["id"] for c in json.loads(text)["channels"]}
     assert ids - {"phone_push"} == {"telegram", "webhook", "email"}
+
+
+@pytest.mark.flags(notify_user=True)
+def test_update_monitoring_config_null_follows_the_main_choice_again(isolate):
+    def patch(routes):
+        raw, _ = asyncio.run(update_monitoring_config({"notify_routes": routes}))
+        return json.loads(raw)["config"]["notify_routes"]
+
+    assert patch({"lucius": ["telegram"], "news": []})["chosen"] == ["news"]
+    quiet = json.loads(asyncio.run(get_alert_channels({}))[0])["routes"]
+    assert quiet["news"] == {"follows": False, "channels": []}
+    assert "chosen" not in patch({"news": None})
+    body = json.loads(asyncio.run(get_alert_channels({}))[0])["routes"]
+    assert body["news"] == {"follows": True, "channels": ["telegram"]}

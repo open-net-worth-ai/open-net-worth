@@ -5376,6 +5376,23 @@
     ],
     "type": "object"
   },
+  "notify_user": {
+    "additionalProperties": false,
+    "properties": {
+      "message": {
+        "description": "The message, sent verbatim.",
+        "type": "string"
+      },
+      "artifact_id": {
+        "type": "string",
+        "description": "A report's artifact_id from create_artifact."
+      }
+    },
+    "required": [
+      "message"
+    ],
+    "type": "object"
+  },
   "get_options": {
     "additionalProperties": false,
     "properties": {},
@@ -9685,13 +9702,20 @@
       },
       "notify_routes": {
         "additionalProperties": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "type": "object",
-        "description": "Where each kind of Intel notification is ALSO sent (the in-app feed is always covered): {kind: [channel ids]} with kinds 'watch_alerts', 'news', 'price_alerts'. Only the kinds you pass change. Channel ids: 'telegram', 'webhook', 'email' — call get_alert_channels first. 'price_alerts' is only the DEFAULT for new price alerts; an existing alert keeps its own channels (update_price_alerts changes those). [] = in-app only for that kind."
+        "description": "Where each kind of Intel notification is ALSO sent (the in-app feed is always covered): {kind: [channel ids]} with kinds 'watch_alerts', 'news', 'price_alerts', and, when get_alert_channels reports it, 'lucius': the MAIN choice, used by Lucius's own messages and by every kind that follows it (null = follow). To change where everything goes, set only 'lucius'. Only the kinds you pass change. Channel ids: 'telegram', 'phone_push' (iPhone), 'webhook', 'email' — call get_alert_channels first. A price alert with its own channels keeps them (update_price_alerts changes those). [] = in-app only for that kind."
       },
       "search_budget": {
         "type": "integer",

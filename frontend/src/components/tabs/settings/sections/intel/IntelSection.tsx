@@ -17,7 +17,7 @@ import { useT } from '../../../../../i18n'
 
 export function IntelSection({ toast }: SectionProps) {
   const t = useT()
-  const { cfg, channels, loading, patch } = useMonitoringConfig()
+  const { cfg, channels, luciusOn, luciusDefault, loading, patch } = useMonitoringConfig()
   const delivery = useFlag('intel_delivery_decider')
   useSectionBusy(loading)
   if (!cfg) return null
@@ -29,7 +29,13 @@ export function IntelSection({ toast }: SectionProps) {
   return (
     <>
       <MonitoringCadencePanel cfg={cfg} save={save} />
-      <AlertsPanel cfg={cfg} save={save} channels={channels} />
+      <AlertsPanel
+        cfg={cfg}
+        save={save}
+        channels={channels}
+        luciusOn={luciusOn}
+        luciusDefault={luciusDefault}
+      />
       {delivery === true && <DeliveryPanel cfg={cfg} save={save} />}
       <AiAnalysisPanel cfg={cfg} save={save} />
       <PulseSummaryPanel cfg={cfg} save={save} />

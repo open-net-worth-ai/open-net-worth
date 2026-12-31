@@ -29,6 +29,12 @@ def clean_registry(monkeypatch):
     saved = channels.registered_channels()
     # Empty the live dict in place so module-level references see it.
     channels._CHANNELS.clear()
+    # Under flag notify_user a notice reaches only connected channels; every stub here counts.
+    from backend.services import notify_routes
+
+    monkeypatch.setattr(
+        notify_routes, "available_channel_ids", lambda: set(channels.registered_channels())
+    )
     yield
     channels._CHANNELS.clear()
     channels._CHANNELS.update(saved)
@@ -290,3 +296,52 @@ async def test_webhook_send_message_targets_only_webhook(clean_registry):
 
     assert json.loads(raw)["ok"] is True
     assert calls == {"telegram": 0, "webhook": 1}
+
+
+def test_an_unreadable_flag_store_still_reaches_every_channel_without_open(
+    clean_registry, monkeypatch
+):
+    # An approval or system notice must never be lost because the flag store cannot be read:
+    # an unreadable notify_user counts as off, exactly as before the flag existed.
+    from backend.services import feature_flags
+
+    def boom(_name):
+        raise RuntimeError("flag store unreadable")
+
+    monkeypatch.setattr(feature_flags, "enabled", boom)
+    seen: dict[str, object] = {}
+
+    async def phone(message, title=None, open=None):
+        seen["phone"] = open
+        return {"sent": 1}
+
+    async def telegram(message):
+        seen["telegram"] = message
+        return {"sent": 1}
+
+    channels.register_channel("phone", phone)
+    channels.register_channel("telegram", telegram)
+
+    result = asyncio.run(
+        notify("Approve the transfer?", title="Approval", open={"screen": "intelligence"})
+    )
+
+    assert result == {"phone": {"sent": 1}, "telegram": {"sent": 1}}
+    assert seen == {"phone": None, "telegram": "Approve the transfer?"}
+
+
+def test_an_unreadable_flag_store_keeps_external_channels_as_before(clean_registry, monkeypatch):
+    from backend.services import feature_flags
+    from backend.services.notify import external_channels
+
+    def boom(_name):
+        raise RuntimeError("flag store unreadable")
+
+    async def chan(message):
+        return {"sent": 1}
+
+    monkeypatch.setattr(feature_flags, "enabled", boom)
+    channels.register_channel("in_app", chan)
+    channels.register_channel("telegram", chan)
+
+    assert external_channels() == ["telegram"]

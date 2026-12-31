@@ -57,13 +57,30 @@ The relay never learns which server a registration belongs to until that server 
   "title": "Lucius needs an answer",
   "body": "Add 3 transactions to ACME Checking?",
   "thread": "session_<id>",
-  "open": { "screen": "card", "card_id": "...", "session_id": "..." },
+  "open": { "screen": "conversation", "session_id": "..." },
   "seq": 1842,
   "ts": "2026-12-09T08:00:00Z"
 }
 ```
 
 - `seq` increases per device. `ts` is the server's UTC clock.
+- `open` (optional, flag `notify_user`) names what a tap opens. Every value is a string, and it
+  is exactly one of:
+
+  | `open` | A tap opens |
+  |---|---|
+  | `{ "screen": "message", "signal_id": "...", "session_id": "..." }` (`session_id` optional) | The in-app message, read with `GET /api/notification-log/{signal_id}`; its report when it has one that still exists |
+  | `{ "screen": "conversation", "session_id": "..." }` | That conversation with Lucius |
+  | `{ "screen": "story", "story_id": "..." }` | That Intelligence story |
+  | `{ "screen": "intelligence" }` | Intelligence |
+  | `{ "screen": "commitment", "commitment_id": "..." }` | That commitment |
+  | `{ "screen": "account", "account_id": "..." }` | That account's page |
+
+  A push whose id would be empty carries no `open`, and opens the app as before. An app that
+  does not know a `screen` opens the app.
+- With flag `notify_user` on, `body` is plain text: markdown marks are removed, a link keeps
+  only its words, a list item starts with "•", a table row becomes one line, and a first line
+  that only repeats `title` is dropped.
 - The body is cut to fit, then serialized and **padded to the next bucket of 512, 1024 or
   2048 bytes**, which hides which `kind` it is.
 

@@ -369,6 +369,22 @@ FLAGS: tuple[Flag, ...] = (
         kind="release",
     ),
     Flag(
+        name="notify_user",
+        title="Lucius reaches you where you choose",
+        description=(
+            "You pick once where Lucius reaches you: iPhone, Telegram, webhook or email. His "
+            "own messages, Automation results, approval notices and capture outcomes go only "
+            "there, and price, watch and news alerts follow unless you change them; until you "
+            "choose, everything goes to every connected channel except email. Off: notices go "
+            "to every registered channel and alerts only where ticked, as they do today."
+        ),
+        default=False,
+        owner="owner",
+        added=date(2026, 12, 18),
+        remove_by=date(2027, 4, 1),
+        kind="release",
+    ),
+    Flag(
         name="token_context_window",
         title="Compact Lucius conversations by size, not message count",
         description=(

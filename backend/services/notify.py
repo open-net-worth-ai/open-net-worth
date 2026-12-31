@@ -34,7 +34,12 @@ from backend.core.channels import (
 logger = logging.getLogger(__name__)
 
 
-async def notify(message: str, channels: list[str] | None = None, title: str | None = None) -> dict:
+async def notify(
+    message: str,
+    channels: list[str] | None = None,
+    title: str | None = None,
+    open: dict[str, str] | None = None,
+) -> dict:
     """Fan ``message`` out to the named ``channels`` (or all registered ones).
 
     Returns ``{channel_name: result_dict}``. An unknown channel name is skipped
@@ -46,11 +51,18 @@ async def notify(message: str, channels: list[str] | None = None, title: str | N
     message must stand on its own: pasting the title above it read as a stray heading line
     ("Capture", blank line, "Booked: …") on Telegram. Only an empty message falls back to
     the title, so nothing is ever sent blank.
+
+    ``open`` names what a tap on the notification opens (``PUSH_RELAY.md``); only a channel with
+    an ``open`` slot gets it, and only under flag ``notify_user``.
     """
     available = registered_channels()
-    targets = channels if channels is not None else list(available)
+    if channels is None:
+        targets = _default_targets(available)
+    else:
+        targets = channels
     subject = (title or "").strip()
     body = message if message.strip() else subject
+    target = _open_target(open)
     results: dict[str, dict] = {}
     for name in targets:
         fn = available.get(name)
@@ -58,12 +70,15 @@ async def notify(message: str, channels: list[str] | None = None, title: str | N
             results[name] = {"skipped": "unknown_channel"}
             continue
         try:
-            if subject and _takes_title(fn):
-                # `Channel` is typed one-arg, but _takes_title has just PROVEN by inspection
-                # that this channel has a real title slot — a runtime fact the static type
-                # cannot carry. Widening `Channel` instead would drop arity checking for
-                # every register_channel() call site to fix one deliberate exception.
-                results[name] = await fn(message, title=subject)  # type: ignore[call-arg]
+            extra = {"open": target} if target and _takes(fn, "open") else {}
+            if subject and _takes(fn, "title"):
+                # `Channel` is typed one-arg, but _takes has just PROVEN by inspection that
+                # this channel has a real title slot — a runtime fact the static type cannot
+                # carry. Widening `Channel` instead would drop arity checking for every
+                # register_channel() call site to fix one deliberate exception.
+                results[name] = await fn(message, title=subject, **extra)  # type: ignore[call-arg]
+            elif extra:
+                results[name] = await fn(body, **extra)  # type: ignore[call-arg]
             else:
                 results[name] = await fn(body)
         except Exception as exc:  # per-channel isolation — never propagate
@@ -72,10 +87,26 @@ async def notify(message: str, channels: list[str] | None = None, title: str | N
     return results
 
 
+def _default_targets(available: dict) -> list[str]:
+    """Where a notice with no named channels goes: every registered channel, or under flag
+    ``notify_user`` the in-app feed plus the owner's ``lucius`` route."""
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        return list(available)
+    inside = ["in_app"] if "in_app" in available else []
+    return inside + notify_routes.lucius_channels()
+
+
 def external_channels() -> list[str]:
     """Every registered channel except the in-app one — for a caller that has already written
-    its own in-app row and must not have ``notify`` write a second."""
-    return [name for name in registered_channels() if name != "in_app"]
+    its own in-app row and must not have ``notify`` write a second. Under flag ``notify_user``
+    only the owner's ``lucius`` route."""
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        return [name for name in registered_channels() if name != "in_app"]
+    return notify_routes.lucius_channels()
 
 
 # Telegram's caption ceiling; a longer message travels as its own text ahead of the file.
@@ -121,16 +152,31 @@ async def notify_document(
     return results
 
 
-def _takes_title(fn) -> bool:
-    """Does this channel have a real title slot, or must the title ride in the body?
+def _takes(fn, parameter: str) -> bool:
+    """Does this channel have a real ``title`` (or ``open``) slot? Without a title slot the
+    title must ride in the body; without an ``open`` slot the channel never sees one.
 
     Asked of the function rather than kept in a list, so a connector opts in by adding the
     parameter and nothing here has to know about it.
     """
     try:
-        return "title" in inspect.signature(fn).parameters
+        return parameter in inspect.signature(fn).parameters
     except (TypeError, ValueError):
         return False
+
+
+def _open_target(open: dict[str, str] | None) -> dict[str, str] | None:
+    """What a tap opens, as strings — ``None`` with flag ``notify_user`` off, or when an id in
+    it is empty (an empty id opens nothing, so the push carries no ``open`` at all). A key
+    given as ``None`` is an optional one left out, such as a message's ``session_id``."""
+    from backend.services import notify_routes
+
+    if not open or not notify_routes.lucius_enabled():
+        return None
+    target = {str(k): str(v).strip() for k, v in open.items() if v is not None}
+    if not target.get("screen") or any(not v for v in target.values()):
+        return None
+    return target
 
 
 # ── In-app channel (always registered, headless-safe) ─────────────────────────
@@ -153,6 +199,29 @@ async def _in_app_send(message: str, title: str | None = None) -> dict:
         }
     )
     return {"sent": 1, "signal_id": signal.get("id")}
+
+
+def in_app_message(signal_id: str) -> dict:
+    """One in-app notification with its report, for a tap that opens it: the row plus
+    ``artifact`` (``id, title, filename, artifact_type``), ``None`` once the report is deleted —
+    the message stays readable. Raises ``NotFoundError`` when the row itself is gone."""
+    from backend.core.errors import NotFoundError
+    from backend.db import NotificationLogStore
+    from backend.services import artifacts as artifacts_service
+
+    row = NotificationLogStore().find_by_id(signal_id)
+    if row is None:
+        raise NotFoundError(f"notification not found: {signal_id}")
+    artifact = None
+    if row.get("artifact_id"):
+        try:
+            meta = artifacts_service.get_meta(str(row["artifact_id"]))
+        except NotFoundError:
+            meta = None
+        if meta is not None:
+            keys = ("id", "title", "filename", "artifact_type")
+            artifact = {key: meta.get(key) for key in keys}
+    return {**row, "artifact": artifact}
 
 
 # Register the in-app channel at import so there is always ≥1 channel (AC-9). The

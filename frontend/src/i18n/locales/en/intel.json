@@ -1294,6 +1294,7 @@
   "intel.priceAlerts.modal.back": "Back",
   "intel.priceAlerts.modal.saveFailed": "Could not save — please try again.",
   "intel.priceAlerts.newAlert": "New alert",
+  "intel.priceAlerts.route.follow": "Same as Settings ({route})",
   "intel.priceAlerts.route.helpLive": "Shows in Intel and on {names}.",
   "intel.priceAlerts.route.helpNone": "Shows in Intel. Nothing is sent outside the app.",
   "intel.priceAlerts.route.helpOnlyIntel": "Only shows in Intel for now.",

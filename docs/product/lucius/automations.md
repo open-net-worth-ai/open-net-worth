@@ -47,6 +47,12 @@ Upgrading an existing install adds none of them.
 The briefing and reports are sent to you on [Telegram](../connectors/telegram.md), or by webhook
 if that's what you use; with neither set up, they appear in the app.
 
+*Experimental: with **Lucius reaches you where you choose** on (**Settings → Developer →
+Experimental**), the briefing, reports and reminders (vests, bond coupons, option expiries,
+commitments) go wherever you chose Lucius reaches you — the iPhone app, Telegram, a webhook or
+email. Your Automations are not rewritten: the templates' own wording reads that way, and one you
+reworded to name a channel still sends there.*
+
 Other templates on the same page:
 
 - **Sync a connector** — one per bank or broker connector (**Sync SimpleFIN**, **Sync Plaid**,

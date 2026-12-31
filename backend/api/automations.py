@@ -12,7 +12,7 @@ from backend.core import audit_context
 from backend.core.errors import OpenNetWorthError, to_http_status
 from backend.db.automation_run_store import AutomationRunStore
 from backend.db.automation_store import AutomationStore
-from backend.services.automations import rule_apply
+from backend.services.automations import notify_wording, rule_apply
 from backend.services.automations.activity import automation_activity
 from backend.services.automations.options import automation_options
 from backend.services.automations.runs import get_run, list_runs
@@ -126,7 +126,7 @@ def list_automations(
 ):
     rows = list(reversed(AutomationStore().all()))
     total = len(rows)
-    page = rows[offset : offset + limit]
+    page = [notify_wording.shown(row) for row in rows[offset : offset + limit]]
     result = {"automations": page, "showing": len(page), "total": total}
     if len(page) < total:
         result["note"] = f"Showing {len(page)} of {total} Automations; increase limit or offset."
@@ -151,7 +151,9 @@ def create_automation(body: AutomationCreate):
     try:
         automation = body.model_dump(exclude_none=True)
         automation["execution"] = automation.get("execution") or {"kind": "lucius"}
-        return apply_automation_change({"op": "create", "automation": automation})
+        return notify_wording.shown(
+            apply_automation_change({"op": "create", "automation": automation})
+        )
     except Exception as exc:
         _raise_http(exc)
 
@@ -159,12 +161,14 @@ def create_automation(body: AutomationCreate):
 @router.patch("/api/automations/{automation_id}")
 def update_automation(automation_id: str, body: AutomationPatch):
     try:
-        return apply_automation_change(
-            {
-                "op": "update",
-                "id": automation_id,
-                "changes": body.model_dump(exclude_unset=True),
-            }
+        return notify_wording.shown(
+            apply_automation_change(
+                {
+                    "op": "update",
+                    "id": automation_id,
+                    "changes": body.model_dump(exclude_unset=True),
+                }
+            )
         )
     except Exception as exc:
         _raise_http(exc)

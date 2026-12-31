@@ -11,7 +11,9 @@ Thin router: validate → ONE service call (services.alerts) → shape response.
 ``kind`` selects what ``value`` means: ``"price"`` (a price level) or ``"move"`` (a percent
 threshold on the one-day move vs. the previous close, must be >0 and <=100).
 ``channels`` is where the fired alert is also sent (channel ids; ``[]`` = in-app only). Omitted
-on create → the user's price-alert default from Settings › Notifications.
+on create → the user's price-alert default from Settings › Notifications. Under flag
+``notify_user`` an alert created without ``channels`` (or sent ``follows: true``) keeps following
+that setting, and reads report ``follows`` beside the channels it means now.
 """
 
 from __future__ import annotations
@@ -57,6 +59,8 @@ class AlertPatch(BaseModel):
     name: Optional[str] = Field(default=None, max_length=_NAME_MAX)
     kind: Optional[Literal["price", "move"]] = None
     channels: Optional[list[str]] = Field(default=None, max_length=8)
+    # True = drop the alert's own channels and follow Settings (flag notify_user).
+    follows: Optional[Literal[True]] = None
     asset_class: Optional[str] = Field(default=None, max_length=_NAME_MAX)
     on_trigger: Optional[Literal["cooldown", "disable"]] = None
     cooldown_minutes: Optional[int] = Field(default=None, ge=0, le=10080)

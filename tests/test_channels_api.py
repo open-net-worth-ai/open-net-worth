@@ -139,6 +139,12 @@ def test_notifier_fans_out_to_registered_webhook(monkeypatch, db_isolated):
             return {"sent": 1}
 
         seam.register_channel("telegram", fake_telegram)
+        # Under flag notify_user a notice reaches only connected channels; the fakes count.
+        from backend.services import notify_routes
+
+        monkeypatch.setattr(
+            notify_routes, "available_channel_ids", lambda: set(seam.registered_channels())
+        )
 
         # Configure + register the webhook channel via its adapter.
         from backend.connectors.webhook import channel as web_chan

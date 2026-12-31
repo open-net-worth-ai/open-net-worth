@@ -232,7 +232,7 @@ def _stub_analyst(
     # zero-delivery retry path; pass notify_result to test that path deliberately.
     notify_calls: list = []
 
-    async def _notify(message, channels=None, title=None):
+    async def _notify(message, channels=None, title=None, open=None):
         notify_calls.append({"message": message, "channels": channels})
         if notify_result is not None:
             return notify_result
@@ -3184,7 +3184,7 @@ def test_awaiting_detail_then_figures_two_step_pushes_on_update(
 
     notify_calls: list = []
 
-    async def _notify(message, channels=None, title=None):
+    async def _notify(message, channels=None, title=None, open=None):
         notify_calls.append({"message": message, "channels": channels})
         return {ch: {"sent": 1} for ch in (channels or [])}
 

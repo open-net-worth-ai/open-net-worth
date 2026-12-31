@@ -261,6 +261,34 @@ def test_inside_an_automation_run_the_intent_is_the_stored_instructions_not_the_
         reset_automation_approval(token)
 
 
+_SHIPPED_SEND = (
+    "Send it on Telegram, or by webhook if that's what I use; if I have neither, show it here."
+)
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_judge_reads_the_instructions_the_run_was_given(monkeypatch, on):
+    # Flag notify_user on: the run was told the notify_user wording, so the judge must read
+    # the same words, or a notify_user call looks like something the owner never asked for.
+    from backend.core.automation_runner import bind_automation_approval, reset_automation_approval
+    from backend.services.automations import notify_wording, runs
+    from tests.flags import flags
+
+    stored = "Summarise my week. " + _SHIPPED_SEND
+    monkeypatch.setattr(
+        runs, "automation_run_for_session", lambda _sid: ({"instructions": stored}, {})
+    )
+    token = bind_automation_approval(_automation_ctx())
+    try:
+        with flags(notify_user=on):
+            (intent,) = auto_judge.owner_intent()
+    finally:
+        reset_automation_approval(token)
+    expected = notify_wording.instructions(stored) if on else stored
+    assert intent == Standing(expected)
+    assert (_SHIPPED_SEND in intent.text) is (not on)
+
+
 def test_long_automation_instructions_are_not_clipped_to_a_chat_messages_length(monkeypatch):
     from backend.core.automation_runner import bind_automation_approval, reset_automation_approval
     from backend.services.automations import runs

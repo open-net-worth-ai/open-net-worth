@@ -309,3 +309,117 @@ def _client() -> TestClient:
     return TestClient(
         app, headers={"X-Onw-Gateway-Token": GATEWAY_TOKEN, "X-Onw-Gateway-Auth": "session"}
     )
+
+
+# ── what a tap opens, and plain text (flag notify_user) ────────────────────────────────────
+
+
+def test_the_phone_channel_carries_what_to_open():
+    fake = FakeRelay()
+    device = X25519PrivateKey.generate()
+    target = {"screen": "conversation", "session_id": "s1"}
+    with flags(phone_push=True, notify_user=True):
+        server_pk = _pair(device)
+        asyncio.run(notify.notify("x", channels=["phone_push"], title="Lucius", open=target))
+    assert _open(fake.pushes[0]["payload"], device, server_pk)["open"] == target
+
+
+def test_a_channel_without_an_open_slot_is_called_as_before(monkeypatch):
+    from backend.core import channels
+
+    calls: list[tuple] = []
+
+    async def telegram(message):
+        calls.append((message,))
+        return {"sent": 1}
+
+    monkeypatch.setitem(channels._CHANNELS, "fake_telegram", telegram)
+    with flags(notify_user=True):
+        result = asyncio.run(
+            notify.notify("hello", channels=["fake_telegram"], open={"screen": "intelligence"})
+        )
+    assert result["fake_telegram"] == {"sent": 1} and calls == [("hello",)]
+
+
+def test_with_the_flag_off_open_reaches_no_channel(monkeypatch):
+    from backend.core import channels
+
+    seen: list = []
+
+    async def phone(message, title=None, open=None):
+        seen.append(open)
+        return {"sent": 1}
+
+    monkeypatch.setitem(channels._CHANNELS, "fake_phone", phone)
+    with flags(notify_user=False):
+        asyncio.run(notify.notify("hi", channels=["fake_phone"], open={"screen": "intelligence"}))
+    assert seen == [None]
+
+
+@pytest.mark.parametrize(
+    "markdown, text",
+    [
+        ("**Price alert — ACME**", "Price alert — ACME"),
+        (
+            "Sources: [Reuters](https://example.com/a) [AP](https://example.com/b)",
+            "Sources: Reuters AP",
+        ),
+        ("## Today\n- one\n* two", "Today\n• one\n• two"),
+        ("| Name | Change |\n|---|---|\n| ACME | -5.2% |", "Name — Change\nACME — -5.2%"),
+        ("_soft_ and `code`", "soft and code"),
+        ("2 * 3 = 6, a_b_c", "2 * 3 = 6, a_b_c"),
+    ],
+)
+def test_markdown_becomes_plain_text(markdown, text):
+    from backend.services.phone_push import plain
+
+    assert plain.to_text(markdown) == text
+
+
+@pytest.mark.parametrize("markdown", ["a \x000\x00 b", "`x` \x007\x00", "\x00\x00"])
+def test_a_nul_in_the_text_never_loses_the_push(markdown):
+    from backend.services.phone_push import plain
+
+    text = plain.to_text(markdown)
+    assert "\x00" not in text
+
+
+def test_the_body_does_not_repeat_the_title():
+    from backend.services.phone_push import plain
+
+    body = plain.for_phone("🔔 **Price alert — ACME**\n\nACME fell 5.2%.", "Price alert — ACME")
+    assert body == "ACME fell 5.2%."
+
+
+def test_the_phone_gets_plain_text_with_the_flag_on():
+    fake = FakeRelay()
+    device = X25519PrivateKey.generate()
+    with flags(phone_push=True, notify_user=True):
+        server_pk = _pair(device)
+        asyncio.run(
+            notify.notify(
+                "🔔 **Price alert — ACME**\n\nACME fell. [Reuters](https://example.com/a)",
+                channels=["phone_push"],
+                title="Price alert — ACME",
+            )
+        )
+    message = _open(fake.pushes[0]["payload"], device, server_pk)
+    assert message["body"] == "ACME fell. Reuters"
+
+
+def test_with_the_flag_off_the_phone_gets_the_message_as_before():
+    fake = FakeRelay()
+    device = X25519PrivateKey.generate()
+    raw = "🔔 **Price alert — ACME**\n\nACME fell. [Reuters](https://example.com/a)"
+    with flags(phone_push=True, notify_user=False):
+        server_pk = _pair(device)
+        asyncio.run(
+            notify.notify(
+                raw,
+                channels=["phone_push"],
+                title="Price alert — ACME",
+                open={"screen": "intelligence"},
+            )
+        )
+    message = _open(fake.pushes[0]["payload"], device, server_pk)
+    assert message["body"] == raw and "open" not in message

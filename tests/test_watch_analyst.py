@@ -97,7 +97,7 @@ def stubs(monkeypatch):
         wa, "_analyst", lambda symbol: {"rating": "Buy", "target_mean": 130.0, "analyst_count": 40}
     )
 
-    async def fake_push(ticker, explained):
+    async def fake_push(ticker, explained, story_id=""):
         calls["push"].append((ticker, explained["what_happened"]))
 
     monkeypatch.setattr(wa, "_push", fake_push)

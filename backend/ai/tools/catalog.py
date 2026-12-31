@@ -54,6 +54,7 @@ FLAGGED_TOOLS: dict[str, frozenset[str]] = {
             "update_paper_portfolios",
         }
     ),
+    "notify_user": frozenset({"notify_user"}),
 }
 
 

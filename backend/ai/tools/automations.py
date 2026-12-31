@@ -264,6 +264,7 @@ class PreviewAutomationInput(ToolInput):
 )
 async def list_automations(input_data: dict):
     from backend.db.automation_store import AutomationStore
+    from backend.services.automations import notify_wording
 
     rows = list(reversed(AutomationStore().all()))
     wanted_status = input_data.get("status")
@@ -272,7 +273,7 @@ async def list_automations(input_data: dict):
     total = len(rows)
     offset = max(0, int(input_data.get("offset") or 0))
     limit = min(200, max(1, int(input_data.get("limit") or 50)))
-    page = rows[offset : offset + limit]
+    page = [notify_wording.shown(row) for row in rows[offset : offset + limit]]
     payload = {"automations": page, "showing": len(page), "total": total}
     if offset + len(page) < total:
         payload["note"] = (

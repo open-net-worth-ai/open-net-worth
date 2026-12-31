@@ -257,10 +257,24 @@ def owner_intent() -> list[Union[str, Said, Standing]]:
         from backend.services.automations.runs import automation_run_for_session
 
         owned = automation_run_for_session(ctx.session_id)
-        instructions = ((owned[0] if owned else {}).get("instructions") or "").strip()
+        instructions = _as_run_reads((owned[0] if owned else {}).get("instructions") or "")
+        instructions = instructions.strip()
         return [Standing(clip(instructions, MAX_INSTRUCTIONS_CHARS))] if instructions else []
     session_id = get_session_id()
     return list(recent_conversation(session_id)) if session_id else []
+
+
+def _as_run_reads(instructions: str) -> str:
+    """The instructions as the run was given them: under flag ``notify_user`` the shipped
+    "message me" sentences read as notify_user (``automation_runner_adapter._notify_worded``),
+    so the judge weighs a call against the same words. Off: as stored."""
+    from backend.services.notify_routes import lucius_enabled
+
+    if not lucius_enabled():
+        return instructions
+    from backend.services.automations import notify_wording
+
+    return notify_wording.instructions(instructions)
 
 
 # ── The call itself ──────────────────────────────────────────────────────────────────────

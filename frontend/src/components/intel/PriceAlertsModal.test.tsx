@@ -289,6 +289,32 @@ describe('PriceAlertsModal — create / edit form', () => {
     await waitFor(() => expect(getByText('ORCL · Oracle Corporation')).toBeTruthy())
   })
 
+  it('an alert can follow Settings, and say so when it stops having its own channels', async () => {
+    const base = mockAuthFetch.getMockImplementation()!
+    mockAuthFetch.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/alert-channels'
+        ? ok({
+            channels: [{ id: 'telegram', label: 'Telegram', available: true }],
+            lucius: { chosen: false, channels: ['telegram'] },
+          })
+        : base(url, init),
+    )
+    const { getByText, getByLabelText } = render(
+      <PriceAlertsModal {...props({ price_alerts: [TWO[0]!] })} />,
+    )
+    fireEvent.click(getByText('Good entry zone'))
+    const select = getByLabelText('Notifications') as HTMLSelectElement
+    await waitFor(() =>
+      expect(within(select).getByText('Same as Settings (In-app + Telegram)')).toBeTruthy(),
+    )
+    expect(select.value).toBe('telegram')
+    fireEvent.change(select, { target: { value: '__follow' } })
+    fireEvent.click(getByText('Save alert'))
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1))
+    expect(body(calls('PATCH')[0]!)).toMatchObject({ follows: true })
+    expect(body(calls('PATCH')[0]!).channels).toBeUndefined()
+  })
+
   it('a target already past the live price is flagged before it is created', () => {
     const { getAllByText, getByLabelText, getByText } = render(
       <PriceAlertsModal {...props({ price_alerts: TWO })} />,

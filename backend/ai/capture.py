@@ -331,8 +331,19 @@ _IN_FLIGHT: dict[tuple[str, str], asyncio.Task] = {}
 _DETACHED: set[asyncio.Task] = set()
 
 # Owner's call (2026-09-23): a capture outcome is a quick glance, not mail — in-app + Telegram
-# only, never every registered channel (email / webhook stay for alerts and reminders).
+# only, never every registered channel (email / webhook stay for alerts and reminders). Under
+# flag ``notify_user`` the glance follows the owner's ``lucius`` route, still never email/webhook.
 _NOTIFY_CHANNELS = ("in_app", "telegram")
+_GLANCE_CHANNELS = ("telegram", "phone_push")
+
+
+def _notify_channels() -> list[str]:
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        return list(_NOTIFY_CHANNELS)
+    chosen = notify_routes.lucius_channels()
+    return ["in_app"] + [cid for cid in _GLANCE_CHANNELS if cid in chosen]
 
 
 # A failed turn that wrote NOTHING is run again, up to this many attempts in all (owner's call,
@@ -511,6 +522,6 @@ async def _notify_outcome(task: asyncio.Task) -> None:
             message = f"A capture wasn't booked: {failure_message(result)}."
     _log.info("capture (background) finished: %s", message[:200])
     try:
-        await notify(message, channels=list(_NOTIFY_CHANNELS), title="Capture")
+        await notify(message, channels=_notify_channels(), title="Capture")
     except Exception:  # noqa: BLE001 — the log line above is the fallback record
         _log.exception("capture: could not deliver the background outcome")

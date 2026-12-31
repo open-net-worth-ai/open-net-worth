@@ -335,11 +335,13 @@ def tick(db_isolated, model, monkeypatch):
     sent: list[dict] = []
     box = type("Box", (), {"result": {"telegram": {"sent": 1}}, "sent": sent, "retry": []})()
 
-    async def fake_notify(message, channels=None, title=None):
+    async def fake_notify(message, channels=None, title=None, open=None):
         sent.append({"message": message, "channels": channels})
         return box.result
 
-    async def fake_handle(delivered, message, channels, label, ticker="", *, retry=True):
+    async def fake_handle(
+        delivered, message, channels, label, ticker="", *, retry=True, open=None, title=None
+    ):
         if retry and not any((r or {}).get("sent") for r in delivered.values()):
             box.retry.append(message)
 

@@ -214,7 +214,7 @@ def push_message(ticker: str, explained: dict) -> str:
     return "\n".join(lines)
 
 
-async def _push(ticker: str, explained: dict) -> None:
+async def _push(ticker: str, explained: dict, story_id: str = "") -> None:
     """External push for an explained alert — the same Notifier + retry path price alerts use."""
     try:
         from backend.monitoring import push_retry
@@ -225,12 +225,21 @@ async def _push(ticker: str, explained: dict) -> None:
         if not channels:
             return
         message = push_message(ticker, explained)
-        delivered = await notify(message, channels=channels)
+        open = push_retry.story_target(story_id)
+        title = push_retry.alert_title(f"{ticker} — watch alert")
+        delivered = await notify(message, channels=channels, **push_retry.push_extras(open, title))
         await push_retry.handle_push_result(
-            delivered, message, channels, f"{ticker} watch alert", ticker
+            delivered, message, channels, f"{ticker} watch alert", ticker, open=open, title=title
         )
     except Exception:
         logger.warning("watch_analyst: push failed for %s", ticker, exc_info=True)
+
+
+def _story_arg(story: dict) -> dict:
+    """``_push``'s story id, passed only under flag ``notify_user`` so the off path is unchanged."""
+    from backend.services.notify_routes import lucius_enabled
+
+    return {"story_id": story.get("id") or ""} if lucius_enabled() else {}
 
 
 async def _deliver(ticker: str, story: dict) -> None:
@@ -244,7 +253,7 @@ async def _deliver(ticker: str, story: dict) -> None:
         lambda: delivery.watch_candidate(
             ticker, story, explained, legacy_message=push_message(ticker, explained)
         ),
-        functools.partial(_push, ticker, explained),
+        functools.partial(_push, ticker, explained, **_story_arg(story)),
     )
 
 

@@ -1294,6 +1294,7 @@
   "intel.priceAlerts.modal.back": "返回",
   "intel.priceAlerts.modal.saveFailed": "无法保存——请重试。",
   "intel.priceAlerts.newAlert": "新建提醒",
+  "intel.priceAlerts.route.follow": "与设置相同（{route}）",
   "intel.priceAlerts.route.helpLive": "显示在情报和 {names} 中。",
   "intel.priceAlerts.route.helpNone": "显示在情报中。不会向应用外发送任何内容。",
   "intel.priceAlerts.route.helpOnlyIntel": "目前仅显示在情报中。",

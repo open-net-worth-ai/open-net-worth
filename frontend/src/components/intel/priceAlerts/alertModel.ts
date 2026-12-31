@@ -21,6 +21,9 @@ export interface AlertRecord {
   kind?: AlertKind
   /** Where this alert is also sent (channel ids); [] = in-app only. */
   channels?: string[]
+  /** It has no channels of its own: `channels` is where Settings sends price alerts now. Sent by
+   * the server only under flag `notify_user`. */
+  follows?: boolean
   note?: string
   label?: string
   asset_class?: string
@@ -46,7 +49,8 @@ export interface AlertDraft {
   /** Percent move when mode is 'move'. */
   move: number
   after: AfterFire
-  /** The alert's own channels; null on a new alert = start from Settings' price-alert default. */
+  /** The alert's own channels; null = follow Settings' price-alert row
+   * (with flag `notify_user` off, only a new alert can, and it starts from that default). */
   channels: string[] | null
   note: string
   enabled: boolean
@@ -182,7 +186,7 @@ export function draftFromRecord(r: AlertRecord): AlertDraft {
     value: mode === 'price' ? r.value : null,
     move: mode === 'move' ? r.value : 5,
     after: afterFireFromCondition(r),
-    channels: r.channels ?? [],
+    channels: r.follows ? null : (r.channels ?? []),
     note: r.note || '',
     enabled: r.enabled !== false,
   }
@@ -196,7 +200,8 @@ export function draftToBody(d: AlertDraft): Record<string, unknown> {
     op: d.origOp && foldOp(d.origOp) === d.op ? d.origOp : d.op,
     value: d.mode === 'move' ? d.move : (d.value ?? 0),
     note: d.note.trim(),
-    ...(d.channels ? { channels: d.channels } : {}),
+    // Left out on a new alert, the server makes it follow; an existing one has to say so.
+    ...(d.channels ? { channels: d.channels } : d.id ? { follows: true } : {}),
     enabled: d.enabled,
     ...afterFireToCondition(d.after),
   }

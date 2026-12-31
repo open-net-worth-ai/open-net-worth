@@ -390,7 +390,13 @@ async def test_a_slow_turn_answers_202_and_keeps_running(slow_turn):
     slow_turn["release"].set()
     await _settle()
     assert slow_turn["notified"] == [("Capture", "Logged 4.50 at Cafe to Everyday Card (Food).")]
-    assert slow_turn["channels"] == ["in_app", "telegram"], "never email / webhook"
+    from backend.services import notify_routes
+
+    if not notify_routes.lucius_enabled():
+        assert slow_turn["channels"] == ["in_app", "telegram"], "never email / webhook"
+    else:  # flag notify_user: the owner's choice decides (tests/test_lucius_route.py)
+        assert slow_turn["channels"][0] == "in_app"
+        assert not {"email", "webhook"} & set(slow_turn["channels"]), "never email / webhook"
 
 
 @pytest.mark.asyncio

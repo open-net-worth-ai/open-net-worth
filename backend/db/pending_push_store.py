@@ -38,8 +38,11 @@ class PendingPushStore(PayloadTableStore):
         label: str,
         ticker: str,
         next_attempt_at: str,
+        open: dict | None = None,
+        title: str | None = None,
     ) -> dict:
-        """Append a new retry row for a push that delivered to zero channels."""
+        """Append a new retry row for a push that delivered to zero channels. ``open`` and
+        ``title`` ride in the payload only when set, so an older row simply lacks them."""
         row: dict = {
             "id": new_id("ppush"),
             "message": message,
@@ -50,6 +53,10 @@ class PendingPushStore(PayloadTableStore):
             "next_attempt_at": next_attempt_at,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
+        if open:
+            row["open"] = open
+        if title:
+            row["title"] = title
         self.insert(row)
         return row
 

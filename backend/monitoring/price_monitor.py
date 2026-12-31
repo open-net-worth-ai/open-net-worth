@@ -626,10 +626,14 @@ async def _investigate_then_deliver(
         await _deliver_alert(final, channels)
 
 
+def _alert_name(signal: dict) -> str:
+    return signal.get("label", "").replace(" — price alert", "")
+
+
 def _format_alert(signal: dict) -> str:
     """Concise markdown alert body (rendered to HTML by the Telegram bot; passed
     through verbatim by webhook/email channels)."""
-    lines = [f"🔔 **Price alert — {signal.get('label', '').replace(' — price alert', '')}**", ""]
+    lines = [f"🔔 **Price alert — {_alert_name(signal)}**", ""]
     summary = signal.get("current_summary", "")
     if summary:
         lines.append(summary)
@@ -676,9 +680,14 @@ async def _push_external_alert(signal: dict, channels: list[str]) -> None:
         from backend.services.notify import notify
 
         message = _format_alert(signal)
-        delivered = await notify(message, channels=channels)
+        open = push_retry.story_target(signal.get("id") or "")
+        title = push_retry.alert_title(f"Price alert — {_alert_name(signal)}")
+        extras = push_retry.push_extras(open, title)
+        delivered = await notify(message, channels=channels, **extras)
         logger.info("price_monitor: pushed alert via Notifier to %s — %s", channels, delivered)
-        await push_retry.handle_push_result(delivered, message, channels, signal.get("label") or "")
+        await push_retry.handle_push_result(
+            delivered, message, channels, signal.get("label") or "", open=open, title=title
+        )
     except Exception as exc:
         logger.warning("price_monitor: notify push failed: %s", exc)
 

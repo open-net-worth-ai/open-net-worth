@@ -140,6 +140,7 @@ async def _tell_owner(caller: str, session_id: str, waiting: list[dict]) -> None
             f"{app_asks.app_name(caller)} asked Lucius, and he needs your approval: {what}. "
             f"{_where_to_answer(session_id)}",
             title="Approval needed",
+            open={"screen": "conversation", "session_id": session_id},
         )
     except Exception:  # noqa: BLE001 — the card waits in the conversation either way
         log.warning("talk_to_lucius: could not send the approval notice", exc_info=True)

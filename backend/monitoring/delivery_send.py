@@ -18,20 +18,48 @@ from backend.services.news_delivery import apply_delivery_change
 logger = logging.getLogger(__name__)
 
 
+ROUNDUP_TITLE = "News roundup"
+_INTELLIGENCE = {"screen": "intelligence"}
+
+
+def title_for(row: dict) -> str:
+    """A decided item's push title: the header words of the alert its ``source`` would have
+    sent, so the phone drops that header from the body."""
+    source = row.get("source")
+    label = row.get("label") or ""
+    ticker = row.get("ticker") or ""
+    if source in ("price_alert", "crash_watch"):
+        return f"Price alert — {label or ticker}"
+    if source == "watch_alert":
+        return f"{ticker or label} — watch alert"
+    return f"Analysis — {label} ({ticker})" if ticker else f"Analysis — {label}"
+
+
 async def notify_once(
-    message: str, channels: list[str], label: str, ticker: str = "", *, retry: bool = True
+    message: str,
+    channels: list[str],
+    label: str,
+    ticker: str = "",
+    *,
+    retry: bool = True,
+    open: dict | None = None,
+    title: str | None = None,
 ) -> bool:
     """Send; True when at least one channel delivered. ``retry=False`` leaves a failed send to the
-    caller instead of queuing it (every channel off is still reported in the app)."""
+    caller instead of queuing it (every channel off is still reported in the app). ``open`` and
+    ``title`` are passed only when set (both are ``None`` with flag ``notify_user`` off)."""
     from backend.services.notify import notify
 
     try:
-        delivered = await notify(message, channels=channels)
+        extras = push_retry.push_extras(open, title)
+        delivered = await notify(message, channels=channels, **extras)
     except Exception as exc:
         logger.warning("delivery: notify failed for %s: %s", ticker or label, type(exc).__name__)
         delivered = {}
     logger.info("delivery: pushed via Notifier to %s — %s", channels, delivered)
-    await push_retry.handle_push_result(delivered, message, channels, label, ticker, retry=retry)
+    await push_retry.handle_push_result(
+        delivered, message, channels, label, ticker, retry=retry, open=open, title=title
+    )
     return push_retry.delivered_ok(delivered)
 
 
@@ -74,7 +102,14 @@ async def send_now(row: dict, message: str) -> None:
     if not channels:
         logger.warning("delivery: %s has no channel to go to", row["id"])
         return
-    if await notify_once(message, channels, row.get("label") or "", row.get("ticker") or ""):
+    if await notify_once(
+        message,
+        channels,
+        row.get("label") or "",
+        row.get("ticker") or "",
+        open=push_retry.story_target(row.get("story_id") or ""),
+        title=push_retry.alert_title(title_for(row)),
+    ):
         await mark_told(row, "now", message)
 
 
@@ -89,7 +124,9 @@ async def send_roundup(rows: list[dict], message: str) -> bool:
     if not channels:
         logger.warning("delivery: roundup has no channel to go to")
         return False
-    if not await notify_once(message, channels, "Roundup", retry=False):
+    open = _INTELLIGENCE if notify_routes.lucius_enabled() else None
+    title = push_retry.alert_title(ROUNDUP_TITLE)
+    if not await notify_once(message, channels, "Roundup", retry=False, open=open, title=title):
         return False
     for row in rows:
         summary = (row.get("headline") or row.get("why") or "")[:200]

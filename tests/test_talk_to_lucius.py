@@ -89,7 +89,7 @@ def test_the_app_continues_its_own_conversation_and_no_other(lucius):
 def test_a_pending_approval_is_reported_and_the_owner_told(lucius, monkeypatch):
     told = []
 
-    async def fake_notify(message, title=None):
+    async def fake_notify(message, title=None, open=None):
         told.append(message)
 
     import backend.services.notify as notify_mod
@@ -200,7 +200,7 @@ def test_lucius_speaks_to_the_owner_not_about_them():
 def told(monkeypatch):
     sent: list[str] = []
 
-    async def fake_notify(message, title=None):
+    async def fake_notify(message, title=None, open=None):
         sent.append(message)
 
     import backend.services.notify as notify_mod
@@ -276,3 +276,17 @@ def test_without_a_public_address_the_notice_names_the_conversation(lucius, monk
     _ask({"question": "tidy my duplicates"})
     assert "open Lucius and the conversation" in told[0]
     assert "tidy my duplicates" in told[0]
+
+
+def test_the_approval_notice_opens_its_conversation(lucius, monkeypatch):
+    opened: list = []
+
+    async def fake_notify(message, title=None, open=None):
+        opened.append(open)
+
+    import backend.services.notify as notify_mod
+
+    monkeypatch.setattr(notify_mod, "notify", fake_notify)
+    _held_once(monkeypatch)
+    result, _ = _ask({"question": "tidy my duplicates"})
+    assert opened == [{"screen": "conversation", "session_id": result["conversation_id"]}]

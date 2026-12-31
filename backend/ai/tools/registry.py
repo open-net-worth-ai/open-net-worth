@@ -1132,6 +1132,7 @@ _DEMO_REFUSED_TOOLS = frozenset(
         "telegram_send_message",
         "webhook_send_message",
         "email_send_message",
+        "notify_user",
         "email_search_messages",
         "email_get_messages",
         "update_model_config",
