@@ -54,10 +54,13 @@ write paths the UI uses.
 Every tool carries a permission level — `always_allow`, `needs_approval` (the default), or
 `blocked` — enforced at dispatch for every tool in the app.
 
-Nothing leaves your machine except the calls you explicitly configure (an AI provider, a price
-feed, an optional connector), and there is no telemetry.
-The one exception is a problem report you choose to send: you read it first, and it goes only when
-you press Send.
+Nothing leaves your machine except the calls you configure (an AI provider, an optional connector)
+and lookups of prices, news and company logos for what you hold or watch, which never carry amounts
+or account names. The desktop app also checks for updates. [What leaves your computer, and
+when](docs/product/operations/security-and-privacy.md#what-leaves-your-computer-and-when) lists each
+one and what it sends. There is no telemetry.
+A problem report is sent only if you choose to: you read it first, and it goes only when you press
+Send.
 
 ## Compared with Claude and ChatGPT Personal Finance
 
@@ -351,7 +354,8 @@ instance on the same machine (which also needs its own `PORT`).
 
 One working folder (default `~/.open-net-worth/`): a single SQLite database plus a small set of
 file-backed stores, alongside `cache/`, `logs/` and `backups/`. It never leaves your machine
-except for calls you configured yourself.
+except for the calls listed in [What leaves your computer, and
+when](docs/product/operations/security-and-privacy.md#what-leaves-your-computer-and-when).
 
 Settings → Data gives you a one-click full backup `.zip`, automatic daily backups, and
 restore-from-backup — a checkpoint is saved first, so a restore is itself undoable.

@@ -22,6 +22,17 @@ The full list of versions and their downloads is on the
 which version you have: in the desktop app, **Open Net Worth → About Open Net Worth** on a Mac or
 **Help → Check for Updates…** on Windows and Linux; on a server, run `onw version`.
 
+## 2026-12-15 — Adding or taking out money no longer reads as a gain or a loss
+
+- **Returns:** a holding with no purchase date used to show its whole value as one day's gain when
+  your history started before your ledger did. It now counts as money you put in.
+- **Volatility, beta, Sharpe ratio and max drawdown** no longer treat a purchase as a gain or a sale
+  as a drop, and skip the days before you held anything.
+- **Today's percentage** on Investments is of your whole portfolio, including holdings that didn't
+  move. On a weekend, when only coins trade, it reads smaller than before.
+- **A coin's price in Holdings** is in the currency it's quoted in, as on its own page, not the one
+  you bought it with. Its value and gain are still in your base currency.
+
 ## 2026-11-05 — Actual Budget can be imported and kept in step
 
 Turn it on in **Settings → Developer → Experimental**, and **Automations → Data Sync** has an

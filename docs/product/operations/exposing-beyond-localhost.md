@@ -151,12 +151,15 @@ and have the proxy add these headers to every request it forwards:
 | `X-Onw-User-Email` | Optional. Shown in the app for display only — never used to decide who may do anything. |
 | `X-Onw-Portal-Url` | Optional. An absolute `http(s)` URL; the app shows it as a "Private Cloud portal" link. Display only. |
 | `X-Onw-Plan` | Optional. The owner's plan name (64 characters at most); the apps show it in Settings. Display only. |
-| `X-Onw-Session-Started` | Optional. Unix time the proxy signed this session in. Only the [terminal](terminal.md) reads it, to ask for a recent sign-in. |
+| `X-Onw-Session-Started` | Optional. Unix time the proxy signed this session in. The [terminal](terminal.md) and the approval page for hosted AI apps (below) read it, to ask for a recent sign-in. |
+| `X-Onw-Client-Ip` | Optional. The caller's address, as a literal IP. Used only for the rate limits on hosted AI apps' sign-in (below). |
 
-The three optional headers are believed only on a request that also carries
-`X-Onw-Gateway-Auth: session`. `GET /api/health` answers with `status`, `version`, `contracts`
-and `gateway` — `gateway` is `true` only while this mode is on, so a proxy can tell an app that
-really enforces its token from one that is merely up.
+The optional headers are believed only on a request that also carries
+`X-Onw-Gateway-Auth: session`, except `X-Onw-Client-Ip`, which counts on any request with a valid
+gateway token. `GET /api/health` answers with `status`, `version`, `contracts`, `gateway` and the
+[disk and backup figures](backup-and-restore.md#set-up-backups) — `gateway` is
+`true` only while this mode is on, so a proxy can tell an app that really enforces its token from
+one that is merely up.
 
 A signed-in request sees no login or set-password screens; **Settings → Security** shrinks to who
 is signed in, the API token and sign-out. **Sign out of this app** and **Sign out everywhere**

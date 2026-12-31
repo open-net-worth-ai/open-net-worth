@@ -69,11 +69,11 @@ app can't open the same book at the same time.
 ## Backups
 
 - **Daily backups** (`backups/`): a full copy of `data/` as a `.zip`, made automatically every night
-  and kept for 30 days by default. Turn them on or off, change how long they're kept, or make
-  one now with **Back up now** in **Settings → Data → Automatic backups**. Restore one from
-  **Settings → Data → Restore from a backup**. See [Backup and restore](../operations/backup-and-restore.md).
+  and kept for 30 days by default (7 on a hosted agent), or less when they take up too much of the
+  disk. Turn them on or off, change how long they're kept, or make one now with **Back up now** in
+  **Settings → Data → Automatic backups**. Restore one from **Settings → Data → Restore from a backup**. See [Backup and restore](../operations/backup-and-restore.md).
 - **Upgrade safety copies** (`data/backups/db/pre-migrate-<time>.db`): taken automatically
-  right before the app upgrades its database. The newest five are kept. You normally never
+  right before the app upgrades its database. The newest two are kept. You normally never
   touch them — [The backend won't start](../troubleshooting/backend-wont-start.md) explains
   when to use one.
 

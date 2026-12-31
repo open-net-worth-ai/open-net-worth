@@ -150,8 +150,8 @@ receives about $100.00*). That figure is an estimate, because a
 statement only prints its own side: your bank's rate can differ, so correct that side afterwards if
 you know the real amount. If there's no exchange rate for the pair, the row stays a plain expense or
 income: the summary above the rows warns you, and the row shows **Not a transfer — no exchange rate
-for that account** when you open it. Refresh exchange rates and read the statement again, or keep it
-as it is.
+for that account** when you open it. Wait a few minutes and read the statement again, or keep it as
+it is.
 
 If that transfer is already in your ledger, the row is recognised by the statement's amount alone,
 since the other side may have been booked at the bank's real rate. Linking to it updates only the
