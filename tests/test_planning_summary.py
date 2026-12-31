@@ -393,6 +393,35 @@ def test_home_spending_summary_agrees_with_the_overview_widget_zero_based(env):
     assert summary["engine_id"] == "zero_based"
 
 
+def test_home_spending_summary_excludes_card_payments(env):
+    svc.accounts.insert(
+        {"id": "visa", "name": "Visa", "kind": "liability", "type": "credit", "currency": "SGD"}
+    )
+    planning.sync_card_payment_envelopes()
+    set_home_engine_id("zero_based")
+    svc.transactions.replace_all(
+        [
+            {**_expense("2026-06-10", _FOOD, 40), "id": "food", "from_account_id": "visa"},
+            {
+                "id": "payment",
+                "kind": "transfer",
+                "date": "2026-06-20",
+                "from_account_id": "bank",
+                "from_amount": 150,
+                "from_currency": "SGD",
+                "to_account_id": "visa",
+                "to_amount": 150,
+                "to_currency": "SGD",
+            },
+        ]
+    )
+
+    summary = budget_lens.home_spending_summary(month=6, year=2026)
+    assert summary["net_spent"] == summary["total_spent"] == 40
+    assert summary["not_in_categories"] == 0
+    assert "Visa" not in {row["category"] for row in summary["by_category"]}
+
+
 def test_home_spending_summary_proportional_degrades_to_unbudgeted(env):
     _seed()
     BudgetEngineStateStore().set(

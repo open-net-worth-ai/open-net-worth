@@ -234,6 +234,8 @@ One line each — full reasoning and the scar behind each is in
   baseline == cash_as_of + card_credit`).
   `cover_overspending` never proposes a card's payment envelope (coverage funds that row; an
   assignment double-funds it) and `_auto_cover_overspending` is capped at displayed RTA.
+  `home_spending_summary` excludes card payment envelopes by ID before totaling category
+  spending and assignments. Purchases already count in their own categories.
   `_op_auto_assign` re-derives each step from the live book for the COUPLED modes only
   (`_COUPLED_AUTO_ASSIGN_MODES` — a read/write-set proof about `month`, not a guess), so
   preview == end state.
