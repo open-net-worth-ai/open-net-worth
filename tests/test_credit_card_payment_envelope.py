@@ -1573,3 +1573,38 @@ def test_average_modes_count_only_months_since_the_budget_began(env):
     assert {s["envelope_id"]: s["new_assigned"] for s in august}[_env(food)] == 150.0
     assert {s["envelope_id"]: s["new_assigned"] for s in july}[_env(food)] == 100.0
     assert planning.auto_assign_preview("2026-06", "average_assigned")["steps"] == []
+
+
+def test_home_spending_summary_excludes_credit_card_payment_envelope(env):
+    """Issue #291: a credit-card bill payment drains the payment envelope, not spending.
+    Counting that row in `home_spending_summary` double-counted the card's purchases, pushed
+    `net_spent` above `total_spent`, and left `not_in_categories` negative."""
+    from backend.services import budget_lens, planning_summary
+
+    env.set_profile(credit_card_mode="payment_envelope")
+    card_env_id = _sync_and_card_env_id()
+    food = "cat_13095ba70000"
+    planning.apply_budget_change(
+        {"type": "assign", "month": "2026-06", "envelope_id": _env(food), "amount": 200}
+    )
+    planning.apply_budget_change(
+        {"type": "assign", "month": "2026-06", "envelope_id": card_env_id, "amount": 150}
+    )
+    env.set_txns(
+        [
+            _expense("2026-06-05", food, 120, from_account_id="amex"),
+            _transfer("2026-06-12", "bank", "amex", 250),
+        ]
+    )
+
+    summary = budget_lens.home_spending_summary(month=6, year=2026)
+    widget_budget = planning_summary.budget_aggregates("2026-06")["envelopes"]["total_budget"]
+
+    assert summary["total_spent"] == summary["paid_out"] == 120.0
+    assert summary["net_spent"] == 120.0
+    assert summary["not_in_categories"] == 0.0
+    assert summary["total_available"] == widget_budget == 200.0
+    assert "Amex" not in [row["category"] for row in summary["by_category"]]
+    assert summary["by_category"][0]["category"] == food
+    assert summary["by_category"][0]["spent"] == 120.0
+    assert summary["by_category"][0]["available"] == 200.0

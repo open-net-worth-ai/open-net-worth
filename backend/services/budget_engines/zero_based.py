@@ -255,6 +255,7 @@ def _groups_and_unmapped(table: dict) -> tuple[list[Group], Unmapped | None]:
                 drilldown={
                     "category_ids": c.get("category_ids"),
                     "envelope_id": c.get("envelope_id"),
+                    **({"is_payment_envelope": True} if c.get("is_payment_envelope") else {}),
                 },
             )
             for c in g["categories"]
