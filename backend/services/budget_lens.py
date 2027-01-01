@@ -278,6 +278,16 @@ def _paid_back(txns: list[dict], ym: str, base: str, rates: dict) -> float:
     return round(total, 2)
 
 
+def _payment_envelope_keys(vm: ViewModel) -> set[str]:
+    """Row ids marked as credit-card payment envelopes on the engine's `ViewModel`."""
+    return {
+        row.id
+        for group in vm.groups
+        for row in group.rows
+        if (row.drilldown or {}).get("is_payment_envelope")
+    }
+
+
 def _spending_reconciliation(
     *,
     month_txns_all: list[dict],
@@ -342,9 +352,12 @@ def home_spending_summary(
     _, days_in_month = monthrange(y, m)
     days_elapsed = today.day if (y == today.year and m == today.month) else days_in_month
 
+    payment_keys = _payment_envelope_keys(vm)
     category_summary = []
     total_available = 0.0
     for pair in engine_progress_rows(vm):
+        if pair["key"] in payment_keys:
+            continue
         spent = round(pair["spent"], 2)
         available = round(pair["assigned"], 2)
         total_available += available
